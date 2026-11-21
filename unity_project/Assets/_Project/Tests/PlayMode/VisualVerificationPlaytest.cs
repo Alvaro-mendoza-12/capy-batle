@@ -62,6 +62,10 @@ namespace CapyMergeDefense.Tests.PlayMode
 
             // Advance past intro + loading into Living Lobby
             for (int f = 0; f < 40; f++) { game.AdvanceIntro(0.10f); yield return null; }
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.IsTrue(root.GetComponentsInChildren<Button>().Any(button => button.name == "Continuar como invitado"));
+            Snap(cam, rt, outDir, "73_acceso_invitado.png");
+            Press(root, "Continuar como invitado");
             yield return null;
             Snap(cam, rt, outDir, "02_lobby_living_t0.png");
 
@@ -79,6 +83,13 @@ namespace CapyMergeDefense.Tests.PlayMode
             yield return new WaitForSecondsRealtime(.22f);
             Snap(cam, rt, outDir, "72_cosecha_jugable.png");
             Press(root, "Cerrar cosecha");
+
+            Press(root, "Perfil");
+            Press(root, "Abrir galería de avatares");
+            Press(root, "Elegir avatar capi_archer");
+            yield return new WaitForSecondsRealtime(.25f);
+            Snap(cam, rt, outDir, "74_galeria_de_avatares.png");
+            Press(root, "Cerrar galería de avatares");
 
             // 4. Batallas / Modes Selector (Defensa tab)
             Press(root, "Batallas");

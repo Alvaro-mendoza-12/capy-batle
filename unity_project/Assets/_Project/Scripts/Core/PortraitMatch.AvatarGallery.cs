@@ -1,0 +1,153 @@
+using System.Collections.Generic;
+using CapyMergeDefense.Animation;
+using CapyMergeDefense.Data;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    public sealed partial class PortraitMatch
+    {
+        private RectTransform _avatarGallery;
+        private RawImage _profileAvatar, _avatarPreview;
+        private Text _avatarTitle, _avatarDescription, _avatarActionLabel;
+        private Button _avatarAction;
+        private readonly List<(string UnitId, Button Button, Text State)> _avatarChoices = new();
+        private readonly Button[] _avatarForms = new Button[4];
+        private string _avatarCandidate;
+        private int _avatarCandidateStage;
+
+        private void CreateAvatarGallery()
+        {
+            _avatarGallery = HubPanel("Galería de avatares", out var panel, 1480);
+            AddHeaderRibbon(panel, "Avatares", new Vector2(-38, 640), new Vector2(774, 110), 60);
+            AddClose("Cerrar galería de avatares", panel, 428, 647, CloseAvatarGallery);
+            var preview = HubCard("Vista previa de avatar", panel, new Vector2(0, 327), new Vector2(898, 442), HubSlate, HubAmber);
+            _avatarTitle = Label("Nombre de avatar", preview, "", new Vector2(0, 166), new Vector2(826, 64), 44, GoldStar, true);
+            _avatarPreview = AddArt(Rect("Retrato de avatar", preview, new Vector2(0, 28), Vector2.one * 211), null, Color.white);
+            _avatarDescription = Label("Requisito de avatar", preview, "", new Vector2(0, -113), new Vector2(828, 70), 30, Parchment);
+            for (int stage = 0; stage < _avatarForms.Length; stage++)
+            {
+                int captured = stage;
+                var form = MakeButton("Forma de avatar " + stage, preview, new Vector2((stage - 1.5f) * 195, -181),
+                    new Vector2(177, 62), DeepTeal, () => SelectAvatar(_avatarCandidate, captured), out var formLabel);
+                formLabel.text = EvolutionStageRoman(stage);
+                _avatarForms[stage] = form;
+            }
+            var list = VerticalHubList(panel, "Lista de avatares", new Vector2(0, -217), new Vector2(913, 591),
+                (_catalogOrder.Count + 1) * 112);
+            AddAvatarChoice(list, CapyPlayerIdentity.DefaultAvatar, "Capi de Junco");
+            foreach (UnitCatalogEntry unit in _catalogOrder)
+                AddAvatarChoice(list, unit.unit_id, ShortHeroName(unit.unit_id));
+            _avatarAction = MakeButton("Usar avatar de CAPY-BATTLE", panel, new Vector2(0, -616), new Vector2(827, 104),
+                Moss, EquipAvatar, out _avatarActionLabel);
+        }
+
+        private void AddAvatarChoice(Transform list, string id, string title)
+        {
+            int index = _avatarChoices.Count;
+            var choice = HubCard("Elegir avatar " + id, list, Vector2.zero, new Vector2(880, 106), HubSlate, HubAccent);
+            choice.anchorMin = choice.anchorMax = new Vector2(.5f, 1);
+            choice.anchoredPosition = new Vector2(0, -55 - 112 * index);
+            var portrait = AddArt(Rect("Retrato", choice, new Vector2(-364, 0), Vector2.one * 88), HeroPortrait(id), Color.white);
+            portrait.preserveAspect = true;
+            var label = Label("Nombre", choice, title, new Vector2(-55, 0), new Vector2(479, 81), 32, Cream, true);
+            label.alignment = TextAnchor.MiddleLeft;
+            var state = Label("Estado", choice, "", new Vector2(286, 0), new Vector2(265, 80), 26, Parchment);
+            var image = choice.GetComponent<Image>();
+            image.raycastTarget = true;
+            var button = choice.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            choice.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(button);
+            button.onClick.AddListener(() => SelectAvatar(id, 0));
+            _avatarChoices.Add((id, button, state));
+        }
+
+        private int MaximumAvatarStage(string id)
+        {
+            if (id == CapyPlayerIdentity.DefaultAvatar) return 0;
+            if (string.IsNullOrEmpty(id) || !_catalog.TryGetValue(id, out var unit) || !IsUnitUnlocked(unit)) return -1;
+            return Mathf.Clamp(PlayerProgression.EvolutionStage(_profile, id), 0, _avatarForms.Length - 1);
+        }
+
+        private void OpenAvatarGallery()
+        {
+            _avatarGallery.SetAsLastSibling();
+            _avatarGallery.gameObject.SetActive(true);
+            string equipped = _profile.avatarUnitId;
+            int maximum = MaximumAvatarStage(equipped);
+            SelectAvatar(maximum < 0 ? CapyPlayerIdentity.DefaultAvatar : equipped,
+                maximum < 0 ? 0 : Mathf.Clamp(_profile.avatarStage, 0, maximum));
+        }
+
+        private void CloseAvatarGallery() => _avatarGallery.gameObject.SetActive(false);
+
+        private void SelectAvatar(string id, int stage)
+        {
+            _avatarCandidate = id;
+            _avatarCandidateStage = stage;
+            int maximum = MaximumAvatarStage(id);
+            bool equipped = id == _profile.avatarUnitId && stage == _profile.avatarStage;
+            bool mascot = id == CapyPlayerIdentity.DefaultAvatar;
+            _avatarTitle.text = mascot ? "Capi de Junco" : ShortHeroName(id);
+            _avatarDescription.text = maximum < 0 ? JourneyRules.DiscoveryHint(id)
+                : stage > maximum ? $"Evoluciona a la etapa {stage + 1} para usar este avatar."
+                : equipped ? "Avatar activo en tu perfil." : "Disponible en tu perfil de CAPY-BATTLE.";
+            if (maximum < 0 && string.IsNullOrEmpty(_avatarDescription.text))
+                _avatarDescription.text = "Descubre esta mascota para desbloquear su avatar.";
+            for (int i = 0; i < _avatarForms.Length; i++)
+            {
+                _avatarForms[i].gameObject.SetActive(!mascot || i == 0);
+                _avatarForms[i].interactable = i != stage;
+                ApplyTabStyle(_avatarForms[i], i == stage);
+            }
+            foreach (var option in _avatarChoices)
+            {
+                int unlocked = MaximumAvatarStage(option.UnitId);
+                option.State.text = option.UnitId == _profile.avatarUnitId ? "Equipado"
+                    : unlocked < 0 ? "Bloqueado" : unlocked == 0 ? "Disponible" : $"Formas I–{unlocked + 1}";
+            }
+            _avatarAction.interactable = maximum >= stage && !equipped;
+            _avatarActionLabel.text = equipped ? "En uso" : maximum >= stage ? "Usar avatar" : "Avatar bloqueado";
+            UpdateAvatarArt(_avatarPreview, id, stage, 0);
+        }
+
+        private void EquipAvatar()
+        {
+            if (MaximumAvatarStage(_avatarCandidate) < _avatarCandidateStage) return;
+            _profile.avatarUnitId = _avatarCandidate;
+            _profile.avatarStage = _avatarCandidateStage;
+            SaveProfile();
+            SelectAvatar(_avatarCandidate, _avatarCandidateStage);
+            PlayCue(2);
+        }
+
+        private void AnimateAvatarGallery(float now)
+        {
+            if (_avatarGallery.gameObject.activeSelf && !string.IsNullOrEmpty(_avatarCandidate))
+                UpdateAvatarArt(_avatarPreview, _avatarCandidate, _avatarCandidateStage, now);
+            if (_profileAvatar.gameObject.activeInHierarchy)
+            {
+                string active = _profile.avatarUnitId;
+                int maximum = MaximumAvatarStage(active);
+                UpdateAvatarArt(_profileAvatar, maximum < 0 ? CapyPlayerIdentity.DefaultAvatar : active,
+                    maximum < 0 ? 0 : Mathf.Clamp(_profile.avatarStage, 0, maximum), now);
+            }
+        }
+
+        private void UpdateAvatarArt(RawImage image, string id, int stage, float time)
+        {
+            var strip = stage > 0 ? TryGetEvolutionStrip(id, stage) : null;
+            if (strip != null) FrameStripLibrary.ApplyLoop(image, strip, time, 5);
+            else
+            {
+                var artwork = HeroPortrait(id);
+                if (image.texture != artwork) image.texture = artwork;
+                if (image.uvRect != WholeImage) image.uvRect = WholeImage;
+            }
+            Color tint = stage > 0 && strip == null ? EvoAuraColors[stage] : Color.white;
+            if (tint != Color.white) tint = Color.Lerp(Color.white, new Color(tint.r, tint.g, tint.b), .35f);
+            if (image.color != tint) image.color = tint;
+        }
+    }
+}

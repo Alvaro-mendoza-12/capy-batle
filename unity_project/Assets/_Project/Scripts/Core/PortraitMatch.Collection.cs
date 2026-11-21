@@ -217,7 +217,7 @@ namespace CapyMergeDefense.Core
             Label("Descripción", _displaySettings, "Partículas, destellos y vibración del escenario.",
                 new Vector2(0, -257), new Vector2(791, 65), 29, Cream);
 
-            Label("Versión", settings, $"NOVVIN GAMES  ·  Versión {Application.version}",
+            Label("Versión", settings, $"CAPY-BATTLE  ·  {Application.version}",
                 new Vector2(0, -407), new Vector2(841, 54), 29, Cream);
             MakeButton("Repetir la guía de defensa", settings, new Vector2(0, -521), new Vector2(833, 91),
                 DeepTeal, StartGuidedDefense, out var review);

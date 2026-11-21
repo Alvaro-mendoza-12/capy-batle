@@ -114,8 +114,11 @@ namespace CapyMergeDefense.Core
             _loadingArt = AddArt(_loading, art, art != null ? Color.white : Ink);
             _loadingArt.raycastTarget = true;
             _loadingFade = _loading.gameObject.AddComponent<CanvasGroup>();
-            OutlinedTitle("Título", _loading, "Capy Merge", new Vector2(0, 714), new Vector2(960, 147), 137, Cream);
-            OutlinedTitle("Subtítulo", _loading, "DEFENSE", new Vector2(0, 592), new Vector2(776, 91), 92, Saffron);
+            var logo = V2Tex("UI/GameLogo");
+            if (logo != null)
+                AddArt(Rect("Marca del juego", _loading, new Vector2(0, 591), new Vector2(843, 490)), logo, Color.white);
+            else
+                OutlinedTitle("Título", _loading, "CAPY-BATTLE", new Vector2(0, 690), new Vector2(988, 152), 114, Cream);
             var track = FramedPlate("Progreso de carga", _loading, new Vector2(0, -695), new Vector2(831, 128), Ink, PlumTrim);
             Label("Zona", track, "RUMBO A AGUAS DE JUNCO", new Vector2(0, 23), new Vector2(770, 53), 35, Cream, true);
             var rail = Rect("Carril", track, new Vector2(0, -31), new Vector2(711, 13));

@@ -50,11 +50,16 @@ namespace CapyMergeDefense.Data
         public int gardenTrailRewardDay;
         public int harvestRewardDay;
         public List<string> battleLineup = new List<string>();
+        public string playerId;
+        public bool guestEntered;
+        public string avatarUnitId;
+        public int avatarStage;
         public string checksum;
     }
 
     public class SaveAndBackendSyncService : MonoBehaviour
     {
+        private const int CurrentSaveVersion = 17;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
@@ -125,6 +130,9 @@ namespace CapyMergeDefense.Data
                         progress.Append('|').Append(id?.Length ?? 0).Append(':').Append(id);
                 if (p.formatVersion >= 16)
                     progress.Append('|').Append(p.harvestRewardDay);
+                if (p.formatVersion >= 17)
+                    progress.Append('|').Append(p.playerId).Append('|').Append(p.guestEntered)
+                        .Append('|').Append(p.avatarUnitId).Append('|').Append(p.avatarStage);
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -139,7 +147,8 @@ namespace CapyMergeDefense.Data
         public void SaveLocal(PlayerSavePayload payload)
         {
             NormalizeJourney(payload);
-            payload.formatVersion = 16;
+            CapyPlayerIdentity.Normalize(payload);
+            payload.formatVersion = CurrentSaveVersion;
             payload.unlockedSkinsMask |= 1;
             payload.checksum = ComputeChecksum(payload);
             string json = JsonUtility.ToJson(payload);
@@ -152,9 +161,35 @@ namespace CapyMergeDefense.Data
 
         public PlayerSavePayload LoadLocal()
         {
-            return TryRead(PlayerPrefs.GetString(StorageKey, ""))
-                ?? TryRead(PlayerPrefs.GetString(StorageKey + "_backup", ""))
-                ?? new PlayerSavePayload { chapter = 1, formatVersion = 16 };
+            return LoadLocal(StorageKey == SaveKey ? CapyPlayerIdentity.ReadPreviousWindowsValue : null);
+        }
+
+        internal PlayerSavePayload LoadLocal(Func<string, string> readPrevious)
+        {
+            var payload = TryRead(PlayerPrefs.GetString(StorageKey, "")) ??
+                TryRead(PlayerPrefs.GetString(StorageKey + "_backup", ""));
+            bool imported = false;
+            if (payload == null && readPrevious != null &&
+                !PlayerPrefs.HasKey(StorageKey) && !PlayerPrefs.HasKey(StorageKey + "_backup"))
+            {
+                payload = TryRead(readPrevious(StorageKey)) ?? TryRead(readPrevious(StorageKey + "_backup"));
+                imported = payload != null;
+            }
+            if (payload == null)
+            {
+                payload = new PlayerSavePayload { chapter = 1, formatVersion = CurrentSaveVersion };
+                CapyPlayerIdentity.Normalize(payload);
+                return payload;
+            }
+            if (payload.formatVersion < 17)
+            {
+                payload.playerId = CapyPlayerIdentity.NewPlayerId();
+                payload.guestEntered = true;
+                payload.avatarUnitId = CapyPlayerIdentity.DefaultAvatar;
+                payload.avatarStage = 0;
+                SaveLocal(payload);
+            }
+            return payload;
         }
 
         private static void NormalizeJourney(PlayerSavePayload payload)
@@ -211,6 +246,12 @@ namespace CapyMergeDefense.Data
                         if (payload.chapter > 1 && !payload.journey.adopted.Contains(starter)) payload.journey.adopted.Add(starter);
                 }
                 payload.harvestRewardDay = payload.formatVersion >= 16 ? Mathf.Max(0, payload.harvestRewardDay) : 0;
+                if (payload.formatVersion >= 17)
+                {
+                    if (!CapyPlayerIdentity.IsPlayerId(payload.playerId)) return null;
+                    CapyPlayerIdentity.Normalize(payload);
+                    payload.avatarStage = Mathf.Clamp(payload.avatarStage, 0, 3);
+                }
                 payload.chapter = Mathf.Max(1, payload.chapter);
                 payload.gold = Math.Max(0L, payload.gold);
                 payload.pendingOfflineGold = Math.Max(0L, payload.pendingOfflineGold);

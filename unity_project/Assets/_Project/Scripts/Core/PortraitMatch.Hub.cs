@@ -128,6 +128,7 @@ namespace CapyMergeDefense.Core
 
         private void CloseHubOverlays()
         {
+            CloseAvatarGallery();
             _journeyMap.gameObject.SetActive(false);
             if (_journeyArcade.gameObject.activeSelf) CloseArcade();
             if (_harvestPanel.gameObject.activeSelf) CloseHarvest();
@@ -148,6 +149,11 @@ namespace CapyMergeDefense.Core
 
         private bool BackFromHubOverlay()
         {
+            if (_avatarGallery.gameObject.activeSelf)
+            {
+                CloseAvatarGallery();
+                return true;
+            }
             if (BackFromLocalContent()) return true;
             if (_harvestPanel.gameObject.activeSelf)
             {

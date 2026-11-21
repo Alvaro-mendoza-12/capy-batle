@@ -126,13 +126,12 @@ namespace CapyMergeDefense.Core
             Texture2D logoTex = V2Tex("UI/GameLogo");
             if (logoTex != null)
             {
-                var logo = AddArt(Rect("Logotipo Capy Merge Defense", _homeBrand.transform, new Vector2(0, 626), new Vector2(760, 442)), logoTex, Color.white);
+                var logo = AddArt(Rect("Logotipo CAPY-BATTLE", _homeBrand.transform, new Vector2(0, 626), new Vector2(760, 442)), logoTex, Color.white);
                 logo.preserveAspect = true;
             }
             else
             {
-                OutlinedTitle("Marca", _homeBrand.transform, "Capy Merge", new Vector2(0, 715), new Vector2(1020, 170), 153, Cream);
-                OutlinedTitle("Defensa", _homeBrand.transform, "DEFENSE", new Vector2(0, 585), new Vector2(802, 105), 101, Saffron);
+                OutlinedTitle("Marca", _homeBrand.transform, "CAPY-BATTLE", new Vector2(0, 680), new Vector2(1010, 170), 116, Cream);
             }
             var banner = FramedPlate("Lugar", _home, new Vector2(0, 412), new Vector2(490, 60), Ink, NovvinAqua);
             _refugeTitle = Label("Lugar", banner, "AGUAS DE JUNCO", Vector2.zero, new Vector2(450, 48), 31, Cream, true);
@@ -400,8 +399,11 @@ namespace CapyMergeDefense.Core
             var logo = Rect("Logotipo animado", _intro, Vector2.zero, Vector2.zero);
             _introLogoFade = logo.gameObject.AddComponent<CanvasGroup>();
             Texture2D brand = StoryImage("Brand/Novvin");
-            _introMark = Rect("Símbolo NOVVIN", logo, new Vector2(0, 128), new Vector2(480, 321));
-            AddArt(_introMark, brand, brand != null ? Color.white : Color.clear).uvRect = new Rect(.172f, .393f, .658f, .405f);
+            Texture2D mark = StoryImage("Brand/NovvinMark");
+            _introMark = Rect("Símbolo NOVVIN", logo, new Vector2(0, 128),
+                mark == null ? new Vector2(480, 321) : Vector2.one * 443);
+            var markArt = AddArt(_introMark, mark ?? brand, Color.white);
+            if (mark == null) markArt.uvRect = new Rect(.172f, .393f, .658f, .405f);
             _novvinCrop = Rect("Máscara del nombre", logo, new Vector2(-235, -135), new Vector2(470, 136));
             _novvinCrop.pivot = new Vector2(0, .5f);
             _novvinCrop.gameObject.AddComponent<RectMask2D>();
@@ -443,6 +445,8 @@ namespace CapyMergeDefense.Core
             AnimateLodge(delta, now);
             AnimateRoomMemory(now);
             AnimateTutorial(now);
+            AnimateGuestAccess(now);
+            AnimateAvatarGallery(now);
             AnimateBattleLesson(now);
             AnimateMarketArtwork(now);
             AnimateGemPacks(now);
@@ -485,8 +489,7 @@ namespace CapyMergeDefense.Core
             if (_introAge >= 2.99f)
             {
                 FinishIntro();
-                if (!Application.isBatchMode && !StartFirstPlayTutorial() && _profile.journey.openCabin)
-                    BeginLodgeVisit();
+                ShowGuestAccess(requireChoice: false);
             }
         }
 

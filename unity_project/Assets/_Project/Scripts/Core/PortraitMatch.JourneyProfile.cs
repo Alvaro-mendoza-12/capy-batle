@@ -40,9 +40,11 @@ namespace CapyMergeDefense.Core
             save.text = "Guardar";
 
             var banner = HubCard("Registro de jugador", _ownerProfile, new Vector2(0, 343), new Vector2(932, 210), HubSlate, HubAmber);
-            var mascot = AddArt(Rect("Capi", banner, new Vector2(-314, -5), Vector2.one * 163),
-                HeroPortrait("mascot"), Color.white);
-            mascot.preserveAspect = true;
+            _profileAvatar = AddArt(Rect("Avatar de CAPY-BATTLE", banner, new Vector2(-315, 21), Vector2.one * 139),
+                HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
+            MakeButton("Abrir galería de avatares", banner, new Vector2(-315, -65), new Vector2(222, 62),
+                DeepTeal, OpenAvatarGallery, out var avatars);
+            avatars.text = "Avatares";
             _profileSummary = Label("Progreso", banner, "", new Vector2(97, 0), new Vector2(659, 179), 38, Cream, true);
             AddLabelOutline(_profileSummary, PlumInk, 2);
             MakeButton("Copiar mi perfil", _ownerProfile, new Vector2(-239, 187), new Vector2(451, 88), DeepTeal,
@@ -78,6 +80,7 @@ namespace CapyMergeDefense.Core
             }
             CreateVisitorProfile();
             CreatePetCard();
+            CreateAvatarGallery();
         }
 
         private InputField ProfileInput(Transform parent, string name, string hint, Vector2 center, Vector2 size, int max)

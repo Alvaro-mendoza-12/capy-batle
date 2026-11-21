@@ -740,6 +740,46 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void GuestChoiceAndAvatarSurviveReloadAndRequireThePetEvolution()
+        {
+            for (int i = 0; i < 34; i++) _game.AdvanceIntro(.1f);
+            var before = _save.LoadLocal();
+            Assert.IsTrue(CapyPlayerIdentity.IsPlayerId(before.playerId));
+            Assert.IsFalse(before.guestEntered);
+            Assert.IsTrue(SceneButton("Continuar como invitado").gameObject.activeInHierarchy);
+            Press("Iniciar sesión con NOVVIN");
+            Assert.IsFalse(_save.LoadLocal().guestEntered);
+            Press("Continuar como invitado");
+            Assert.IsTrue(_save.LoadLocal().guestEntered);
+            Press("Perfil");
+            Press("Abrir galería de avatares");
+            Press("Elegir avatar capi_pyro");
+            Assert.IsFalse(SceneButton("Usar avatar de CAPY-BATTLE").interactable);
+            Press("Elegir avatar capi_archer");
+            Press("Forma de avatar 1");
+            Assert.IsFalse(SceneButton("Usar avatar de CAPY-BATTLE").interactable);
+            Press("Forma de avatar 0");
+            Press("Usar avatar de CAPY-BATTLE");
+            var saved = _save.LoadLocal();
+            Assert.AreEqual("capi_archer", saved.avatarUnitId);
+            Assert.AreEqual(before.playerId, saved.playerId);
+            var archer = PlayerProgression.Find(saved, "capi_archer");
+            if (archer == null)
+            {
+                PlayerProgression.AddFragments(saved, "capi_archer", 1);
+                archer = PlayerProgression.Find(saved, "capi_archer");
+            }
+            archer.evolutionStage = 1;
+            _save.SaveLocal(saved);
+            _game.SendMessage("LoadProfile");
+            Press("Forma de avatar 1");
+            Press("Usar avatar de CAPY-BATTLE");
+            saved = _save.LoadLocal();
+            Assert.AreEqual(1, saved.avatarStage);
+            Assert.AreEqual(before.playerId, saved.playerId);
+        }
+
+        [Test]
         public void RotatingHarvestRewardsFoodOnceAndLetsTheArcherTrain()
         {
             Press("Eventos");

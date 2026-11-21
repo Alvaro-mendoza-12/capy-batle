@@ -166,11 +166,45 @@ namespace CapyMergeDefense.Tests.EditMode
                 migrated.harvestRewardDay = 20001;
                 save.SaveLocal(migrated);
                 var saved = save.LoadLocal();
-                Assert.AreEqual(16, saved.formatVersion);
+                Assert.AreEqual(17, saved.formatVersion);
                 Assert.AreEqual(20000, saved.gardenTrailRewardDay);
                 Assert.AreEqual(20001, saved.harvestRewardDay);
                 saved.harvestRewardDay--;
                 Assert.AreNotEqual(saved.checksum, save.ComputeChecksum(saved));
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(save.StorageKey);
+                PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
+            }
+        }
+
+        [Test]
+        public void ImportsWindowsLegacyBackupOnceAndPreservesGuestIdAndAvatar()
+        {
+            var save = _root.AddComponent<SaveAndBackendSyncService>();
+            save.StorageKey = "CAPY_WINDOWS_MIGRATION_QA_" + Guid.NewGuid().ToString("N");
+            try
+            {
+                var previous = new PlayerSavePayload { formatVersion = 16, chapter = 12, gold = 109,
+                    gems = 30, harvestRewardDay = 20025, gardenTrailRewardDay = 20024 };
+                previous.checksum = save.ComputeChecksum(previous);
+                string stored = JsonUtility.ToJson(previous);
+                var migrated = save.LoadLocal(key => key.EndsWith("_backup", StringComparison.Ordinal) ? stored : "{damaged");
+                Assert.IsTrue(migrated.guestEntered);
+                Assert.IsTrue(CapyPlayerIdentity.IsPlayerId(migrated.playerId));
+                Assert.AreEqual(12, migrated.chapter);
+                Assert.AreEqual(20025, migrated.harvestRewardDay);
+                Assert.AreEqual(30, migrated.gems);
+                migrated.journey.displayName = "Otro nombre";
+                migrated.avatarUnitId = "capi_archer";
+                save.SaveLocal(migrated);
+                var reopened = save.LoadLocal(_ => throw new InvalidOperationException("Migration must not read the old store again."));
+                Assert.AreEqual(migrated.playerId, reopened.playerId);
+                Assert.AreEqual("Otro nombre", reopened.journey.displayName);
+                Assert.AreEqual("capi_archer", reopened.avatarUnitId);
+                reopened.avatarStage++;
+                Assert.AreNotEqual(reopened.checksum, save.ComputeChecksum(reopened));
             }
             finally
             {

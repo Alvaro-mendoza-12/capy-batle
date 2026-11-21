@@ -111,6 +111,7 @@ namespace CapyMergeDefense.Core
 
         private void HandleBack()
         {
+            if (_guestAccess.gameObject.activeSelf) return;
             if (_resultPanel.gameObject.activeSelf) _resultPanel.gameObject.SetActive(false);
             else if (_lesson.gameObject.activeSelf) EndFirstPlayTutorial();
             else if (BackFromHubOverlay()) return;

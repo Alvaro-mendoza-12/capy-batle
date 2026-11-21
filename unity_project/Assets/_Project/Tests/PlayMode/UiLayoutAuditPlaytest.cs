@@ -46,6 +46,8 @@ namespace CapyMergeDefense.Tests.PlayMode
         [Test]
         public void AllPrimaryScreensHaveZeroButtonOverlapsAndValidTouchBounds()
         {
+            AuditScreen("Acceso invitado");
+            Press("Continuar como invitado");
             AuditScreen("Inicio (Lobby)");
 
             Press("Batallas");
@@ -86,6 +88,9 @@ namespace CapyMergeDefense.Tests.PlayMode
 
             Press("Perfil");
             AuditScreen("Perfil");
+            Press("Abrir galería de avatares");
+            AuditScreen("Galería de avatares");
+            Press("Cerrar galería de avatares");
             Press("Jardín desde perfil");
             AuditScreen("Jardín de mascotas");
             Press("Jugar paseo de huellas");

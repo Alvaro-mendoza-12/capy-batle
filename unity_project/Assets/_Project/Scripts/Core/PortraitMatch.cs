@@ -352,6 +352,7 @@ namespace CapyMergeDefense.Core
             ShowHome();
             CreateFirstPlayTutorial();
             CreateStudioIntro();
+            CreateGuestAccess();
 
             if (EventSystem.current == null)
             {
@@ -384,7 +385,7 @@ namespace CapyMergeDefense.Core
 
         private void StartDefense(DefenseMode mode, int stageNumber = 0)
         {
-            if (_playing) return;
+            if (_playing || _guestAccess.gameObject.activeSelf) return;
             FinishIntro();
             ShowHubPage(HubPage.Home);
             _hubNav.gameObject.SetActive(false);
