@@ -96,8 +96,16 @@ namespace CapyMergeDefense.Core
             _floodReward = 0;
 
             bool frontline = IsWaveCardsMode;
+            DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
             Texture2D themed = mode switch
             {
+                DefenseMode.Campaign => climate switch
+                {
+                    DefenseMode.Frost => StoryImage(TwoTowers ? "Lodge/TowersFrost" : "Lodge/ArenaFrost"),
+                    DefenseMode.Jungle => StoryImage(TwoTowers ? "Lodge/TowersJungle" : "Lodge/ArenaJungle"),
+                    DefenseMode.Desert => StoryImage(TwoTowers ? "Lodge/Desert" : "Lodge/ArenaDesert"),
+                    _ => null
+                },
                 DefenseMode.Frost => StoryImage("Lodge/FrostArena"),
                 DefenseMode.Jungle => StoryImage("Lodge/Jungle"),
                 DefenseMode.Desert => StoryImage("Lodge/Desert"),
@@ -159,9 +167,8 @@ namespace CapyMergeDefense.Core
             }
 
             _status.rectTransform.anchoredPosition = new Vector2(0, -514);
-            DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
             ApplyBiomeAtmosphere(climate);
-            _battleBackdrop.color = mode == DefenseMode.Campaign ? CampaignPalette(climate) : Color.white;
+            _battleBackdrop.color = mode == DefenseMode.Campaign && themed == null ? CampaignPalette(climate) : Color.white;
             ConfigureCompetitiveMode(mode);
             if (frontline) ResetWaveCardsHand();
             RefreshWaveCardsUi();

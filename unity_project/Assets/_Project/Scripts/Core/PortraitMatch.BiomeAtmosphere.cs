@@ -94,7 +94,7 @@ namespace CapyMergeDefense.Core
             foreach (RawImage stone in _seatStones)
                 if (stone != null) stone.color = stoneTint;
 
-            // 2. Toggle & tint modular border nature props so summer mushrooms never sit on snow or desert sand
+            // 2. Match the animated border props to the terrain.
             bool showWater = !isFrost && !isDesert && !isJungle;
             bool showWillows = !isDesert;
             bool showFlora = !isFrost && !isDesert;
@@ -122,7 +122,7 @@ namespace CapyMergeDefense.Core
             foreach (RawImage flora in _arenaSummerFlora)
             {
                 if (flora == null) continue;
-                flora.gameObject.SetActive(showFlora);
+                flora.gameObject.SetActive(showFlora && (!isJungle || flora.name != "PropMushrooms"));
                 flora.color = floraTint;
             }
 

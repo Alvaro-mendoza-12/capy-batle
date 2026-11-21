@@ -739,6 +739,39 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsNotNull(Resources.Load<Texture2D>("CapyStory/Lodge/FrostArena"));
         }
 
+        [TestCase(1, "Arena", false)]
+        [TestCase(9, "ArenaFrost", false)]
+        [TestCase(12, "TowersFrost", true)]
+        [TestCase(17, "ArenaJungle", false)]
+        [TestCase(20, "TowersJungle", true)]
+        [TestCase(25, "ArenaDesert", false)]
+        [TestCase(28, "Desert", true)]
+        public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, string textureName, bool twoTowers)
+        {
+            var saved = _save.LoadLocal();
+            saved.chapter = stage;
+            _save.SaveLocal(saved);
+            _game.SendMessage("LoadProfile");
+            Press("Ver niveles desde inicio");
+            Press("Jugar nivel del mapa");
+
+            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.texture?.name == textureName);
+            Assert.AreEqual(stage == 1 ? 1054 : 1080, arena.texture.width);
+            Assert.AreEqual(stage == 1 ? 1493 : 1920, arena.texture.height);
+            Assert.AreEqual(Color.white, arena.color);
+            if (twoTowers)
+            {
+                Assert.AreEqual(0, _game.SpawnLane(1, 0));
+                Assert.AreEqual(1, _game.SpawnLane(1, 1));
+            }
+            else Assert.AreEqual(-1, _game.SpawnLane(1, 0));
+
+            var props = _root.GetComponentsInChildren<RectTransform>(true)
+                .Single(item => item.name == "Naturaleza animada de arena");
+            Assert.AreEqual(stage == 1,
+                props.GetComponentsInChildren<RawImage>().Any(art => art.name == "PropMushrooms"));
+        }
+
         [Test]
         public void BattleActorsAndEffectsStayInAnArenaMaskSeparateFromTheHud()
         {
