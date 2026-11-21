@@ -130,7 +130,7 @@ namespace CapyMergeDefense.Core
         {
             CloseAvatarGallery();
             _journeyMap.gameObject.SetActive(false);
-            if (_journeyArcade.gameObject.activeSelf) CloseArcade();
+            if (_journeyArcade.gameObject.activeSelf) CloseArcade(restoreOrigin: false);
             if (_harvestPanel.gameObject.activeSelf) CloseHarvest();
             _journeyPet.gameObject.SetActive(false);
             _weeklyPanel.gameObject.SetActive(false);

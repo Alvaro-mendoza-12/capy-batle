@@ -1,4 +1,4 @@
-# CAPY-BATTLE 2.0.0-beta.1
+# CAPY-BATTLE 2.0.0-beta.2
 
 Fecha de la candidata. 21 de noviembre de 2026. Proyecto `unity_project`, escena `ThermalGrove`, Unity 6000.3.29f1.
 
@@ -6,10 +6,10 @@ Fecha de la candidata. 21 de noviembre de 2026. Proyecto `unity_project`, escena
 | --- | --- | --- |
 | Arranque y marca | Verificado en Unity | Presentación oficial NOVVIN, portada CAPY-BATTLE de Neon, acceso y refugio. |
 | Invitado | Verificado | Un ID aleatorio se conserva entre sesiones y al cambiar de nombre o avatar. Un perfil nuevo elige acceso y recibe al Arquero. Un perfil previo continúa desde su partida. |
-| Guardado Windows | Verificado en ejecutable | Se importó un guardado 1.7.5 desde el registro y se confirmó el ID y los saldos al reabrir. La partida anterior quedó intacta. Hay rutas distintas para el ejecutable y Play en el Editor. |
-| Guardado Android | Implementado y cubierto por pruebas de guardado | El nombre de aplicación cambió manteniendo `com.capymergedefense.game`. |
+| Guardado Windows | Verificado en ejecutable | beta.1 importó un guardado 1.7.5 dejando intacta la partida original. beta.2 conservó el ID de invitado, el capítulo y ambos saldos de beta.1. Hay rutas distintas para el ejecutable y Play en el Editor. |
+| Guardado Android | Sesión nueva y actualización verificadas en emulador | Se terminó el nivel 1-01 con tres estrellas y se obtuvo al Piromante en beta.1. El acceso al 1-02 y el saldo de 266 oro permanecieron tras reiniciar y al actualizar a beta.2 sin borrar datos. Se mantiene `com.capymergedefense.game`. |
 | Perfil y avatares | Verificado en Unity | Perfil con nivel y EXP. Avatares de mascotas con estado de desbloqueo. Las formas superiores exigen evolucionar la mascota y la selección persiste. |
-| Campaña y actividades | Verificado mediante pruebas automatizadas | Victoria y derrota, guardado de campaña, rutas, oleadas, fusión, formación, Reina, Pulso, inventario, Tómbola, Huerto, Cosecha y entrenamiento. |
+| Campaña y actividades | Verificado mediante pruebas automatizadas | Victoria y derrota, rutas, oleadas, fusión, formación, Reina, Pulso, inventario, Tómbola, Huerto, Cosecha y entrenamiento. En Android se verificaron la primera receta guiada, el regreso al Jardín y el premio del giro diario. |
 | NOVVIN | Parcial. Servidor y consentimiento web local | Canje PKCE, permisos de perfil, credenciales exclusivas del juego, rotación, revocación y conflicto de vinculación ensayados con cuentas sintéticas. Falta activar un entorno de pruebas y completar el cliente móvil y Windows con el almacenamiento seguro, recuperación de sesión y resolución de conflicto. |
 | Compras y anuncios | Pendientes de entorno de pruebas | Mercado y Recarga presentan el catálogo y los canjes locales. Los pagos reales y anuncios remunerados necesitan sus proveedores, productos y pruebas privadas. |
 
@@ -17,10 +17,11 @@ El registro de Windows solo se consulta para importar la partida anterior, cuand
 
 ## Compilaciones y pruebas
 
-- `playtest/CAPY-BATTLE-Windows-2.0.0-beta.1.zip`. Ejecutable x64 probado en Windows con Direct3D 11.
-- `playtest/CAPY-BATTLE-Android-2.0.0-beta.1.apk`. Firma de pruebas, código 24, API 36, SDK mínimo 25, ARM64 y x86_64.
-- `playtest/CAPY-BATTLE-Android-preview-2.0.0-beta.1.aab`. Firma de pruebas y ARM64. Validado con bundletool. El APK y el APK ARM64 derivado del AAB pasaron la alineación de 16 KB.
-- Pasaron 77 pruebas PlayMode y 15 EditMode. Se guardaron capturas de arranque, acceso, formación inicial, avatares, cosecha y recarga en `playtest/visual-2.0.0-beta.1`. XML de pruebas, huellas y metadatos en `playtest/qa-2.0.0-beta.1`.
+- `playtest/CAPY-BATTLE-Windows-2.0.0-beta.2.zip`. Ejecutable x64 verificado con Direct3D 11.
+- `playtest/CAPY-BATTLE-Android-2.0.0-beta.2.apk`. Firma de pruebas, código 25, API 36, SDK mínimo 25, ARM64 y x86_64.
+- beta.2 prioriza OpenGL ES 3 y conserva Vulkan como alternativa. Se verificó el arranque normal en el emulador x86_64 API 35 con GPU anfitriona y Vulkan disponible. En beta.1 se observó un fallo de creación de imágenes usando Vulkan en ese emulador. [APIs gráficas en Unity para Android](https://docs.unity.com/en-us/engine/6000.0/manual/platform-specific/android/getting-started/class-player-settings#rendering)
+- `playtest/CAPY-BATTLE-Android-preview-2.0.0-beta.2.aab`. Firma de pruebas y ARM64. Pasó la validación con bundletool. Todos los segmentos de carga de las cinco bibliotecas ARM64 y los archivos ZIP de los APK se comprobaron con alineación de 16 KB.
+- Pasaron 77 pruebas PlayMode y 16 EditMode. XML, huellas y metadatos en `playtest/qa-2.0.0-beta.2`. Hay capturas de Android de la actualización, el Taller frutal y la Tómbola en `playtest/visual-2.0.0-beta.2`. Las de arranque nuevo, avatares, primera defensa y cosecha permanecen en `playtest/visual-2.0.0-beta.1`.
 
 ## Condiciones de lanzamiento
 

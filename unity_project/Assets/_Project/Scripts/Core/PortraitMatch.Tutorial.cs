@@ -20,10 +20,10 @@ namespace CapyMergeDefense.Core
             if (IllustratedPanel(panel, true) == null) Surface(panel, Parchment);
             _starterCard = HubCard("Carta de bienvenida", panel, new Vector2(-286, 48), new Vector2(228, 240), HubSlate, HubAmber);
             _lessonGuide = AddArt(Rect("Arquero de bienvenida", _starterCard, new Vector2(0, 24), Vector2.one * 171), HeroPortrait("capi_archer"), Color.white);
-            Label("Rareza inicial", _starterCard, "Defensor inicial", new Vector2(0, -79), new Vector2(206, 39), 27, GoldStar, true);
+            Label("Rareza inicial", _starterCard, "Defensor inicial", new Vector2(0, -74), new Vector2(185, 39), 25, GoldStar, true);
             Label("Paso", panel, "Arquero de Bambú", new Vector2(116, 106), new Vector2(582, 83), 53, PlumInk, true);
-            Label("Consejo", panel, "Tu primer defensor ya está en tu equipo. Protege el cristal para desbloquear al Piromante.",
-                new Vector2(116, 6), new Vector2(565, 125), 34, PlumInk);
+            Label("Consejo", panel, "Protege el cristal para\ndesbloquear al Piromante.",
+                new Vector2(116, 6), new Vector2(565, 125), 36, PlumInk, true);
             MakeButton("Saltar guía", panel, new Vector2(-224, -133), new Vector2(291, 86), DeepTeal, EndFirstPlayTutorial, out var skip);
             skip.text = "Ahora no";
             MakeButton("Jugar primera defensa", panel, new Vector2(153, -133), new Vector2(414, 86), Moss, StartGuidedDefense, out var start);

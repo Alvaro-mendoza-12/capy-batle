@@ -272,7 +272,7 @@ namespace CapyMergeDefense.Core
                 OpenGardenTrail, out var trail);
             trail.text = "Paseo";
             MakeButton("Juegos desde jardín", page, new Vector2(292, -502), new Vector2(262, 90), Moss,
-                () => OpenOrchardArcade(false), out var games);
+                () => OpenOrchardArcade(false, _petPark), out var games);
             games.text = "Minijuegos";
 
             MakeButton("Jardín desde perfil", _ownerProfile, new Vector2(-234, -760), new Vector2(445, 82),
@@ -340,7 +340,6 @@ namespace CapyMergeDefense.Core
             else if (_wardrobe.gameObject.activeSelf) _wardrobe.gameObject.SetActive(false);
             else if (_inventory.gameObject.activeSelf) _inventory.gameObject.SetActive(false);
             else if (_gardenTrail.gameObject.activeSelf) CloseGardenTrail();
-            else if (_petPark.gameObject.activeSelf && _journeyArcade.gameObject.activeSelf) return false;
             else if (_petPark.gameObject.activeSelf && _roomStory.gameObject.activeSelf) _roomStory.gameObject.SetActive(false);
             else if (_petPark.gameObject.activeSelf) _petPark.gameObject.SetActive(false);
             else if (_dailyChallengePanel.gameObject.activeSelf) _dailyChallengePanel.gameObject.SetActive(false);

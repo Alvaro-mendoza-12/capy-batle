@@ -1491,6 +1491,9 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Abrir huerto de juegos");
             Assert.IsTrue(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
             Press("Juegos desde jardín");
+            Assert.IsFalse(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
+            Assert.IsFalse(SceneButton("Fruta del taller 5").interactable);
+            Assert.IsFalse(SceneButton("Deshacer enlace del taller").interactable);
             Press("Empezar receta");
             Assert.IsFalse(SceneButton("Fruta del taller 8").interactable);
             for (int i = 5; i <= 8; i++)

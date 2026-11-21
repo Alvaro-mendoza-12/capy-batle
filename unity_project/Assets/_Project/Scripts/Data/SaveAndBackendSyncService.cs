@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
+using CapyMergeDefense.Auth;
 using UnityEngine;
 
 namespace CapyMergeDefense.Data
@@ -54,12 +55,14 @@ namespace CapyMergeDefense.Data
         public bool guestEntered;
         public string avatarUnitId;
         public int avatarStage;
+        public PlayerIdentityProfile identity;
         public string checksum;
     }
 
     public class SaveAndBackendSyncService : MonoBehaviour
     {
-        private const int CurrentSaveVersion = 17;
+        private const int GuestSaveVersion = 17;
+        private const int LinkedSaveVersion = 18;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
@@ -133,6 +136,8 @@ namespace CapyMergeDefense.Data
                 if (p.formatVersion >= 17)
                     progress.Append('|').Append(p.playerId).Append('|').Append(p.guestEntered)
                         .Append('|').Append(p.avatarUnitId).Append('|').Append(p.avatarStage);
+                if (p.formatVersion >= LinkedSaveVersion)
+                    progress.Append('|').Append(JsonUtility.ToJson(p.identity));
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -146,18 +151,26 @@ namespace CapyMergeDefense.Data
 
         public void SaveLocal(PlayerSavePayload payload)
         {
-            NormalizeJourney(payload);
-            CapyPlayerIdentity.Normalize(payload);
-            payload.formatVersion = CurrentSaveVersion;
-            payload.unlockedSkinsMask |= 1;
-            payload.checksum = ComputeChecksum(payload);
-            string json = JsonUtility.ToJson(payload);
+            string json = ExportSignedJson(payload);
             string previous = PlayerPrefs.GetString(StorageKey, "");
             if (TryRead(previous) != null)
                 PlayerPrefs.SetString(StorageKey + "_backup", previous);
             PlayerPrefs.SetString(StorageKey, json);
             PlayerPrefs.Save();
         }
+
+        public string ExportSignedJson(PlayerSavePayload payload)
+        {
+            NormalizeJourney(payload);
+            CapyPlayerIdentity.Normalize(payload);
+            NormalizeAccountIdentity(payload);
+            payload.formatVersion = payload.identity.IsNovvinLinked ? LinkedSaveVersion : GuestSaveVersion;
+            payload.unlockedSkinsMask |= 1;
+            payload.checksum = ComputeChecksum(payload);
+            return JsonUtility.ToJson(payload);
+        }
+
+        public PlayerSavePayload ImportSignedJson(string json) => TryRead(json);
 
         public PlayerSavePayload LoadLocal()
         {
@@ -177,11 +190,12 @@ namespace CapyMergeDefense.Data
             }
             if (payload == null)
             {
-                payload = new PlayerSavePayload { chapter = 1, formatVersion = CurrentSaveVersion };
+                payload = new PlayerSavePayload { chapter = 1, formatVersion = GuestSaveVersion };
                 CapyPlayerIdentity.Normalize(payload);
+                NormalizeAccountIdentity(payload);
                 return payload;
             }
-            if (payload.formatVersion < 17)
+            if (payload.formatVersion < GuestSaveVersion)
             {
                 payload.playerId = CapyPlayerIdentity.NewPlayerId();
                 payload.guestEntered = true;
@@ -189,7 +203,22 @@ namespace CapyMergeDefense.Data
                 payload.avatarStage = 0;
                 SaveLocal(payload);
             }
+            else if (imported)
+            {
+                SaveLocal(payload);
+            }
             return payload;
+        }
+
+        private static void NormalizeAccountIdentity(PlayerSavePayload payload)
+        {
+            payload.identity ??= new PlayerIdentityProfile();
+            payload.identity.playerId = payload.playerId;
+            if (payload.identity.IsNovvinLinked) return;
+
+            payload.identity.accountMode = payload.guestEntered ? "guest" : "none";
+            payload.identity.sessionState = payload.guestEntered ? "active" : "signed_out";
+            payload.identity.selectedAvatarId = payload.avatarUnitId;
         }
 
         private static void NormalizeJourney(PlayerSavePayload payload)
@@ -246,12 +275,23 @@ namespace CapyMergeDefense.Data
                         if (payload.chapter > 1 && !payload.journey.adopted.Contains(starter)) payload.journey.adopted.Add(starter);
                 }
                 payload.harvestRewardDay = payload.formatVersion >= 16 ? Mathf.Max(0, payload.harvestRewardDay) : 0;
-                if (payload.formatVersion >= 17)
+                if (payload.formatVersion >= GuestSaveVersion)
                 {
                     if (!CapyPlayerIdentity.IsPlayerId(payload.playerId)) return null;
                     CapyPlayerIdentity.Normalize(payload);
                     payload.avatarStage = Mathf.Clamp(payload.avatarStage, 0, 3);
                 }
+                if (payload.formatVersion >= LinkedSaveVersion)
+                {
+                    if (payload.identity?.IsNovvinLinked != true || payload.identity.playerId != payload.playerId)
+                        return null;
+                }
+                else
+                {
+                    // Fields from a newer format have no checksum coverage in an older save.
+                    payload.identity = null;
+                }
+                if (payload.formatVersion >= GuestSaveVersion) NormalizeAccountIdentity(payload);
                 payload.chapter = Mathf.Max(1, payload.chapter);
                 payload.gold = Math.Max(0L, payload.gold);
                 payload.pendingOfflineGold = Math.Max(0L, payload.pendingOfflineGold);

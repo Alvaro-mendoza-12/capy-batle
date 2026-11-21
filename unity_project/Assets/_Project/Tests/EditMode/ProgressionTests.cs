@@ -213,6 +213,33 @@ namespace CapyMergeDefense.Tests.EditMode
             }
         }
 
+
+        [Test]
+        public void ChecksumsLinkedIdentityWithoutChangingGuestSaveFormat()
+        {
+            var save = _root.AddComponent<SaveAndBackendSyncService>();
+            var guest = new PlayerSavePayload { chapter = 2, guestEntered = true, harvestRewardDay = 20025 };
+            string guestJson = save.ExportSignedJson(guest);
+            Assert.AreEqual(17, guest.formatVersion);
+            Assert.AreEqual(guest.playerId, save.ImportSignedJson(guestJson).identity.playerId);
+
+            guest.identity.accountMode = "novvin";
+            guest.identity.novvinAccountId = "example-account";
+            var linkedFromGuest = save.ImportSignedJson(JsonUtility.ToJson(guest));
+            Assert.IsTrue(linkedFromGuest.identity.IsGuest);
+
+            string linkedJson = save.ExportSignedJson(guest);
+            var linked = save.ImportSignedJson(linkedJson);
+            Assert.AreEqual(18, linked.formatVersion);
+            Assert.AreEqual(guest.playerId, linked.playerId);
+            Assert.AreEqual(guest.playerId, linked.identity.playerId);
+            Assert.AreEqual(20025, linked.harvestRewardDay);
+            Assert.IsTrue(linked.identity.IsNovvinLinked);
+
+            linked.identity.novvinAccountId = "different-account";
+            Assert.IsNull(save.ImportSignedJson(JsonUtility.ToJson(linked)));
+        }
+
         [Test]
         public void MigratesPreviousProfileAndRecoversFromCorruptSave()
         {

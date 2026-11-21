@@ -16,9 +16,9 @@ namespace CapyMergeDefense.Core
         private static readonly string[] WheelPrizes = { "35 oro", "6 frutas", "2 fragmentos", "1 cofre", "1 esencia", "30 EXP" };
 
         private const int OrchardRecipes = 3;
-        private RectTransform _journeyArcade, _puzzleZone, _wheelZone;
+        private RectTransform _journeyArcade, _puzzleZone, _wheelZone, _arcadeOrigin;
         private Text _puzzleStatus, _wheelStatus, _wheelButtonLabel;
-        private Button _wheelButton, _dailyWheelButton, _recipeTabBtn, _wheelTabBtn;
+        private Button _wheelButton, _dailyWheelButton, _recipeTabBtn, _wheelTabBtn, _clearRecipeButton;
         private readonly Button[] _recipeTiles = new Button[16];
         private readonly Text[] _recipeLabels = new Text[16];
         private readonly RawImage[] _recipeImages = new RawImage[16];
@@ -47,17 +47,24 @@ namespace CapyMergeDefense.Core
             CreateWheel();
         }
 
-        private void OpenOrchardArcade(bool wheel)
+        private void OpenOrchardArcade(bool wheel, RectTransform origin = null)
         {
+            _arcadeOrigin = origin;
+            if (_arcadeOrigin != null) _arcadeOrigin.gameObject.SetActive(false);
             _journeyArcade.SetAsLastSibling();
             _journeyArcade.gameObject.SetActive(true);
             SwitchArcade(wheel);
         }
 
-        private void CloseArcade()
+        private void CloseArcade() => CloseArcade(restoreOrigin: true);
+
+        private void CloseArcade(bool restoreOrigin)
         {
-            SwitchArcade(false);
+            _puzzlePlaying = false;
+            ResetWheel();
             _journeyArcade.gameObject.SetActive(false);
+            if (restoreOrigin && _arcadeOrigin != null) _arcadeOrigin.gameObject.SetActive(true);
+            _arcadeOrigin = null;
         }
 
         private void SwitchArcade(bool wheel)
@@ -68,19 +75,17 @@ namespace CapyMergeDefense.Core
             _wheelZone.gameObject.SetActive(wheel);
             ApplyTabStyle(_recipeTabBtn, !wheel);
             ApplyTabStyle(_wheelTabBtn, wheel);
-            _puzzleStatus.text = "Toca 4 ingredientes iguales, uno junto al otro.\nLa primera receta te guía. Luego tienes 45 s.";
-            _recipeTarget.gameObject.SetActive(false);
-            for (int i = 0; i < _recipeTiles.Length; i++)
+            if (!wheel)
             {
-                _recipeTiles[i].interactable = false;
-                _recipeLabels[i].text = "";
-                _recipeImages[i].color = Color.clear;
+                _recipesMade = 0;
+                PrepareRecipe();
+                _puzzleStatus.text = "Une 4 frutas vecinas del mismo tipo.\nCompleta 3 recetas. La primera es sin reloj.";
             }
         }
 
         private void CreateRecipeGrid()
         {
-            MakeButton("Deshacer enlace del taller", _puzzleZone, new Vector2(242, -505), new Vector2(404, 105),
+            _clearRecipeButton = MakeButton("Deshacer enlace del taller", _puzzleZone, new Vector2(242, -505), new Vector2(404, 105),
                 DeepTeal, ClearRecipeChain, out var reset);
             reset.text = "Limpiar enlace";
             _recipeTarget = AddArt(Rect("Ingrediente objetivo", _puzzleZone, new Vector2(-351, 361), Vector2.one * 103), null, Color.white);
@@ -145,7 +150,6 @@ namespace CapyMergeDefense.Core
             if (variant == 1) _orchardBoard[vertical ? 4 + line + shift : (line + shift) * 4 + 1] = _recipeKind;
             for (int i = 0; i < _recipeTiles.Length; i++)
             {
-                _recipeTiles[i].interactable = true;
                 _recipeLabels[i].text = OrchardPlants[_orchardBoard[i]];
                 _recipeImages[i].texture = StoryImage("Lodge/OrchardFruit" + _orchardBoard[i]);
                 _recipeImages[i].color = _recipeImages[i].texture != null ? Color.white : Color.clear;
@@ -156,9 +160,10 @@ namespace CapyMergeDefense.Core
 
         private void HighlightRecipeChoices()
         {
+            _clearRecipeButton.interactable = _puzzlePlaying && _chainLength > 0;
             for (int i = 0; i < _recipeTiles.Length; i++)
             {
-                bool eligible = _orchardBoard[i] == _recipeKind && Array.IndexOf(_fruitChain, i, 0, _chainLength) < 0;
+                bool eligible = _puzzlePlaying && _orchardBoard[i] == _recipeKind && Array.IndexOf(_fruitChain, i, 0, _chainLength) < 0;
                 if (_recipesMade == 0) eligible &= i == 4 + _chainLength;
                 else if (_chainLength > 0)
                 {
@@ -203,7 +208,7 @@ namespace CapyMergeDefense.Core
         private void CompleteRecipePuzzle()
         {
             _puzzlePlaying = false;
-            foreach (var tile in _recipeTiles) tile.interactable = false;
+            HighlightRecipeChoices();
             var progress = _profile.journey;
             progress.puzzleWins++;
             progress.food += 9;
@@ -221,7 +226,7 @@ namespace CapyMergeDefense.Core
             if (now >= _recipeEnd)
             {
                 _puzzlePlaying = false;
-                foreach (var tile in _recipeTiles) tile.interactable = false;
+                HighlightRecipeChoices();
                 _puzzleStatus.text = $"Tiempo agotado · {_recipesMade}/{OrchardRecipes} recetas";
                 return;
             }
