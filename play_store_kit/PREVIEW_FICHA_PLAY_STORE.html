@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vista Previa Ficha Google Play — Capy Merge Defense v1.7.3 (Novvin Games)</title>
+<style>
+  :root {
+    --bg: #10131a;
+    --surface: #1a1f29;
+    --surface2: #242b38;
+    --accent: #01875f;
+    --accent2: #25f1d8;
+    --gold: #f2ae2e;
+    --text: #eef2f7;
+    --muted: #a6b0c0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .toolbar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    margin-bottom: 18px; padding: 14px 18px; border-radius: 14px;
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .toolbar strong { color: var(--gold); }
+  .lang-btns button {
+    border: 1px solid rgba(255,255,255,0.18); background: var(--surface2); color: var(--text);
+    padding: 8px 16px; border-radius: 999px; font-weight: 700; cursor: pointer; margin-left: 6px;
+  }
+  .lang-btns button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .play-card {
+    background: var(--surface); border-radius: 22px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.09); box-shadow: 0 22px 48px rgba(0,0,0,0.45);
+  }
+  .feature-wrap { position: relative; background: #0c0e18; }
+  .feature-wrap img { width: 100%; display: block; aspect-ratio: 1024/500; object-fit: cover; }
+  .header-row {
+    display: flex; gap: 22px; align-items: center; padding: 24px 28px 18px; flex-wrap: wrap;
+  }
+  .app-icon {
+    width: 112px; height: 112px; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.45); flex: 0 0 auto;
+  }
+  .app-icon img { width: 100%; height: 100%; display: block; }
+  .app-meta h1 { margin: 0; font-size: 1.85rem; }
+  .dev { color: var(--accent2); font-weight: 600; margin: 4px 0 8px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.85rem; color: var(--muted); }
+  .badges span { background: var(--surface2); padding: 4px 10px; border-radius: 8px; }
+  .install-cta {
+    margin-left: auto; background: var(--accent); color: #fff; font-weight: 700;
+    padding: 13px 30px; border-radius: 999px; border: 0; font-size: 0.96rem; opacity: 0.92;
+  }
+  .section-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 16px 28px 4px;
+  }
+  .section-bar h2 { margin: 0; font-size: 1.15rem; color: var(--gold); }
+  .section-bar .hint { font-size: 0.84rem; color: var(--muted); }
+  .carousel {
+    display: flex; gap: 16px; overflow-x: auto; padding: 12px 28px 20px;
+    scroll-snap-type: x mandatory;
+  }
+  .carousel.phone img {
+    height: 440px; width: auto; border-radius: 16px; scroll-snap-align: start;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+    flex: 0 0 auto;
+  }
+  .carousel.tablet img {
+    height: 310px; width: auto; border-radius: 16px; scroll-snap-align: start;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+    flex: 0 0 auto;
+  }
+  .adaptive-box {
+    margin: 6px 28px 22px; padding: 16px; border-radius: 16px;
+    background: #141722; border: 1px solid rgba(37, 241, 216, 0.25);
+  }
+  .adaptive-box img { width: 100%; height: auto; display: block; border-radius: 10px; }
+  .about { padding: 8px 28px 30px; line-height: 1.6; }
+  .about h2 { margin: 8px 0 8px; font-size: 1.2rem; color: var(--gold); }
+  .short { font-weight: 600; color: var(--text); margin-bottom: 14px; }
+  .desc { color: var(--muted); white-space: pre-line; font-size: 0.95rem; }
+  .notice {
+    margin-top: 22px; padding: 14px 18px; border-radius: 12px;
+    background: rgba(242, 174, 46, 0.12); border: 1px solid rgba(242, 174, 46, 0.45);
+    font-size: 0.9rem; color: #fde7b8;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="toolbar">
+    <div><strong>Google Play Store Kit · Vista Previa v1.7.3</strong> — Capy Merge Defense (copia separada, sin subida ni firma)</div>
+    <div class="lang-btns">
+      <button id="btnEs" class="active" onclick="setLang('es')">Español</button>
+      <button id="btnEn" onclick="setLang('en')">English</button>
+    </div>
+  </div>
+
+  <div class="play-card">
+    <div class="feature-wrap">
+      <img src="02_FeatureGraphic_1024x500.png" alt="Feature Graphic 1024x500" />
+    </div>
+
+    <div class="header-row">
+      <div class="app-icon"><img src="01_Icon_512x512.png" alt="Icon 512x512" /></div>
+      <div class="app-meta">
+        <h1>Capy Merge Defense</h1>
+        <div class="dev">Novvin Games</div>
+        <div class="badges">
+          <span>Estrategia · Defensa de torres</span>
+          <span>Apto para todos (E / PEGI 3)</span>
+          <span>v1.7.3 · 8 Teléfono + 4 Tablet 16:9</span>
+        </div>
+      </div>
+      <button class="install-cta" disabled>Vista previa (Pendiente de Play)</button>
+    </div>
+
+    <div class="section-bar">
+      <h2 id="phoneHeading">Capturas de teléfono (1080×1920 · 8/8)</h2>
+      <span class="hint">Capturas GPU reales de v1.7.3</span>
+    </div>
+    <div class="carousel phone" id="phoneCarousel"></div>
+
+    <div class="section-bar">
+      <h2 id="tabletHeading">Capturas de Tablet y Pantallas Grandes (1920×1080 · 16:9)</h2>
+      <span class="hint">4 paneles panorámicos recomendados por Google Play</span>
+    </div>
+    <div class="carousel tablet" id="tabletCarousel"></div>
+
+    <div class="section-bar">
+      <h2 id="adaptiveHeading">Icono Adaptativo Android 13+ (432×432 · Zona segura 66dp)</h2>
+      <span class="hint"><code>adaptive_icon/ic_launcher_foreground.png</code> + <code>ic_launcher_background.png</code></span>
+    </div>
+    <div class="adaptive-box">
+      <img src="adaptive_icon/adaptive_icon_mask_preview.png" alt="Android Adaptive Icon Masks Preview" />
+    </div>
+
+    <div class="about">
+      <h2 id="aboutTitle">Acerca de este juego</h2>
+      <div class="short" id="shortDesc"></div>
+      <div class="desc" id="fullDesc"></div>
+      <div class="notice">
+        <strong>Nota de coordinación:</strong> Todos los archivos de esta vista previa viven aislados en <code>play_store_kit/</code> (<code>01_Icon_512x512.png</code>, <code>02_FeatureGraphic_1024x500.png</code>, <code>adaptive_icon/</code>, <code>screenshots_es/</code>, <code>screenshots_en/</code>, <code>screenshots_tablet_es/</code>, <code>screenshots_tablet_en/</code>). La subida a Google Play y la firma de producción permanecen pendientes.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const phoneFiles = [
+  "01_fusiona_y_defiende.png",
+  "02_oleada_cartas_ia.png",
+  "03_evoluciona_4_etapas.png",
+  "04_40_regiones_dos_torres.png",
+  "05_biomas_y_barricadas.png",
+  "06_maestria_y_reliquias.png",
+  "07_refugio_vivo.png",
+  "08_huerto_y_tombola.png"
+];
+const tabletFiles = [
+  "tablet_01_combate_y_oleada.png",
+  "tablet_02_evoluciones_y_equipo.png",
+  "tablet_03_regiones_y_maestria.png",
+  "tablet_04_refugio_y_huerto.png"
+];
+const copy = {
+  es: {
+    phoneDir: "screenshots_es",
+    tabletDir: "screenshots_tablet_es",
+    phoneHeading: "Capturas de teléfono (1080×1920 · 8/8)",
+    tabletHeading: "Capturas de Tablet y Pantallas Grandes (1920×1080 · 16:9)",
+    adaptiveHeading: "Icono Adaptativo Android 13+ (432×432 · Zona segura 66dp)",
+    title: "Acerca de este juego",
+    short: "Fusiona capibaras mágicos, evoluciona en 4 etapas y defiende el santuario.",
+    full: "¡Bienvenido a Aguas de Junco! Un grupo de encantadores capibaras guardianes y sus compañeros del bosque necesita tu estrategia para proteger el cristal termal.\n\n• Guía jugable integrada desde el Nivel 1-01 (3, 4 y 5 oleadas en el arranque) para aprender invocación, fusión y Pulso Termal jugando.\n• 40 regiones de campaña (320+ niveles) con 4 climas rotativos y etapas de Dos Torres desde 2-04, además de Oleada de Cartas en 3 carriles con Comandante IA, Asedio Solar, Horda, Asalto de Jefes, Contrarreloj, Coop. Local y Duelo de Liga.\n• 25 guardianes con evoluciones en 4 etapas, 150 niveles de Maestría, 4 Reliquias del Santuario, Refugio vivo, Casa de las Termas, Taller Frutal, Tómbola diaria, Rescate de Luciérnagas y Paseo de Huellas."
+  },
+  en: {
+    phoneDir: "screenshots_en",
+    tabletDir: "screenshots_tablet_en",
+    phoneHeading: "Phone Screenshots (1080×1920 · 8/8)",
+    tabletHeading: "Tablet & Large-Screen Showcase (1920×1080 · 16:9)",
+    adaptiveHeading: "Android 13+ Adaptive Icon (432×432 · 66dp Safe Zone)",
+    title: "About this game",
+    short: "Merge magical capybaras, evolve across 4 stages, and defend the sanctuary!",
+    full: "Welcome to Thermal Grove! An adorable squad of magical capybara guardians and woodland companions needs your strategy to protect the sacred spring crystal.\n\n• Interactive playable tutorial right inside Stage 1-01 (snappy 3, 4, and 5-wave opening stages) covering summoning, merging, and Thermal Pulse timing.\n• 40 Campaign Regions (320+ stages) across 4 rotating biomes with twin-lane Two-Tower maps from 2-04, plus 3-Lane Card Wave with optional AI Commander, Solar Siege, Horde, Boss Rush, Time Trial, Local Co-op, and League Duel.\n• 25 guardians with 4-stage evolutions, 150 Mastery levels, 4 Sanctuary Relics, Living Sanctuary, Hot Spring Cabin, Fruit Workshop, daily free-spin Wheel, Firefly Rescue, and Footprint Trail."
+  }
+};
+function setLang(lang) {
+  const c = copy[lang];
+  document.getElementById("btnEs").classList.toggle("active", lang === "es");
+  document.getElementById("btnEn").classList.toggle("active", lang === "en");
+  document.getElementById("phoneHeading").textContent = c.phoneHeading;
+  document.getElementById("tabletHeading").textContent = c.tabletHeading;
+  document.getElementById("adaptiveHeading").textContent = c.adaptiveHeading;
+  document.getElementById("aboutTitle").textContent = c.title;
+  document.getElementById("shortDesc").textContent = c.short;
+  document.getElementById("fullDesc").textContent = c.full;
+  document.getElementById("phoneCarousel").innerHTML = phoneFiles.map(f => `<img src="${c.phoneDir}/${f}" alt="${f}" />`).join("");
+  document.getElementById("tabletCarousel").innerHTML = tabletFiles.map(f => `<img src="${c.tabletDir}/${f}" alt="${f}" />`).join("");
+}
+setLang("es");
+</script>
+</body>
+</html>

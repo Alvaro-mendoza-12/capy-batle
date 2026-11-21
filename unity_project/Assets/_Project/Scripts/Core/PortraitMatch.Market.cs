@@ -1,0 +1,249 @@
+using System.Collections.Generic;
+using CapyMergeDefense.Data;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    public sealed partial class PortraitMatch
+    {
+        private RectTransform _offersGroup, _resourcesGroup;
+        private Button _offersTab, _resourcesTab;
+        private PortraitArtwork _productArtwork;
+        private Text _productName, _productHeader, _productStatus;
+        private Button _productHeroButton;
+        private PlayStoreProduct _selectedOffer;
+        private readonly Text[] _productBenefits = new Text[3];
+        private readonly Text[] _productDescriptions = new Text[3];
+        private readonly PortraitArtwork[] _productIcons = new PortraitArtwork[3];
+        private readonly List<RawImage> _offerArtwork = new List<RawImage>(6);
+
+        private RectTransform FullHubPage(string name)
+        {
+            var page = HubThemeRoot(name);
+            var bgTex = V2Tex("UI/HubBackdrop");
+            if (bgTex != null)
+            {
+                var bg = AddArt(page, bgTex, Color.white);
+                bg.raycastTarget = true;
+            }
+            else
+            {
+                Surface(page, HubCoal).raycastTarget = true;
+                var photo = ScenePreview(page, StoryImage("Refuge"), new Vector2(0, 633), new Vector2(1080, 655));
+                photo.color = new Color(.22f, .34f, .29f, 1f);
+            }
+            page.gameObject.SetActive(false);
+            return page;
+        }
+
+        private RawImage ScenePreview(Transform parent, Texture2D art, Vector2 at, Vector2 size)
+        {
+            var image = AddArt(Rect("Vista previa", parent, at, size), art, art != null ? Color.white : HubSlate);
+            if (art == null) return image;
+            float targetAspect = size.x / size.y;
+            float sourceAspect = (float)art.width / art.height;
+            if (targetAspect >= sourceAspect)
+            {
+                float height = Mathf.Clamp01(sourceAspect / targetAspect);
+                image.uvRect = new UnityEngine.Rect(0, .52f - height * .5f, 1, height);
+            }
+            else
+            {
+                float width = targetAspect / sourceAspect;
+                image.uvRect = new UnityEngine.Rect((1 - width) * .5f, 0, width, 1);
+            }
+            AddPreviewFrame(image);
+            return image;
+        }
+
+        private void CreateLodgeMarket()
+        {
+            _storePanel = FullHubPage("Catálogo de la tienda");
+            var panel = _storePanel;
+            AddHeaderRibbon(panel, "Mercado", new Vector2(-34, 822), new Vector2(730, 128), 62);
+            AddClose("Cerrar mercado", panel, 452, 822, () => ShowHubPage(HubPage.Home));
+            _marketBalance = Label("Saldo en el mercado", panel, "", new Vector2(0, 734), new Vector2(935, 58), 35, GoldStar, true);
+            AddLabelOutline(_marketBalance, PlumInk, 2);
+            _offersTab = MakeButton("Ofertas del mercado", panel, new Vector2(-315, 634), new Vector2(295, 90), Moss,
+                () => SelectMarketTab(true), out var offers);
+            offers.text = "Paquetes";
+            _resourcesTab = MakeButton("Canjes del mercado", panel, new Vector2(315, 634), new Vector2(295, 90), DeepTeal,
+                () => SelectMarketTab(false), out var exchange);
+            exchange.text = "Canjes";
+            var rechargeBtn = MakeButton("Recargas del mercado", panel, new Vector2(0, 634), new Vector2(295, 90), Saffron,
+                OpenGemsRecharge, out var recharge);
+            recharge.text = "Recargas";
+            ApplyButtonSkin(rechargeBtn, "BtnJade", Color.white, darkText: false);
+
+            _offersGroup = Rect("Paquetes", panel, Vector2.zero, Vector2.zero);
+            _resourcesGroup = Rect("Canjes", panel, Vector2.zero, Vector2.zero);
+            TextAsset source = Resources.Load<TextAsset>("CapyData/shop_and_gacha");
+            var products = source != null ? JsonUtility.FromJson<PlayStoreCatalog>(source.text)?.shop_products : null;
+            if (products != null)
+            {
+                for (int i = 0; i < products.Length; i++)
+                {
+                    var product = products[i];
+                    if (!product.one_time_purchase) continue;
+                    int column = i % 2;
+                    int row = i / 2;
+                    var card = HubCard(product.sku, _offersGroup, new Vector2(column == 0 ? -236 : 236, 356 - 412 * row),
+                        new Vector2(449, 383), HubSlate, i == 0 ? HubAmber : HubAccent);
+                    var art = AddArt(Rect("Ilustración", card, new Vector2(0, 88), new Vector2(235, 149)),
+                        OfferArtwork(product), Color.white);
+                    art.preserveAspect = true;
+                    _offerArtwork.Add(art);
+                    var offerTitle = Label("Nombre", card, OfferTitle(product), new Vector2(0, -3), new Vector2(410, 57), 38, Cream, true);
+                    AddLabelOutline(offerTitle, PlumInk, 2);
+                    Label("Contenido", card, OfferContents(product), new Vector2(0, -64), new Vector2(367, 78), 24, Parchment);
+                    MakeButton("Ver " + product.sku, card, new Vector2(0, -141), new Vector2(339, 73), i == 0 ? Saffron : Moss,
+                        () => ShowProduct(product), out var view);
+                    SetHubAction(view, "Ver paquete");
+                }
+            }
+
+            var refills = HubCard("Recargar gemas", _offersGroup, new Vector2(0, -98), new Vector2(925, 405), HubSlate, HubAmber);
+            AddV2Icon(refills, "UI/IconGem", new Vector2(-273, 38), new Vector2(129, 128));
+            var refillTitle = Label("Título", refills, "Gemas del manantial", new Vector2(91, 90), new Vector2(593, 80), 51, GoldStar, true);
+            AddLabelOutline(refillTitle, PlumInk, 2);
+            Label("Contenido", refills, "Seis recargas progresivas desde 60 gemas.", new Vector2(91, 8), new Vector2(603, 73), 32, Parchment);
+            MakeButton("Ver recargas del mercado", refills, new Vector2(0, -112), new Vector2(739, 96),
+                Saffron, OpenGemsRecharge, out var refillsLabel);
+            refillsLabel.text = "Ver recargas";
+
+            var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 290), new Vector2(931, 470), HubSlate, HubAmber);
+            AddV2Icon(canje, "UI/IconCoin", new Vector2(0, 128), new Vector2(122, 120));
+            var canjeTitle = Label("Título", canje, "Canje de oro", new Vector2(0, 21), new Vector2(833, 70), 58, GoldStar, true);
+            AddLabelOutline(canjeTitle, PlumInk, 2);
+            Label("Saldo", canje, "Usa gemas para mejorar a tu equipo.", new Vector2(0, -59), new Vector2(819, 83), 36, Parchment);
+            _exchangeButton = MakeButton("Canjear gemas", canje, new Vector2(0, -151), new Vector2(745, 103), Moss,
+                ExchangeForGold, out var buyGold);
+            SetHubAction(buyGold, $"{ExchangeGems} gemas → {ExchangeGold} oro");
+
+            var earn = HubCard("Ganar recursos", _resourcesGroup, new Vector2(0, -230), new Vector2(931, 443), HubSlate, HubAccent);
+            AddV2Icon(earn, "UI/IconFestival", new Vector2(0, 123), new Vector2(110, 108));
+            var earnTitle = Label("Título", earn, "Premios de eventos", new Vector2(0, 31), new Vector2(830, 76), 55, Cream, true);
+            AddLabelOutline(earnTitle, PlumInk, 2);
+            Label("Descripción", earn, "Completa desafíos y gana oro jugando.", new Vector2(0, -49), new Vector2(813, 79), 35, Parchment);
+            MakeButton("Ver eventos del mercado", earn, new Vector2(0, -139), new Vector2(745, 95), DeepTeal,
+                () => ShowHubPage(HubPage.Events), out var eventLabel);
+            eventLabel.text = "Ver eventos";
+            SelectMarketTab(true);
+        }
+
+        private void CreateProductDetails()
+        {
+            _productPanel = HubPanel("Detalle del paquete", out var page, 1420);
+            _productName = Label("Paquete", page, "", new Vector2(-38, 592), new Vector2(805, 88), 55, GoldStar, true);
+            AddClose("Cerrar paquete", page, 428, 628, () => _productPanel.gameObject.SetActive(false));
+            _productHeader = Label("Tipo de paquete", page, "", new Vector2(0, 490), new Vector2(840, 69), 30, Parchment);
+            _productArtwork = AddArt(Rect("Ilustración", page, new Vector2(0, 315), new Vector2(335, 263)), null, Color.white);
+            _productArtwork.preserveAspect = true;
+            for (int i = 0; i < _productBenefits.Length; i++)
+            {
+                var row = HubCard("Beneficio " + (i + 1), page, new Vector2(0, 92 - i * 166),
+                    new Vector2(856, 148), HubSlate, HubAccent);
+                _productIcons[i] = AddArt(Rect("Icono", row, new Vector2(-337, 0), Vector2.one * 88), null, Color.white);
+                _productIcons[i].preserveAspect = true;
+                _productBenefits[i] = Label("Título del beneficio", row, "", new Vector2(54, 32), new Vector2(619, 49), 36, Cream, true);
+                _productBenefits[i].alignment = TextAnchor.MiddleLeft;
+                _productDescriptions[i] = Label("Cómo se usa", row, "", new Vector2(54, -28), new Vector2(619, 67), 28, Parchment);
+                _productDescriptions[i].alignment = TextAnchor.MiddleLeft;
+            }
+            _productHeroButton = MakeButton("Ver personaje del paquete", page, new Vector2(0, -408), new Vector2(733, 92), Moss,
+                () =>
+                {
+                    string id = _selectedOffer?.guaranteed_unit_id;
+                    if (string.IsNullOrEmpty(id) || !_catalog.ContainsKey(id)) return;
+                    ShowHubPage(HubPage.Team);
+                    SelectCampTabIndex(1);
+                    SelectCollectionHero(id);
+                }, out var hero);
+            hero.text = "Ver al Caballero Rayo";
+            var footer = HubCard("Disponibilidad del paquete", page, new Vector2(0, -550), new Vector2(856, 116), HubCoal, HubAmber);
+            _productStatus = Label("Estado de compra", footer, "", Vector2.zero, new Vector2(768, 82), 30, Cream, true);
+        }
+
+        private void ShowProduct(PlayStoreProduct product)
+        {
+            _selectedOffer = product;
+            _productName.text = product.name;
+            _productArtwork.texture = OfferArtwork(product);
+            _productHeroButton.gameObject.SetActive(!product.removes_optional_ads);
+            if (product.removes_optional_ads)
+            {
+                _productHeader.text = "Beneficios previstos para una compra única";
+                SetProductBenefit(0, "Cofre de ausencia", "Incluye el beneficio de duplicar el oro del cofre.", V2Tex("Props/PropChest"));
+                SetProductBenefit(1, "Reanimación", "Incluye el beneficio de reanimar cuando el modo lo permita.", V2Tex("UI/IconHeart"));
+                SetProductBenefit(2, "Recompensas opcionales", "El pase está pensado para canjear esos beneficios sin ver anuncios.", V2Tex("UI/IconStar"));
+                _productStatus.text = "Pase aún inactivo en esta versión";
+            }
+            else
+            {
+                _productHeader.text = "Contenido fijo · Un paquete por cuenta";
+                SetProductBenefit(0, $"{product.gems:N0} gemas", "Úsalas para aspectos o en el Santuario.", V2Tex("UI/IconGem"));
+                SetProductBenefit(1, $"{product.gold:N0} de oro", "Úsalo para subir de nivel a tus defensores.", V2Tex("UI/IconCoin"));
+                SetProductBenefit(2, ShortHeroName(product.guaranteed_unit_id) + " · Épico", "Desbloquea al Caballero Rayo para tu formación.", HeroPortrait(product.guaranteed_unit_id));
+                _productStatus.text = "Google Play · Compra aún no disponible";
+            }
+            _productPanel.SetAsLastSibling();
+            _productPanel.gameObject.SetActive(true);
+        }
+
+        private void SetProductBenefit(int index, string title, string detail, Texture2D icon)
+        {
+            _productBenefits[index].text = title;
+            _productDescriptions[index].text = detail;
+            _productIcons[index].texture = icon;
+        }
+
+        private void SelectMarketTab(bool offers)
+        {
+            _offersGroup.gameObject.SetActive(offers);
+            _resourcesGroup.gameObject.SetActive(!offers);
+            _offersTab.interactable = !offers;
+            _resourcesTab.interactable = offers;
+            ApplyTabStyle(_offersTab, offers);
+            ApplyTabStyle(_resourcesTab, !offers);
+        }
+
+        private static string OfferTitle(PlayStoreProduct product) => product.removes_optional_ads ? "Pase sin anuncios" :
+            product.one_time_purchase ? "Bienvenida" : $"{product.base_gems:N0} gemas";
+
+        private static string OfferContents(PlayStoreProduct product) => product.removes_optional_ads ? "Beneficios de anuncios opcionales" :
+            product.one_time_purchase ? $"{product.gems:N0} gemas · {product.gold:N0} oro\nCaballero Rayo" : $"{(int)(product.base_gems * product.first_purchase_multiplier):N0} en la primera compra";
+
+        private Texture2D OfferArtwork(PlayStoreProduct product)
+        {
+            if (!string.IsNullOrEmpty(product.guaranteed_unit_id))
+                return HeroPortrait(product.guaranteed_unit_id) ?? StoryImage("Lodge/Offer0");
+            if (product.removes_optional_ads) return StoryImage("Lodge/Offer0") ?? V2Tex("Props/PropChest");
+            int tier = product.base_gems switch
+            {
+                < 100 => 0,
+                < 200 => 1,
+                < 500 => 2,
+                _ => 3
+            };
+            return StoryImage("Lodge/JourneyGem" + tier) ?? V2Tex("UI/IconGem");
+        }
+
+        private void AnimateMarketArtwork(float now)
+        {
+            if (!_storePanel.gameObject.activeSelf) return;
+            float amplitude = _effectsQuality == 0 ? 0 : 8;
+            for (int i = 0; i < _offerArtwork.Count; i++)
+            {
+                var image = _offerArtwork[i];
+                if (!image.gameObject.activeInHierarchy) continue;
+                float t = now * 1.8f + i * 1.6f;
+                image.rectTransform.anchoredPosition = new Vector2(0, 88 + Mathf.Sin(t) * amplitude);
+                image.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * .76f) * amplitude * .38f);
+            }
+            if (_productPanel.gameObject.activeSelf && _productArtwork != null)
+                _productArtwork.rectTransform.anchoredPosition = new Vector2(0, 315 + Mathf.Sin(now * 2) * amplitude);
+        }
+    }
+}
+

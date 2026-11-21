@@ -1,0 +1,6 @@
+{
+  "name": "CapyMergeDefense.PlayModeTests",
+  "references": ["CapyMergeDefense.Runtime", "UnityEngine.UI"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

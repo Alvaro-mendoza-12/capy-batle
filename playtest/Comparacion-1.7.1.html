@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Capy Merge Defense — Transformación Estética v1.6.0 → v1.7.1 (Novvin Games)</title>
+<style>
+  :root {
+    --bg: #0f1224;
+    --card: #1a1f3c;
+    --gold: #f2ae2e;
+    --aqua: #25f1d8;
+    --cream: #fdf1d6;
+    --muted: #b7c2df;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at top, #1f2850 0%, var(--bg) 55%);
+    color: var(--cream);
+    padding: 32px 20px 64px;
+  }
+  header {
+    max-width: 1240px;
+    margin: 0 auto 36px;
+    text-align: center;
+    padding: 28px 24px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, rgba(35,30,68,0.95), rgba(22,34,58,0.95));
+    border: 2px solid var(--gold);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+  }
+  h1 { margin: 0 0 8px; font-size: 2rem; color: var(--gold); letter-spacing: .5px; }
+  header p { margin: 6px 0; color: var(--muted); font-size: 1.02rem; }
+  .pill-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+  .pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    background: rgba(37, 241, 216, 0.14);
+    border: 1px solid var(--aqua);
+    color: var(--aqua);
+  }
+  .grid {
+    max-width: 1240px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+    gap: 28px;
+  }
+  .pair {
+    background: var(--card);
+    border-radius: 18px;
+    border: 1.5px solid rgba(242, 174, 46, 0.55);
+    padding: 18px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+  }
+  .pair h2 {
+    margin: 0 0 6px;
+    font-size: 1.18rem;
+    color: var(--gold);
+  }
+  .pair .note {
+    margin: 0 0 14px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .shots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  figure { margin: 0; text-align: center; }
+  figure img {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    display: block;
+    background: #090b16;
+  }
+  figcaption {
+    margin-top: 8px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: .3px;
+  }
+  .before { color: #ff9c8a; }
+  .after { color: var(--aqua); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Capy Merge Defense — Transformación Estética Comercial (v1.6.0 → v1.7.1)</h1>
+    <p>Trabajo conjunto <strong>Antigravity + Codex</strong> · Novvin Games · Capturas GPU reales 1080×1920</p>
+    <div class="pill-row">
+      <span class="pill">Kit Fantasía 9-Slice Unificado</span>
+      <span class="pill">4 Reliquias Ilustradas (Relic0..3)</span>
+      <span class="pill">Fondo Crepuscular HubBackdrop</span>
+      <span class="pill">Cintas HeaderRibbon &amp; Botón ×</span>
+      <span class="pill">Marcos Rareza Común/Raro/Épico/Legendario</span>
+      <span class="pill">Tómbola Giratoria + Aguja Dorada</span>
+      <span class="pill">Paseo de Huellas + Alquimista Evo II–IV</span>
+    </div>
+  </header>
+
+  <section class="grid">
+    <article class="pair">
+      <h2>1. Lobby Vivo (Inicio · Aldea Nevada)</h2>
+      <p class="note">Fichas de Oro y Gemas unificadas con PanelIndigo + cristales Novvin Aqua, botón Cofre limpio y Entrar reposicionado junto a la cabaña.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/02_lobby_living_t0.png" alt="Antes Lobby" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/02_lobby_living_t0.png" alt="Después Lobby" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>2. Modos de Juego (Defensa)</h2>
+      <p class="note">Fondo crepuscular continuo, cinta ilustrada, pestañas doradas/pizarra sin atenuado gris, vista previa 3 carriles corregida en Asedio solar.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/04_modos_selector.png" alt="Antes Modos" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/04_modos_selector.png" alt="Después Modos" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>3. Equipo (Tarjetas de Rareza)</h2>
+      <p class="note">Marcos ilustrados por rareza (Madera Común, Zafiro Raro, Amatista Épico, Oro Legendario) y botones de mejora de alto contraste.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/11_equipo.png" alt="Antes Equipo" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/11_equipo.png" alt="Después Equipo" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>4. Colección y Evolución (Alquimista Etapa IV)</h2>
+      <p class="note">Pestaña activa dorada nítida, vitrina biselada, tarjetas con marco de rareza y evoluciones cuadro a cuadro.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/25_evolucion_cartas.png" alt="Antes Evolución" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/55_alquimista_4.png" alt="Después Evolución" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>5. Maestría y 4 Reliquias del Santuario</h2>
+      <p class="note">Nuevos iconos pintados a mano (Amuleto de Yuzu, Lente de Escarcha, Tambor Novvin, Corona del Guardián) y talentos en PanelCard + BtnJade.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/30_maestria_reliquias.png" alt="Antes Maestría" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/30_maestria_reliquias.png" alt="Después Maestría" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>6. Eventos (Temporada sin solapamientos)</h2>
+      <p class="note">Cinta dorada sin corte brusco de paisaje, separación limpia entre Reto de la crecida y Desafío diario, tarjeta destacada en PanelFeatured.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/10_eventos_festival.png" alt="Antes Eventos" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/10_eventos_festival.png" alt="Después Eventos" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>7. Liga Competitiva, Pase y Skins</h2>
+      <p class="note">Tarjetas esculpidas con bordes dorados, barra del Pase en Novvin Aqua y estados de skins nítidos (Dorado Equipada / Jade Equipar).</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/26_liga_pase_skins.png" alt="Antes Liga" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/26_liga_pase_skins.png" alt="Después Liga" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>8. Mercado Comercial</h2>
+      <p class="note">Bienvenida y Gemas del manantial resaltadas con PanelFeatured, botones biselados de alto contraste y acceso destacado al Vestidor.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/08_tienda_comercial.png" alt="Antes Mercado" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/08_tienda_comercial.png" alt="Después Mercado" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>9. Recarga Progresiva de Gemas (6 Niveles)</h2>
+      <p class="note">Paquetes destacados (420 y 5.500 gemas) en marco real dorado, arte progresivo animado y botones jade brillantes.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/17_recarga.png" alt="Antes Recarga" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/17_recarga.png" alt="Después Recarga" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>10. Perfil de Guardián</h2>
+      <p class="note">Cinta dorada, pestañas nítidas, ficha de guardián en PanelFeatured y colección de 25 mascotas con barras de rareza.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/36_perfil_guardian.png" alt="Antes Perfil" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/36_perfil_guardian.png" alt="Después Perfil" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>11. Mapa de Campaña (40 Regiones · 320+ Niveles)</h2>
+      <p class="note">Modal PanelIndigo con cristales aqua, sendero dorado perfilado, pines esculpidos Coral/Jade/Pizarra y tarjeta de nivel destacada.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/46_niveles_inicio.png" alt="Antes Mapa" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/46_niveles_inicio.png" alt="Después Mapa" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>12. Tómbola Giratoria del Huerto</h2>
+      <p class="note">Rueda giratoria real de 6 sectores, aguja dorada con gema turquesa (WheelNeedle), 6 iconos distintos y pantalla de premio.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/40_tombola.png" alt="Antes Tómbola" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/40_tombola.png" alt="Después Tómbola" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>13. Vestidor de Combate (Arquero de la Luna)</h2>
+      <p class="note">Vitrina enmarcada en PanelIndigo con botón de cierre circular dorado y CTA brillante para la skin lunar animada.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/49_vestidor.png" alt="Antes Vestidor" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/49_vestidor.png" alt="Después Vestidor" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+
+    <article class="pair">
+      <h2>14. Ajustes y Cofre del Refugio</h2>
+      <p class="note">Deslizadores Novvin Aqua y Oro, pestañas activas brillantes, cofre animado cuadro a cuadro y botones con contraste comercial.</p>
+      <div class="shots">
+        <figure><img src="visual-1.6.0/09_ajustes_novvin.png" alt="Antes Ajustes" /><figcaption class="before">ANTES · v1.6.0</figcaption></figure>
+        <figure><img src="visual-1.7.1/09_ajustes_novvin.png" alt="Después Ajustes" /><figcaption class="after">DESPUÉS · v1.7.1</figcaption></figure>
+      </div>
+    </article>
+  </section>
+</body>
+</html>

@@ -1,0 +1,433 @@
+using System.Collections.Generic;
+using CapyMergeDefense.Data;
+using CapyMergeDefense.Grid;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    public sealed partial class PortraitMatch
+    {
+        private sealed class AttackEffect
+        {
+            public RawImage Image;
+            public Vector2 Start;
+            public Vector2 End;
+            public float Started;
+        }
+
+        private readonly List<AttackEffect> _effects = new List<AttackEffect>(36);
+        private readonly List<UnitCatalogEntry> _drawRewards = new List<UnitCatalogEntry>(10);
+        private readonly List<Text> _rosterLabels = new List<Text>(8);
+        private readonly List<Button> _rosterButtons = new List<Button>(8);
+        private readonly List<Text> _rosterCosts = new List<Text>(8);
+        private int _effectCursor;
+        private Rect _lastSafeArea;
+        private Vector2 _lastCanvasSize;
+        private Button _pauseButton, _drawOne, _drawTen;
+        private RectTransform _pausePanel, _resultPanel, _campPanel, _rosterPanel, _altarPanel, _effectLayer;
+        private Text _resultTitle, _resultSummary, _resultGold, _resultPieces, _campBalance, _altarBalance, _pity, _drawStatus;
+        private PortraitArtwork _resultHero;
+
+        private void FitSafeArea()
+        {
+            if (_stage == null || Screen.width == 0 || Screen.height == 0) return;
+            var canvas = (RectTransform)_stage.parent;
+            Vector2 size = canvas.rect.size;
+            Rect safe = Screen.safeArea;
+            if (safe == _lastSafeArea && size == _lastCanvasSize) return;
+            if (safe.width <= 0 || safe.height <= 0 || size.x <= 0 || size.y <= 0) return;
+            _lastSafeArea = safe;
+            _lastCanvasSize = size;
+            Vector2 pixelsToCanvas = new Vector2(size.x / Screen.width, size.y / Screen.height);
+            _stage.anchoredPosition = Vector2.Scale(safe.center - new Vector2(Screen.width, Screen.height) * 0.5f, pixelsToCanvas);
+            float scale = Mathf.Min(1, safe.width * pixelsToCanvas.x / 1080, safe.height * pixelsToCanvas.y / 1920);
+            _stage.localScale = Vector3.one * scale;
+        }
+
+        private void CreateBattleControls()
+        {
+            _effectLayer = Rect("Destellos de combate", _battleWorld, Vector2.zero, Vector2.zero);
+            _pauseButton = MakeCombatButton("Pausa", _battle, new Vector2(394, 833), new Vector2(174, 88), DeepTeal, PauseMatch, out var pauseLabel);
+            AddV2Icon(_pauseButton.transform, "UI/IconPause", new Vector2(-50, 1), new Vector2(46, 46));
+            pauseLabel.text = "Pausa";
+            pauseLabel.rectTransform.anchoredPosition = new Vector2(22, 1);
+            pauseLabel.rectTransform.sizeDelta = new Vector2(106, 56);
+            pauseLabel.resizeTextMaxSize = 30;
+
+            _pausePanel = HubPanel("Partida en pausa", out var menu, 618);
+            AddClose("Cerrar pausa", menu, 425, 228, ResumeMatch);
+            Label("Título", menu, "Partida en pausa", new Vector2(-30, 191), new Vector2(710, 92), 59, Cream, true);
+            MakeCombatButton("Continuar", menu, new Vector2(0, 32), new Vector2(665, 102), Moss, ResumeMatch, out var resume);
+            resume.text = "Continuar";
+            MakeCombatButton("Volver al refugio", menu, new Vector2(0, -100), new Vector2(665, 96), Clay, () => EndMatch(false, true), out var leave);
+            leave.text = "Volver al refugio";
+            Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -225), new Vector2(730, 62), 26, Mint);
+            _pausePanel.gameObject.SetActive(false);
+
+            _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 980));
+            _resultHero = AddArt(Rect("Guardián", result, new Vector2(0, 305), Vector2.one * 240), null, Color.white);
+            _resultHero.preserveAspect = true;
+            _resultTitle = Label("Título", result, "", new Vector2(0, 134), new Vector2(825, 98), 72, GoldStar, true);
+            _resultSummary = Label("Progreso", result, "", new Vector2(0, 14), new Vector2(826, 98), 36, Mint);
+            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-220, -118), 354, Sigil.Coin, Saffron);
+            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(220, -118), 355, Sigil.Shield, Mint);
+            // Honest optional Rewarded Ad info slot (zero fake ads!)
+
+            MakeButton("Cerrar resultado", result, new Vector2(0, -342), new Vector2(654, 105), Clay, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
+            resultBack.text = "Volver al refugio";
+            _resultPanel.gameObject.SetActive(false);
+        }
+
+        private RectTransform Modal(string name, out RectTransform panel, Vector2 size)
+        {
+            var overlay = Rect(name, _stage, Vector2.zero, new Vector2(1080, 1920));
+            var shade = overlay.gameObject.AddComponent<Image>();
+            shade.color = new Color(.065f, .035f, .12f, .82f);
+            panel = FramedPlate("Panel", overlay, Vector2.zero, size + Vector2.one * 12, Ink, NovvinAqua);
+            overlay.gameObject.AddComponent<ModalMotion>().Initialize(panel);
+            return overlay;
+        }
+
+        private void PauseMatch()
+        {
+            if (!_playing) return;
+            if (_aiming) _status.text = "Pulso listo para usar.";
+            CancelAim();
+            _matchPaused = true;
+            RefreshBattleLessonVisibility();
+            _pausePanel.SetAsLastSibling();
+            _pausePanel.gameObject.SetActive(true);
+            RefreshHud();
+        }
+
+        private void ResumeMatch()
+        {
+            _matchPaused = false;
+            RefreshBattleLessonVisibility();
+            _pausePanel.gameObject.SetActive(false);
+            RefreshHud();
+        }
+
+        private void HandleBack()
+        {
+            if (_resultPanel.gameObject.activeSelf) _resultPanel.gameObject.SetActive(false);
+            else if (_lesson.gameObject.activeSelf) EndFirstPlayTutorial();
+            else if (BackFromHubOverlay()) return;
+            else if (!_playing && _lodge.gameObject.activeSelf) LeaveLodge();
+            else if (!_playing && _hubPage != HubPage.Home) ShowHubPage(HubPage.Home);
+            else if (_matchPaused) ResumeMatch();
+            else if (_aiming) TogglePulse();
+            else if (_playing) PauseMatch();
+        }
+
+        private void ClearSelection()
+        {
+            if (_selectedSlot >= 0) _units[_selectedSlot].Tile.color = Color.clear;
+            _selectionRange.gameObject.SetActive(false);
+            _selectedSlot = -1;
+        }
+
+        private void TapSlot(int index)
+        {
+            // In Modo Oleada, if a card in hand is selected, tapping any slot deploys or merges it!
+            if (IsWaveCardsMode && _selectedCard >= 0)
+            {
+                if (TryDeploySelectedCardAt(index)) return;
+            }
+
+            GridUnitInstance target = _grid.GetUnitAt(index);
+            if (_selectedSlot == index)
+            {
+                ClearSelection();
+                return;
+            }
+            if (_selectedSlot >= 0 && (target == null || _grid.CanMerge(_selectedSlot, index)))
+            {
+                TryPlace(_selectedSlot, index);
+                return;
+            }
+            ClearSelection();
+            if (target == null) return;
+            _selectedSlot = index;
+            _units[index].Tile.color = new Color(0.96f, 0.78f, 0.32f, 0.36f);
+            ShowAttackReach(index);
+            if (_catalog.TryGetValue(target.unitId, out UnitCatalogEntry unit))
+                _status.text = $"{unit.name} · rango {target.rank}. Toca otra casilla para mover o fusionar.";
+        }
+
+        private bool TryPlace(int from, int to)
+        {
+            if (!_playing || _matchPaused) return false;
+            ClearSelection();
+            bool merged = _grid.CanMerge(from, to);
+            bool placed = _grid.TryMoveOrMerge(from, to);
+            if (!placed) _status.text = "Elige una casilla libre o un capi idéntico del mismo rango.";
+            else if (!merged)
+            {
+                _audioManager?.PlaySfx("sfx_card_deploy", 0.65f);
+                _status.text = "Unidad reubicada.";
+            }
+            return placed;
+        }
+
+        private void ShowMerge(int from, int to, GridUnitInstance result)
+        {
+            RollFestivalDay();
+            _profile.festivalMerges = Mathf.Min(FestivalGoal, _profile.festivalMerges + 1);
+            if (result.rank > _profile.bestMergeRank)
+            {
+                _profile.bestMergeRank = result.rank;
+                SaveProfile();
+            }
+            Vector2 center = SlotCenter(to);
+            ShowPulseEffect(center);
+            StageBurst(center, GoldStar, 16);
+            SpawnRingBurst(center, GoldStar, 210f, 0.38f);
+            SpawnFloatingText(center + Vector2.up * 32, $"¡FUSIÓN ★{result.rank}!", GoldStar, 38, 0.85f, 1.35f);
+            PlayCue(3);
+            NotifyCompetitiveMerge(result);
+            if (_battleLessonStep == LessonStep.Merge) SetBattleLessonStep(LessonStep.Watch);
+            if (_catalog.TryGetValue(result.unitId, out UnitCatalogEntry unit))
+                _status.text = $"Fusión · {unit.name} de rango {result.rank}";
+        }
+
+        private void AddMatchFragments(string id, int count)
+        {
+            _earnedFragments.TryGetValue(id, out int previous);
+            _earnedFragments[id] = previous + count;
+        }
+
+        private void ShowResults(bool won, bool abandoned, int fragments, bool record)
+        {
+            _resultTitle.text = record ? "¡Nuevo récord!" : _horde ? "Fin de la horda" :
+                won ? (_mode == DefenseMode.Frost ? "¡Valle nevado a salvo!" : TwoTowers ? "¡Las torres resisten!" : IsWaveCardsMode ? "¡Oleada completada!" : IsBossRushMode ? "¡Jefes vencidos!" : "¡Cristal a salvo!") :
+                abandoned ? "Defensa cerrada" :
+                _matchTimedOut ? (_mode == DefenseMode.TimeTrial ? "Faltaron invasores" : "Se acabó el tiempo") :
+                TwoTowers ? "Una torre cayó" : _wave.crystalLives == 0 ? "El cristal cayó" : "La reina rompió la defensa";
+
+            string progress = _mode == DefenseMode.TimeTrial ? $"{_trialKills}/{TrialKillTarget} invasores vencidos" :
+                (TwoTowers || IsWaveCardsMode || IsBossRushMode)
+                ? $"{ModeName}  ·  {_clearedWaves}/{WaveLimit} oleadas"
+                : _horde
+                    ? $"{_clearedWaves} oleadas superadas · Récord {_profile.hordeRecord}"
+                    : _mode == DefenseMode.Campaign ? $"Nivel {JourneyRules.StageName(_routeLevel)} · {_clearedWaves}/{WaveLimit} oleadas"
+                        : $"{ModeName} · {_clearedWaves}/{WaveLimit} oleadas";
+
+            _resultSummary.text = progress + _journeyResult;
+            if (_floodReward > 0) _resultSummary.text += $"\nPremio diario de la crecida · +{_floodReward} oro";
+            if (IsArenaDuelMode && _duelTrophyDelta != 0)
+                _resultSummary.text += $"\n{LeagueNameFor(_profile.arenaTrophies)} · {(_duelTrophyDelta > 0 ? "+" : "")}{_duelTrophyDelta} trofeos";
+            if (_duelEssenceEarned > 0)
+                _resultSummary.text += $"  ·  +{_duelEssenceEarned} Esencia de evolución";
+            _resultGold.text = $"+{_earnedGold:N0}";
+            _resultPieces.text = $"+{fragments}";
+            _resultHero.texture = HeroPortrait(won || record ? "mascot" : "capi_frost");
+            _resultHero.color = _resultHero.texture != null ? Color.white : Color.clear;
+            _audioManager?.PlaySfx(won || record ? "sfx_victory" : "sfx_defeat", 0.92f, 0f);
+            _resultPanel.SetAsLastSibling();
+            _resultPanel.gameObject.SetActive(true);
+        }
+
+        private void FlashAttack(Vector3 from, Vector3 to, string role)
+        {
+            if (_effectLayer == null) return;
+            AttackEffect effect;
+            if (_effects.Count < 36)
+            {
+                var rect = Rect("Proyectil", _effectLayer, Vector2.zero, new Vector2(68, 36));
+                effect = new AttackEffect { Image = AddArt(rect, null, Cream) };
+                _effects.Add(effect);
+            }
+            else
+            {
+                effect = _effects[_effectCursor++ % _effects.Count];
+            }
+
+            effect.Start = (Vector2)from * 100;
+            effect.End = (Vector2)to * 100;
+            effect.Started = Time.time;
+            StyleProjectileVisual(effect, role);
+            if (role != "marsh_slinger") _audioManager?.PlayAttack(role);
+
+            var visual = effect.Image.rectTransform;
+            Vector2 direction = effect.End - effect.Start;
+            visual.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+            visual.anchoredPosition = effect.Start;
+            visual.gameObject.SetActive(true);
+        }
+
+        private void AnimateEffects(float now)
+        {
+            foreach (var effect in _effects)
+            {
+                if (!effect.Image.gameObject.activeSelf) continue;
+                float t = (now - effect.Started) / 0.18f;
+                if (t >= 1)
+                    effect.Image.gameObject.SetActive(false);
+                else
+                    effect.Image.rectTransform.anchoredPosition = Vector2.Lerp(effect.Start, effect.End, t);
+            }
+        }
+
+        private readonly Button[] _campTabs = new Button[4];
+
+        private void CreateCampPanels()
+        {
+            _campPanel = FullHubPage("Refugio");
+            var body = Rect("Equipo", _campPanel, new Vector2(0, 37), new Vector2(1000, 1590));
+            AddHeaderRibbon(body, "Equipo", new Vector2(-34, 750), new Vector2(730, 124), 60);
+            _campBalance = Label("Bienes", body, "", new Vector2(0, 656), new Vector2(874, 56), 37, NovvinAqua, true);
+            AddLabelOutline(_campBalance, PlumInk, 2);
+            _rosterPanel = Rect("Mejoras del equipo", body, Vector2.zero, Vector2.zero);
+            _altarPanel = Rect("Altar", body, Vector2.zero, Vector2.zero);
+
+            // 4 Navigation Tabs: Equipo | Colección | Maestría | Santuario
+            _campTabs[0] = MakeButton("Pestaña equipo", body, new Vector2(-348, 566), new Vector2(222, 88), Moss, () => SelectCampTabIndex(0), out var teamLabel);
+            teamLabel.text = "Equipo";
+            teamLabel.resizeTextMaxSize = 31;
+            _campTabs[1] = MakeButton("Coleccion", body, new Vector2(-116, 566), new Vector2(222, 88), DeepTeal, () => SelectCampTabIndex(1), out var colLabel);
+            colLabel.text = "Colección";
+            colLabel.resizeTextMaxSize = 31;
+            _campTabs[3] = MakeButton("Maestria", body, new Vector2(116, 566), new Vector2(222, 88), DeepTeal, () => SelectCampTabIndex(3), out var mastLabel);
+            mastLabel.text = "Maestría";
+            mastLabel.resizeTextMaxSize = 31;
+            _campTabs[2] = MakeButton("Santuario", body, new Vector2(348, 566), new Vector2(222, 88), Saffron, () => SelectCampTabIndex(2), out var altarLabel);
+            altarLabel.text = "Santuario";
+            altarLabel.resizeTextMaxSize = 31;
+
+            CreateLineupSummary();
+            int rosterRows = (_catalogOrder.Count + 1) / 2;
+            var rosterList = VerticalHubList(_rosterPanel, "Lista del equipo", new Vector2(0, -239),
+                new Vector2(948, 894), rosterRows * 289);
+            for (int i = 0; i < _catalogOrder.Count; i++)
+            {
+                var unit = _catalogOrder[i];
+                float x = i % 2 == 0 ? -235 : 235;
+                float y = -143 - i / 2 * 289;
+                var card = HubCard(unit.name, rosterList, new Vector2(x, y), new Vector2(443, 264),
+                    HubSlate, RarityColor(unit.rarity));
+                card.anchorMin = card.anchorMax = new Vector2(.5f, 1f);
+                card.anchoredPosition = new Vector2(x, y);
+                AddRarityPortraitBadge(card, unit.rarity, new Vector2(-130, 60), new Vector2(104, 115));
+                var art = AddArt(Rect("Retrato", card, new Vector2(-130, 60), new Vector2(97, 97)),
+                    HeroPortrait(unit.unit_id), Color.white);
+                art.preserveAspect = true;
+                var heroName = Label("Nombre", card, ShortHeroName(unit.unit_id), new Vector2(81, 79), new Vector2(240, 63), 39, Cream, true);
+                AddLabelOutline(heroName, PlumInk, 2);
+                _rosterLabels.Add(Label("Progreso", card, "", new Vector2(83, 22), new Vector2(235, 56), 27, Parchment));
+                AddLineupButton(card, unit);
+                _rosterButtons.Add(MakeButton("Mejorar " + unit.unit_id, card, new Vector2(0, -100), new Vector2(382, 59), Moss,
+                    () => UpgradeRoster(unit.unit_id), out Text cost));
+                cost.resizeTextMaxSize = 29;
+                _rosterCosts.Add(cost);
+            }
+
+            CreateCollectionTab(body);
+            CreateMasteryTab(body);
+
+            var altarHead = HubCard("Ritual del yuzu", _altarPanel, new Vector2(0, 284), new Vector2(930, 413), HubSlate, HubAmber);
+            var garden = ScenePreview(altarHead, StoryImage("Refuge"), new Vector2(0, 47), new Vector2(860, 264));
+            garden.color = new Color(.45f, .48f, .54f, 1);
+            AddV2Icon(altarHead, "UI/IconGem", new Vector2(0, 125), new Vector2(83, 86));
+            var altarTitle = Label("Título", altarHead, "Altar del yuzu", new Vector2(0, 27), new Vector2(822, 88), 61, GoldStar, true);
+            AddLabelOutline(altarTitle, PlumInk, 3);
+            _altarBalance = Label("Gemas", altarHead, "", new Vector2(0, -59), new Vector2(800, 60), 40, NovvinAqua, true);
+            AddLabelOutline(_altarBalance, PlumInk, 2);
+            _pity = Label("Garantía", altarHead, "", new Vector2(0, -127), new Vector2(820, 56), 33, Cream);
+            Label("Tasas", altarHead, "65% común   ·   25% rara   ·   8,5% épica   ·   1,5% legendaria",
+                new Vector2(0, -173), new Vector2(850, 56), 27, Mint);
+            _drawOne = MakeButton("Tirada", _altarPanel, new Vector2(-226, 10), new Vector2(392, 102), Moss, () => Draw(1), out var one);
+            one.text = "1 tirada · 100";
+            _drawTen = MakeButton("Diez tiradas", _altarPanel, new Vector2(226, 10), new Vector2(392, 102), Saffron, () => Draw(10), out var ten);
+            ten.text = "10 tiradas · 900";
+            _drawStatus = Label("Recompensa", _altarPanel, "Recarga gemas en el mercado o canjea oro por un fragmento de Arquero.",
+                new Vector2(0, -105), new Vector2(910, 100), 32, Cream);
+            CreateGachaRevealRow(_altarPanel);
+            CreateAltarFragment(_altarPanel);
+            var fragment = HubCard("Retrato del Arquero", _altarPanel, new Vector2(0, -301), new Vector2(812, 257), HubSlate, HubAccent);
+            _altarTokenCard = fragment.gameObject;
+            var archer = AddArt(Rect("Arquero", fragment, new Vector2(-230, 0), Vector2.one * 191), HeroPortrait("capi_archer"), Color.white);
+            archer.preserveAspect = true;
+            var archTitle = Label("Título", fragment, "Arquero de Bambú", new Vector2(100, 40), new Vector2(495, 73), 39, Cream, true);
+            AddLabelOutline(archTitle, PlumInk, 2);
+            Label("Recompensa", fragment, "1 fragmento · 250 de oro", new Vector2(100, -33), new Vector2(481, 66), 34, NovvinAqua);
+
+            MakeButton("Abrir recargas del Santuario", _altarPanel, new Vector2(0, -510), new Vector2(780, 92),
+                Saffron, OpenGemsRecharge, out var rechargeLabel);
+            rechargeLabel.text = "Recargar gemas";
+            AddClose("Cerrar refugio", body, 451, 750, () => ShowHubPage(HubPage.Home));
+            _campPanel.gameObject.SetActive(false);
+        }
+
+        private void SelectCampTabIndex(int tab)
+        {
+            _rosterPanel.gameObject.SetActive(tab == 0);
+            if (_collectionPanel != null) _collectionPanel.gameObject.SetActive(tab == 1);
+            _altarPanel.gameObject.SetActive(tab == 2);
+            if (_masteryPanel != null) _masteryPanel.gameObject.SetActive(tab == 3);
+            for (int i = 0; i < _campTabs.Length; i++)
+                ApplyTabStyle(_campTabs[i], i == tab);
+            if (tab == 1) SelectCollectionHero(_collectionSelectedId);
+            if (tab == 3) RefreshMasteryTab();
+            RefreshCamp();
+        }
+
+        private void UpgradeRoster(string id)
+        {
+            if (!PlayerProgression.TryUpgrade(_profile, id)) return;
+            _economy.permanentGold = _profile.gold;
+            _audioManager?.PlaySfx("sfx_upgrade", 0.88f);
+            SaveProfile();
+            RefreshCamp();
+            RefreshHud();
+        }
+
+        private void Draw(int count)
+        {
+            if (!PlayerProgression.TryDraw(_profile, _gacha, _catalogOrder, count, _drawRewards)) return;
+            _economy.gems = _profile.gems;
+            SaveProfile();
+            var summarized = new Dictionary<string, int>();
+            foreach (var reward in _drawRewards)
+            {
+                summarized.TryGetValue(reward.name, out int previous);
+                summarized[reward.name] = previous + 3;
+            }
+            var lines = new List<string>(summarized.Count);
+            foreach (var reward in summarized)
+                lines.Add($"+{reward.Value} fragmentos de {reward.Key}");
+            _drawStatus.text = string.Join("\n", lines);
+            ShowGachaRevealCards(_drawRewards);
+            RefreshCamp();
+        }
+
+        private void RefreshCamp()
+        {
+            RefreshLineup();
+            _campBalance.text = $"Oro {_profile.gold:N0}   ·   Gemas {_profile.gems:N0}";
+            _altarBalance.text = $"{_profile.gems:N0} gemas";
+            _pity.text = $"Legendaria garantizada en {Gacha.GachaSystem.PityLimit - _gacha.pullsWithoutLegendary} tiradas o antes";
+            _buyFragment.interactable = _economy.permanentGold >= FragmentGold;
+            _drawOne.interactable = _profile.gems >= PlayerProgression.SinglePullGems;
+            _drawTen.interactable = _profile.gems >= PlayerProgression.TenPullGems;
+            for (int i = 0; i < _catalogOrder.Count; i++)
+            {
+                UnitCatalogEntry item = _catalogOrder[i];
+                UnitProgress record = PlayerProgression.Find(_profile, item.unit_id);
+                int level = record?.level ?? 1, fragments = record?.fragments ?? 0;
+                _rosterLabels[i].text = $"Nivel {level} · {RarityEs(item.rarity)}\n{fragments} fragmentos";
+                bool capped = level >= PlayerProgression.MaxLevel;
+                long gold = PlayerProgression.GoldCost(level);
+                int pieces = PlayerProgression.FragmentCost(level);
+                bool unlocked = IsUnitUnlocked(item);
+                bool canUpgrade = unlocked && !capped && _profile.gold >= gold && fragments >= pieces;
+                _rosterCosts[i].text = !unlocked ? JourneyRules.DiscoveryHint(item.unit_id) : capped ? "Nivel máximo" : $"Mejorar · {gold:N0} oro + {pieces} frag.";
+                _rosterButtons[i].interactable = canUpgrade;
+                _rosterButtons[i].transition = Selectable.Transition.None;
+                ApplyButtonSkin(_rosterButtons[i], capped ? "BtnGold" : canUpgrade ? "BtnJade" : "TabInactive",
+                    canUpgrade || capped ? Color.white : new Color32(182, 184, 210, 220), darkText: capped);
+            }
+        }
+    }
+}

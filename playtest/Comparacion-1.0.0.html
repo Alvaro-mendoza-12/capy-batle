@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capy Merge Defense 1.0.0 · Transformación Comercial (Novvin)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #1a1228; color: #fff3da; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 1200px; margin: auto; padding: clamp(18px, 4vw, 46px); }
+    h1 { font-size: clamp(2.1rem, 5.5vw, 3.8rem); line-height: 1.05; margin: .15em 0 .25em; color: #ffca47; }
+    h2 { color: #25f1d8; margin-top: 2.6rem; border-bottom: 1px solid rgba(37,241,216,.25); padding-bottom: 8px; }
+    .shots-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .shots-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .strips { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    figure { margin: 0; background: #261c3d; border: 1px solid rgba(37,241,216,.38); border-radius: 16px; padding: 14px; }
+    img { display: block; width: 100%; max-height: 680px; height: auto; object-fit: contain; border-radius: 8px; background: #140d21; }
+    .strip-img { max-height: 190px; background: repeating-conic-gradient(#2c2244 0% 25%, #221936 0% 50%) 50% / 16px 16px; }
+    figcaption { margin-top: 10px; font-size: .95rem; color: #e8dcf6; }
+    figcaption strong { display: block; color: #ffca47; font-size: 1.05rem; margin-bottom: 4px; }
+    .badge { display: inline-block; background: linear-gradient(90deg, #25f1d8, #8e41f3); color: #05255b; font-weight: 800; padding: 4px 12px; border-radius: 999px; font-size: .82rem; letter-spacing: .04em; }
+    a { color: #25f1d8; }
+    @media(max-width: 820px) { .shots-3, .shots-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">NOVVIN GAMES · AUDITORÍA Y TRANSFORMACIÓN 1.0.0</span>
+    <h1>Capy Merge Defense</h1>
+    <p>Evolución visual, de animación cuadro por cuadro, escenarios modulares vivos, interfaz comercial y nuevo Modo Oleada (Cartas + IA).</p>
+
+    <h2>1. Lobby Vivo Modular (Antes vs. Después)</h2>
+    <div class="shots-2">
+      <figure>
+        <img src="Refugio-Android-0.3.0.png" alt="Refugio 0.3.0">
+        <figcaption><strong>v0.3.0 · Prototipo 3D</strong>Primitivas Blender, botones planos tipo CSS y escena estática.</figcaption>
+      </figure>
+      <figure>
+        <img src="Refugio-0.4.0.png" alt="Refugio 0.4.0">
+        <figcaption><strong>v0.4.0 · Ilustración plana + HUD CSS</strong>Fondo estático único con deformación UV y botones rectangulares oscuros.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/02_lobby_living_t0.png" alt="Refugio 1.0.0 Vivo (t=0)">
+        <figcaption><strong>v1.0.0 · Lobby Comercial Vivo (Caminando)</strong>Logotipo emblema ilustrado, paneles 9-slice, agua GPU, vegetación con viento y mascota caminando cuadro por cuadro.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/03_lobby_living_t2.png" alt="Refugio 1.0.0 Vivo (t=2)">
+        <figcaption><strong>v1.0.0 · Lobby Comercial Vivo (Durmiendo / Jugando)</strong>La mascota se acurruca a dormir con Zzz, mariposas vuelan, el alquimista agita su poción y la cascada fluye.</figcaption>
+      </figure>
+    </div>
+
+    <h2>2. Animación Cuadro por Cuadro Real (Cero Deformación)</h2>
+    <div class="strips">
+      <figure>
+        <img class="strip-img" src="../unity_project/Assets/_Project/Resources/CapyV2/Anims/capi_archer_attack.png" alt="Arquero 6 frames">
+        <figcaption><strong>Capi-Arquero · 6 fotogramas reales</strong>Reposo → Agarra flecha del carcaj → Coloca en cuerda → Tensión completa inclinando cuerpo → Disparo con destello menta → Recuperación sonriente.</figcaption>
+      </figure>
+      <figure>
+        <img class="strip-img" src="../unity_project/Assets/_Project/Resources/CapyV2/Anims/mascot_walk.png" alt="Mascota caminando">
+        <figcaption><strong>Mascota del Lobby · Caminar (4 fotogramas)</strong>Ciclo real de patitas alternando mientras recorre el santuario.</figcaption>
+      </figure>
+      <figure>
+        <img class="strip-img" src="../unity_project/Assets/_Project/Resources/CapyV2/Anims/mascot_sleep.png" alt="Mascota durmiendo">
+        <figcaption><strong>Mascota del Lobby · Dormir (4 fotogramas)</strong>Acurrucada respirando suavemente con Zzz.</figcaption>
+      </figure>
+      <figure>
+        <img class="strip-img" src="../unity_project/Assets/_Project/Resources/CapyV2/Anims/mascot_play.png" alt="Mascota jugando">
+        <figcaption><strong>Mascota del Lobby · Juguetear (4 fotogramas)</strong>Salto alegre, sacudida con destellos y respuesta al tocarla.</figcaption>
+      </figure>
+    </div>
+
+    <h2>3. Nuevo Modo "Oleada" (Cartas + IA) y Batalla Mejorada</h2>
+    <div class="shots-3">
+      <figure>
+        <img src="v1_captures/04_modos_selector.png" alt="Selector de modos">
+        <figcaption><strong>Selector de Modos</strong>Campaña, Oleada (Cartas + IA), Horda, Asalto de Jefes, Dos Torres y Coop. Local.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/05_modo_oleada_cartas_ia.png" alt="Modo Oleada Cartas e IA">
+        <figcaption><strong>Nuevo Modo Oleada (Asalto Frontal)</strong>3 carriles frontales hacia la muralla de cristal Novvin, mano de 4 cartas seleccionables, barajar e IA Comandante opcional.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/06_campana_batalla_vfx.png" alt="Campaña VFX y estrellas">
+        <figcaption><strong>Campaña con VFX Reales</strong>Proyectiles ilustrados, estrellas de rango, auras de rareza, daño flotante y naturaleza viva en bordes.</figcaption>
+      </figure>
+    </div>
+
+    <h2>4. Colección, Eventos, Mercado, Ajustes y Marca Novvin</h2>
+    <div class="shots-2">
+      <figure>
+        <img src="v1_captures/07_coleccion_bestiario.png" alt="Colección Bestiario">
+        <figcaption><strong>Colección / Bestiario</strong>Vitrina con animación cuadro por cuadro en vivo, medallas de nivel y tarjetas por rareza.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/10_eventos_festival.png" alt="Eventos y Festival">
+        <figcaption><strong>Eventos · Festival y Crecida</strong>Misión diaria de fusiones (180 oro + 15 gemas) y desafío rápido de dos torres.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/08_tienda_comercial.png" alt="Mercado comercial">
+        <figcaption><strong>Mercado y Preparación Honesta</strong>Canje funcional de gemas a oro, catálogo Google Play y fichas detalladas sin cobros simulados.</figcaption>
+      </figure>
+      <figure>
+        <img src="v1_captures/09_ajustes_novvin.png" alt="Ajustes y marca Novvin">
+        <figcaption><strong>Ajustes y Familia Novvin</strong>Sliders independientes (Música, Efectos, Ambiente), modo 60/30 FPS e insignia oficial intacta de Novvin.</figcaption>
+      </figure>
+    </div>
+
+    <p style="margin-top:2rem;">
+      Documentación:
+      <a href="../docs/brand_and_art_direction.md">Marca y Arte</a> ·
+      <a href="../docs/market_research_and_game_benchmark.md">Benchmark de Mercado</a> ·
+      <a href="../docs/functional_requirements.md">Requisitos Funcionales</a> ·
+      <a href="../docs/non_functional_requirements.md">Requisitos No Funcionales</a> ·
+      <a href="../docs/11_transformacion_comercial_1.0.0.md">Resumen de Entrega 1.0.0</a>
+    </p>
+  </main>
+</body>
+</html>

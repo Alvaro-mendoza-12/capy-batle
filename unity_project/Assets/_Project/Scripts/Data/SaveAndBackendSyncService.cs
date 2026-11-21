@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine;
+
+namespace CapyMergeDefense.Data
+{
+    [Serializable]
+    public class PlayerSavePayload
+    {
+        public long gold;
+        public int gems;
+        public int chapter;
+        public int pityCounter;
+        public long lastLogoutUnixUtc;
+        public bool welcomePackPurchased;
+        public bool noAdsPassPurchased;
+        public int formatVersion;
+        public List<UnitProgress> units = new List<UnitProgress>();
+        public int hordeRecord;
+        public int festivalDay;
+        public int festivalMerges;
+        public bool festivalClaimed;
+        public int floodRewardDay;
+        public int waveCardsRecord;
+        public int bossRushClears;
+        public long pendingOfflineGold;
+        public int lodgeChestDay;
+        public int frostEventDay;
+        public int bestMergeRank;
+        public int lodgeRug;
+        public int lodgeDecor;
+        public int lodgeWindow;
+        public int memoryRewardDay;
+        public bool tutorialSeen;
+        public bool starterPending;
+        public int evolutionEssence;
+        public int arenaTrophies;
+        public int seasonXp;
+        public int seasonClaimedTier;
+        public int equippedSkin;
+        public int unlockedSkinsMask = 1;
+        public int leagueDailyEssenceDay;
+        public int leagueDailyEssences;
+        public JourneyProgress journey = new JourneyProgress();
+        public int[] masteryLevels = new int[6];
+        public int equippedRelic = -1;
+        public LocalContentProgress localContent = new LocalContentProgress();
+        public int gardenTrailRewardDay;
+        public List<string> battleLineup = new List<string>();
+        public string checksum;
+    }
+
+    public class SaveAndBackendSyncService : MonoBehaviour
+    {
+        private const string SaveKey = "CAPY_MERGE_SAVE_V1";
+        private const string Salt = "CAPYBARA_YUZU_SALT_2026";
+        internal string StorageKey { get; set; } = SaveKey;
+
+        public string ComputeChecksum(PlayerSavePayload p)
+        {
+            string raw = $"{p.gold}|{p.gems}|{p.chapter}|{p.pityCounter}|{p.lastLogoutUnixUtc}|{p.welcomePackPurchased}|{p.noAdsPassPurchased}|{Salt}";
+            if (p.formatVersion >= 2)
+            {
+                var progress = new StringBuilder(raw).Append('|').Append(p.formatVersion);
+                if (p.units != null)
+                    foreach (var unit in p.units)
+                        if (unit != null)
+                            progress.Append('|').Append(unit.unitId).Append(':').Append(unit.level).Append(':').Append(unit.fragments);
+                if (p.formatVersion >= 3)
+                    progress.Append('|').Append(p.hordeRecord).Append('|').Append(p.festivalDay)
+                        .Append('|').Append(p.festivalMerges).Append('|').Append(p.festivalClaimed);
+                if (p.formatVersion >= 4) progress.Append('|').Append(p.floodRewardDay);
+                if (p.formatVersion >= 5) progress.Append('|').Append(p.waveCardsRecord).Append('|').Append(p.bossRushClears);
+                if (p.formatVersion >= 6) progress.Append('|').Append(p.pendingOfflineGold);
+                if (p.formatVersion >= 7) progress.Append('|').Append(p.lodgeChestDay).Append('|').Append(p.frostEventDay).Append('|').Append(p.bestMergeRank);
+                if (p.formatVersion >= 8) progress.Append('|').Append(p.lodgeRug).Append('|').Append(p.lodgeDecor)
+                    .Append('|').Append(p.lodgeWindow).Append('|').Append(p.memoryRewardDay).Append('|').Append(p.tutorialSeen)
+                    .Append('|').Append(p.starterPending);
+                if (p.formatVersion >= 9)
+                {
+                    progress.Append('|').Append(p.evolutionEssence).Append('|').Append(p.arenaTrophies)
+                        .Append('|').Append(p.seasonXp).Append('|').Append(p.seasonClaimedTier)
+                        .Append('|').Append(p.equippedSkin).Append('|').Append(p.unlockedSkinsMask)
+                        .Append('|').Append(p.leagueDailyEssenceDay).Append('|').Append(p.leagueDailyEssences);
+                    if (p.units != null)
+                        foreach (var unit in p.units)
+                            if (unit != null && unit.evolutionStage > 0)
+                                progress.Append('|').Append(unit.unitId).Append("#e").Append(unit.evolutionStage);
+                }
+                if (p.formatVersion >= 10)
+                {
+                    string journeyJson = JsonUtility.ToJson(p.journey);
+                    if (p.formatVersion == 10 && p.journey != null)
+                    {
+                        int extension = journeyJson.LastIndexOf(",\"expeditionCycle\"", StringComparison.Ordinal);
+                        if (extension >= 0) journeyJson = journeyJson.Substring(0, extension) + "}";
+                    }
+                    progress.Append('|').Append(journeyJson);
+                    foreach (var unit in p.units ?? new List<UnitProgress>())
+                        if (unit != null)
+                            progress.Append('|').Append(unit.attackTraining).Append(':')
+                                .Append(unit.guardTraining).Append(':').Append(unit.heartTraining);
+                }
+                if (p.formatVersion >= 11)
+                    progress.Append('|').Append(p.journey?.expeditionCycle ?? 0)
+                        .Append('|').Append(p.journey?.expeditionMask ?? 0)
+                        .Append('|').Append(p.journey?.expeditionPaid ?? false)
+                        .Append('|').Append(p.journey?.fennecWins ?? 0);
+                if (p.formatVersion >= 12)
+                {
+                    progress.Append('|').Append(p.equippedRelic);
+                    if (p.masteryLevels != null)
+                        for (int m = 0; m < p.masteryLevels.Length; m++)
+                            progress.Append(':').Append(p.masteryLevels[m]);
+                }
+                if (p.formatVersion >= 13)
+                    progress.Append('|').Append(JsonUtility.ToJson(p.localContent));
+                if (p.formatVersion >= 14)
+                    progress.Append('|').Append(p.gardenTrailRewardDay);
+                if (p.formatVersion >= 15 && p.battleLineup != null)
+                    foreach (string id in p.battleLineup)
+                        progress.Append('|').Append(id?.Length ?? 0).Append(':').Append(id);
+                raw = progress.ToString();
+            }
+            using (var sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(raw));
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (byte b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        public void SaveLocal(PlayerSavePayload payload)
+        {
+            NormalizeJourney(payload);
+            payload.formatVersion = 15;
+            payload.unlockedSkinsMask |= 1;
+            payload.checksum = ComputeChecksum(payload);
+            string json = JsonUtility.ToJson(payload);
+            string previous = PlayerPrefs.GetString(StorageKey, "");
+            if (TryRead(previous) != null)
+                PlayerPrefs.SetString(StorageKey + "_backup", previous);
+            PlayerPrefs.SetString(StorageKey, json);
+            PlayerPrefs.Save();
+        }
+
+        public PlayerSavePayload LoadLocal()
+        {
+            return TryRead(PlayerPrefs.GetString(StorageKey, ""))
+                ?? TryRead(PlayerPrefs.GetString(StorageKey + "_backup", ""))
+                ?? new PlayerSavePayload { chapter = 1, formatVersion = 15 };
+        }
+
+        private static void NormalizeJourney(PlayerSavePayload payload)
+        {
+            payload.battleLineup ??= new List<string>();
+            payload.localContent ??= new LocalContentProgress();
+            payload.localContent.history ??= new List<string>();
+            payload.localContent.rescueLevel = Mathf.Clamp(payload.localContent.rescueLevel, 0, 999);
+            payload.localContent.pantryChests = Mathf.Max(0, payload.localContent.pantryChests);
+            if (!payload.localContent.ownsMoonArcher) payload.localContent.equipsMoonArcher = false;
+            payload.journey ??= new JourneyProgress();
+            var journey = payload.journey;
+            if (payload.formatVersion < 10) journey.inheritedChapter = Mathf.Max(journey.inheritedChapter, payload.chapter);
+            journey.displayName = JourneyRules.CleanName(journey.displayName);
+            journey.experience = Mathf.Max(journey.experience, 0);
+            journey.food = Mathf.Max(journey.food, 0);
+            journey.tickets = Mathf.Max(journey.tickets, 0);
+            journey.homeScene = Mathf.Clamp(journey.homeScene, -1, 2);
+            journey.adopted ??= new List<string>();
+            journey.scores ??= new List<StageScore>();
+            journey.scores.RemoveAll(score => score == null || score.number < 1);
+            if (payload.masteryLevels == null || payload.masteryLevels.Length != 6)
+            {
+                var fixedArr = new int[6];
+                if (payload.masteryLevels != null)
+                    Array.Copy(payload.masteryLevels, fixedArr, Mathf.Min(6, payload.masteryLevels.Length));
+                payload.masteryLevels = fixedArr;
+            }
+            for (int i = 0; i < payload.masteryLevels.Length; i++)
+                payload.masteryLevels[i] = Mathf.Clamp(payload.masteryLevels[i], 0, 25);
+            payload.equippedRelic = Mathf.Clamp(payload.equippedRelic, -1, 3);
+            foreach (var unit in payload.units)
+            {
+                unit.attackTraining = Mathf.Clamp(unit.attackTraining, 0, JourneyRules.AttributeLimit);
+                unit.guardTraining = Mathf.Clamp(unit.guardTraining, 0, JourneyRules.AttributeLimit);
+                unit.heartTraining = Mathf.Clamp(unit.heartTraining, 0, JourneyRules.AttributeLimit);
+            }
+        }
+
+        private PlayerSavePayload TryRead(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+            try
+            {
+                var payload = JsonUtility.FromJson<PlayerSavePayload>(json);
+                if (payload == null || payload.checksum != ComputeChecksum(payload)) return null;
+                if (payload.formatVersion < 14)
+                {
+                    payload.gardenTrailRewardDay = 0;
+                    payload.journey ??= new JourneyProgress();
+                    payload.journey.adopted ??= new List<string>();
+                    foreach (string starter in new[] { "capi_pyro", "capi_frost", "capi_wind_totem", "capi_alchemist",
+                                 "capi_lightning", "capi_seismic_golem", "capi_solar_valkyrie" })
+                        if (payload.chapter > 1 && !payload.journey.adopted.Contains(starter)) payload.journey.adopted.Add(starter);
+                }
+                payload.chapter = Mathf.Max(1, payload.chapter);
+                payload.gold = Math.Max(0L, payload.gold);
+                payload.pendingOfflineGold = Math.Max(0L, payload.pendingOfflineGold);
+                payload.gems = Mathf.Max(0, payload.gems);
+                payload.pityCounter = Mathf.Clamp(payload.pityCounter, 0, 29);
+                payload.hordeRecord = Mathf.Max(0, payload.hordeRecord);
+                payload.festivalMerges = Mathf.Clamp(payload.festivalMerges, 0, 3);
+                payload.evolutionEssence = Mathf.Max(0, payload.evolutionEssence);
+                payload.arenaTrophies = Mathf.Max(0, payload.arenaTrophies);
+                payload.seasonXp = Mathf.Max(0, payload.seasonXp);
+                payload.seasonClaimedTier = Mathf.Clamp(payload.seasonClaimedTier, 0, 10);
+                payload.unlockedSkinsMask |= 1;
+                payload.equippedSkin = Mathf.Clamp(payload.equippedSkin, 0, 3);
+                payload.units ??= new List<UnitProgress>();
+                payload.units.RemoveAll(unit => unit == null || string.IsNullOrEmpty(unit.unitId));
+                foreach (var unit in payload.units)
+                {
+                    unit.level = Mathf.Clamp(unit.level, 1, PlayerProgression.MaxLevel);
+                    unit.fragments = Mathf.Max(0, unit.fragments);
+                    unit.evolutionStage = Mathf.Clamp(unit.evolutionStage, 0, PlayerProgression.MaxEvolutionStage);
+                }
+                NormalizeJourney(payload);
+                return payload;
+            }
+            catch (ArgumentException) { return null; }
+        }
+    }
+}

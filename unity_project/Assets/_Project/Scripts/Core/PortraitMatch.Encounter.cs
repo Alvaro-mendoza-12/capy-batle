@@ -1,0 +1,278 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    public sealed partial class PortraitMatch
+    {
+        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen }
+
+        private readonly Texture2D[][] _enemyArt = new Texture2D[7][];
+        private const float BossRoarWindup = 1.65f;
+        private readonly SparkParticle[] _sparks = new SparkParticle[42];
+        private RectTransform _cue;
+        private CanvasGroup _cueFade;
+        private RectTransform _sparksLayer;
+        private RawImage _cuePortrait;
+        private Text _cueTitle, _cueDetail;
+        private RawImage _selectionRange;
+        private float _cueAt, _crystalHitAt = -10, _cueLength;
+        private int _sparkIndex;
+
+        private struct SparkParticle
+        {
+            public RawImage Image;
+            public Vector2 Origin;
+            public Vector2 Speed;
+            public Color Tint;
+            public float Started;
+        }
+
+        internal static EnemyKind SelectEnemy(int wave, int beat, bool boss)
+        {
+            if (boss) return EnemyKind.Queen;
+            if (wave >= 7 && beat % 13 == 9) return EnemyKind.Elite;
+            if (wave >= 5 && beat % 9 == 6) return EnemyKind.Slinger;
+            if (wave >= 4 && beat % 7 == 4) return EnemyKind.Flyer;
+            if (wave >= 3 && beat % 7 == 2) return EnemyKind.Tank;
+            if (wave >= 2 && beat % 5 == 3) return EnemyKind.Scout;
+            return EnemyKind.Bandit;
+        }
+
+        internal static EnemyKind SelectCampaignEnemy(int stage, int wave, int threatWave, int beat, bool boss)
+        {
+            if (boss || wave < 2 || beat % 5 != 3)
+                return SelectEnemy(threatWave, beat, boss);
+            return ((Data.JourneyRules.Region(stage) - 1) % 4) switch
+            {
+                1 => EnemyKind.Flyer,
+                2 => EnemyKind.Slinger,
+                3 => EnemyKind.Elite,
+                _ => SelectEnemy(threatWave, beat, false)
+            };
+        }
+
+        private bool BossEntersOnThisSpawn => IsBossWave &&
+            _remainingToSpawn == (_mode == DefenseMode.Campaign ? 3 : 1);
+
+        private string RegionalEnemyArt(EnemyKind kind)
+        {
+            if (kind is not (EnemyKind.Bandit or EnemyKind.Scout)) return null;
+            DefenseMode climate = _mode == DefenseMode.Campaign ? CampaignClimate : _mode;
+            return climate switch
+            {
+                DefenseMode.Frost => "GlacierFox",
+                DefenseMode.Jungle => "FernGecko",
+                DefenseMode.Desert => "DuneArmadillo",
+                _ => null
+            };
+        }
+
+        private static (float toughness, float pace, float width) EnemyStyle(EnemyKind kind)
+        {
+            return kind switch
+            {
+                EnemyKind.Scout => (.64f, 1.44f, 128),
+                EnemyKind.Tank => (1.40f, .72f, 151),
+                EnemyKind.Flyer => (.76f, 1.20f, 137),
+                EnemyKind.Slinger => (.91f, .96f, 145),
+                EnemyKind.Elite => (1.57f, .81f, 162),
+                EnemyKind.Queen => (1, .65f, 247),
+                _ => (1, 1, 134)
+            };
+        }
+
+        private static string EnemyArtName(EnemyKind kind) => kind switch
+        {
+                EnemyKind.Scout => "Scout",
+                EnemyKind.Tank => "Tank",
+                EnemyKind.Flyer => "Moth",
+                EnemyKind.Slinger => "Slinger",
+                EnemyKind.Elite => "Guard",
+                EnemyKind.Queen => "Queen",
+                _ => "Bandit"
+        };
+
+        private Texture2D[] EnemyArt(EnemyKind kind)
+        {
+            if (_enemyArt[(int)kind] != null) return _enemyArt[(int)kind];
+            Texture2D portrait = StoryImage("Enemies/" + EnemyArtName(kind));
+            if (portrait == null && kind == EnemyKind.Elite) portrait = StoryImage("Enemies/Tank");
+            _enemyArt[(int)kind] = portrait != null ? new[] { portrait } :
+                ArtFor(kind == EnemyKind.Queen ? "obsidian_caiman" : "marsh_bandit").Idle;
+            return _enemyArt[(int)kind];
+        }
+
+        private void AdvanceEnemyAction(EnemyView view, float delta)
+        {
+            if (view.Enemy.isBoss && !view.Raged && view.Enemy.currentHp <= view.Enemy.maxHp * .5f)
+            {
+                view.Raged = true;
+                view.Enemy.baseSpeed *= 1.23f;
+                view.Enemy.stunResistance = .30f;
+                view.Tint = Peach;
+                BattleCue("¡La reina se enfureció!", "Avanza más rápido hacia el cristal", view.Animation[0]);
+                StageBurst((Vector2)view.Enemy.transform.position * 100, Peach, 15);
+                PlayCue(1);
+            }
+            if (view.Kind != EnemyKind.Slinger || view.Enemy.stunTimer > 0) return;
+            view.ActionDelay -= delta;
+            if (view.ActionDelay > 0) return;
+
+            UnitView closest = null;
+            float range = 3f * 3f;
+            Vector3 origin = view.Enemy.transform.position;
+            foreach (var slot in _units)
+            {
+                if (slot.Unit == null || !_catalog.TryGetValue(slot.Unit.unitId, out var defender) || !IsUnitAttacker(defender)) continue;
+                float distance = (slot.Combat.transform.position - origin).sqrMagnitude;
+                if (distance >= range) continue;
+                range = distance;
+                closest = slot;
+            }
+            if (closest == null) return;
+            view.ActionDelay = 6.4f;
+            if (closest.Unit.StaggerProtection > 0)
+            {
+                closest.Unit.StaggerProtection--;
+                StageBurst((Vector2)closest.Combat.transform.localPosition * 100, Mint, 5);
+                FlashAttack(origin, closest.Combat.transform.position, "marsh_slinger");
+                return;
+            }
+            int guard = Data.PlayerProgression.Find(_profile, closest.Unit.unitId)?.guardTraining ?? 0;
+            if (closest.Combat.DelayAttack(1.05f * (1f - .04f * guard)))
+                FlashAttack(origin, closest.Combat.transform.position, "marsh_slinger");
+        }
+
+        private void CreateBattleCues()
+        {
+            _sparksLayer = Rect("Partículas del junco", _battleWorld, Vector2.zero, Vector2.zero);
+            _cue = HubCard("Aviso de oleada", _battle, new Vector2(0, -514), new Vector2(970, 66), HubCoal, HubAccent);
+            _cueFade = _cue.gameObject.AddComponent<CanvasGroup>();
+            _cueFade.blocksRaycasts = false;
+            _cuePortrait = AddArt(Rect("Retrato", _cue, new Vector2(-443, 0), Vector2.one * 51), null, Color.clear);
+            _cueTitle = Label("Oleada", _cue, "", new Vector2(-225, 0), new Vector2(348, 58), 31, Cream, true);
+            _cueDetail = Label("Táctica", _cue, "", new Vector2(197, 0), new Vector2(510, 58), 27, Mint);
+            _cue.gameObject.SetActive(false);
+        }
+
+        private void BattleCue(string title, string detail, Texture2D portrait)
+        {
+            _cueAt = _matchClock;
+            _cueLength = portrait != null ? 3.1f : 2.1f;
+            _cueTitle.text = title;
+            _cueDetail.text = detail;
+            _cuePortrait.texture = portrait;
+            _cuePortrait.color = portrait != null ? Color.white : Color.clear;
+            _status.enabled = false;
+            _cueFade.alpha = 1;
+            _cue.gameObject.SetActive(true);
+        }
+
+        private void CrystalHurt(int lives)
+        {
+            _crystalHitAt = _matchClock;
+            StageBurst(_wave.waypoints[_wave.waypoints.Count - 1] * 100, Peach, 14);
+            if (lives > 0) PlayCue(4);
+        }
+
+        private Vector2 SlotCenter(int index) =>
+            ((RectTransform)_units[index].Art.rectTransform.parent).anchoredPosition;
+
+        private float LaneReach(Vector3 origin)
+        {
+            if (IsWaveCardsMode)
+                return Mathf.Min(Mathf.Abs(origin.x - FrontlineTrails[0][0].x),
+                    Mathf.Min(Mathf.Abs(origin.x - FrontlineTrails[1][0].x), Mathf.Abs(origin.x - FrontlineTrails[2][0].x))) + 1.15f;
+            if (TwoTowers)
+                return Mathf.Min(Mathf.Abs(origin.x - TowerTrails[0][0].x), Mathf.Abs(origin.x - TowerTrails[1][0].x)) + .66f;
+            float nearest = float.PositiveInfinity;
+            for (int i = 1; i < _wave.waypoints.Count; i++)
+            {
+                Vector3 start = _wave.waypoints[i - 1];
+                Vector3 segment = _wave.waypoints[i] - start;
+                if (segment.sqrMagnitude <= Mathf.Epsilon) continue;
+                float at = Mathf.Clamp01(Vector3.Dot(origin - start, segment) / segment.sqrMagnitude);
+                nearest = Mathf.Min(nearest, (origin - (start + segment * at)).magnitude);
+            }
+            return float.IsInfinity(nearest) ? 0 : nearest + .66f;
+        }
+
+        private void ShowAttackReach(int index)
+        {
+            UnitView slot = _units[index];
+            if (slot.Unit.unitId == "capi_alchemist" || slot.Unit.unitId == "capi_wind_totem") return;
+            _selectionRange.texture = _pulseTexture ?? CreateRingTexture();
+            _selectionRange.rectTransform.anchoredPosition = SlotCenter(index);
+            // The outer rim of the texture is 87.5% of its extent.
+            _selectionRange.rectTransform.sizeDelta = Vector2.one * (slot.Combat.attackRange * 200 / .875f);
+            _selectionRange.gameObject.SetActive(true);
+        }
+
+        private void StageBurst(Vector2 at, Color tint, int count)
+        {
+            count = _effectsQuality == 0 ? Mathf.Min(count, 4) : _effectsQuality == 1 ? Mathf.Min(count, 12) : count;
+            for (int i = 0; i < count; i++)
+            {
+                ref SparkParticle particle = ref _sparks[_sparkIndex++ % _sparks.Length];
+                if (particle.Image == null)
+                {
+                    var rect = Rect("Chispa", _sparksLayer, at, Vector2.one * 16);
+                    particle.Image = AddArt(rect, null, tint);
+                    rect.localRotation = Quaternion.Euler(0, 0, 45);
+                }
+                float angle = (i * 2.399963f) + _sparkIndex * .13f;
+                particle.Origin = at;
+                particle.Tint = tint;
+                particle.Started = _matchClock;
+                particle.Speed = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (80 + (i % 5) * 47);
+                particle.Image.rectTransform.anchoredPosition = at;
+                particle.Image.color = tint;
+                particle.Image.gameObject.SetActive(true);
+            }
+        }
+
+        private void ClearBattleCues()
+        {
+            _cue.gameObject.SetActive(false);
+            _status.enabled = true;
+            _crystalHitAt = -10;
+            foreach (var particle in _sparks)
+                if (particle.Image != null) particle.Image.gameObject.SetActive(false);
+        }
+
+        private void AnimateBattleCues()
+        {
+            if (!_playing) return;
+            float hurt = Mathf.Clamp01(1 - (_matchClock - _crystalHitAt) / .48f);
+            _lifeLabel.color = Color.Lerp(Cream, Peach, hurt);
+            _lifeLabel.rectTransform.localScale = Vector3.one * (1 + .14f * hurt);
+            if (_cue.gameObject.activeSelf)
+            {
+                float age = _matchClock - _cueAt;
+                float enter = Mathf.SmoothStep(0, 1, age / .18f);
+                _cueFade.alpha = enter * Mathf.Clamp01((_cueLength - age) / .4f);
+                if (age >= _cueLength)
+                {
+                    _cue.gameObject.SetActive(false);
+                    _status.enabled = true;
+                }
+            }
+
+            foreach (var particle in _sparks)
+            {
+                if (particle.Image == null || !particle.Image.gameObject.activeSelf) continue;
+                float t = _matchClock - particle.Started;
+                float fade = 1 - t / .48f;
+                if (fade <= 0)
+                {
+                    particle.Image.gameObject.SetActive(false);
+                    continue;
+                }
+                particle.Image.rectTransform.anchoredPosition = particle.Origin + particle.Speed * t - Vector2.up * (t * t * 95);
+                particle.Image.rectTransform.localScale = Vector3.one * fade;
+                particle.Image.color = new Color(particle.Tint.r, particle.Tint.g, particle.Tint.b, fade);
+            }
+        }
+    }
+}

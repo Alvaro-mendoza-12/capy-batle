@@ -1,0 +1,60 @@
+{
+  "gacha": {
+    "single_pull_gems": 100,
+    "ten_pull_gems": 900,
+    "pity_legendary_threshold": 30,
+    "rates": {
+      "Common": 0.65,
+      "Rare": 0.25,
+      "Epic": 0.085,
+      "Legendary": 0.015
+    }
+  },
+  "offline_idle": {
+    "max_offline_hours": 8,
+    "max_offline_seconds": 28800,
+    "base_gold_per_minute": 12,
+    "chapter_multiplier_step": 0.35
+  },
+  "shop_products": [
+    {
+      "sku": "pack_welcome_099",
+      "name": "Paquete de Bienvenida Capibara",
+      "price_usd": 0.99,
+      "one_time_purchase": true,
+      "gems": 300,
+      "gold": 5000,
+      "guaranteed_unit_id": "capi_lightning",
+      "guaranteed_unit_rarity": "Epic"
+    },
+    {
+      "sku": "pass_noads_299",
+      "name": "Pase Sin Anuncios",
+      "price_usd": 2.99,
+      "one_time_purchase": true,
+      "removes_optional_ads": true,
+      "instant_offline_double_and_revive": true
+    },
+    {
+      "sku": "gems_bag_199",
+      "name": "Bolsa de Gemas Peque\u00f1a",
+      "price_usd": 1.99,
+      "base_gems": 150,
+      "first_purchase_multiplier": 2.0
+    },
+    {
+      "sku": "gems_bag_499",
+      "name": "Bolsa de Gemas Mediana",
+      "price_usd": 4.99,
+      "base_gems": 420,
+      "first_purchase_multiplier": 2.0
+    },
+    {
+      "sku": "gems_bag_999",
+      "name": "Bolsa de Gemas Grande",
+      "price_usd": 9.99,
+      "base_gems": 950,
+      "first_purchase_multiplier": 2.0
+    }
+  ]
+}

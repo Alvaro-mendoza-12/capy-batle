@@ -1,0 +1,272 @@
+using CapyMergeDefense.Animation;
+using CapyMergeDefense.Data;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    [RequireComponent(typeof(CanvasRenderer))]
+    internal sealed class WheelSliceGraphic : MaskableGraphic
+    {
+        internal float CenterAngle;
+        internal float Sweep = 58;
+        internal float InnerRatio = .16f;
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect bounds = GetPixelAdjustedRect();
+            float radius = Mathf.Min(bounds.width, bounds.height) * .5f;
+            const int subdivisions = 32;
+            for (int step = 0; step <= subdivisions; step++)
+            {
+                float angle = (CenterAngle + Sweep * (step / (float)subdivisions - .5f)) * Mathf.Deg2Rad;
+                Vector2 axis = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * radius;
+                mesh.AddVert(bounds.center + axis * InnerRatio, color, Vector2.zero);
+                mesh.AddVert(bounds.center + axis, color, Vector2.zero);
+                if (step == subdivisions) continue;
+                int i = step * 2;
+                mesh.AddTriangle(i, i + 1, i + 2);
+                mesh.AddTriangle(i + 1, i + 3, i + 2);
+            }
+        }
+    }
+
+    public sealed partial class PortraitMatch
+    {
+        private static readonly Color32[] WheelPalette =
+        {
+            new Color32(153, 87, 31, 255), new Color32(47, 102, 67, 255),
+            new Color32(49, 88, 119, 255), new Color32(132, 64, 67, 255),
+            new Color32(89, 55, 130, 255), new Color32(34, 105, 104, 255)
+        };
+        private static readonly string[] WheelIcons =
+        {
+            "UI/IconCoin", "UI/IconHeart", "UI/IconCards", "Props/PropChest", "UI/IconMana", "UI/IconStar"
+        };
+        private enum WheelPhase { Ready, Spinning, Settling }
+        private RectTransform _wheelRotor, _wheelRewardPanel;
+        private RawImage _wheelSpark;
+        private Text _dailyWheelLabel, _wheelRewardTitle;
+        private readonly RawImage[] _wheelRotorIcons = new RawImage[6];
+        private RawImage _wheelRewardIcon;
+        private WheelPhase _wheelPhase;
+        private bool _dailyWheel;
+        private int _wheelPrize, _wheelTick;
+        private float _wheelStart, _wheelAngle, _wheelFrom, _wheelTo, _wheelDuration, _wheelRewardStart;
+
+        private WheelSliceGraphic AddWheelSlice(Transform parent, string name, float diameter, Color tint, int sector)
+        {
+            var slice = Rect(name, parent, Vector2.zero, Vector2.one * diameter).gameObject.AddComponent<WheelSliceGraphic>();
+            slice.color = tint;
+            slice.raycastTarget = false;
+            slice.CenterAngle = sector * 60;
+            return slice;
+        }
+
+        private void CreateWheel()
+        {
+            var wheelCard = HubCard("Tómbola", _wheelZone, new Vector2(0, 97), new Vector2(903, 731), HubCoal, HubAmber);
+            var baseDisc = AddWheelSlice(wheelCard, "Aro tallado", 677, new Color32(214, 164, 94, 255), 0);
+            baseDisc.Sweep = 360;
+            baseDisc.InnerRatio = 0;
+            _wheelRotor = Rect("Rueda giratoria", wheelCard, Vector2.zero, Vector2.one * 637);
+            for (int i = 0; i < WheelPrizes.Length; i++)
+            {
+                AddWheelSlice(_wheelRotor, WheelPrizes[i], 635, WheelPalette[i], i);
+                float radians = i * 60 * Mathf.Deg2Rad;
+                Vector2 position = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * 218;
+                _wheelRotorIcons[i] = AddArt(Rect("Icono de sector", _wheelRotor, position, Vector2.one * 87),
+                    WheelArtwork(i), Color.white);
+            }
+            var hub = AddWheelSlice(wheelCard, "Eje de la rueda", 121, new Color32(99, 55, 37, 255), 0);
+            hub.Sweep = 360;
+            hub.InnerRatio = 0;
+            AddV2Icon(wheelCard, "UI/IconFestival", Vector2.zero, Vector2.one * 79);
+            var needle = V2Tex("UI/WheelNeedle");
+            if (needle != null)
+            {
+                var marker = AddArt(Rect("Indicador fijo", wheelCard, new Vector2(0, 353), new Vector2(66, 129)),
+                    needle, Color.white);
+                marker.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);
+            }
+            else
+            {
+                var pointer = AddWheelSlice(wheelCard, "Indicador fijo", 132, new Color32(247, 220, 126, 255), 3);
+                pointer.Sweep = 44;
+                pointer.InnerRatio = 0;
+                pointer.rectTransform.anchoredPosition = new Vector2(0, 345);
+            }
+
+            for (int i = 0; i < WheelPrizes.Length; i++)
+            {
+                Vector2 position = new Vector2(-296 + i % 3 * 296, -327 - i / 3 * 61);
+                var badge = Label("Premio posible", _wheelZone, WheelPrizes[i], position + new Vector2(24, 0),
+                    new Vector2(226, 47), 30, Cream, true);
+                badge.alignment = TextAnchor.MiddleLeft;
+                var sample = AddArt(Rect("Icono de premio", _wheelZone, position - new Vector2(112, 0), Vector2.one * 43),
+                    WheelArtwork(i), Color.white);
+                sample.color = Color.Lerp(WheelPalette[i], Color.white, .80f);
+            }
+            _wheelStatus = Label("Saldo de semillas", _wheelZone, "", new Vector2(0, -506), new Vector2(896, 111), 33, Cream, true);
+            _dailyWheelButton = MakeButton("Giro diario de tómbola", _wheelZone, new Vector2(-222, -626), new Vector2(421, 104),
+                Saffron, StartDailyWheel, out _dailyWheelLabel);
+            _wheelButton = MakeButton("Girar o parar tómbola", _wheelZone, new Vector2(222, -626), new Vector2(421, 104),
+                Moss, PlayWheel, out _wheelButtonLabel);
+
+            _wheelRewardPanel = HubPanel("Premio de la tómbola", out var panel, 940);
+            AddClose("Cerrar premio de tómbola", panel, 426, 389, CloseWheelReward);
+            Label("Resultado", panel, "¡Ganaste!", new Vector2(0, 300), new Vector2(780, 107), 73, Cream, true);
+            _wheelSpark = AddArt(Rect("Destello cuadro por cuadro", panel, new Vector2(0, 95), Vector2.one * 565), null, Color.white);
+            _wheelRewardIcon = AddArt(Rect("Ilustración del premio", panel, new Vector2(0, 97), Vector2.one * 218), null, Color.white);
+            _wheelRewardTitle = Label("Premio", panel, "", new Vector2(0, -118), new Vector2(810, 101), 59, HubAmber, true);
+            Label("Destino del premio", panel, "Premio añadido al inventario", new Vector2(0, -216), new Vector2(788, 70), 32, Cream);
+            MakeButton("Aceptar premio de tómbola", panel, new Vector2(0, -342), new Vector2(732, 104),
+                Saffron, CloseWheelReward, out var done);
+            done.text = "Continuar";
+        }
+
+        private Texture2D WheelArtwork(int prize) => prize == 1
+            ? StoryImage("Lodge/OrchardFruit0") ?? V2Tex(WheelIcons[prize])
+            : V2Tex(WheelIcons[prize]);
+
+        private void ResetWheel()
+        {
+            _wheelPhase = WheelPhase.Ready;
+            _dailyWheel = false;
+            CloseWheelReward();
+            DrawWheel(0, false);
+            RefreshWheel();
+        }
+
+        private void CloseWheelReward() => _wheelRewardPanel.gameObject.SetActive(false);
+
+        private void RefreshWheel()
+        {
+            var progress = _profile.journey;
+            bool canPlayDaily = _profile.localContent.wheelFreeDay < UtcDay();
+            _dailyWheelButton.interactable = canPlayDaily && _wheelPhase == WheelPhase.Ready;
+            _dailyWheelLabel.text = canPlayDaily ? "Giro gratis" : "Giro diario usado";
+            _wheelButton.interactable = !_dailyWheel && (_wheelPhase == WheelPhase.Spinning ||
+                (_wheelPhase == WheelPhase.Ready && progress.tickets > 0));
+            _wheelButtonLabel.text = _wheelPhase == WheelPhase.Spinning ? "Detener rueda" : "Girar · 1 semilla";
+            _wheelStatus.text = _wheelPhase switch
+            {
+                WheelPhase.Spinning => "Toca Detener rueda para elegir el sector.",
+                WheelPhase.Settling => "La rueda está frenando…",
+                _ => $"{progress.tickets} semillas · Giro gratis: 1 de 6 por premio\nCon semilla, elige cuándo detener la rueda."
+            };
+        }
+
+        private void PlayWheel()
+        {
+            if (_dailyWheel || _wheelPhase == WheelPhase.Settling) return;
+            if (_wheelPhase == WheelPhase.Spinning)
+            {
+                float sectorAngle = Mathf.Round(_wheelAngle / 60) * 60;
+                _wheelPrize = ((int)(sectorAngle / 60) % WheelPrizes.Length + WheelPrizes.Length) % WheelPrizes.Length;
+                StartWheelSettlement(sectorAngle + (sectorAngle - _wheelAngle < 45 ? 360 : 0), 1.15f);
+                return;
+            }
+            if (_profile.journey.tickets <= 0) return;
+            _wheelPhase = WheelPhase.Spinning;
+            _wheelFrom = _wheelAngle;
+            _wheelStart = Time.unscaledTime;
+            RefreshWheel();
+        }
+
+        private void StartDailyWheel()
+        {
+            if (_wheelPhase != WheelPhase.Ready || _profile.localContent.wheelFreeDay >= UtcDay()) return;
+            _dailyWheel = true;
+            _wheelPrize = UnityEngine.Random.Range(0, WheelPrizes.Length);
+            float next = _wheelAngle + 1080 + Mathf.Repeat(_wheelPrize * 60 - _wheelAngle, 360);
+            StartWheelSettlement(next, 2.7f);
+        }
+
+        private void StartWheelSettlement(float angle, float time)
+        {
+            _wheelPhase = WheelPhase.Settling;
+            _wheelFrom = _wheelAngle;
+            _wheelTo = angle;
+            _wheelDuration = time;
+            _wheelStart = Time.unscaledTime;
+            RefreshWheel();
+        }
+
+        private void DrawWheel(float angle, bool sound)
+        {
+            _wheelAngle = angle;
+            _wheelRotor.localRotation = Quaternion.Euler(0, 0, angle);
+            for (int i = 0; i < _wheelRotorIcons.Length; i++)
+                _wheelRotorIcons[i].rectTransform.localRotation = Quaternion.Euler(0, 0, -angle);
+            int step = Mathf.FloorToInt(angle / 60 + .5f);
+            if (sound && step != _wheelTick) _audioManager?.PlaySfx("sfx_wheel_tick", .7f, .03f);
+            _wheelTick = step;
+        }
+
+        private void FinishWheel()
+        {
+            _wheelPhase = WheelPhase.Ready;
+            var progress = _profile.journey;
+            if (_dailyWheel)
+            {
+                _dailyWheel = false;
+                if (_profile.localContent.wheelFreeDay >= UtcDay()) { RefreshWheel(); return; }
+                _profile.localContent.wheelFreeDay = UtcDay();
+            }
+            else
+            {
+                if (progress.tickets <= 0) { RefreshWheel(); return; }
+                progress.tickets--;
+            }
+            progress.orchardPlays++;
+            switch (_wheelPrize)
+            {
+                case 0: _economy.AddPermanentGold(35); break;
+                case 1: progress.food += 6; break;
+                case 2: PlayerProgression.AddFragments(_profile, "capi_archer", 2); break;
+                case 3: _profile.localContent.pantryChests++; break;
+                case 4: _profile.evolutionEssence++; break;
+                default: progress.experience += 30; break;
+            }
+            LocalContentRules.Record(_profile.localContent, $"Tómbola · {WheelPrizes[_wheelPrize]}");
+            SaveProfile();
+            RefreshHud();
+            RefreshWheel();
+            _audioManager?.PlaySfx("sfx_wheel_win", .92f, .04f);
+            _wheelRewardTitle.text = WheelPrizes[_wheelPrize];
+            _wheelRewardIcon.texture = WheelArtwork(_wheelPrize);
+            _wheelRewardStart = Time.unscaledTime;
+            var spark = _stripLib.Get("defeat_firefly");
+            FrameStripLibrary.ApplyFrame(_wheelSpark, spark, 0);
+            _wheelSpark.gameObject.SetActive(spark != null);
+            _wheelRewardPanel.SetAsLastSibling();
+            _wheelRewardPanel.gameObject.SetActive(true);
+        }
+
+        private void AnimateOrchardWheel(float now)
+        {
+            if (_wheelRewardPanel.gameObject.activeSelf && _wheelSpark.gameObject.activeSelf)
+            {
+                float reveal = (now - _wheelRewardStart) / .8f;
+                FrameStripLibrary.ApplyNormalized(_wheelSpark, _stripLib.Get("defeat_firefly"), reveal);
+                if (reveal >= 1f) _wheelSpark.gameObject.SetActive(false);
+            }
+            if (_wheelPhase == WheelPhase.Ready) return;
+            float age = Mathf.Max(0, now - _wheelStart);
+            if (_wheelPhase == WheelPhase.Spinning)
+            {
+                float ramp = Mathf.Min(age, .36f);
+                DrawWheel(_wheelFrom + 430 * ramp * ramp + Mathf.Max(0, age - ramp) * 310, true);
+                if (age >= 7) PlayWheel();
+                return;
+            }
+            float t = Mathf.Clamp01(age / _wheelDuration);
+            float ease = _dailyWheel ? Mathf.SmoothStep(0, 1, t) : 1 - (1 - t) * (1 - t);
+            DrawWheel(Mathf.Lerp(_wheelFrom, _wheelTo, ease), true);
+            if (t >= 1) FinishWheel();
+        }
+    }
+}
+

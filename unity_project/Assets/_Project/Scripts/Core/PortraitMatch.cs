@@ -1,0 +1,1103 @@
+using System;
+using System.Collections.Generic;
+using CapyMergeDefense.Animation;
+using CapyMergeDefense.Audio;
+using CapyMergeDefense.Combat;
+using CapyMergeDefense.Data;
+using CapyMergeDefense.Economy;
+using CapyMergeDefense.Gacha;
+using CapyMergeDefense.Grid;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(MergeGridManager), typeof(WaveSpawnerAndPath), typeof(EconomyAndOfflineManager))]
+    [RequireComponent(typeof(GachaSystem), typeof(SaveAndBackendSyncService))]
+    public sealed partial class PortraitMatch : MonoBehaviour
+    {
+        public const int WavesPerMatch = 10;
+        private const string Art = "CapyArt/";
+        private static readonly Vector3[] Trail =
+        {
+            new Vector3(-4.12f, 5.35f), new Vector3(3.98f, 5.35f), new Vector3(3.98f, -4.30f),
+            new Vector3(-4.12f, -4.30f), new Vector3(-4.12f, 1.95f)
+        };
+        private static readonly Vector3[] StoryTrail =
+        {
+            new Vector3(-4.03f, 5.10f), new Vector3(3.98f, 5.10f), new Vector3(3.98f, -3.08f),
+            new Vector3(-4.03f, -3.08f), new Vector3(-4.03f, 1.89f)
+        };
+
+        private static readonly Color Cream = new Color32(255, 240, 208, 255);
+        private static readonly Color Mint = new Color32(190, 239, 194, 255);
+        private static readonly Color Ink = new Color32(51, 37, 68, 255);
+        private static readonly Color Copper = new Color32(255, 187, 127, 255);
+        private static readonly Color Moss = new Color32(52, 116, 96, 255);
+
+        private sealed class UnitView
+        {
+            public GridUnitInstance Unit;
+            public UnitCombatController Combat;
+            public RawImage Art;
+            public Text Rank;
+            public Image Tile;
+            public float Joined;
+            public Texture2D Motion;
+            public FrameStripLibrary.Strip AttackStrip;
+            public FrameStripLibrary.Strip IdleStrip;
+            public RectTransform RankStarsRoot;
+            public RawImage[] StarIcons;
+            public RawImage RarityRing;
+            public RawImage SynergyBadge;
+        }
+
+        private sealed class EnemyView
+        {
+            public EnemyEntity Enemy;
+            public RawImage Art;
+            public RectTransform Health;
+            public Color Tint;
+            public Texture2D[] Animation;
+            public Texture2D Motion;
+            public FrameStripLibrary.Strip WalkStrip;
+            public FrameStripLibrary.Strip RoarStrip;
+            public float WalkTime;
+            public float LastHp;
+            public float HitFlashUntil;
+            public float Facing;
+            public EnemyKind Kind;
+            public float ActionDelay;
+            public bool Raged;
+        }
+
+        private sealed class Frames
+        {
+            public Texture2D[] Idle;
+            public Texture2D[] Attack;
+            public Texture2D[] Hit;
+            public Texture2D[] Special;
+        }
+
+        private readonly UnitView[] _units = new UnitView[MergeGridManager.TotalSlots];
+        private readonly List<EnemyEntity> _targets = new List<EnemyEntity>(64);
+        private readonly List<EnemyView> _enemies = new List<EnemyView>(64);
+        private readonly Stack<EnemyView> _pool = new Stack<EnemyView>(64);
+        private readonly Dictionary<string, Frames> _frames = new Dictionary<string, Frames>();
+        private readonly Dictionary<string, UnitCatalogEntry> _catalog = new Dictionary<string, UnitCatalogEntry>();
+        private readonly List<UnitCatalogEntry> _catalogOrder = new List<UnitCatalogEntry>();
+        private readonly Dictionary<string, int> _earnedFragments = new Dictionary<string, int>();
+        private MergeGridManager _grid;
+        private WaveSpawnerAndPath _wave;
+        private EconomyAndOfflineManager _economy;
+        private GachaSystem _gacha;
+        private SaveAndBackendSyncService _save;
+        private PlayerSavePayload _profile;
+        private static readonly Vector2 ArenaCenter = new Vector2(0, -73);
+        private RectTransform _stage, _battle, _battleWorld, _enemyLayer, _progress, _portal, _crystal;
+        private Font _hubHeadingFont;
+        private Font _font;
+        private Font _displayFont;
+        private Text _waveLabel, _lifeLabel, _manaLabel, _summonLabel, _upgradeLabel, _goldLabel, _status;
+        private Button _summon, _upgrade;
+        private Button _offline;
+        private Text _offlineLabel, _offlineAmount;
+        private RectTransform _storePanel;
+        private RectTransform _bossMeter, _bossFill;
+        private Text _bossName;
+        private EnemyEntity _activeBoss;
+        private bool _playing;
+        private bool _matchPaused;
+        private bool _bossDefeated;
+        private int _selectedSlot = -1;
+        private string _openingUnit;
+        private float _matchClock;
+        private int _remainingToSpawn;
+        private int _plannedEnemies;
+        private float _spawnDelay;
+        private float _nextHudRefresh;
+        private long _earnedGold;
+        private long _offlineClaimable;
+        private const int BossRushGold = 160;
+        private bool _paused;
+        internal bool IsPlaying => _playing;
+        internal bool LastMatchWon { get; private set; }
+
+        private void Awake()
+        {
+            _grid = GetComponent<MergeGridManager>();
+            _wave = GetComponent<WaveSpawnerAndPath>();
+            _economy = GetComponent<EconomyAndOfflineManager>();
+            _gacha = GetComponent<GachaSystem>();
+            _save = GetComponent<SaveAndBackendSyncService>();
+            _wave.waypoints = new List<Vector3>(StoryImage("Arena") != null ? StoryTrail : Trail);
+            _hubHeadingFont = Resources.Load<Font>(Art + "NunitoHeavy");
+            _font = Resources.Load<Font>(Art + "Nunito") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _displayFont = Resources.Load<Font>(Story + "LilitaOne");
+            LoadCatalog();
+            LoadProfile();
+            CreateInterface();
+            _grid.OnSlotUpdated += SetUnit;
+            _grid.OnGridChanged += RecalculateSupport;
+            _grid.OnUnitsMerged += ShowMerge;
+            _wave.OnEnemyKilled += AwardMana;
+            _wave.OnGameOver += LoseMatch;
+            _wave.OnLivesChanged += CrystalHurt;
+            RefreshHud();
+        }
+
+        private void OnDestroy()
+        {
+            if (_grid != null)
+            {
+                _grid.OnSlotUpdated -= SetUnit;
+                _grid.OnGridChanged -= RecalculateSupport;
+                _grid.OnUnitsMerged -= ShowMerge;
+            }
+            if (_wave != null)
+            {
+                _wave.OnEnemyKilled -= AwardMana;
+                _wave.OnGameOver -= LoseMatch;
+                _wave.OnLivesChanged -= CrystalHurt;
+            }
+            ReleasePresentationAssets();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (_profile == null || paused == _paused) return;
+            _paused = paused;
+            if (paused)
+            {
+                if (_playing && !_matchPaused) PauseMatch();
+                SaveActivity();
+            }
+            else
+            {
+                AccrueOfflineGold();
+                RefreshHud();
+                if (_chestPanel.gameObject.activeSelf) RefreshChest();
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (_profile != null) SaveActivity();
+        }
+
+        private void LoadCatalog()
+        {
+            TextAsset asset = Resources.Load<TextAsset>("CapyData/units_catalog");
+            if (asset == null) return;
+            var catalog = JsonUtility.FromJson<UnitCatalog>(asset.text);
+            foreach (UnitCatalogEntry item in catalog.units)
+            {
+                _catalog.Add(item.unit_id, item);
+                _catalogOrder.Add(item);
+            }
+        }
+
+        private void LoadProfile()
+        {
+            _profile = _save.LoadLocal();
+            _economy.currentChapter = Mathf.Max(1, _profile.chapter);
+            _economy.permanentGold = _profile.gold;
+            _economy.gems = _profile.gems;
+            _gacha.pullsWithoutLegendary = _profile.pityCounter;
+            _offlineClaimable = _profile.pendingOfflineGold;
+            AccrueOfflineGold();
+        }
+
+        private void SaveActivity() => SaveProfile();
+
+        private void AccrueOfflineGold()
+        {
+            long capacity = _economy.CalculateOfflineGold(EconomyAndOfflineManager.MaxOfflineSeconds);
+            long limit = Math.Max(capacity, _offlineClaimable);
+            _offlineClaimable = Math.Min(limit, Math.Max(0, _offlineClaimable) + OfflineGoldSinceLastSave());
+            SaveProfile();
+        }
+
+        private void SaveProfile()
+        {
+            _profile.gold = _economy.permanentGold;
+            _profile.gems = _economy.gems;
+            _profile.chapter = _economy.currentChapter;
+            foreach (var unit in _catalogOrder)
+                if (unit.unlock_chapter > 0 && !_profile.journey.adopted.Contains(unit.unit_id) && IsUnitUnlocked(unit))
+                    _profile.journey.adopted.Add(unit.unit_id);
+            _profile.pityCounter = _gacha.pullsWithoutLegendary;
+            _profile.pendingOfflineGold = _offlineClaimable;
+            _profile.lastLogoutUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            _save.SaveLocal(_profile);
+        }
+
+        private void CreateInterface()
+        {
+            var canvasObject = new GameObject("Lienzo vertical", typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.transform.SetParent(transform, false);
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var canvasScaler = canvasObject.GetComponent<CanvasScaler>();
+            canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            canvasScaler.referenceResolution = new Vector2(1080, 1920);
+            canvasScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+            _stage = Rect("Aguas de Junco", canvasObject.transform, Vector2.zero, new Vector2(1080, 1920));
+            FitSafeArea();
+            _battle = Rect("Defensa", _stage, Vector2.zero, _stage.sizeDelta);
+            _battle.gameObject.AddComponent<RectMask2D>();
+            Texture2D storyArena = StoryImage("Arena");
+            _campaignBackground = storyArena ?? Resources.Load<Texture2D>(Art + "thermal_grove_sun") ??
+                                   Resources.Load<Texture2D>(Art + "thermal_grove");
+            _battleBackdrop = AddArt(_battle, _campaignBackground, _campaignBackground == null ? Ink : Color.white);
+            BuildModularArenaEnvironment();
+            // Everything in world units shares the arena mask, leaving HUD and input chrome separate.
+            var viewport = Rect("Recorte de la arena", _battle, new Vector2(0, 73), new Vector2(1080, 1090));
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _battleWorld = Rect("Tablero", viewport, ArenaCenter, Vector2.zero);
+            _portal = Ring("Pulso del portal", _wave.waypoints[0] * 100, NovvinAqua);
+            _crystal = Ring("Pulso del cristal", _wave.waypoints[_wave.waypoints.Count - 1] * 100, GoldStar);
+            _selectionRange = AddArt(Rect("Alcance del capi", _battleWorld, Vector2.zero, Vector2.zero), null,
+                new Color(1f, .92f, .63f, .58f));
+            _selectionRange.gameObject.SetActive(false);
+
+            RectTransform seatsLayer = Rect("Piedras de colocación", _battleWorld, Vector2.zero, Vector2.zero);
+            _enemyLayer = Rect("Enemigos", _battleWorld, Vector2.zero, Vector2.zero);
+            RectTransform dragLayer = Rect("Arrastre", _battleWorld, Vector2.zero, Vector2.zero);
+            for (int i = 0; i < _units.Length; i++)
+            {
+                float height = storyArena != null ? 278 - (i / 3) * 146 : 244 - (i / 3) * 156;
+                Vector2 pos = new Vector2((i % 3 - 1) * 186, height);
+                if (storyArena != null)
+                {
+                    RectTransform stoneSeat = Rect("Piedra " + (i + 1), seatsLayer, pos, new Vector2(160, 132));
+                    CreateRuneSeat(stoneSeat);
+                }
+                RectTransform slot = Rect("Casilla " + (i + 1), _battleWorld, pos, new Vector2(160, 132));
+                var touch = slot.gameObject.AddComponent<Image>();
+                touch.sprite = RoundedSurface();
+                touch.type = Image.Type.Sliced;
+                touch.color = Color.clear;
+                Image selection = storyArena != null
+                    ? Surface(Rect("Casilla enfocada", slot, Vector2.zero, new Vector2(150, 118)), Color.clear)
+                    : touch;
+                var drop = slot.gameObject.AddComponent<DragDropUnitController>();
+                drop.slotIndex = i;
+                drop.gridManager = _grid;
+                drop.dragLayer = dragLayer;
+                drop.CanDrag = () => _playing && !_matchPaused;
+                drop.OnTap = TapSlot;
+                drop.TryPlace = TryPlace;
+                var portrait = AddArt(Rect("Unidad", slot, new Vector2(0, 18), new Vector2(168, 168)), null, Color.clear);
+                drop.unitArt = portrait;
+                var rank = Label("Rango", slot, "", new Vector2(56, -42), new Vector2(54, 34), 22, Color.clear, true);
+                var combatNode = new GameObject("Combate de la casilla " + (i + 1));
+                combatNode.transform.SetParent(transform, false);
+                combatNode.transform.localPosition = pos / 100;
+                var combat = combatNode.AddComponent<UnitCombatController>();
+                combat.AnimateBow = true;
+                combat.OnArrowLaunched += LaunchArcherArrow;
+                combat.OnAttack += FlashAttack;
+                combat.OnHitDetail += OnUnitHitDetail;
+                combat.OnChainBounce += SpawnChainLightning;
+                _units[i] = new UnitView { Art = portrait, Rank = rank, Combat = combat, Tile = selection };
+            }
+            dragLayer.SetAsLastSibling();
+
+            FramedPlate("Encabezado", _battle, new Vector2(0, 828), new Vector2(1008, 192), Ink, NovvinAqua);
+            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-96, 859), new Vector2(690, 87), 66, Cream, true);
+            AddLabelOutline(_battleTitle, PlumInk, 2);
+            _waveLabel = Label("Oleada", _battle, "", new Vector2(-96, 783), new Vector2(680, 51), 36, NovvinAqua, true);
+            _lifeLabel = ResourceChip("Cristal", _battle, new Vector2(-253, 671), 402, Sigil.Heart, Peach);
+            _goldLabel = ResourceChip("Oro", _battle, new Vector2(253, 671), 402, Sigil.Coin, Saffron);
+            _bossMeter = FramedPlate("Indicador del caimán", _battle, new Vector2(0, 605), new Vector2(610, 55), Ink, NovvinViolet);
+            AddV2Icon(_bossMeter, "UI/IconBoss", new Vector2(-261, 0), new Vector2(39, 40));
+            _bossName = Label("Nombre del jefe", _bossMeter, "", new Vector2(16, 8), new Vector2(475, 29), 27, GoldStar, true);
+            _bossFill = Rect("Vida del jefe", _bossMeter, new Vector2(-202, -14), new Vector2(440, 8));
+            _bossFill.pivot = new Vector2(0, .5f);
+            AddArt(_bossFill, null, Clay);
+            _bossMeter.gameObject.SetActive(false);
+
+            AddCombatPanel("Bandeja de combate", _battle, new Vector2(0, -746), new Vector2(1026, 384));
+            RectTransform rail = Rect("Riel de oleada", _battle, new Vector2(0, -562), new Vector2(886, 14));
+            AddArt(rail, null, new Color32(42, 34, 68, 255));
+            _progress = Rect("Progreso de oleada", rail, Vector2.zero, Vector2.zero);
+            _progress.anchorMin = Vector2.zero;
+            _progress.anchorMax = Vector2.up;
+            _progress.pivot = new Vector2(0, 0.5f);
+            AddArt(_progress, null, NovvinAqua);
+            _manaLabel = ResourceChip("Maná", _battle, new Vector2(-264, -645), 372, Sigil.Spark, NovvinAqua);
+            _classicControlsRoot = Rect("Controles clásicos", _battle, Vector2.zero, Vector2.zero);
+            _summon = MakeCombatButton("Invocar", _classicControlsRoot, new Vector2(-304, -762), new Vector2(316, 126), Moss, Summon, out _summonLabel);
+            _upgrade = MakeCombatButton("Mejorar", _classicControlsRoot, new Vector2(0, -762), new Vector2(270, 126), DeepTeal, Upgrade, out _upgradeLabel);
+            _status = Label("Estado", _battle, "", new Vector2(0, -878), new Vector2(929, 56), 31, Cream);
+            CreateHome();
+            CreateStorePanel();
+            CreateHubOverlays();
+            CreateLodge();
+            CreateRoomMemory();
+            CreateGemsRecharge();
+            CreateCampPanels();
+            CreateJourneyScreens();
+            CreateBattleControls();
+            CreateAimControls();
+            CreateBattleLesson();
+            CreateWaveCardsHud();
+            CreateBattleCues();
+            CreateTowerHud();
+            CreatePortalCels();
+            ShowHome();
+            CreateFirstPlayTutorial();
+            CreateStudioIntro();
+
+            if (EventSystem.current == null)
+            {
+                var input = new GameObject("Entrada táctil", typeof(EventSystem), typeof(StandaloneInputModule));
+                input.transform.SetParent(transform, false);
+            }
+        }
+
+        private void CreateStorePanel() => CreateLodgeMarket();
+
+        private long OfflineGoldSinceLastSave()
+        {
+            if (_profile.lastLogoutUnixUtc <= 0) return 0L;
+            return _economy.CalculateOfflineGold(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - _profile.lastLogoutUnixUtc);
+        }
+
+        private bool ClaimOffline()
+        {
+            if (_playing || _offlineClaimable <= 0) return false;
+            _lastChestClaim = _offlineClaimable;
+            _offlineClaimable = 0;
+            _economy.AddPermanentGold(_lastChestClaim);
+            SaveProfile();
+            PlayCue(2);
+            RefreshHud();
+            return true;
+        }
+
+        private void BeginMatch() => StartDefense(DefenseMode.Campaign);
+
+        private void StartDefense(DefenseMode mode, int stageNumber = 0)
+        {
+            if (_playing) return;
+            FinishIntro();
+            ShowHubPage(HubPage.Home);
+            _hubNav.gameObject.SetActive(false);
+            _home.gameObject.SetActive(false);
+            _battle.gameObject.SetActive(true);
+            _routeLevel = mode == DefenseMode.Campaign
+                ? Mathf.Clamp(stageNumber == 0 ? _economy.currentChapter : stageNumber, 1, _economy.currentChapter)
+                : 1;
+            _battleLineup = mode == DefenseMode.Campaign && _routeLevel == 1
+                ? new List<UnitCatalogEntry> { _catalog["capi_archer"] } : ActiveLineup();
+            _grid.ConfigureSummons(_battleLineup.ConvertAll(unit => unit.unit_id), id => IsUnitAttacker(_catalog[id]));
+            ConfigureMode(mode);
+            _clearedWaves = 0;
+
+            ClearBattleCues();
+            ClearBattleVfx();
+            ClearArcherArrows();
+            _activeBoss = null;
+            ResetPulse();
+            _grid.ClearGrid();
+            _economy.ResetMatchEconomy();
+            if (mode == DefenseMode.Flood) _economy.AddMana(20);
+            if (mode == DefenseMode.Campaign && TwoTowers) _economy.AddMana(70);
+            if (mode == DefenseMode.TimeTrial) _economy.AddMana(30);
+            _trialKills = 0;
+            _deployedFennec = false;
+            _matchDefeated = 0;
+            ResetDefeatLights();
+            _matchTimedOut = false;
+            if (IsWaveCardsMode) _economy.AddMana(10); // 40 starting mana for opening card strategy!
+            if (mode == DefenseMode.BossRush) _economy.AddMana(30);  // 60 starting mana to prep against immediate Boss Rush!
+            int masteryMana = MasteryStartingManaBonus();
+            if (masteryMana > 0) _economy.AddMana(masteryMana);
+            SetDailyChallengeRules();
+            _earnedGold = 0;
+            _earnedFragments.Clear();
+            _wave.crystalLives = 10 + MasteryBonusCrystalLives();
+            _wave.chapter = mode == DefenseMode.Campaign ? _routeLevel : 1;
+            _matchClock = 0f;
+            _openingUnit = null;
+            _matchPaused = false;
+            _bossDefeated = false;
+            LastMatchWon = false;
+            ClearSelection();
+            _playing = true;
+            GiveFirstCampaignArcher(BeginBattleLesson());
+            if (mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2)
+                _grid.TrySpawnUnitAt(4, "capi_archer", 1, out _);
+            DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
+            _audioManager?.SetMusic(climate switch
+            {
+                DefenseMode.BossRush => MusicTrack.Boss,
+                DefenseMode.Frost => MusicTrack.Winter,
+                DefenseMode.Desert => MusicTrack.Desert,
+                DefenseMode.Jungle => MusicTrack.Jungle,
+                _ => MusicTrack.Battle
+            });
+            _audioManager?.SetAmbience(climate switch
+            {
+                DefenseMode.Campaign => AmbienceTrack.ForestStream,
+                DefenseMode.Frost => AmbienceTrack.WinterWind,
+                DefenseMode.Desert => AmbienceTrack.DesertWind,
+                DefenseMode.Jungle => AmbienceTrack.JungleNight,
+                _ => AmbienceTrack.Marsh
+            });
+            _status.text = mode switch
+            {
+                DefenseMode.Horde => "Sobrevive. La Reina del Fango llega cada 5 oleadas.",
+                DefenseMode.Towers => "Defiende ambas torres. Cada una tiene 5 vidas.",
+                DefenseMode.LocalCoop => "J1 coloca capis · J2 da apoyo con el botón, R o A en el mando.",
+                DefenseMode.TimeTrial => "Elimina a 16 invasores y protege el cristal hasta que acabe el tiempo.",
+                DefenseMode.DailyChallenge => DailyChallengeRules[_dailyChallengeRule],
+                DefenseMode.Campaign when TwoTowers => "Dos rutas · protege las torres. Empiezas con 100 de maná.",
+                DefenseMode.Flood => "Oleadas rápidas. Empiezas con 20 de maná extra.",
+                DefenseMode.Jungle => "Selva · Coloca defensores en los tres carriles.",
+                DefenseMode.Desert => "Cañón · Mantén las dos torres en pie.",
+                DefenseMode.Frost => "Valle nevado · Las cartas cuestan 2 de maná extra.",
+                DefenseMode.WaveCards => "Elige una carta abajo y toca una casilla, ¡o activa Comandante IA!",
+                DefenseMode.LaneSiege => "Asedio Solar · Toca los orbes dorados para ganar maná y proteger las 3 barricadas.",
+                DefenseMode.ArenaDuel => "Duelo de Liga · Fusiona rango 2+ para enviar presión al rival y ganar trofeos.",
+                DefenseMode.BossRush => "¡Asalto de 3 jefes! Interrumpe sus rugidos con el Pulso termal.",
+                _ => "Invoca dos capis. Arrastra un capi sobre otro igual."
+            };
+            BeginWave(1, 3.5f);
+            RefreshHud();
+        }
+
+        private void BeginWave(int wave, float delay)
+        {
+            _wave.currentWave = wave;
+            if (IsBossRushMode) _bossDefeated = false;
+            _plannedEnemies = _mode == DefenseMode.TimeTrial ? 7 + wave * 2 : IsBossRushMode
+                ? 4 + wave * 2
+                : _horde ? Mathf.Min(10 + (wave - 1) * 2, 46)
+                : _mode == DefenseMode.Campaign && _routeLevel == 1 ? 4 + wave * 2
+                : _mode == DefenseMode.Campaign && TwoTowers ? 6 + wave
+                : TwoTowers ? 8 + wave
+                : IsWaveCardsMode ? 9 + wave * 2
+                : _mode == DefenseMode.Campaign
+                    ? 10 + (wave - 1) * 2 + Mathf.Clamp((JourneyRules.LocalStage(_routeLevel) - 3) / 2, -2, 4)
+                    : 10 + (wave - 1) * 2;
+            _remainingToSpawn = _plannedEnemies;
+            _spawnDelay = delay;
+            if (IsBossWave)
+            {
+                _audioManager?.SetMusic(MusicTrack.Boss);
+                _status.text = _mode == DefenseMode.Flood
+                    ? "Guarda el Pulso termal para frenar al jefe."
+                    : "Guarda el Pulso termal para interrumpir el rugido del jefe.";
+                BattleCue(IsBossRushMode ? $"Jefe {wave} de {BossRushWaves}" : "Se acerca la reina",
+                    _mode == DefenseMode.Flood ? "Último enemigo de la oleada" : _mode == DefenseMode.Campaign
+                        ? "Viene con escolta · Interrumpe su rugido" : "Prepárate para su rugido", null);
+            }
+            else if (wave > 1)
+            {
+                string threat = wave switch
+                {
+                    2 => "Las ranas cruzan el camino más rápido",
+                    3 => "Llegan cangrejos con armadura",
+                    4 => "Las polillas resisten el aturdimiento",
+                    5 => "Los hondistas retrasan los ataques",
+                    7 => "Un guardián cuesta dos vidas",
+                    _ => IsWaveCardsMode ? "Selecciona nuevas cartas o fusiona tus capis" : "Invoca y recoloca tus capis"
+                };
+                BattleCue($"Oleada {wave}", threat, null);
+            }
+        }
+
+        private void Update()
+        {
+            if (_stage == null) return;
+            FitSafeArea();
+            if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
+            if (_playing && !_matchPaused)
+            {
+                if (Input.GetKeyDown(KeyCode.Space)) TogglePulse();
+                if (IsWaveCardsMode)
+                {
+                    if (Input.GetKeyDown(KeyCode.Alpha1)) SelectHandCard(0);
+                    else if (Input.GetKeyDown(KeyCode.Alpha2)) SelectHandCard(1);
+                    else if (Input.GetKeyDown(KeyCode.Alpha3)) SelectHandCard(2);
+                    else if (Input.GetKeyDown(KeyCode.Alpha4)) SelectHandCard(3);
+                }
+            }
+            float now = Time.time;
+            AnimatePresentation(Time.unscaledDeltaTime);
+            float pulse = 0.87f + 0.13f * Mathf.Sin(now * 3);
+            _portal.localScale = Vector3.one * pulse;
+            _crystal.localScale = Vector3.one * (0.94f + 0.07f * Mathf.Sin(now * 2));
+            RefreshModes(pulse);
+            AnimateEffects(now);
+            AnimateBattleVfx(now);
+            AnimateBiomeWeather(now);
+
+            AdvanceMatch(Time.deltaTime);
+            if (_playing && !_matchPaused)
+                foreach (var slot in _units)
+                    if (slot.Unit != null) AnimateUnit(slot, now);
+            AnimateBattleCues();
+            AnimatePortalCels();
+            if (now >= _nextHudRefresh)
+            {
+                _nextHudRefresh = now + 0.1f;
+                RefreshHud();
+            }
+        }
+
+        internal void AdvanceMatch(float delta)
+        {
+            if (!_playing || _matchPaused || _paused || BattleLessonHoldsWaves || delta <= 0f) return;
+            _matchClock += delta;
+            if (_matchClock >= MatchTimeLimit)
+            {
+                bool won = _mode == DefenseMode.TimeTrial && _trialKills >= TrialKillTarget;
+                if (won) _earnedGold += 120;
+                _matchTimedOut = true;
+                EndMatch(won);
+                return;
+            }
+            _pulseRemaining = Mathf.Max(0f, _pulseRemaining - delta);
+            _aidTime = Mathf.Max(0f, _aidTime - delta);
+            _spawnDelay -= delta;
+            if (_remainingToSpawn > 0 && _spawnDelay <= 0f)
+            {
+                SpawnEnemy(BossEntersOnThisSpawn);
+                _remainingToSpawn--;
+                if (_battleLessonStep == LessonStep.Watch) SetBattleLessonStep(LessonStep.Pulse);
+                _spawnDelay += _mode == DefenseMode.Campaign && _routeLevel == 12 ? 1.60f
+                    : _wave.currentWave == 1 && _plannedEnemies - _remainingToSpawn < 4 ? 1.45f
+                    : Mathf.Lerp(1.34f, .80f, Mathf.Clamp01((_wave.currentWave - 1) / (float)(WavesPerMatch - 1)));
+            }
+            for (int i = _enemies.Count - 1; i >= 0 && _playing; i--)
+            {
+                EnemyEntity enemy = _enemies[i].Enemy;
+                if (enemy == _activeBoss && _bossTelegraphCountdown > 0 && enemy.stunTimer <= 0) continue;
+                enemy.Advance(delta);
+            }
+            if (!_playing) return;
+            AdvanceArcherArrows(delta);
+            foreach (var slot in _units)
+                if (slot.Unit != null) slot.Combat.TickCombat(delta, _targets, _economy.AddMana);
+            TickWaveCardsAi(delta);
+            TickCompetitiveMode(delta);
+            if (_mode != DefenseMode.Flood) TickBossSpecialTelegraph(delta);
+
+            for (int i = _enemies.Count - 1; i >= 0; i--)
+            {
+                EnemyView view = _enemies[i];
+                if (!view.Enemy.gameObject.activeSelf)
+                {
+                    RecycleAt(i);
+                    continue;
+                }
+                AdvanceEnemyAction(view, delta);
+                if (view.Enemy.currentHp < view.LastHp - 0.1f)
+                {
+                    view.LastHp = view.Enemy.currentHp;
+                    view.HitFlashUntil = _matchClock + 0.11f;
+                }
+                Vector2 next = (Vector2)view.Enemy.transform.localPosition * 100;
+                float step = next.x - view.Art.rectTransform.anchoredPosition.x;
+                if (Mathf.Abs(step) > .02f) view.Facing = step > 0 ? 1f : -1f;
+                view.Health.localScale = new Vector3(view.Enemy.currentHp / view.Enemy.maxHp, 1, 1);
+
+                // TRUE FRAME-BY-FRAME ENEMY ANIMATION (no fake UV warping or image tilting!)
+                if (view.WalkStrip != null)
+                {
+                    if (view.RoarStrip != null && _bossTelegraphCountdown > 0f)
+                        FrameStripLibrary.ApplyNormalized(view.Art, view.RoarStrip, 1 - _bossTelegraphCountdown / BossRoarWindup);
+                    else if (view.Enemy.stunTimer <= 0f)
+                    {
+                        float fps = view.Kind switch
+                        {
+                            EnemyKind.Flyer => 10.5f,
+                            EnemyKind.Scout => 8.5f,
+                            EnemyKind.Bandit => 8.5f,
+                            EnemyKind.Tank => 5.5f,
+                            EnemyKind.Queen => view.Raged ? 11f : 8f,
+                            _ => 6.8f
+                        };
+                        view.WalkTime += delta;
+                        FrameStripLibrary.ApplyLoop(view.Art, view.WalkStrip, view.WalkTime, fps);
+                    }
+                    view.Art.rectTransform.localScale = new Vector3(view.Facing, 1f, 1f);
+                    view.Art.rectTransform.localRotation = Quaternion.identity;
+                }
+                else if (view.Animation[0] != null)
+                {
+                    int pose = (int)(_matchClock * (view.Enemy.isBoss ? 6 : 12) + i) % view.Animation.Length;
+                    if (view.Enemy.stunTimer <= 0 && view.Art.texture != view.Animation[pose])
+                        view.Art.texture = view.Animation[pose] ?? view.Animation[0];
+                    view.Art.rectTransform.localScale = new Vector3(view.Facing, 1f, 1f);
+                    view.Art.rectTransform.localRotation = Quaternion.identity;
+                }
+
+                // Clear hit flash / slow frost / stun feedback
+                view.Art.color = _matchClock < view.HitFlashUntil
+                    ? new Color(1f, 0.96f, 0.78f, 1f)
+                    : view.Enemy.stunTimer > 0f
+                        ? GoldStar
+                        : view.Enemy.slowTimer > 0f
+                            ? new Color32(142, 238, 255, 255)
+                            : view.Tint;
+                view.Art.rectTransform.anchoredPosition = next;
+            }
+
+            if (_remainingToSpawn == 0 && _enemies.Count == 0)
+            {
+                _clearedWaves = _wave.currentWave;
+                _earnedGold += Mathf.FloorToInt(25f * Mathf.Pow(1.15f, Mathf.Min(_wave.currentWave - 1, 38)));
+                _economy.AddMana(16 + 4 * _wave.currentWave);
+                if (_wave.currentWave % 3 == 0)
+                {
+                    var available = _catalogOrder.FindAll(IsUnitUnlocked);
+                    if (available.Count > 0)
+                        AddMatchFragments(available[UnityEngine.Random.Range(0, available.Count)].unit_id, 2);
+                }
+                if (!_horde && _mode != DefenseMode.TimeTrial && _wave.currentWave == WaveLimit) EndMatch(_bossDefeated);
+                else BeginWave(_wave.currentWave + 1, 2f);
+            }
+        }
+
+        private void SpawnEnemy(bool boss)
+        {
+            EnemyView view = _pool.Count > 0 ? _pool.Pop() : CreateEnemy();
+            int threatWave = _wave.currentWave;
+            if (_mode == DefenseMode.Campaign && _routeLevel > 1)
+                threatWave += Mathf.Clamp(JourneyRules.LocalStage(_routeLevel) - 1, 0, 6);
+            int beat = _plannedEnemies - _remainingToSpawn;
+            EnemyKind kind = _mode == DefenseMode.Campaign
+                ? SelectCampaignEnemy(_routeLevel, _wave.currentWave, threatWave, beat, boss)
+                : SelectEnemy(threatWave, beat, boss);
+            float speed = 1.52f * (1f + (_wave.currentWave - 1) * 0.015f);
+            if (_mode == DefenseMode.Campaign && CampaignClimate == DefenseMode.Desert) speed *= 1.10f;
+            float hp = _wave.ComputeEnemyHp(Mathf.Min(_wave.currentWave, 40), boss);
+            (float toughness, float pace, float width) = EnemyStyle(kind);
+            if (_mode == DefenseMode.Campaign && _routeLevel == 1 && _wave.currentWave <= 3) hp *= .80f;
+            if (_mode == DefenseMode.Campaign && TwoTowers)
+            {
+                hp *= boss ? .46f : .58f;
+                speed *= .88f;
+            }
+            hp *= toughness;
+            speed *= pace;
+            if (_mode == DefenseMode.Flood || (_mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 1))
+                speed *= 1.18f;
+            if (_mode == DefenseMode.Jungle) speed *= 1.14f;
+            int lane = SpawnLane(_wave.currentWave, _plannedEnemies - _remainingToSpawn);
+            List<Vector3> route = RouteFor(lane);
+            view.Enemy.Initialize(route, hp, speed, boss);
+            view.Enemy.Lane = lane;
+            view.Enemy.crystalDamage = boss ? 3 : kind == EnemyKind.Elite ? 2 : 1;
+            view.Enemy.stunResistance = kind == EnemyKind.Flyer ? .63f : 0;
+            view.Kind = kind;
+            view.ActionDelay = 3.2f;
+            view.Raged = false;
+            view.Animation = EnemyArt(kind);
+            string regionArt = RegionalEnemyArt(kind);
+            view.WalkStrip = regionArt == null ? null : _stripLib.Get($"enemy_{regionArt}_walk");
+            view.WalkStrip ??= _stripLib.Get(boss ? "enemy_QueenStride_walk" : $"enemy_{EnemyArtName(kind)}_walk");
+            view.WalkStrip ??= _stripLib.Get($"enemy_{EnemyArtName(kind)}_walk");
+            view.RoarStrip = boss ? _stripLib.Get("enemy_QueenStride_roar") : null;
+            view.WalkTime = 0;
+            view.LastHp = hp;
+            view.HitFlashUntil = -1f;
+            view.Motion = StoryImage("Motion/Enemies/" + EnemyArtName(kind));
+            if (boss)
+            {
+                _activeBoss = view.Enemy;
+                _bossName.text = IsBossRushMode ? $"Reina del Fango · Fase {_wave.currentWave}" : "Reina del Fango";
+                _bossSpecialTimer = 6.5f;
+                string warning = _mode == DefenseMode.Flood ? "Se enfurece al perder la mitad de su vida" :
+                    "Se enfurece al 50% · Interrumpe su rugido con el Pulso";
+                BattleCue(_bossName.text, warning, view.Animation[0]);
+                _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.03f);
+            }
+            view.Tint = kind == EnemyKind.Elite ? new Color32(233, 177, 252, 255) : Color.white;
+            view.Art.color = view.Tint;
+            view.Facing = 1;
+            view.Art.rectTransform.localScale = Vector3.one;
+            view.Art.texture = view.Animation[0];
+            view.Art.uvRect = WholeImage;
+            FrameStripLibrary.ApplyFrame(view.Art, view.WalkStrip, 0);
+            if (view.Art.texture == null) view.Art.color = boss ? Copper : new Color32(204, 142, 113, 255);
+            view.Art.rectTransform.sizeDelta = Vector2.one * (width * 1.06f);
+            view.Art.rectTransform.anchoredPosition = (Vector2)route[0] * 100;
+            view.Art.gameObject.SetActive(true);
+            _enemies.Add(view);
+            _targets.Add(view.Enemy);
+        }
+
+        private EnemyView CreateEnemy()
+        {
+            var model = new GameObject("Mapache de las termas");
+            model.transform.SetParent(transform, false);
+            var enemy = model.AddComponent<EnemyEntity>();
+            enemy.DrivenByMatch = true;
+            enemy.OnDied += _wave.HandleEnemyKilled;
+            enemy.OnReachedCrystal += EnemyReachedDefense;
+            var image = AddArt(Rect("Mapache", _enemyLayer, Vector2.zero, Vector2.one * 114), null, Cream);
+            var health = Rect("Salud", image.transform, new Vector2(-30, -45), new Vector2(60, 6));
+            health.pivot = new Vector2(0, 0.5f);
+            AddArt(health, null, Mint);
+            return new EnemyView { Enemy = enemy, Art = image, Health = health };
+        }
+
+        private void RecycleAt(int index)
+        {
+            EnemyView view = _enemies[index];
+            if (view.Enemy == _activeBoss) _activeBoss = null;
+            view.Enemy.gameObject.SetActive(false);
+            view.Art.gameObject.SetActive(false);
+            _enemies.RemoveAt(index);
+            _targets.RemoveAt(index);
+            _pool.Push(view);
+        }
+
+        private void AwardMana(EnemyEntity enemy)
+        {
+            _economy.AddMana(enemy.manaReward);
+            _matchDefeated++;
+            Vector2 pos = (Vector2)enemy.transform.position * 100;
+            FlashDefeatLight(pos, enemy.isBoss);
+            StageBurst(pos, enemy.isBoss ? Saffron : NovvinAqua, enemy.isBoss ? 18 : 6);
+            SpawnFloatingText(pos + Vector2.up * 26, $"+{enemy.manaReward} Maná", NovvinAqua, 25, 0.52f, 1.1f);
+            _audioManager?.PlaySfx(enemy.isBoss ? "sfx_chest_open" : "sfx_enemy_die", enemy.isBoss ? 0.95f : 0.45f);
+            if (_mode == DefenseMode.TimeTrial) _trialKills++;
+            if (!enemy.isBoss) return;
+            _bossDefeated = true;
+            AddMatchFragments("capi_seismic_golem", 3);
+        }
+
+        private void LoseMatch() => EndMatch(false);
+
+        private void EndMatch(bool won, bool abandoned = false)
+        {
+            if (!_playing) return;
+            _playing = false;
+            _matchPaused = false;
+            LastMatchWon = won;
+            SetBattleLessonStep(LessonStep.Off);
+            _pausePanel.gameObject.SetActive(false);
+            ClearSelection();
+            for (int i = _enemies.Count - 1; i >= 0; i--)
+                RecycleAt(i);
+            AwardFlood(won);
+
+            int fragments = 0;
+            foreach (var pair in _earnedFragments)
+            {
+                PlayerProgression.AddFragments(_profile, pair.Key, pair.Value);
+                fragments += pair.Value;
+            }
+            bool record = (_horde && _clearedWaves > _profile.hordeRecord) ||
+                          (_mode == DefenseMode.WaveCards && _clearedWaves > _profile.waveCardsRecord);
+            if (_horde && _clearedWaves > _profile.hordeRecord) _profile.hordeRecord = _clearedWaves;
+            if (_mode == DefenseMode.WaveCards && _clearedWaves > _profile.waveCardsRecord) _profile.waveCardsRecord = _clearedWaves;
+            if (won && _mode == DefenseMode.Frost && _profile.frostEventDay < UtcDay())
+            {
+                _profile.frostEventDay = UtcDay();
+                _earnedGold += FrostEventGold;
+            }
+            RecordJourneyBattle(won, abandoned);
+            AwardDailyChallenge(won);
+            if (won && IsBossRushMode)
+            {
+                _profile.bossRushClears++;
+                _earnedGold += BossRushGold;
+            }
+            if (!abandoned) AwardCompetitiveRewards(won);
+            if (won && _earnedGold > 0 && MasteryLevel(3) > 0)
+                _earnedGold = (long)Math.Ceiling(_earnedGold * MasteryGoldMultiplier());
+            ClearBattleVfx();
+            ClearArcherArrows();
+            _economy.AddPermanentGold(_earnedGold);
+            SaveProfile();
+            ShowHome();
+            ShowResults(won, abandoned, fragments, record);
+            RefreshHud();
+        }
+
+        private void Summon()
+        {
+            if (!_playing || _matchPaused || IsWaveCardsMode || _grid.FindFirstEmptySlot() < 0) return;
+            if (_economy.currentMana < _economy.GetNextSummonManaCost()) return;
+            int summons = _economy.summonsInMatch;
+            string preferred = summons == 0 && _wave.chapter == 1 ? "capi_archer" : summons == 1 ? _openingUnit : null;
+            int rank = _battleLessonStep == LessonStep.Summon ? 1 : _economy.RollSummonRank();
+            if (_grid.TrySpawnUnit(rank, out GridUnitInstance unit,
+                    requireAttacker: summons == 0, preferredId: preferred))
+            {
+                _economy.TrySpendManaForSummon();
+                StageBurst(SlotCenter(unit.slotIndex), Mint, 6);
+                if (summons == 0) _openingUnit = unit.unitId;
+                if (_battleLessonStep == LessonStep.Summon) SetBattleLessonStep(LessonStep.Merge);
+                if (summons == 1) _status.text = "Fusiona el par para subir de rango o cubre dos caminos.";
+                RefreshHud();
+            }
+        }
+
+        private void Upgrade()
+        {
+            if (_playing && !_matchPaused && !IsWaveCardsMode && _economy.TryUpgradeSummonLevel())
+            {
+                _status.text = "Nivel de invocación mejorado";
+                StageBurst(new Vector2(8, -762), Saffron, 10);
+                PlayCue(2);
+                RefreshHud();
+            }
+        }
+
+        private void SetUnit(int index, GridUnitInstance unit)
+        {
+            UnitView slot = _units[index];
+            slot.Unit = unit;
+            if (unit == null)
+            {
+                slot.Art.color = Color.clear;
+                slot.Rank.text = "";
+                slot.AttackStrip = null;
+                slot.IdleStrip = null;
+                UpdateUnitRankVisual(slot, null, null);
+                return;
+            }
+            _catalog.TryGetValue(unit.unitId, out UnitCatalogEntry stats);
+            if (_playing && unit.unitId == "fenec") _deployedFennec = true;
+            int unitLv = PlayerProgression.Level(_profile, unit.unitId);
+            int evoStage = PlayerProgression.EvolutionStage(_profile, unit.unitId);
+            UnitProgress trained = PlayerProgression.Find(_profile, unit.unitId);
+            if (unit.StaggerProtection < 0) unit.StaggerProtection = trained?.heartTraining ?? 0;
+            float mergeMastery = unit.rank >= 2 ? 1f + MasteryMergeDamageBonus() : 1f;
+            float totalDamageMult = PlayerProgression.TotalPowerMultiplier(unitLv, evoStage) * MasteryGlobalDamageMultiplier() * mergeMastery;
+            slot.Combat.Configure(unit, stats, totalDamageMult, evoStage, 1f + .05f * (trained?.attackTraining ?? 0));
+            if (stats != null && IsUnitAttacker(stats))
+                slot.Combat.attackRange = Mathf.Max(slot.Combat.attackRange, LaneReach(slot.Combat.transform.localPosition));
+            slot.AttackStrip = _stripLib.Get(unit.unitId + "_attack");
+            slot.IdleStrip = _stripLib.Get(unit.unitId + "_idle");
+            if (slot.IdleStrip != null)
+                FrameStripLibrary.ApplyFrame(slot.Art, slot.IdleStrip, 0);
+            else if (slot.AttackStrip != null)
+                FrameStripLibrary.ApplyFrame(slot.Art, slot.AttackStrip, 0);
+            else
+            {
+                slot.Art.texture = HeroPortrait(unit.unitId) ?? ArtFor(unit.unitId).Idle[0];
+                slot.Art.uvRect = WholeImage;
+            }
+            slot.Motion = StoryImage("Motion/Heroes/" + unit.unitId);
+            slot.Art.color = slot.Art.texture != null ? Color.white : Copper;
+            slot.Rank.text = "R" + unit.rank;
+            UpdateUnitRankVisual(slot, unit, stats);
+            ApplyBattleUnitEvolutionVisual(slot, unit.unitId);
+            ApplyOwnedCombatSkin(slot);
+            slot.Joined = Time.time;
+        }
+
+        private void RecalculateSupport()
+        {
+            for (int i = 0; i < _units.Length; i++)
+            {
+                float bonus = 0f;
+                foreach (int neighbor in _grid.GetOrthogonalNeighbors(i))
+                {
+                    GridUnitInstance adjacent = _units[neighbor].Unit;
+                    if (adjacent != null && _catalog.TryGetValue(adjacent.unitId, out var stats))
+                        bonus += stats.adjacent_attack_speed_bonus * (1f + .05f *
+                            (PlayerProgression.Find(_profile, adjacent.unitId)?.attackTraining ?? 0));
+                }
+                _units[i].Combat.attackSpeedBonusFromSynergy = bonus + MasteryGlobalSpeedBonus();
+                if (_units[i].SynergyBadge == null && _units[i].Art != null)
+                {
+                    _units[i].SynergyBadge = AddArt(Rect("AuraViento", _units[i].Art.transform.parent, new Vector2(-56, 48), new Vector2(34, 34)),
+                        V2Tex("UI/IconMana"), NovvinAqua);
+                    _units[i].SynergyBadge.gameObject.SetActive(false);
+                }
+                if (_units[i].SynergyBadge != null)
+                    _units[i].SynergyBadge.gameObject.SetActive(_units[i].Unit != null && bonus > 0.01f);
+            }
+        }
+
+        private void AnimateUnit(UnitView view, float now)
+        {
+            // TRUE FRAME-BY-FRAME HERO ANIMATION (zero artificial pixel warping!)
+            float age = now - view.Joined;
+            float pop = age < 0.36f ? Mathf.Sin(age / 0.36f * Mathf.PI) * 0.20f : 0f;
+            view.Art.rectTransform.localScale = view.Unit.unitId == "capi_archer" ? Vector3.one : Vector3.one * (1f + pop);
+            view.Art.rectTransform.localRotation = Quaternion.identity;
+
+            if (view.AttackStrip != null)
+            {
+                string uid = view.Unit.unitId;
+                if (uid == "capi_archer")
+                {
+                    AnimateArcher(view);
+                    return;
+                }
+
+                if (_catalog.TryGetValue(uid, out UnitCatalogEntry entry) && entry.adjacent_attack_speed_bonus > 0)
+                {
+                    // Wind Totem Bard continuously strums its leaf lute with swirling wind notes!
+                    FrameStripLibrary.ApplyLoop(view.Art, view.AttackStrip, now + view.Unit.slotIndex * 0.25f, 4.6f);
+                    return;
+                }
+
+                float attackElapsed = now - view.Combat.LastAttackTime;
+                const float actionDuration = 0.52f;
+                if (attackElapsed >= 0f && attackElapsed < actionDuration)
+                {
+                    FrameStripLibrary.ApplyNormalized(view.Art, view.AttackStrip, attackElapsed / actionDuration);
+                }
+                else
+                {
+                    // Calm ready pose with very subtle breathing scale
+                    FrameStripLibrary.ApplyFrame(view.Art, view.AttackStrip, 0);
+                    float breath = Mathf.Sin(now * 2.8f + view.Unit.slotIndex * 0.7f) * 0.018f;
+                    view.Art.rectTransform.localScale = new Vector3(1f + pop - breath * 0.4f, 1f + pop + breath, 1f);
+                }
+                return;
+            }
+
+            Texture2D portrait = HeroPortrait(view.Unit.unitId);
+            if (portrait != null)
+            {
+                view.Art.texture = portrait;
+                view.Art.uvRect = WholeImage;
+                return;
+            }
+            Frames art = ArtFor(view.Unit.unitId);
+            if (art.Idle[0] == null) return;
+            float atkEl = now - view.Combat.LastAttackTime;
+            float hitEl = now - view.Joined;
+            int idleFrame = (int)(now * 6 + view.Unit.slotIndex) % art.Idle.Length;
+            Texture2D next = art.Idle[idleFrame] ?? art.Idle[0];
+            if (hitEl < 0.25f) next = art.Hit[Mathf.Min((int)(hitEl * 8), art.Hit.Length - 1)] ?? next;
+            else if (view.Unit.unitId == "capi_alchemist" && atkEl < 0.4f)
+                next = art.Special[Mathf.Min((int)(atkEl * 10), art.Special.Length - 1)] ?? next;
+            else if (atkEl < 0.50f) next = art.Attack[Mathf.Min((int)(atkEl * 12), art.Attack.Length - 1)] ?? next;
+            if (view.Art.texture != next) view.Art.texture = next;
+        }
+
+        private Frames ArtFor(string id)
+        {
+            if (!_frames.TryGetValue(id, out Frames frames))
+            {
+                frames = new Frames { Idle = LoadFrames(id, "idle", 4), Attack = LoadFrames(id, "attack", 6),
+                    Hit = LoadFrames(id, "hit", 2), Special = LoadFrames(id, "special", 4) };
+                _frames.Add(id, frames);
+            }
+            return frames;
+        }
+
+        private static Texture2D[] LoadFrames(string id, string mode, int count)
+        {
+            var textures = new Texture2D[count];
+            for (int i = 0; i < count; i++)
+                textures[i] = Resources.Load<Texture2D>($"{Art}Units/{id}/{mode}_{i + 1:00}");
+            return textures;
+        }
+
+        private void RefreshHud()
+        {
+            _lifeLabel.text = $"Cristal  {_wave.crystalLives}/10";
+            _waveLabel.text = _mode == DefenseMode.Campaign ? $"NIVEL {JourneyRules.StageName(_routeLevel)}  ·  OLEADA {_wave.currentWave} / {WaveLimit}" :
+                $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (TwoTowers || IsWaveCardsMode || IsBossRushMode ? $" / {WaveLimit}" : "");
+            if (IsBossWave) _waveLabel.text += "  ·  JEFE";
+            _manaLabel.text = $"Maná  {Mathf.FloorToInt(_economy.currentMana)}";
+            _goldLabel.text = $"Oro  {_economy.permanentGold}";
+            int cost = Mathf.RoundToInt(_economy.GetNextSummonManaCost());
+            _summonLabel.text = $"Invocar · {cost}";
+            _summon.interactable = _playing && !_matchPaused && _economy.currentMana >= cost && _grid.FindFirstEmptySlot() >= 0;
+            int upgrade = _economy.NextUpgradeCost;
+            _upgradeLabel.text = upgrade > 0 ? $"Mejorar\n{upgrade}" : "Máximo";
+            _upgrade.interactable = _playing && !_matchPaused && upgrade > 0 && _economy.currentMana >= upgrade;
+            _offlineAmount.text = _offlineClaimable > 0 ? $"+{_offlineClaimable:N0} oro" : "Ver estado";
+            _pauseButton.gameObject.SetActive(_playing);
+            float progress = _plannedEnemies > 0 ? (_plannedEnemies - _remainingToSpawn - _enemies.Count) / (float)_plannedEnemies : 0;
+            _progress.sizeDelta = new Vector2(886 * Mathf.Clamp01(progress), 0);
+            _bossMeter.gameObject.SetActive(_activeBoss != null);
+            if (_activeBoss != null) _bossFill.sizeDelta = new Vector2(440 * (_activeBoss.currentHp / _activeBoss.maxHp), 8);
+            RefreshHomeAndPulse();
+            RefreshModeHud();
+            RefreshWaveCardsUi();
+        }
+
+        private RectTransform Ring(string name, Vector2 center, Color color)
+        {
+            var ring = Rect(name, _battleWorld, center, Vector2.one * 146);
+            color.a = 0.65f;
+            for (int i = 0; i < 12; i++)
+            {
+                float angle = (i - 0.4f) * Mathf.PI / 6;
+                var tile = Rect("Destello", ring, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 66, new Vector2(16, 5));
+                tile.localRotation = Quaternion.Euler(0, 0, angle * Mathf.Rad2Deg + 90);
+                AddArt(tile, null, color);
+            }
+            return ring;
+        }
+
+        private static RectTransform Rect(string name, Transform parent, Vector2 center, Vector2 size)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = center;
+            return rect;
+        }
+
+        private static PortraitArtwork AddArt(RectTransform target, Texture texture, Color color)
+        {
+            var image = target.gameObject.AddComponent<PortraitArtwork>();
+            image.texture = texture;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private Text Label(string name, Transform parent, string value, Vector2 center, Vector2 size, int fontSize,
+            Color color, bool bold = false)
+        {
+            var label = Rect(name, parent, center, size).gameObject.AddComponent<Text>();
+            label.text = value;
+            bool journal = UsesHubTheme(parent);
+            label.font = bold ? (journal ? _hubHeadingFont : _displayFont) ?? _font : _font;
+            label.fontSize = fontSize;
+            label.fontStyle = bold && label.font == _font ? FontStyle.Bold : FontStyle.Normal;
+            label.color = color;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 17;
+            label.resizeTextMaxSize = fontSize;
+            label.raycastTarget = false;
+            if (bold) label.lineSpacing = 0.91f;
+            return label;
+        }
+
+        private Button MakeButton(string name, Transform parent, Vector2 center, Vector2 size, Color color,
+            UnityEngine.Events.UnityAction click, out Text label)
+        {
+            RectTransform frame = Rect(name, parent, center, size);
+            var rim = StyleButton(frame, color);
+            rim.raycastTarget = true;
+            Button button = frame.gameObject.AddComponent<Button>();
+            frame.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(button);
+            button.targetGraphic = rim;
+            var colors = button.colors;
+            colors.highlightedColor = new Color(1f, 1f, 0.94f);
+            colors.pressedColor = new Color(0.84f, 0.86f, 0.92f);
+            colors.disabledColor = new Color(0.54f, 0.52f, 0.64f, 0.78f);
+            button.colors = colors;
+            button.onClick.AddListener(() => { PlayCue(0); click(); });
+            Color labelColor = color == Saffron ? PlumInk : Cream;
+            label = Label("Texto", frame, "", new Vector2(0, 3), size - new Vector2(28, 12), 40, labelColor, true);
+            if (labelColor == Cream) AddLabelOutline(label, PlumInk, 2);
+            return button;
+        }
+    }
+}

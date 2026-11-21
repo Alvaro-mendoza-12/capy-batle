@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capy Merge Defense · Comparación visual</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { color: #173c3c; background: #f1ebdb; margin: 0; font: 1rem/1.52 system-ui, sans-serif; }
+    main { width: min(1220px, 100%); padding: 32px 22px; margin: auto; }
+    h1, h2 { line-height: 1.16; }
+    h1 { font-size: clamp(2.1rem, 6vw, 4rem); margin: .18em 0 .45em; }
+    .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 34px; }
+    figure { background: #fffcf3; border-radius: 18px; padding: 15px; margin: 0; }
+    figcaption { margin-top: 10px; }
+    figcaption p { margin: 8px 0 0; }
+    img { display: block; width: 100%; height: min(53vw, 540px); border-radius: 9px; background: #173c3c; object-fit: contain; }
+    a { color: #116559; }
+    @media(max-width: 800px) { .row { grid-template-columns: 1fr; } img { height: auto; max-height: 600px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Capy Merge Defense</h1>
+    <h2>Leer la batalla</h2>
+    <div class="row">
+      <figure>
+        <img src="reference/Evo-Defense.png" alt="Evo Defense con unidades y paneles de combate">
+        <figcaption><strong>Evo Defense</strong><p>La tropa y los medidores destacan sobre un terreno claro. <a href="https://play.google.com/store/apps/details?id=com.evodefensetd.gp">Ficha del desarrollador</a></p></figcaption>
+      </figure>
+      <figure>
+        <img src="Partida-Android.png" alt="Arena anterior de Capy con casillas cuadradas oscuras">
+        <figcaption><strong>Capy 0.2.0 · Android</strong><p>La arena ocupaba también la portada. Los controles y las casillas compartían tonos oscuros.</p></figcaption>
+      </figure>
+      <figure>
+        <img src="Partida-Android-0.3.0.png" alt="Arena de Capy con pedestales redondos y pulso termal">
+        <figcaption><strong>Capy 0.3.0 · Android</strong><p>Los pedestales de caliza se separan del recorrido. El Pulso termal permite apuntar al camino durante la oleada.</p></figcaption>
+      </figure>
+    </div>
+    <h2>Entrar a un mundo vivo</h2>
+    <div class="row">
+      <figure>
+        <img src="reference/Clash-of-Critters.png" alt="Campamento de Clash of Critters con animales alrededor de un edificio central">
+        <figcaption><strong>Clash of Critters</strong><p>El campamento presenta a las criaturas en su entorno y reúne accesos a actividades. <a href="https://play.google.com/store/apps/details?id=com.farlightgames.pgame.gp">Ficha del desarrollador</a></p></figcaption>
+      </figure>
+      <figure>
+        <img src="Refugio-Android-0.3.0.png" alt="Nuevo refugio de Capy con casa de baños, manantial y capibaras">
+        <figcaption><strong>Refugio de Aguas de Junco</strong><p>La casa de baños y la piscina organizan la escena. Tres capis tienen ciclos de descanso y marcha.</p></figcaption>
+      </figure>
+      <figure>
+        <img src="Intro-Android-0.3.0.png" alt="Pantalla de entrada con el logotipo Sello de Junco">
+        <figcaption><strong>Apertura de Sello de Junco</strong><p>El emblema de juncos y agua aparece antes de pasar al campamento.</p></figcaption>
+      </figure>
+    </div>
+  </main>
+</body>
+</html>

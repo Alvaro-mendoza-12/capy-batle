@@ -1,0 +1,521 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using CapyMergeDefense.Combat;
+using CapyMergeDefense.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace CapyMergeDefense.Tests.PlayMode
+{
+    /// <summary>
+    /// Live GPU visual verification test that boots the real game, renders the actual
+    /// Unity Canvas + shaders (CapyWater2D, CapyFoliageWind, RefugeMotion) to an exact
+    /// 1080x1920 RenderTexture (works deterministically in batchmode with GPU!), and saves
+    /// real screenshots of every transformed screen when CAPY_CAPTURE_DIR is set.
+    /// </summary>
+    public sealed class VisualVerificationPlaytest
+    {
+        [UnityTest]
+        public IEnumerator CaptureAllTransformedScreensWhenRequested()
+        {
+            string outDir = Environment.GetEnvironmentVariable("CAPY_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(outDir))
+                yield break;
+
+            Directory.CreateDirectory(outDir);
+
+            var camObj = new GameObject("QA_Camera", typeof(Camera), typeof(AudioListener));
+            var cam = camObj.GetComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color32(25, 18, 42, 255);
+            cam.orthographic = true;
+            cam.orthographicSize = 9.6f;
+            cam.transform.position = new Vector3(0, 0, -10f);
+
+            var rt = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            cam.targetTexture = rt;
+
+            var root = new GameObject("QA_Game");
+            root.SetActive(false);
+            var save = root.AddComponent<CapyMergeDefense.Data.SaveAndBackendSyncService>();
+            save.StorageKey = "CAPY_VIS_QA_" + Guid.NewGuid().ToString("N");
+            var game = root.AddComponent<PortraitMatch>();
+            root.SetActive(true);
+
+            // Bind the game's Canvas to our 1080x1920 GPU render camera so ScreenSpaceCamera renders every shader & sprite cleanly!
+            Canvas canvas = root.GetComponentInChildren<Canvas>(true);
+            Assert.IsNotNull(canvas);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 5f;
+            yield return null;
+
+            // 1. Novvin Brand Intro
+            for (int f = 0; f < 10; f++) { game.AdvanceIntro(0.09f); yield return null; }
+            Snap(cam, rt, outDir, "01_novvin_intro.png");
+
+            // Advance past intro + loading into Living Lobby
+            for (int f = 0; f < 40; f++) { game.AdvanceIntro(0.10f); yield return null; }
+            yield return null;
+            Snap(cam, rt, outDir, "02_lobby_living_t0.png");
+
+            // Advance ~1.2s of real frames so living capybaras walk/play/sleep & grass/water move!
+            for (int f = 0; f < 35; f++) yield return null;
+            Snap(cam, rt, outDir, "03_lobby_living_t2.png");
+
+
+            // 4. Batallas / Modes Selector (Defensa tab)
+            Press(root, "Batallas");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "04_modos_selector.png");
+            Press(root, "Elegir desafíos");
+            yield return null;
+            Snap(cam, rt, outDir, "23_desafios.png");
+            Press(root, "Elegir defensa");
+
+            // 5. NEW Modo Oleada (Frontline Card-Deck + Direct AI Commander!)
+            Press(root, "Jugar oleada");
+            yield return null;
+            game.SelectHandCard(0);
+            game.TryDeploySelectedCardAt(4);
+            game.SelectHandCard(1);
+            game.TryDeploySelectedCardAt(3);
+            game.SelectHandCard(2);
+            game.TryDeploySelectedCardAt(5);
+            Press(root, "Comandante IA");
+            for (int s = 0; s < 155; s++) game.AdvanceMatch(0.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "05_modo_oleada_cartas_ia.png");
+
+            // Return to lobby
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+            yield return null;
+
+            // 6. Campaign Battle with real frame-by-frame Archer & VFX
+            Press(root, "Batallas");
+            Press(root, "Empezar defensa");
+            Press(root, "Invocar");
+            Press(root, "Invocar");
+            for (int s = 0; s < 150; s++) game.AdvanceMatch(0.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "06_campana_batalla_vfx.png");
+            Press(root, "Pausa");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "57_pausa.png");
+            Press(root, "Cerrar pausa");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+            yield return null;
+
+            Assert.IsTrue(game.StartFirstPlayTutorial());
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.IsTrue(root.GetComponentsInChildren<RawImage>().Any(image => image.name == "Arquero de bienvenida"));
+            Snap(cam, rt, outDir, "60_primera_defensa.png");
+            Press(root, "Jugar primera defensa");
+            yield return null;
+            Snap(cam, rt, outDir, "61_guia_invocar.png");
+            Press(root, "Invocar");
+            yield return null;
+            Snap(cam, rt, outDir, "62_guia_fusionar.png");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+
+            // Team grid and collection use the same navigational context.
+            Press(root, "Equipo");
+            for (int f = 0; f < 12; f++) yield return null;
+            Snap(cam, rt, outDir, "11_equipo.png");
+            Press(root, "Coleccion");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "07_coleccion_bestiario.png");
+            Press(root, "Santuario");
+            yield return null;
+            Snap(cam, rt, outDir, "24_santuario.png");
+
+            // 8. Mercado (Commercial Shop + Gem-to-Gold exchange)
+            Press(root, "Mercado");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "08_tienda_comercial.png");
+            Press(root, "Ver pack_welcome_099");
+            yield return null;
+            Snap(cam, rt, outDir, "66_paquete_bienvenida.png");
+            Press(root, "Cerrar paquete");
+            Press(root, "Ver pass_noads_299");
+            yield return null;
+            Snap(cam, rt, outDir, "67_pase_sin_anuncios.png");
+            Press(root, "Cerrar paquete");
+
+            // 9. Settings (Interactive Sliders + 60/30 FPS + Official Novvin Studio Badge)
+            Press(root, "Inicio");
+            Press(root, "Ajustes");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "09_ajustes_novvin.png");
+
+            // 10. Eventos (Festival + Crecida)
+            Press(root, "Cerrar ajustes");
+            Press(root, "Eventos");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "10_eventos_festival.png");
+
+            Press(root, "Jugar valle nevado");
+            game.SelectHandCard(0);
+            game.TryDeploySelectedCardAt(0);
+            for (int i = 0; i < 150; i++) game.AdvanceMatch(.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "12_valle_nevado.png");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+
+            Press(root, "Oro disponible");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "13_oro_cero.png");
+            Press(root, "Cerrar monedas");
+            Press(root, "Cofre");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "14_cofre.png");
+            Press(root, "Cerrar cofre");
+
+            root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>().currentChapter = 2;
+            Press(root, "Entrar a la casa");
+            for (int i = 0; i < 28; i++) game.AnimateLodge(.1f, i * .1f);
+            yield return null;
+            Snap(cam, rt, outDir, "15_casa_y_panda.png");
+            Press(root, "Salir de la casa");
+            Press(root, "Ajustes");
+            Press(root, "Ver ajustes de pantalla");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "16_pantalla_y_efectos.png");
+
+            Press(root, "Cerrar ajustes");
+            Press(root, "Gemas disponible");
+            for (int i = 0; i < 10; i++) yield return null;
+            Snap(cam, rt, outDir, "17_recarga.png");
+            Press(root, "Cerrar recarga");
+
+            Press(root, "Perfil");
+            yield return null;
+            Snap(cam, rt, outDir, "36_perfil_guardian.png");
+            Press(root, "Mascota capi_archer");
+            for (int f = 0; f < 9; f++) yield return null;
+            Snap(cam, rt, outDir, "37_ficha_mascota.png");
+            Press(root, "Cerrar ficha de mascota");
+            Press(root, "Batallas");
+            Press(root, "Ver ruta de campaña");
+            for (int f = 0; f < 9; f++) yield return null;
+            Snap(cam, rt, outDir, "38_ruta_campaign.png");
+            Press(root, "Cerrar mapa");
+            Press(root, "Elegir juegos del huerto");
+            Press(root, "Jugar taller frutal");
+            Press(root, "Empezar receta");
+            for (int f = 0; f < 9; f++) yield return null;
+            Snap(cam, rt, outDir, "39_taller_frutal.png");
+            Press(root, "Pestaña tómbola");
+            yield return null;
+            Snap(cam, rt, outDir, "40_tombola.png");
+            Press(root, "Giro diario de tómbola");
+            game.SendMessage("AnimateJourneyGames", Time.unscaledTime + 3f);
+            yield return new WaitForSecondsRealtime(.23f);
+            Snap(cam, rt, outDir, "56_premio_tombola.png");
+            Press(root, "Aceptar premio de tómbola");
+            Press(root, "Cerrar huerto de juegos");
+            Press(root, "Eventos");
+            Press(root, "Ver evento semanal");
+            for (int f = 0; f < 9; f++) yield return null;
+            Snap(cam, rt, outDir, "41_expedicion_semanal.png");
+            Press(root, "Cerrar expedición");
+            Press(root, "Ver ruta de guardianes");
+            for (int f = 0; f < 9; f++) yield return null;
+            Snap(cam, rt, outDir, "42_ruta_guardianes.png");
+            Press(root, "Cerrar ruta semanal");
+            Press(root, "Batallas");
+            Press(root, "Elegir juegos del huerto");
+            Press(root, "Jugar rescate de luciérnagas");
+            Press(root, "Empezar rescate");
+            for (int f = 0; f < 14; f++) yield return null;
+            Snap(cam, rt, outDir, "43_rescate_luciernagas.png");
+            Press(root, "Cerrar rescate");
+            Press(root, "Inicio");
+            Press(root, "Ver niveles desde inicio");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "46_niveles_inicio.png");
+            Press(root, "Región siguiente");
+            yield return null;
+            Snap(cam, rt, outDir, "58_region_siguiente.png");
+            Press(root, "Cerrar mapa");
+            Press(root, "Perfil");
+            Press(root, "Inventario desde perfil");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "47_inventario.png");
+            Press(root, "Cerrar inventario");
+            Press(root, "Jardín desde perfil");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "48_jardin.png");
+            Press(root, "Jugar paseo de huellas");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "51_paseo_de_huellas.png");
+            Press(root, "Piedra del paseo 1");
+            yield return new WaitForSecondsRealtime(.38f);
+            Snap(cam, rt, outDir, "52_paseo_en_marcha.png");
+            Press(root, "Cerrar paseo");
+            Press(root, "Cerrar jardín");
+            Press(root, "Cerrar perfil");
+            Press(root, "Mercado");
+            Press(root, "Abrir vestidor del mercado");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "49_vestidor.png");
+            Press(root, "Cerrar vestidor");
+            Press(root, "Eventos");
+            Press(root, "Desafío diario desde eventos");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "50_desafio_diario.png");
+            Press(root, "Cerrar desafío diario");
+            Press(root, "Inicio");
+
+            Press(root, "Entrar a la casa");
+            for (int i = 0; i < 28; i++) game.AnimateLodge(.1f, i * .1f);
+            Press(root, "Pestaña decoración");
+            Press(root, "Cambiar tapete");
+            Press(root, "Cambiar ventana");
+            Press(root, "Cambiar adorno");
+            for (int i = 0; i < 15; i++) yield return null;
+            Snap(cam, rt, outDir, "18_decorar.png");
+            for (int i = 0; i < 18; i++) yield return null;
+            Snap(cam, rt, outDir, "19_casa_animada.png");
+            Press(root, "Pestaña mascotas");
+            Press(root, "Memoria de mascotas");
+            for (int i = 0; i < 10; i++) yield return null;
+            Snap(cam, rt, outDir, "20_memoria.png");
+            Press(root, "Cerrar memoria");
+            Press(root, "Salir de la casa");
+            Press(root, "Eventos");
+            Press(root, "Elegir biomas");
+            Snap(cam, rt, outDir, "21_biomas.png");
+
+            // 23. Jungle Biome battle (fireflies + emerald rune pads)
+            Press(root, "Jugar Jungle");
+            game.SelectHandCard(0);
+            game.TryDeploySelectedCardAt(4);
+            for (int i = 0; i < 120; i++) game.AdvanceMatch(.05f);
+            yield return null;
+            Assert.IsTrue(root.GetComponentsInChildren<RawImage>()
+                .Any(image => image.texture?.name == "enemy_FernGecko_walk"));
+            Snap(cam, rt, outDir, "23_selva_bioma.png");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+
+            // 24. Desert Canyon Biome battle (sandstone pads + golden desert dust)
+            Press(root, "Eventos");
+            Press(root, "Elegir biomas");
+            Press(root, "Jugar Desert");
+            Press(root, "Invocar");
+            for (int i = 0; i < 120; i++) game.AdvanceMatch(.05f);
+            yield return null;
+            Assert.IsTrue(root.GetComponentsInChildren<RawImage>()
+                .Any(image => image.texture?.name == "enemy_DuneArmadillo_walk"));
+            Snap(cam, rt, outDir, "24_desierto_bioma.png");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+
+            Press(root, "Inicio");
+            // 25. Card Evolution showcase (Capi-Frost evolved to Stage II!)
+            var eco = root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>();
+            var prof = save.LoadLocal();
+            CapyMergeDefense.Data.PlayerProgression.AddFragments(prof, "capi_frost", 20);
+            CapyMergeDefense.Data.PlayerProgression.Find(prof, "capi_frost").level = 3;
+            prof.gold = 900;
+            prof.evolutionEssence = 4;
+            prof.arenaTrophies = 180;
+            prof.seasonXp = 240;
+            save.SaveLocal(prof);
+            game.SendMessage("LoadProfile");
+
+            Press(root, "Equipo");
+            Press(root, "Coleccion");
+            Press(root, "Tarjeta_capi_frost");
+            Press(root, "Evolucionar carta");
+            for (int f = 0; f < 10; f++) yield return null;
+            Snap(cam, rt, outDir, "25_evolucion_cartas.png");
+
+            const string alchemist = "capi_alchemist";
+            prof = save.LoadLocal();
+            prof.journey.adopted.Add(alchemist);
+            CapyMergeDefense.Data.PlayerProgression.AddFragments(prof, alchemist, 30);
+            var alchemistProgress = CapyMergeDefense.Data.PlayerProgression.Find(prof, alchemist);
+            for (int stage = 1; stage <= 3; stage++)
+            {
+                alchemistProgress.evolutionStage = stage;
+                save.SaveLocal(prof);
+                game.SendMessage("LoadProfile");
+                Press(root, "Tarjeta_" + alchemist);
+                string atlas = $"{alchemist}_evo{stage + 1}";
+                game.SendMessage("AnimateCollectionPreview", .01f);
+                var actor = root.GetComponentsInChildren<RawImage>()
+                    .Single(image => image.texture != null && image.texture.name == atlas);
+                Rect initialCel = actor.uvRect;
+                game.SendMessage("AnimateCollectionPreview", .25f);
+                Assert.AreNotEqual(initialCel, actor.uvRect, $"Alquimista etapa {stage + 1} quedó estático.");
+                Snap(cam, rt, outDir, $"{52 + stage}_alquimista_{stage + 1}.png");
+            }
+
+            // 30. Sanctuary Mastery Talents & Star Relics tab
+            var mProf = save.LoadLocal();
+            for (int st = 1; st <= 5; st++)
+                CapyMergeDefense.Data.JourneyRules.RecordStage(mProf.journey, st, 10, 10, 42, true);
+            mProf.gold = 1200;
+            save.SaveLocal(mProf);
+            game.SendMessage("LoadProfile");
+            Press(root, "Maestria");
+            Press(root, "Subir talento 0");
+            Press(root, "Equipar reliquia 0");
+            for (int f = 0; f < 10; f++) yield return null;
+            Snap(cam, rt, outDir, "30_maestria_reliquias.png");
+
+            // 26. Competitive League, Season Pass & Skins tab
+            Press(root, "Eventos");
+            Press(root, "Elegir liga");
+            for (int f = 0; f < 10; f++) yield return null;
+            Snap(cam, rt, outDir, "26_liga_pase_skins.png");
+
+            // 27. Live Competitive Arena Duel battle (Rival Duel Bar + Merge Pressure!)
+            Press(root, "Jugar duelo desde liga");
+            Press(root, "Invocar");
+            Press(root, "Invocar");
+            for (int i = 0; i < 90; i++) game.AdvanceMatch(0.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "27_duelo_de_liga.png");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+
+            // 28. Live Solar Lane Siege battle (3 Barricades + Tappable Solar Mana Orb!)
+            Press(root, "Batallas");
+            Press(root, "Jugar asedio solar");
+            game.SelectHandCard(0);
+            game.TryDeploySelectedCardAt(4);
+            for (int i = 0; i < 100; i++) game.AdvanceMatch(0.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "28_asedio_solar.png");
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+
+            // 29. Progressive 6-Tier Gem Recharge screen (60 handful -> 5,500 chest)
+            Press(root, "Gemas disponible");
+            for (int f = 0; f < 10; f++) yield return null;
+            Snap(cam, rt, outDir, "29_recarga_6_niveles.png");
+            Press(root, "Cerrar recarga");
+
+
+            int originalDestination = PlayerPrefs.GetInt("CAPY_REFUGE_DESTINATION", 0);
+            Press(root, "Elegir paisaje");
+            for (int f = 0; f < 12; f++) yield return null;
+            Snap(cam, rt, outDir, "25_paisajes.png");
+            Press(root, "Ir a Aldea nevada");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "26_aldea_nevada.png");
+            Press(root, "Elegir paisaje");
+            Press(root, "Ir a Playa del Sol");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "27_playa.png");
+            PlayerPrefs.SetInt("CAPY_REFUGE_DESTINATION", originalDestination);
+            PlayerPrefs.Save();
+
+            var chapterTwo = save.LoadLocal();
+            chapterTwo.chapter = 12;
+            save.SaveLocal(chapterTwo);
+            game.SendMessage("LoadProfile");
+            Press(root, "Ver niveles desde inicio");
+            yield return new WaitForSecondsRealtime(.26f);
+            Snap(cam, rt, outDir, "64_ruta_dos_torres.png");
+            Press(root, "Jugar nivel del mapa");
+            Press(root, "Invocar");
+            for (int s = 0; s < 100; s++) game.AdvanceMatch(.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "65_valle_dos_torres.png");
+
+            var fox = root.GetComponentsInChildren<RawImage>()
+                .FirstOrDefault(image => image.texture?.name == "enemy_GlacierFox_walk");
+            Assert.IsNotNull(fox, "Valle Nevado should spawn the arctic fox.");
+            Press(root, "Pulso termal");
+            yield return null;
+            Snap(cam, rt, outDir, "68_pulso_apuntado.png");
+
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            Press(root, "Cerrar resultado");
+            var openingProfile = save.LoadLocal();
+            openingProfile.chapter = 1;
+            openingProfile.starterPending = false;
+            save.SaveLocal(openingProfile);
+            game.SendMessage("LoadProfile");
+            Press(root, "Ver niveles desde inicio");
+            Press(root, "Jugar nivel del mapa");
+            var waves = root.GetComponent<WaveSpawnerAndPath>();
+            bool capturedMarch = false;
+            bool capturedRoar = false;
+            for (int i = 0; i < 2600 && game.IsPlaying; i++)
+            {
+                var active = root.GetComponentsInChildren<EnemyEntity>();
+                if (waves.currentWave < 3)
+                    foreach (var enemy in active) enemy.TakeDamage(enemy.maxHp);
+                var images = root.GetComponentsInChildren<RawImage>();
+                if (!capturedMarch && active.Count(enemy => !enemy.isBoss) >= 2 &&
+                    images.Any(image => image.texture?.name == "enemy_QueenStride_walk"))
+                {
+                    game.SendMessage("RefreshHud");
+                    Snap(cam, rt, outDir, "69_reina_con_escolta.png");
+                    capturedMarch = true;
+                }
+                if (capturedMarch && images.Any(image => image.texture?.name == "enemy_QueenStride_roar"))
+                {
+                    game.SendMessage("RefreshHud");
+                    Snap(cam, rt, outDir, "70_reina_rugido.png");
+                    capturedRoar = true;
+                    break;
+                }
+                game.AdvanceMatch(.05f);
+            }
+            Assert.IsTrue(capturedMarch && capturedRoar, "Queen and escorts should be visible before the roar.");
+
+            cam.targetTexture = null;
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(camObj);
+            PlayerPrefs.DeleteKey(save.StorageKey);
+            PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
+        }
+
+        private static void Snap(Camera cam, RenderTexture rt, string dir, string filename)
+        {
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            File.WriteAllBytes(Path.Combine(dir, filename), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+        }
+
+        private static void Press(GameObject root, string name)
+        {
+            var btn = root.GetComponentsInChildren<Button>(true).Single(b => b.name == name);
+            btn.onClick.Invoke();
+        }
+    }
+}
