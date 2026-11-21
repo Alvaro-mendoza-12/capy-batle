@@ -48,6 +48,7 @@ namespace CapyMergeDefense.Data
         public int equippedRelic = -1;
         public LocalContentProgress localContent = new LocalContentProgress();
         public int gardenTrailRewardDay;
+        public int harvestRewardDay;
         public List<string> battleLineup = new List<string>();
         public string checksum;
     }
@@ -122,6 +123,8 @@ namespace CapyMergeDefense.Data
                 if (p.formatVersion >= 15 && p.battleLineup != null)
                     foreach (string id in p.battleLineup)
                         progress.Append('|').Append(id?.Length ?? 0).Append(':').Append(id);
+                if (p.formatVersion >= 16)
+                    progress.Append('|').Append(p.harvestRewardDay);
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -136,7 +139,7 @@ namespace CapyMergeDefense.Data
         public void SaveLocal(PlayerSavePayload payload)
         {
             NormalizeJourney(payload);
-            payload.formatVersion = 15;
+            payload.formatVersion = 16;
             payload.unlockedSkinsMask |= 1;
             payload.checksum = ComputeChecksum(payload);
             string json = JsonUtility.ToJson(payload);
@@ -151,7 +154,7 @@ namespace CapyMergeDefense.Data
         {
             return TryRead(PlayerPrefs.GetString(StorageKey, ""))
                 ?? TryRead(PlayerPrefs.GetString(StorageKey + "_backup", ""))
-                ?? new PlayerSavePayload { chapter = 1, formatVersion = 15 };
+                ?? new PlayerSavePayload { chapter = 1, formatVersion = 16 };
         }
 
         private static void NormalizeJourney(PlayerSavePayload payload)
@@ -207,6 +210,7 @@ namespace CapyMergeDefense.Data
                                  "capi_lightning", "capi_seismic_golem", "capi_solar_valkyrie" })
                         if (payload.chapter > 1 && !payload.journey.adopted.Contains(starter)) payload.journey.adopted.Add(starter);
                 }
+                payload.harvestRewardDay = payload.formatVersion >= 16 ? Mathf.Max(0, payload.harvestRewardDay) : 0;
                 payload.chapter = Mathf.Max(1, payload.chapter);
                 payload.gold = Math.Max(0L, payload.gold);
                 payload.pendingOfflineGold = Math.Max(0L, payload.pendingOfflineGold);

@@ -163,11 +163,13 @@ namespace CapyMergeDefense.Tests.EditMode
                 Assert.AreEqual(0, migrated.gardenTrailRewardDay);
 
                 migrated.gardenTrailRewardDay = 20000;
+                migrated.harvestRewardDay = 20001;
                 save.SaveLocal(migrated);
                 var saved = save.LoadLocal();
-                Assert.AreEqual(15, saved.formatVersion);
+                Assert.AreEqual(16, saved.formatVersion);
                 Assert.AreEqual(20000, saved.gardenTrailRewardDay);
-                saved.gardenTrailRewardDay--;
+                Assert.AreEqual(20001, saved.harvestRewardDay);
+                saved.harvestRewardDay--;
                 Assert.AreNotEqual(saved.checksum, save.ComputeChecksum(saved));
             }
             finally

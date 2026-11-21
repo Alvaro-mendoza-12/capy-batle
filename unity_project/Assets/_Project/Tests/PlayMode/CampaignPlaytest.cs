@@ -739,6 +739,54 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsNotNull(Resources.Load<Texture2D>("CapyStory/Lodge/FrostArena"));
         }
 
+        [Test]
+        public void RotatingHarvestRewardsFoodOnceAndLetsTheArcherTrain()
+        {
+            Press("Eventos");
+            Press("Jugar cosecha");
+            int startingFood = _save.LoadLocal().journey.food;
+            RunHarvest(false);
+            Assert.AreEqual(startingFood, _save.LoadLocal().journey.food);
+            RunHarvest(true);
+            var harvested = _save.LoadLocal();
+            CollectionAssert.Contains(new[] { 12, 14, 16 }, harvested.journey.food - startingFood);
+            Assert.Greater(harvested.harvestRewardDay, 0);
+            _game.SendMessage("LoadProfile");
+            RunHarvest(true);
+            Assert.AreEqual(harvested.journey.food, _save.LoadLocal().journey.food);
+            Press("Cerrar cosecha");
+            Press("Perfil");
+            Press("Mascota capi_archer");
+            Press("Conseguir frutas desde ficha");
+            Assert.IsTrue(SceneButton("Iniciar ronda de cosecha").gameObject.activeInHierarchy);
+            Press("Cerrar cosecha");
+            Press("Mascota capi_archer");
+            Press("Alimentar Ataque");
+            Press("Confirmar acción del refugio");
+            var trained = _save.LoadLocal();
+            Assert.AreEqual(1, PlayerProgression.Find(trained, "capi_archer").attackTraining);
+            Assert.AreEqual(harvested.journey.food - JourneyRules.FeedCost(0), trained.journey.food);
+        }
+
+        private void RunHarvest(bool catchFruit)
+        {
+            Press("Iniciar ronda de cosecha");
+            _game.AdvanceHarvest(2.04f);
+            var fruit = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Fruta en caída");
+            Assert.AreEqual(544, fruit.texture.width);
+            var timing = _root.GetComponentsInChildren<Text>().Single(label => label.name == "Estado de cosecha");
+            string[] lanes = { "Izquierda", "Centro", "Derecha" };
+            for (int turn = 1; turn <= 12; turn++)
+            {
+                Assert.AreEqual($"Turno {turn} de 12", timing.text);
+                int target = Mathf.RoundToInt(fruit.rectTransform.anchoredPosition.x / 282) + 1;
+                Press("Mover a " + lanes[catchFruit ? target : (target + 1) % 3]);
+                string previous = timing.text;
+                for (int step = 0; step < 35 && timing.text == previous; step++) _game.AdvanceHarvest(.05f);
+            }
+            Assert.IsTrue(SceneButton("Iniciar ronda de cosecha").interactable);
+        }
+
         [TestCase(1, "Arena", false)]
         [TestCase(9, "ArenaFrost", false)]
         [TestCase(12, "TowersFrost", true)]

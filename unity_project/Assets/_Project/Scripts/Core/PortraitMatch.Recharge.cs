@@ -28,9 +28,12 @@ namespace CapyMergeDefense.Core
             _rechargeBalance = Label("Cantidad", balance, "", new Vector2(-71, -26), new Vector2(440, 67), 54, Cream, true);
             _rechargeBalance.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_rechargeBalance, PlumInk, 2);
-            MakeButton("Abrir Santuario desde gemas", balance, new Vector2(290, 0), new Vector2(269, 86),
+            MakeButton("Abrir Santuario desde gemas", balance, new Vector2(299, 46), new Vector2(252, 64),
                 Moss, () => { ShowHubPage(HubPage.Team); SelectCampTabIndex(2); }, out var sanctuary);
             sanctuary.text = "Santuario";
+            MakeButton("Ver skins desde Recarga", balance, new Vector2(299, -42), new Vector2(252, 64), DeepTeal,
+                () => { _recharge.gameObject.SetActive(false); OpenWardrobe(); }, out var skins);
+            skins.text = "Ver skins";
 
             var catalog = Resources.Load<TextAsset>("CapyData/shop_and_gacha");
             var products = catalog == null ? null : JsonUtility.FromJson<PlayStoreCatalog>(catalog.text)?.shop_products;
@@ -43,7 +46,7 @@ namespace CapyMergeDefense.Core
             for (int index = 0; index < gemProducts.Count; index++)
             {
                 var product = gemProducts[index];
-                bool featured = index == 2 || index == gemProducts.Count - 1;
+                bool featured = index == gemProducts.Count - 1;
                 var row = HubCard(product.sku, list, new Vector2(0, -84 - 165 * index), new Vector2(935, 154),
                     HubSlate, featured ? HubAmber : HubAccent);
                 if (featured)
@@ -104,7 +107,7 @@ namespace CapyMergeDefense.Core
         {
             _selectedRechargeSku = product.sku;
             RefreshRechargeSelection();
-            _checkoutStatus.text = $"{product.base_gems:N0} gemas seleccionadas.\n{StoreUnavailable}";
+            _checkoutStatus.text = $"{OfferContents(product)}\n{StoreUnavailable}";
         }
 
         private void RefreshRechargeSelection()

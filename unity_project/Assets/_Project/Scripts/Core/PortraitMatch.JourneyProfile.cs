@@ -12,7 +12,7 @@ namespace CapyMergeDefense.Core
         private Text _profileSummary, _profileSetting, _visitSummary, _petTitle, _petDetails;
         private PortraitArtwork _guestArt;
         private RawImage _guestLandscape, _petPortrait;
-        private Button _ownTab, _visitTab, _adoptPet;
+        private Button _ownTab, _visitTab, _adoptPet, _findFruit;
         private readonly Button[] _feedButtons = new Button[3];
         private readonly Text[] _feedLabels = new Text[3];
         private readonly List<(UnitCatalogEntry Unit, RectTransform Card, Text State)> _profilePets = new();
@@ -121,7 +121,12 @@ namespace CapyMergeDefense.Core
         {
             var journey = _profile.journey;
             _nickname.SetTextWithoutNotify(journey.displayName);
-            _profileSummary.text = $"Guardián nv. {JourneyRules.GuardianLevel(journey.experience)}  ·  {journey.experience} EXP\nRuta {JourneyRules.StageName(_economy.currentChapter)}   ·   {JourneyRules.Stars(journey)} estrellas\n{journey.food} frutas  ·  {journey.tickets} semillas  ·  {_profile.arenaTrophies} trofeos";
+            int guardianLevel = JourneyRules.GuardianLevel(journey.experience);
+            long minimumXp = 40L * (guardianLevel - 1) * (guardianLevel - 1);
+            long nextLevelXp = 40L * guardianLevel * guardianLevel;
+            _profileSummary.text = $"Nivel {guardianLevel} · {journey.experience - minimumXp}/{nextLevelXp - minimumXp} EXP al siguiente\n" +
+                $"Ruta {JourneyRules.StageName(_economy.currentChapter)} · {JourneyRules.Stars(journey)} estrellas\n" +
+                $"{journey.food} frutas · {journey.tickets} semillas · {_profile.arenaTrophies} trofeos";
             _profileSetting.text = journey.openCabin ? "Inicio · Cabaña" : $"Inicio · {RefugeNames[_refugeDestination]}";
 
             _profilePets.Sort((a, b) =>
@@ -235,6 +240,9 @@ namespace CapyMergeDefense.Core
             }
             _adoptPet = MakeButton("Adoptar con gemas", card, new Vector2(0, -452), new Vector2(852, 104), Saffron,
                 AdoptPet, out _adoptLabel);
+            _findFruit = MakeButton("Conseguir frutas desde ficha", card, new Vector2(0, -452), new Vector2(852, 104), Saffron,
+                OpenHarvest, out var fruit);
+            fruit.text = "Conseguir frutas · Cosecha";
             MakeButton("Ver evolución desde ficha", card, new Vector2(0, -584), new Vector2(852, 104), DeepTeal,
                 OpenPetEvolution, out var evolve);
             evolve.text = "Ver evolución";
@@ -271,6 +279,7 @@ namespace CapyMergeDefense.Core
             }
             int gems = JourneyRules.AdoptionCost(pet);
             _adoptPet.gameObject.SetActive(!owned);
+            _findFruit.gameObject.SetActive(owned);
             _adoptPet.interactable = !owned && _economy.gems >= gems;
             _adoptLabel.text = $"Adoptar · {gems} gemas";
         }

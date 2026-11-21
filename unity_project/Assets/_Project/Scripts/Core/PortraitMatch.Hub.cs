@@ -130,6 +130,7 @@ namespace CapyMergeDefense.Core
         {
             _journeyMap.gameObject.SetActive(false);
             if (_journeyArcade.gameObject.activeSelf) CloseArcade();
+            if (_harvestPanel.gameObject.activeSelf) CloseHarvest();
             _journeyPet.gameObject.SetActive(false);
             _weeklyPanel.gameObject.SetActive(false);
             CloseLocalOverlays();
@@ -148,6 +149,11 @@ namespace CapyMergeDefense.Core
         private bool BackFromHubOverlay()
         {
             if (BackFromLocalContent()) return true;
+            if (_harvestPanel.gameObject.activeSelf)
+            {
+                CloseHarvest();
+                return true;
+            }
             if (_fireflyPanel.gameObject.activeSelf) _fireflyPanel.gameObject.SetActive(false);
             else if (_expeditionTrack.gameObject.activeSelf) _expeditionTrack.gameObject.SetActive(false);
             else if (_wheelRewardPanel.gameObject.activeSelf) CloseWheelReward();

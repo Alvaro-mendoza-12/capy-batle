@@ -268,30 +268,32 @@ namespace CapyMergeDefense.Core
             AddClose("Cerrar eventos", panel, 452, 796, () => ShowHubPage(HubPage.Home));
 
             CreateEventTabs(panel);
-            var winter = HubCard("Valle nevado", _seasonEvents, new Vector2(0, 356), new Vector2(925, 326), HubSlate, HubAccent);
-            ScenePreview(winter, StoryImage("Lodge/FrostArena"), new Vector2(-259, 0), new Vector2(359, 272));
-            var winterTitle = Label("Nombre", winter, "Valle nevado", new Vector2(179, 94), new Vector2(463, 62), 46, Cream, true);
+            CreateHarvestEvent(_seasonEvents);
+            CreateHarvestGame();
+            var winter = HubCard("Valle nevado", _seasonEvents, new Vector2(0, 214), new Vector2(925, 246), HubSlate, HubAccent);
+            ScenePreview(winter, StoryImage("Lodge/FrostArena"), new Vector2(-259, 0), new Vector2(359, 204));
+            var winterTitle = Label("Nombre", winter, "Valle nevado", new Vector2(180, 75), new Vector2(463, 52), 46, Cream, true);
             AddLabelOutline(winterTitle, PlumInk, 2);
-            _winterEventDetail = Label("Reglas", winter, "", new Vector2(180, 4), new Vector2(431, 106), 30, Parchment);
-            MakeButton("Jugar valle nevado", winter, new Vector2(180, -98), new Vector2(403, 80), Moss,
+            _winterEventDetail = Label("Reglas", winter, "", new Vector2(180, 12), new Vector2(431, 68), 30, Parchment);
+            MakeButton("Jugar valle nevado", winter, new Vector2(180, -69), new Vector2(403, 68), Moss,
                 () => StartDefense(DefenseMode.Frost), out var winterPlay);
             winterPlay.text = "Jugar";
 
-            var daily = HubCard("Misión diaria", _seasonEvents, new Vector2(0, 14), new Vector2(925, 294), HubSlate, HubAmber);
-            AddV2Icon(daily, "UI/IconFestival", new Vector2(-358, 70), new Vector2(86, 90));
-            var festTitle = Label("Título", daily, "Festival de los juncos", new Vector2(45, 88), new Vector2(638, 62), 45, GoldStar, true);
+            var daily = HubCard("Misión diaria", _seasonEvents, new Vector2(0, -45), new Vector2(925, 236), HubSlate, HubAmber);
+            AddV2Icon(daily, "UI/IconFestival", new Vector2(-358, 56), new Vector2(76, 76));
+            var festTitle = Label("Título", daily, "Festival de los juncos", new Vector2(45, 65), new Vector2(638, 55), 45, GoldStar, true);
             AddLabelOutline(festTitle, PlumInk, 2);
-            _festivalStatus = Label("Progreso", daily, "", new Vector2(44, 16), new Vector2(660, 62), 34, NovvinAqua, true);
-            _festivalReward = MakeButton("Cobrar festival", daily, new Vector2(0, -82), new Vector2(748, 86),
+            _festivalStatus = Label("Progreso", daily, "", new Vector2(44, 5), new Vector2(660, 52), 34, NovvinAqua, true);
+            _festivalReward = MakeButton("Cobrar festival", daily, new Vector2(0, -66), new Vector2(748, 71),
                 Saffron, ClaimFestival, out _festivalRewardLabel);
             _festivalRewardLabel.resizeTextMaxSize = 34;
 
-            var flood = HubCard("Crecida", _seasonEvents, new Vector2(0, -338), new Vector2(925, 336), HubSlate, HubAccent);
-            ScenePreview(flood, StoryImage("Towers"), new Vector2(-259, 0), new Vector2(359, 282));
-            var floodTitle = Label("Nombre", flood, "Reto de la crecida", new Vector2(178, 96), new Vector2(455, 70), 42, Cream, true);
+            var flood = HubCard("Crecida", _seasonEvents, new Vector2(0, -320), new Vector2(925, 282), HubSlate, HubAccent);
+            ScenePreview(flood, StoryImage("Towers"), new Vector2(-259, 0), new Vector2(359, 233));
+            var floodTitle = Label("Nombre", flood, "Reto de la crecida", new Vector2(178, 80), new Vector2(455, 62), 42, Cream, true);
             AddLabelOutline(floodTitle, PlumInk, 2);
-            _floodLabel = Label("Premio del reto", flood, "", new Vector2(180, 2), new Vector2(438, 102), 29, Parchment);
-            MakeButton("Jugar crecida", flood, new Vector2(180, -100), new Vector2(403, 82), Moss,
+            _floodLabel = Label("Premio del reto", flood, "", new Vector2(180, 5), new Vector2(438, 83), 29, Parchment);
+            MakeButton("Jugar crecida", flood, new Vector2(180, -86), new Vector2(403, 73), Moss,
                 () => StartDefense(DefenseMode.Flood), out var start);
             start.text = "Jugar";
             CreateBiomeEvent(_biomeEvents, "Selva del manantial", "5 oleadas · Tres carriles\nLos enemigos avanzan más deprisa.", "Jungle",
@@ -364,6 +366,7 @@ namespace CapyMergeDefense.Core
 
         private void RefreshFestival()
         {
+            RefreshHarvestEvent();
             _festivalStatus.text = $"Fusiona {FestivalGoal} pares · {_profile.festivalMerges}/{FestivalGoal}";
             _winterEventDetail.text = "5 oleadas · Tres carriles\nCartas: +2 de maná\n" +
                 (_profile.frostEventDay >= UtcDay() ? "Premio diario recogido" : $"+{FrostEventGold} oro al ganar");
@@ -444,6 +447,7 @@ namespace CapyMergeDefense.Core
             AnimateMarketArtwork(now);
             AnimateGemPacks(now);
             AnimateJourneyGames(now);
+            AnimateHarvest(delta);
             AnimateLocalContent(now);
             AnimateChestReveal(now);
             AnimateFireflyRescue(now);

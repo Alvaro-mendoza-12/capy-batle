@@ -70,6 +70,16 @@ namespace CapyMergeDefense.Tests.PlayMode
             Snap(cam, rt, outDir, "03_lobby_living_t2.png");
 
 
+            Press(root, "Eventos");
+            yield return new WaitForSecondsRealtime(.25f);
+            Snap(cam, rt, outDir, "71_temporada_cosecha.png");
+            Press(root, "Jugar cosecha");
+            Press(root, "Iniciar ronda de cosecha");
+            game.AdvanceHarvest(2.35f);
+            yield return new WaitForSecondsRealtime(.22f);
+            Snap(cam, rt, outDir, "72_cosecha_jugable.png");
+            Press(root, "Cerrar cosecha");
+
             // 4. Batallas / Modes Selector (Defensa tab)
             Press(root, "Batallas");
             for (int f = 0; f < 18; f++) yield return null;

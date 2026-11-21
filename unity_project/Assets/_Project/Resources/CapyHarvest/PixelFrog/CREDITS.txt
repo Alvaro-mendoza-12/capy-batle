@@ -1,0 +1,7 @@
+Pixel Adventure 1 — Pixel Frog
+https://opengameart.org/content/pixel-adventure-1
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Imported artwork: Apple, Kiwi, Pineapple, Play and Restart.
+These files are used unmodified. The game selects and animates individual sprite frames.
