@@ -32,7 +32,7 @@ namespace CapyMergeDefense.Tests
                 Assert.AreEqual(stage, spec.Stage);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(spec.Title));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(spec.Modifier));
-                Assert.Greater(spec.FirstClearGems, 0);
+                if (stage >= 2) Assert.Greater(spec.FirstClearGems, 0);
                 titles.Add(spec.Title);
                 if (spec.Boss == CampaignBossArchetype.MudQueen) hasMudQueen = true;
                 if (spec.Boss == CampaignBossArchetype.ObsidianColossus) hasColossus = true;

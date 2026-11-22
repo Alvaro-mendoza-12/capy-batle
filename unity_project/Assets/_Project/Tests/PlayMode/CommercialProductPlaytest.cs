@@ -210,12 +210,13 @@ namespace CapyMergeDefense.Tests
 
             // Spawn Boss 2 (Coloso Obsidiana) directly and verify Obsidian Shield + Phase 2 + Phase 3!
             Invoke("SpawnEnemy", true);
-            yield return null;
             var boss = Field<EnemyEntity>("_activeBoss");
             Assert.IsNotNull(boss);
             Assert.AreEqual(1, boss.bossArchetype, "Stage 1-08 boss must be Obsidian Colossus.");
-            Assert.Greater(boss.shieldHp, 0f, "Obsidian Colossus must spawn with Obsidian Shield.");
+            Assert.Greater(boss.maxShieldHp, 0f, "Obsidian Colossus must spawn with Obsidian Shield.");
+            Assert.Greater(boss.shieldHp, 0f, "Obsidian Colossus must start with active shield.");
             Assert.IsTrue(Field<RectTransform>("_bossShieldBack").gameObject.activeSelf);
+            yield return null;
 
             // Break shield and drop HP to Phase 2 (<= 65%) and Phase 3 (<= 30%)
             boss.TakeDamage(boss.shieldHp + 5f, isCrit: false, bonusVsShield: true);

@@ -61,9 +61,8 @@ namespace CapyMergeDefense.Data
             !string.IsNullOrEmpty(equippedRefugeDecorId) ||
             (claimedAlbumSets != null && claimedAlbumSets.Count > 0) ||
             (claimedAchievements != null && claimedAchievements.Count > 0) ||
-            dailyMissionDay > 0 || dailyMerges > 0 || dailyKills > 0 || dailyGames > 0 || dailyMissionsClaimedMask > 0 ||
-            weeklyMissionCycle > 0 || weeklyWins > 0 || weeklyUpgrades > 0 || weeklyMinigamesMask > 0 || weeklyMissionsClaimedMask > 0 ||
-            totalMerges > 0 || totalBossKills > 0 || totalMinigameWins > 0 ||
+            dailyMissionsClaimedMask > 0 ||
+            weeklyMissionsClaimedMask > 0 ||
             harvestBestScore > 0 || orchardBestScore > 0 || memoryBestMoves > 0 ||
             fireflyBestSeconds > 0 || trailBestStars > 0 || stealthBestFloor > 0 || vikingBestWave > 0;
     }

@@ -58,7 +58,7 @@ namespace CapyMergeDefense.Data
                 1, "1-01", "Brote del Manantial",
                 "Senda de entrenamiento",
                 "Fusiona arqueros y usa el Pulso Termal cuando se acerque la Reina.",
-                CampaignBossArchetype.MudQueen, 1.00f, 1.00f, 1.00f, 0f, 8, false),
+                CampaignBossArchetype.MudQueen, 1.00f, 1.00f, 1.00f, 0f, 0, false),
             new CampaignStageSpec(
                 2, "1-02", "Corriente Rápida",
                 "Exploradores veloces (+6% vel.)",

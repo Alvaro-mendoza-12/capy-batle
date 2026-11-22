@@ -295,7 +295,9 @@ namespace CapyMergeDefense.Core
                 ? $" · {best.bestSeconds / 60}:{best.bestSeconds % 60:00}" : "";
             var spec = CampaignStageCatalog.Get(stage);
             string bossTag = spec.Boss == CampaignBossArchetype.ObsidianColossus ? " · JEFE: Coloso Obsidiana" : "";
-            _mapInfo.text = $"{spec.Code} {spec.Title}  ·  {cleared}/{waves} ol. · {best?.stars ?? 0}/3★{timing}{bossTag}\n{spec.Modifier} · +{JourneyRules.FirstClearGold(stage)} oro +{spec.FirstClearGems} gemas";
+            string modText = JourneyRules.UsesTwoTowers(stage) ? "Dos rutas · Defiende ambas torres" : spec.Modifier;
+            string gemReward = spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward}";
         }
 
         private static string CampaignEncounterHint(int stage)
