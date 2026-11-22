@@ -47,11 +47,14 @@ namespace CapyMergeDefense.Core
             avatars.text = "Avatares";
             _profileSummary = Label("Progreso", banner, "", new Vector2(97, 0), new Vector2(659, 179), 38, Cream, true);
             AddLabelOutline(_profileSummary, PlumInk, 2);
-            MakeButton("Copiar mi perfil", _ownerProfile, new Vector2(-239, 187), new Vector2(451, 88), DeepTeal,
+            MakeButton("Copiar mi perfil", _ownerProfile, new Vector2(-310, 187), new Vector2(292, 88), DeepTeal,
                 CopyJourneyProfile, out var share);
             share.text = "Copiar código";
-            MakeButton("Ambiente del perfil", _ownerProfile, new Vector2(239, 187), new Vector2(451, 88), Moss,
+            MakeButton("Ambiente del perfil", _ownerProfile, new Vector2(0, 187), new Vector2(292, 88), Moss,
                 CycleProfileSetting, out _profileSetting);
+            MakeButton("Cuenta NOVVIN perfil", _ownerProfile, new Vector2(310, 187), new Vector2(292, 88), Saffron,
+                OpenAccountSettingsFromProfile, out _profileAccountBtnLabel);
+            _profileAccountBtnLabel.text = "Vincular NOVVIN";
 
             var petsHdr = Label("Mascotas", _ownerProfile, "Mis mascotas", new Vector2(-225, 67), new Vector2(455, 76), 48, GoldStar, true);
             AddLabelOutline(petsHdr, PlumInk, 2);
@@ -108,6 +111,7 @@ namespace CapyMergeDefense.Core
             _profile.journey.displayName = value.Length >= 2 ? value : "";
             _nickname.SetTextWithoutNotify(_profile.journey.displayName);
             SaveProfile();
+            RefreshLobbyIdentityChip();
         }
 
         private void ShowVisitorTab(bool visitor)
@@ -127,10 +131,17 @@ namespace CapyMergeDefense.Core
             int guardianLevel = JourneyRules.GuardianLevel(journey.experience);
             long minimumXp = 40L * (guardianLevel - 1) * (guardianLevel - 1);
             long nextLevelXp = 40L * guardianLevel * guardianLevel;
-            _profileSummary.text = $"Nivel {guardianLevel} · {journey.experience - minimumXp}/{nextLevelXp - minimumXp} EXP al siguiente\n" +
-                $"Ruta {JourneyRules.StageName(_economy.currentChapter)} · {JourneyRules.Stars(journey)} estrellas\n" +
+            string accountTag = _profile.identity?.IsNovvinLinked == true
+                ? $"NOVVIN ({_profile.identity.novvinDisplayName})"
+                : "Invitado local";
+            string shortId = !string.IsNullOrEmpty(_profile.playerId) && _profile.playerId.Length > 11
+                ? _profile.playerId.Substring(0, 11) + "…"
+                : _profile.playerId;
+            _profileSummary.text = $"Nivel {guardianLevel} · {journey.experience - minimumXp}/{nextLevelXp - minimumXp} EXP · {accountTag}\n" +
+                $"Ruta {JourneyRules.StageName(_economy.currentChapter)} · {JourneyRules.Stars(journey)} estrellas · ID {shortId}\n" +
                 $"{journey.food} frutas · {journey.tickets} semillas · {_profile.arenaTrophies} trofeos";
             _profileSetting.text = journey.openCabin ? "Inicio · Cabaña" : $"Inicio · {RefugeNames[_refugeDestination]}";
+            RefreshLobbyIdentityChip();
 
             _profilePets.Sort((a, b) =>
             {
@@ -227,7 +238,7 @@ namespace CapyMergeDefense.Core
 
         private void CreatePetCard()
         {
-            _journeyPet = HubPanel("Ficha de mascota", out var card, 1420);
+            _journeyPet = HubDestination("Ficha de mascota", out var card);
             _petTitle = Label("Nombre", card, "", new Vector2(-34, 622), new Vector2(844, 102), 58, Cream, true);
             AddClose("Cerrar ficha de mascota", card, 428, 622, () => _journeyPet.gameObject.SetActive(false));
             var portrait = HubCard("Ilustración del animal", card, new Vector2(0, 296), new Vector2(914, 482), HubSlate, HubAccent);

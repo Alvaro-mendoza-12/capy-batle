@@ -111,7 +111,8 @@ namespace CapyMergeDefense.Core
         {
             _loading = Rect("Carga de Aguas de Junco", _stage, Vector2.zero, _stage.sizeDelta);
             Texture2D art = StoryImage("Loading") ?? StoryImage("Refuge");
-            _loadingArt = AddArt(_loading, art, art != null ? Color.white : Ink);
+            _loadingArt = AddArt(Rect("Ilustración de carga", _loading, Vector2.zero, _stage.sizeDelta), art, art != null ? Color.white : Ink);
+            FillPortraitViewport(_loadingArt.rectTransform, _loadingArt);
             _loadingArt.raycastTarget = true;
             _loadingFade = _loading.gameObject.AddComponent<CanvasGroup>();
             var logo = V2Tex("UI/GameLogo");

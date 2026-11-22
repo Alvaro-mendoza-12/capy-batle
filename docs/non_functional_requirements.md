@@ -1,55 +1,47 @@
-# Requisitos No Funcionales (RNF) — Capy Merge Defense
+# CAPY-BATTLE — Requisitos No Funcionales (`2.0.0-beta.1`)
 
-Objetivos técnicos medibles para garantizar calidad comercial en **Android (ARM64)** y **Windows (x64)**.
+Cada requisito incluye identificador verificable y criterio objetivo de aceptación.
 
 ---
 
-## 1. Rendimiento y Fluidez
-- **RNF-001 (Tasa de Fotogramas):**
-  - Android gama media/alta y Windows: **60 FPS constantes** (`<= 16.6 ms/frame`) en Lobby y oleadas normales.
-  - Android gama baja bajo oleadas densas (hasta 60 enemigos activos + partículas + shaders): **>= 30 FPS estables** sin congelamientos (*frame spikes > 50 ms*).
-- **RNF-002 (Cero Asignaciones GC en Bucles Calientes):** El loop de combate (`AdvanceMatch`, `TickCombat`, `FrameSpriteAnimator`, `FloatingDamagePool`, `ProjectileSystem`) debe usar **Object Pooling** y evitar asignaciones por frame (`GC.Alloc < 2 KB/frame` en combate estacionario).
-- **RNF-003 (Shaders Móviles Ligeros):** Los shaders de viento (`CapyFoliageWind`) y agua (`CapyWater2D`) deben usar precisión `half`/`fixed`, sin bucles dinámicos y con `<= 2` muestreos de textura por pasada.
+## 1. Seguridad y Privacidad
 
-## 2. Memoria y Peso del Paquete
-- **RNF-004 (Huella de Memoria RAM):** Consumo total de memoria gestionada + texturas `<= 350 MB` en dispositivos Android de 3 GB RAM.
-- **RNF-005 (Compresión de Texturas):** Todas las texturas en `Resources/CapyStory/` deben importarse con `mipmapEnabled = false` (para UI/2D) y compresión **ASTC 6×6** en Android (verificado mediante `CapyArtImporter.cs`), respetando tamaños máximos adecuados (`2048` para escenarios/atlas, `1024` para sprite sheets de personajes y UI kit).
-- **RNF-006 (Tamaño de Compilación):** APK/AAB de distribución `<= 120 MB` (muy por debajo del límite base de 150 MB de Google Play sin Play Asset Delivery).
+| ID | Categoría | Requisito | Criterio de aceptación |
+|---|---|---|---|
+| **NFR-001** | Seguridad | Sin contraseñas ni secretos en cliente | El cliente Unity jamás almacena contraseñas de NOVVIN en disco ni `PlayerPrefs`, ni incluye secretos privados OAuth/JWT en el binario o repositorio. |
+| **NFR-002** | Seguridad | Almacenamiento protegido por SO | `accessToken` y `refreshToken` se guardan cifrados mediante DPAPI (`CurrentUser`) en Windows o Android Keystore (`AES/GCM`) en Android, nunca en texto plano. |
+| **NFR-003** | Seguridad | Cero fuga de tokens en logs | Ningún `Debug.Log`, archivo de telemetría ni mensaje de error escribe tokens JWT, `refreshToken`, códigos de autorización ni contraseñas. |
+| **NFR-004** | Seguridad | Integridad PKCE y anti-CSRF | El flujo SSO verifica `S256(codeVerifier) == codeChallenge` en tiempo constante, exige coincidencia exacta de `state` y `redirect_uri` contra lista blanca y rechaza códigos reutilizados o expirados (> 5 min). |
+| **NFR-005** | Seguridad | Aislamiento de cuentas en backend | Los endpoints `/v1/games/capy-battle/*` derivan siempre la identidad desde `req.auth.sub` del JWT validado; un cliente jamás puede leer ni sobrescribir el `playerId` de otro usuario (`403 Forbidden`). |
+| **NFR-006** | Privacidad | Principio de mínimo privilegio | CAPY-BATTLE solicita únicamente scopes `profile:read`, `avatar:read` y `game:capy_battle`; nunca accede a mensajes privados, contactos, publicaciones, archivos privados ni cookies de NOVVIN. |
 
-## 3. Compatibilidad y Resoluciones
-- **RNF-007 (Soporte de Pantallas y Safe Area):** Escala limpia desde relaciones de aspecto `16:9` (tablets/ventanas PC) hasta `21:9` / `20:9` (smartphones modernos con *notch* o barra de gestos) usando `CanvasScaler` + adaptación dinámica a `Screen.safeArea`.
-- **RNF-008 (Plataformas Objetivo):**
-  - **Android:** `minSdkVersion >= 25` (Android 7.1), arquitectura `ARM64` obligatoria (`IL2CPP`), soporte `x86_64` opcional en builds de emulador.
-  - **Windows:** `StandaloneWindows64` con soporte completo de ratón, teclado (`Esc` pausa/volver, `1-4` seleccionar cartas en Modo Oleada, `Espacio` Pulso Termal, `R` apoyo Coop) y mando.
+---
 
-## 4. Tiempos de Carga y Consumo Energético
-- **RNF-009 (Tiempo de Arranque):** Tiempo desde lanzamiento del proceso hasta primer fotograma interactivo del Lobby `<= 4.5 s` en Android gama media y `<= 2.5 s` en Windows SSD.
-- **RNF-010 (Consumo de Batería y Térmica):** Opción en Ajustes para alternar modo **60 FPS (Fluido)** y **30 FPS (Ahorro de batería)**, reduciendo densidad de partículas ambientales en modo ahorro.
+## 2. Rendimiento, Memoria y Tiempos de Carga
 
-## 5. Estabilidad, Seguridad y Mantenibilidad
-- **RNF-011 (Estabilidad sin Fugas):** Superar `50` ciclos consecutivos de `Inicio → Combate → Derrota/Victoria → Lobby` sin fugas de GameObjects, texturas dinámicas ni suscripciones de eventos sin liberar (`OnDestroy` limpia materiales, texturas generadas y eventos).
-- **RNF-012 (Integridad de Datos Locales):** Guardado atómico con hash SHA-256 y recuperación automática desde respaldo (`_backup`).
-- **RNF-013 (Arquitectura Modular y Escalable):** Separación clara de responsabilidades en módulos independientes (`CapyAudioManager`, `FrameSpriteAnimator`, `LivingLobbyBuilder`, `BattleVfxManager`, `PortraitMatch.WaveCards`, `PortraitMatch.UiKit`, `PortraitMatch.Collection`, `AdsReadinessService`). Agregar un nuevo personaje, modo o bioma no requiere reescribir el motor de combate ni la UI base.
+| ID | Categoría | Requisito | Criterio de aceptación |
+|---|---|---|---|
+| **NFR-010** | Tiempo de carga | Secuencia de arranque ágil | Presentación corporativa ≤ 1,5 s y portada CAPY-BATTLE ≤ 1,6 s (total < 3,2 s hasta Acceso o Lobby en sesión restaurada), con precarga progresiva de atlases de animación. |
+| **NFR-011** | Rendimiento | Fluidez configurable en móvil | Soporte de modos 30 FPS (ahorro), 60 FPS (fluido) y frecuencia nativa de pantalla, con `optimizedFramePacing` activo en Android y cero bloqueos del hilo principal durante llamadas HTTP/descarga de avatares (`async/await`). |
+| **NFR-012** | Memoria | Gestión controlada de texturas remotas | Las fotos de perfil descargadas de NOVVIN se limitan en tamaño (máx. 2 MB, redimensionado/caché controlado) y liberan `Texture2D` al reemplazarse o cerrarse la sesión. |
 
-## 6. Calidad Visual, Sonora y Accesibilidad
-- **RNF-014 (Coherencia Artística):** 100% de los elementos visibles en producción comparten la misma dirección 2D ilustrada con contornos ciruela (`#2C1C3A`), eliminando dependencias visuales de primitivas 3D heredadas.
-- **RNF-015 (Accesibilidad y Ergonomía):**
-  - Zonas táctiles mínimas de `>= 48 dp` (`>= 96 px` en referencia `1080×1920`) para acciones principales.
-  - Contraste de texto `>= 4.5:1` en etiquetas y paneles.
-  - Información crítica nunca dependiente solo del color (rarezas acompañadas de icono/etiqueta; rangos mostrados con estrellas + número; estados de hielo/aturdimiento con icono/aura).
-- **RNF-016 (Calidad Sonora):** Audio PCM WAV limpio a `22050–44100 Hz` sin clics de bucle (*zero-crossing loop fades*), normalizado para evitar saturación (`peak <= -1 dBFS`) y balanceado por categorías en `AudioMixer`.
+---
 
-- **RNF-017 (Auditoría Geométrica Automatizada de UI):** Toda pantalla principal y modal debe pasar `UiLayoutAuditPlaytest` con **cero solapamientos** entre botones activos, márgenes dentro de `1080×1920` y área táctil mínima (`>= 54×50 px`).
-- **RNF-018 (Estabilidad Numérica en Niveles 150–320+):** Las curvas polinómicas de HP enemigo y costos de Maestría/Evolución deben mantenerse acotadas sin `NaN`/`Infinity` ni desbordamiento de texto en resoluciones móviles.
-- **RNF-019 (Coherencia Ambiental y Gestión de Memoria por Bioma):** Cambiar repetidamente entre biomas, paisajes y minijuegos no debe filtrar materiales ni texturas, manteniendo únicamente los props y partículas coherentes con el bioma activo.
-- **RNF-020 (Integridad y Retrocompatibilidad de Guardado):** Toda evolución del esquema (`formatVersion`) debe migrar perfiles previos sin perder oro, gemas, capítulos, mascotas, estrellas ni evoluciones, protegido con checksum SHA-256 y respaldo automático.
+## 3. Estabilidad, Persistencia y Recuperación ante Fallos
 
-## 7. Criterios de verificación 1.6
+| ID | Categoría | Requisito | Criterio de aceptación |
+|---|---|---|---|
+| **NFR-020** | Persistencia | Integridad anti-corrupción y respaldo | Todo guardado local (`formatVersion 16`) mantiene suma SHA-256 verificada y copia `_backup`; guardados previos (`v1..v15`) migran sin pérdida de datos y sin borrar partidas existentes. |
+| **NFR-021** | Ciclo de vida móvil | Guardado seguro al suspender | `OnApplicationPause(true)` pausa combate activo si corresponde, persiste perfil y protege la sesión antes de pasar a segundo plano; al reanudar, valida el estado de sesión sin pérdida de escena. |
+| **NFR-022** | Tolerancia a fallos | Operación degradada ante sin red o backend caído | Errores de DNS, timeout (≤ 10 s), HTTP 5xx o caída del servidor nunca bloquean la UI ni crashean el juego; siempre devuelven control al jugador con acción de reintento o modo offline permitido. |
+| **NFR-023** | Calidad de código | Cero errores ni advertencias de compilación | El proyecto Unity compila con 0 errores CS y 0 excepciones no controladas; todas las pruebas EditMode, PlayMode y backend Node pasan al 100 %. |
 
-| Requisito | Criterio de aceptación |
-|---|---|
-| RNF-021 · Rendimiento y memoria | Repetir 50 derrotas sin aumentar el número de enemigos del pool. Verificar que hasta 24 flechas simultáneas reutilizan sus vistas y que los atlas de las mascotas se consultan en caché. |
-| RNF-022 · Accesibilidad y usabilidad | El blanco de Luciérnagas muestra un icono y un estado táctil activo, además de color. La selección de paquete mantiene una etiqueta explícita. Confirmaciones presentan costo y efecto antes de habilitar el pago local. |
-| RNF-023 · Compatibilidad | La compilación Windows x64 llega al refugio y el APK de pruebas firma, instala y abre en Android. Las metas de batería, memoria y latencia en los dispositivos objetivo se comprueban en teléfonos, con 30 y 60 FPS. |
-| RNF-024 · Persistencia y seguridad | Cargar formatos anteriores, verificar recuperación desde respaldo y comprobar que una selección de recarga no cambia el saldo. Los premios locales dependen del reloj UTC del dispositivo y requieren validación de servidor para uso competitivo o comercial. |
-| RNF-025 · Escalabilidad y carga | Inventario conserva 16 movimientos y el jardín pagina cuatro mascotas a la vez. Medir el arranque según RNF-009 en teléfono de gama media y Windows SSD antes de producción. |
+---
+
+## 4. Compatibilidad y Accesibilidad
+
+| ID | Categoría | Requisito | Criterio de aceptación |
+|---|---|---|---|
+| **NFR-030** | Compatibilidad | Plataformas objetivo | Compilaciones verificadas para **Windows x64** (`StandaloneWindows64`) y **Android** (`minSdk 25`, `ARM64` + `x86_64` para emulador/pruebas, `AAB ARM64` validado). |
+| **NFR-031** | Responsividad | Adaptación a resoluciones y Safe Area | Canvas `1080×1920` con `ScreenMatchMode.Expand` y `FitSafeArea()`; sin solapamiento ni recorte de botones en pantallas 9:16, 19.5:9, 20:9 ni tablets, verificado por auditoría automatizada de layout (`UiLayoutAuditPlaytest`). |
+| **NFR-032** | Accesibilidad táctil | Áreas de toque y contraste | Todos los botones principales de acceso, vinculación y navegación tienen altura ≥ 88 px en referencia 1080×1920 (≥ 48 dp en móvil) y contraste claro sobre fondos oscuros/ilustrados. |

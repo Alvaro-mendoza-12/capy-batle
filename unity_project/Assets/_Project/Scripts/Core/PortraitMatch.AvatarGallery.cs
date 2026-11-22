@@ -12,20 +12,20 @@ namespace CapyMergeDefense.Core
         private RawImage _profileAvatar, _avatarPreview;
         private Text _avatarTitle, _avatarDescription, _avatarActionLabel;
         private Button _avatarAction;
-        private readonly List<(string UnitId, Button Button, Text State)> _avatarChoices = new();
+        private readonly List<(string UnitId, Button Button, Text State, RawImage Portrait)> _avatarChoices = new();
         private readonly Button[] _avatarForms = new Button[4];
         private string _avatarCandidate;
         private int _avatarCandidateStage;
 
         private void CreateAvatarGallery()
         {
-            _avatarGallery = HubPanel("Galería de avatares", out var panel, 1480);
+            _avatarGallery = HubDestination("Galería de avatares", out var panel);
             AddHeaderRibbon(panel, "Avatares", new Vector2(-38, 640), new Vector2(774, 110), 60);
             AddClose("Cerrar galería de avatares", panel, 428, 647, CloseAvatarGallery);
             var preview = HubCard("Vista previa de avatar", panel, new Vector2(0, 327), new Vector2(898, 442), HubSlate, HubAmber);
             _avatarTitle = Label("Nombre de avatar", preview, "", new Vector2(0, 166), new Vector2(826, 64), 44, GoldStar, true);
             _avatarPreview = AddArt(Rect("Retrato de avatar", preview, new Vector2(0, 28), Vector2.one * 211), null, Color.white);
-            _avatarDescription = Label("Requisito de avatar", preview, "", new Vector2(0, -113), new Vector2(828, 70), 30, Parchment);
+            _avatarDescription = Label("Requisito de avatar", preview, "", new Vector2(0, -113), new Vector2(828, 70), 28, Parchment);
             for (int stage = 0; stage < _avatarForms.Length; stage++)
             {
                 int captured = stage;
@@ -35,7 +35,8 @@ namespace CapyMergeDefense.Core
                 _avatarForms[stage] = form;
             }
             var list = VerticalHubList(panel, "Lista de avatares", new Vector2(0, -217), new Vector2(913, 591),
-                (_catalogOrder.Count + 1) * 112);
+                (_catalogOrder.Count + 2) * 112);
+            AddAvatarChoice(list, NovvinPhotoAvatarId, "Foto de NOVVIN");
             AddAvatarChoice(list, CapyPlayerIdentity.DefaultAvatar, "Capi de Junco");
             foreach (UnitCatalogEntry unit in _catalogOrder)
                 AddAvatarChoice(list, unit.unit_id, ShortHeroName(unit.unit_id));
@@ -46,10 +47,13 @@ namespace CapyMergeDefense.Core
         private void AddAvatarChoice(Transform list, string id, string title)
         {
             int index = _avatarChoices.Count;
-            var choice = HubCard("Elegir avatar " + id, list, Vector2.zero, new Vector2(880, 106), HubSlate, HubAccent);
+            bool isNovvin = id == NovvinPhotoAvatarId;
+            var choice = HubCard("Elegir avatar " + id, list, Vector2.zero, new Vector2(880, 106),
+                HubSlate, isNovvin ? NovvinAqua : HubAccent);
             choice.anchorMin = choice.anchorMax = new Vector2(.5f, 1);
             choice.anchoredPosition = new Vector2(0, -55 - 112 * index);
-            var portrait = AddArt(Rect("Retrato", choice, new Vector2(-364, 0), Vector2.one * 88), HeroPortrait(id), Color.white);
+            Texture2D iconTex = isNovvin ? StoryImage("Brand/NovvinMark") : HeroPortrait(id);
+            var portrait = AddArt(Rect("Retrato", choice, new Vector2(-364, 0), Vector2.one * 88), iconTex, Color.white);
             portrait.preserveAspect = true;
             var label = Label("Nombre", choice, title, new Vector2(-55, 0), new Vector2(479, 81), 32, Cream, true);
             label.alignment = TextAnchor.MiddleLeft;
@@ -60,11 +64,12 @@ namespace CapyMergeDefense.Core
             button.targetGraphic = image;
             choice.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(button);
             button.onClick.AddListener(() => SelectAvatar(id, 0));
-            _avatarChoices.Add((id, button, state));
+            _avatarChoices.Add((id, button, state, portrait));
         }
 
         private int MaximumAvatarStage(string id)
         {
+            if (id == NovvinPhotoAvatarId) return _profile?.identity?.IsNovvinLinked == true ? 0 : -1;
             if (id == CapyPlayerIdentity.DefaultAvatar) return 0;
             if (string.IsNullOrEmpty(id) || !_catalog.TryGetValue(id, out var unit) || !IsUnitUnlocked(unit)) return -1;
             return Mathf.Clamp(PlayerProgression.EvolutionStage(_profile, id), 0, _avatarForms.Length - 1);
@@ -74,6 +79,11 @@ namespace CapyMergeDefense.Core
         {
             _avatarGallery.SetAsLastSibling();
             _avatarGallery.gameObject.SetActive(true);
+            if (IsUsingNovvinPhoto)
+            {
+                SelectAvatar(NovvinPhotoAvatarId, 0);
+                return;
+            }
             string equipped = _profile.avatarUnitId;
             int maximum = MaximumAvatarStage(equipped);
             SelectAvatar(maximum < 0 ? CapyPlayerIdentity.DefaultAvatar : equipped,
@@ -86,39 +96,85 @@ namespace CapyMergeDefense.Core
         {
             _avatarCandidate = id;
             _avatarCandidateStage = stage;
+            bool isNovvin = id == NovvinPhotoAvatarId;
             int maximum = MaximumAvatarStage(id);
-            bool equipped = id == _profile.avatarUnitId && stage == _profile.avatarStage;
+            bool equipped = isNovvin
+                ? IsUsingNovvinPhoto
+                : (!IsUsingNovvinPhoto && id == _profile.avatarUnitId && stage == _profile.avatarStage);
             bool mascot = id == CapyPlayerIdentity.DefaultAvatar;
-            _avatarTitle.text = mascot ? "Capi de Junco" : ShortHeroName(id);
-            _avatarDescription.text = maximum < 0 ? JourneyRules.DiscoveryHint(id)
-                : stage > maximum ? $"Evoluciona a la etapa {stage + 1} para usar este avatar."
-                : equipped ? "Avatar activo en tu perfil." : "Disponible en tu perfil de CAPY-BATTLE.";
-            if (maximum < 0 && string.IsNullOrEmpty(_avatarDescription.text))
-                _avatarDescription.text = "Descubre esta mascota para desbloquear su avatar.";
+
+            if (isNovvin)
+            {
+                _avatarTitle.text = "Foto sincronizada de NOVVIN";
+                bool linked = _profile?.identity?.IsNovvinLinked == true;
+                _avatarDescription.text = !linked
+                    ? "Vincula tu cuenta NOVVIN para sincronizar tu foto de perfil (solo lectura)."
+                    : _novvinAvatarTexture != null
+                        ? "Foto oficial de NOVVIN (solo lectura). Cambiarla aquí nunca modifica tu cuenta NOVVIN."
+                        : "Cuenta NOVVIN conectada. Sincroniza en Ajustes > Cuenta si deseas descargar tu foto.";
+            }
+            else
+            {
+                _avatarTitle.text = mascot ? "Capi de Junco" : ShortHeroName(id);
+                _avatarDescription.text = maximum < 0 ? JourneyRules.DiscoveryHint(id)
+                    : stage > maximum ? $"Evoluciona a la etapa {stage + 1} para usar este avatar."
+                    : equipped ? "Avatar de CAPY-BATTLE activo (independiente de NOVVIN)."
+                    : "Avatar propio de CAPY-BATTLE · no cambia tu foto de NOVVIN.";
+                if (maximum < 0 && string.IsNullOrEmpty(_avatarDescription.text))
+                    _avatarDescription.text = "Descubre esta mascota para desbloquear su avatar.";
+            }
+
             for (int i = 0; i < _avatarForms.Length; i++)
             {
-                _avatarForms[i].gameObject.SetActive(!mascot || i == 0);
+                _avatarForms[i].gameObject.SetActive(!isNovvin && (!mascot || i == 0));
                 _avatarForms[i].interactable = i != stage;
                 ApplyTabStyle(_avatarForms[i], i == stage);
             }
             foreach (var option in _avatarChoices)
             {
+                if (option.UnitId == NovvinPhotoAvatarId)
+                {
+                    bool linked = _profile?.identity?.IsNovvinLinked == true;
+                    option.State.text = IsUsingNovvinPhoto ? "Equipado" : linked ? "Sincronizada" : "Requiere NOVVIN";
+                    Texture2D novTex = _novvinAvatarTexture != null ? _novvinAvatarTexture : StoryImage("Brand/NovvinMark");
+                    if (option.Portrait != null && option.Portrait.texture != novTex) option.Portrait.texture = novTex;
+                    continue;
+                }
                 int unlocked = MaximumAvatarStage(option.UnitId);
-                option.State.text = option.UnitId == _profile.avatarUnitId ? "Equipado"
+                option.State.text = (!IsUsingNovvinPhoto && option.UnitId == _profile.avatarUnitId) ? "Equipado"
                     : unlocked < 0 ? "Bloqueado" : unlocked == 0 ? "Disponible" : $"Formas I–{unlocked + 1}";
             }
+
             _avatarAction.interactable = maximum >= stage && !equipped;
-            _avatarActionLabel.text = equipped ? "En uso" : maximum >= stage ? "Usar avatar" : "Avatar bloqueado";
+            _avatarActionLabel.text = equipped
+                ? "En uso"
+                : maximum >= stage
+                    ? (isNovvin ? "Usar foto de NOVVIN" : "Usar avatar")
+                    : (isNovvin ? "Requiere NOVVIN" : "Avatar bloqueado");
             UpdateAvatarArt(_avatarPreview, id, stage, 0);
         }
 
         private void EquipAvatar()
         {
             if (MaximumAvatarStage(_avatarCandidate) < _avatarCandidateStage) return;
-            _profile.avatarUnitId = _avatarCandidate;
-            _profile.avatarStage = _avatarCandidateStage;
+            _profile.identity ??= new Auth.PlayerIdentityProfile();
+            if (_avatarCandidate == NovvinPhotoAvatarId)
+            {
+                _profile.identity.avatarSource = "novvin";
+            }
+            else
+            {
+                _profile.avatarUnitId = _avatarCandidate;
+                _profile.avatarStage = _avatarCandidateStage;
+                _profile.identity.avatarSource = "game";
+                _profile.identity.selectedAvatarId = _avatarCandidateStage > 0
+                    ? $"{_avatarCandidate}#e{_avatarCandidateStage}"
+                    : _avatarCandidate;
+            }
             SaveProfile();
             SelectAvatar(_avatarCandidate, _avatarCandidateStage);
+            RefreshLobbyIdentityChip();
+            RefreshAccountSettingsView();
             PlayCue(2);
         }
 
@@ -126,17 +182,35 @@ namespace CapyMergeDefense.Core
         {
             if (_avatarGallery.gameObject.activeSelf && !string.IsNullOrEmpty(_avatarCandidate))
                 UpdateAvatarArt(_avatarPreview, _avatarCandidate, _avatarCandidateStage, now);
-            if (_profileAvatar.gameObject.activeInHierarchy)
+            if (_profileAvatar != null && _profileAvatar.gameObject.activeInHierarchy)
+                UpdateActivePlayerAvatar(_profileAvatar, now);
+            if (_lobbyAvatar != null && _lobbyAvatar.gameObject.activeInHierarchy)
+                UpdateActivePlayerAvatar(_lobbyAvatar, now);
+        }
+
+        private void UpdateActivePlayerAvatar(RawImage image, float now)
+        {
+            if (IsUsingNovvinPhoto)
             {
-                string active = _profile.avatarUnitId;
-                int maximum = MaximumAvatarStage(active);
-                UpdateAvatarArt(_profileAvatar, maximum < 0 ? CapyPlayerIdentity.DefaultAvatar : active,
-                    maximum < 0 ? 0 : Mathf.Clamp(_profile.avatarStage, 0, maximum), now);
+                UpdateAvatarArt(image, NovvinPhotoAvatarId, 0, now);
+                return;
             }
+            string active = _profile.avatarUnitId;
+            int maximum = MaximumAvatarStage(active);
+            UpdateAvatarArt(image, maximum < 0 ? CapyPlayerIdentity.DefaultAvatar : active,
+                maximum < 0 ? 0 : Mathf.Clamp(_profile.avatarStage, 0, maximum), now);
         }
 
         private void UpdateAvatarArt(RawImage image, string id, int stage, float time)
         {
+            if (id == NovvinPhotoAvatarId)
+            {
+                Texture2D novTex = _novvinAvatarTexture != null ? _novvinAvatarTexture : StoryImage("Brand/NovvinMark");
+                if (image.texture != novTex) image.texture = novTex;
+                if (image.uvRect != WholeImage) image.uvRect = WholeImage;
+                if (image.color != Color.white) image.color = Color.white;
+                return;
+            }
             var strip = stage > 0 ? TryGetEvolutionStrip(id, stage) : null;
             if (strip != null) FrameStripLibrary.ApplyLoop(image, strip, time, 5);
             else

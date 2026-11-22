@@ -20,7 +20,8 @@
     {
       "sku": "pack_welcome_099",
       "name": "Paquete de Bienvenida Capibara",
-      "price_usd": 0.99,
+      "price_pen": 5.00,
+      "price_usd": 1.49,
       "one_time_purchase": true,
       "gems": 300,
       "gold": 5000,
@@ -30,7 +31,8 @@
     {
       "sku": "pass_noads_299",
       "name": "Pase Sin Anuncios",
-      "price_usd": 2.99,
+      "price_pen": 12.00,
+      "price_usd": 3.49,
       "one_time_purchase": true,
       "removes_optional_ads": true,
       "instant_offline_double_and_revive": true
@@ -38,6 +40,7 @@
     {
       "sku": "gems_handful_099",
       "name": "Pu\u00f1ado de Gemas",
+      "price_pen": 3.00,
       "price_usd": 0.99,
       "base_gems": 60,
       "first_purchase_multiplier": 2.0
@@ -45,6 +48,7 @@
     {
       "sku": "gems_bag_199",
       "name": "Bolsa de Gemas Peque\u00f1a",
+      "price_pen": 6.00,
       "price_usd": 1.99,
       "base_gems": 150,
       "first_purchase_multiplier": 2.0
@@ -52,28 +56,34 @@
     {
       "sku": "gems_bag_499",
       "name": "Bolsa de Gemas Mediana",
-      "price_usd": 4.99,
+      "price_pen": 10.00,
+      "price_usd": 2.99,
       "base_gems": 420,
       "first_purchase_multiplier": 2.0
     },
     {
       "sku": "gems_bag_999",
       "name": "Bolsa de Gemas Grande",
-      "price_usd": 9.99,
+      "price_pen": 16.00,
+      "price_usd": 4.99,
       "base_gems": 950,
       "first_purchase_multiplier": 2.0
     },
     {
       "sku": "gems_chest_2100",
       "name": "Cofre de Gemas del Junco",
+      "price_pen": 22.00,
+      "price_usd": 6.99,
       "base_gems": 2100,
-      "first_purchase_multiplier": 2
+      "first_purchase_multiplier": 2.0
     },
     {
       "sku": "gems_chest_5500",
       "name": "Gran Cofre de Gemas del Sol",
+      "price_pen": 30.00,
+      "price_usd": 8.99,
       "base_gems": 5500,
-      "first_purchase_multiplier": 2
+      "first_purchase_multiplier": 2.0
     }
   ]
 }

@@ -17,8 +17,9 @@ namespace CapyMergeDefense.Core
 
         private void CreateRoomMemory()
         {
-            _memoryPanel = HubPanel("Memoria del refugio", out var panel, 1350);
-            Label("Título", panel, "Memoria del refugio", new Vector2(0, 540), new Vector2(920, 100), 62, Cream, true);
+            _memoryPanel = HubDestination("Memoria del refugio", out var panel);
+            Label("Título", panel, "Memoria del refugio", new Vector2(-36, 656), new Vector2(820, 100), 62, Cream, true);
+            AddClose("Cerrar memoria", panel, 430, 656, () => _memoryPanel.gameObject.SetActive(false));
             _memoryStatus = Label("Avance", panel, "", new Vector2(0, 421), new Vector2(900, 123), 37, Cream);
 
             for (int i = 0; i < 8; i++)
@@ -34,11 +35,8 @@ namespace CapyMergeDefense.Core
                 _memoryFaces[i] = animal;
             }
 
-            CedarButton("Reiniciar memoria", panel, new Vector2(-213, -397), new Vector2(391, 93), Fern, ResetMemory, out var reset);
-            reset.text = "Otra partida";
-            CedarButton("Cerrar memoria", panel, new Vector2(213, -397), new Vector2(391, 93), Cedar,
-                () => _memoryPanel.gameObject.SetActive(false), out var back);
-            back.text = "Cerrar";
+            ArcadeKey("Reiniciar memoria", panel, "Barajar de nuevo", new Vector2(0, -397), new Vector2(494, 104),
+                ArcadeGreen, ResetMemory, out _);
         }
 
         private void OpenMemory()

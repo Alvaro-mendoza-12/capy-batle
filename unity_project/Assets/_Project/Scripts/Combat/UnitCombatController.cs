@@ -40,6 +40,9 @@ namespace CapyMergeDefense.Combat
         private readonly EnemyEntity[] _chain = new EnemyEntity[16];
 
         public float EffectiveAttackInterval => attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy);
+        internal float SquadDamageMultiplier { get; set; } = 1f;
+        internal float AttackPower => baseDamage * (1f + (rank - 1) * .65f) * SquadDamageMultiplier;
+        internal BattleElement Element => BattleElements.ForAbility(Ability);
 
         public bool DelayAttack(float duration)
         {
@@ -125,7 +128,7 @@ namespace CapyMergeDefense.Combat
             if (bow) _bowRecoveryLeft = BowRecoverSeconds;
             _unit.Hits++;
             _unit.LastAttackTime = Time.time;
-            float damage = baseDamage * (1f + (rank - 1) * 0.65f);
+            float damage = AttackPower * BattleElements.Multiplier(Element, target.Element);
             bool isCrit = false;
             if (Ability == "capi_archer" && target.isBoss)
             {

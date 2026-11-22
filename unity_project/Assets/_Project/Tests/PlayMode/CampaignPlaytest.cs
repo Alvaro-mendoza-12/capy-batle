@@ -593,7 +593,8 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Mercado");
             Press("Ver pass_noads_299");
             Assert.IsFalse(SceneButton("Ver personaje del paquete").gameObject.activeInHierarchy);
-            Assert.IsTrue(_root.GetComponentsInChildren<Text>().Any(text => text.text == "Pase aún inactivo en esta versión"));
+            Assert.IsFalse(SceneButton("Comprar paquete tienda").interactable);
+            Assert.IsTrue(_root.GetComponentsInChildren<Text>().Any(text => text.text == "No disponible"));
         }
 
         private void PlayTurn()
@@ -843,10 +844,20 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Ver niveles desde inicio");
             Press("Jugar nivel del mapa");
 
-            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.texture?.name == textureName);
+            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Defensa" && art.texture?.name == textureName);
             Assert.AreEqual(stage == 1 ? 1054 : 1080, arena.texture.width);
             Assert.AreEqual(stage == 1 ? 1493 : 1920, arena.texture.height);
             Assert.AreEqual(Color.white, arena.color);
+            var landscapeBreak = _root.GetComponentsInChildren<ArenaTerrainFill>(false).SingleOrDefault();
+            Assert.AreEqual(!twoTowers, landscapeBreak != null);
+            if (landscapeBreak != null)
+            {
+                Assert.AreSame(arena.texture, landscapeBreak.texture);
+                Assert.IsFalse(landscapeBreak.raycastTarget);
+                Assert.AreEqual(_wave.waypoints[0].y, _wave.waypoints[1].y);
+                Assert.Greater(_wave.waypoints[1].x, _wave.waypoints[0].x);
+                Assert.Less(_wave.waypoints.Last().y, _wave.waypoints[0].y);
+            }
             if (twoTowers)
             {
                 Assert.AreEqual(0, _game.SpawnLane(1, 0));
@@ -1369,16 +1380,18 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
-        public void RechargeSelectionIsExclusiveAndClearedWhenReopened()
+        public void GemCheckoutRequiresAProductReturnedByPlay()
         {
             Press("Gemas disponible");
-            Press("Recarga gems_bag_199");
-            Press("Recarga gems_bag_499");
-            var chosen = _root.GetComponentsInChildren<Text>().Count(t => t.text == "Seleccionado");
-            Assert.AreEqual(1, chosen);
-            Press("Cerrar recarga");
-            Press("Gemas disponible");
-            Assert.AreEqual(0, _root.GetComponentsInChildren<Text>().Count(t => t.text == "Seleccionado"));
+            var billing = _root.GetComponent<GooglePlayBillingService>();
+            Assert.IsFalse(SceneButton("Recarga gems_bag_199").interactable);
+            billing.OnPlayBillingState("READY");
+            Assert.IsFalse(SceneButton("Recarga gems_bag_199").interactable);
+            billing.OnPlayBillingProductsJson("{\"items\":[{\"sku\":\"gems_bag_199\",\"price\":\"S/ 5.00\"}]}");
+            Assert.IsTrue(SceneButton("Recarga gems_bag_199").interactable);
+            Assert.IsFalse(SceneButton("Recarga gems_bag_499").interactable);
+            billing.OnPlayBillingState("DISCONNECTED");
+            Assert.IsFalse(SceneButton("Recarga gems_bag_199").interactable);
             Assert.AreEqual(0, _save.LoadLocal().gems);
         }
 
@@ -1554,6 +1567,199 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(button.interactable);
             button.onClick.Invoke();
             _game.SendMessage("AnimateGardenTrail", Time.unscaledTime + .4f);
+        }
+
+        [Test]
+        public void JuncoJumpUsesSolidPlatformsAndSavesUnlocksWithoutRepeatingTheDailyPrize()
+        {
+            Press("Batallas");
+            Press("Elegir juegos del huerto");
+            Press("Jugar Saltos del Junco");
+            Assert.IsFalse(SceneButton("Siguiente nivel de salto").interactable);
+            Press("Reto de salto doble");
+            int before = _save.LoadLocal().journey.food;
+            var frog = _root.GetComponentsInChildren<RawImage>().Single(view => view.name == "Rana jugable").rectTransform;
+
+            void SetHeld(string control, bool held)
+            {
+                var target = SceneButton(control).gameObject;
+                var data = new PointerEventData(EventSystem.current) { pointerId = 10 };
+                if (held) ExecuteEvents.Execute(target, data, ExecuteEvents.pointerDownHandler);
+                else ExecuteEvents.Execute(target, data, ExecuteEvents.pointerUpHandler);
+            }
+
+            void Advance(int frames)
+            {
+                for (int i = 0; i < frames; i++) _game.SendMessage("TickJuncoJump", .016f);
+            }
+
+            void Jump()
+            {
+                SetHeld("Saltar", true);
+                SetHeld("Saltar", false);
+            }
+
+            void MoveTo(float x, int jumpWait = -1)
+            {
+                if (jumpWait >= 0)
+                {
+                    Jump();
+                    Advance(jumpWait + 1);
+                }
+                string control = x >= frog.anchoredPosition.x ? "Caminar a la derecha" : "Caminar a la izquierda";
+                SetHeld(control, true);
+                int frame = 0;
+                for (; frame < 120 && Mathf.Abs(frog.anchoredPosition.x - x) > 6; frame++) Advance(1);
+                SetHeld(control, false);
+                Advance(Mathf.Max(0, 70 - frame));
+            }
+
+            void Complete()
+            {
+                MoveTo(-320);
+                Jump();
+                float peak = float.MinValue;
+                for (int i = 0; i < 46; i++)
+                {
+                    Advance(1);
+                    peak = Mathf.Max(peak, frog.anchoredPosition.y);
+                }
+                Assert.That(peak, Is.EqualTo(-301f).Within(.1f), "El personaje no debe atravesar el techo.");
+                Assert.That(frog.anchoredPosition.y, Is.EqualTo(-332f).Within(.1f));
+
+                MoveTo(-70);
+                MoveTo(-281);
+                MoveTo(-366, 12);
+                Assert.That(frog.anchoredPosition.y, Is.EqualTo(-202f).Within(.1f), "Los pies aterrizan sobre la plataforma.");
+                MoveTo(-248, 6);
+                MoveTo(-129, 6);
+                MoveTo(-6, 6);
+                MoveTo(115, 6);
+                MoveTo(239, 6);
+                MoveTo(367, 6);
+                var hud = _root.GetComponentsInChildren<Text>().Single(label => label.name == "Fruta y tiempo");
+                Assert.That(hud.text, Does.Contain("8/8"));
+                Assert.IsTrue(SceneButton("Reintentar Saltos").gameObject.activeInHierarchy);
+                Assert.IsTrue(SceneButton("Siguiente nivel de salto").interactable);
+            }
+
+            Complete();
+            var claimed = _save.LoadLocal();
+            Assert.AreEqual(before + 6, claimed.journey.food);
+            Assert.Greater(claimed.arcadeFruitRewardDay, 0);
+            Assert.AreEqual(1, claimed.arcadeJumpBestLevel);
+            Assert.AreEqual(20, claimed.formatVersion);
+            Press("Reintentar Saltos");
+            Complete();
+            Assert.AreEqual(before + 6, _save.LoadLocal().journey.food);
+            Press("Siguiente nivel de salto");
+            Assert.IsTrue(_root.GetComponentsInChildren<RawImage>().Any(view => view.name == "Patrulla del huerto"));
+            Press("Cerrar Saltos del Junco");
+            Press("Jugar Saltos del Junco");
+            Assert.That(_root.GetComponentsInChildren<Text>().Single(label => label.name == "Nivel de Saltos").text,
+                Does.Contain("Nivel 2/3"));
+            frog = _root.GetComponentsInChildren<RawImage>().Single(view => view.name == "Rana jugable").rectTransform;
+            MoveTo(-336);
+            MoveTo(342);
+            MoveTo(281);
+            MoveTo(369, 12);
+            var inPlay = _root.GetComponentsInChildren<Text>().Single(label => label.name == "Fruta y tiempo");
+            Assert.That(inPlay.text, Does.Contain("2/3 vidas"), "Cruzar la patrulla debe quitar una vida.");
+            foreach (float x in new[] { 240f, 117f, -8f, -127f, -258f, -379f }) MoveTo(x, 6);
+            Assert.AreEqual(2, _save.LoadLocal().arcadeJumpBestLevel);
+            Press("Siguiente nivel de salto");
+            frog = _root.GetComponentsInChildren<RawImage>().Single(view => view.name == "Rana jugable").rectTransform;
+            MoveTo(-352);
+            MoveTo(50);
+            MoveTo(-293);
+            MoveTo(-370, 10);
+            foreach (float x in new[] { -214f, -111f, 12f, 126f, 249f, 374f }) MoveTo(x, 6);
+            Assert.AreEqual(3, _save.LoadLocal().arcadeJumpBestLevel);
+            Assert.AreEqual(before + 6, _save.LoadLocal().journey.food);
+        }
+
+        [Test]
+        public void RiverCrossingHasDistinctControlsThreeStagesAndDailyReward()
+        {
+            Press("Batallas");
+            Press("Elegir juegos del huerto");
+            Press("Jugar cruce de corrientes");
+            Assert.IsTrue(_root.GetComponentsInChildren<RectTransform>().Any(view => view.name == "Fondo a pantalla completa"));
+            int before = _save.LoadLocal().journey.food;
+            for (int i = 0; i < 3; i++)
+            {
+                Press(new[] { "Balsa a derecha", "Balsa a izquierda", "Balsa a izquierda" }[i]);
+                _game.SendMessage("TickRiverCrossing", 1.95f);
+            }
+            Assert.That(_root.GetComponentsInChildren<Text>().Single(label => label.name == "Estado del cruce").text,
+                Does.Contain("0/3 vidas"));
+            Assert.AreEqual(before, _save.LoadLocal().journey.food);
+            Press("Repetir cruce");
+            int[] route = { 0, 2, 1, 0, 2, 1, 2, 0, 1, 2, 0, 1, 2, 1, 0 };
+            var buttons = new[] { "Balsa a izquierda", "Balsa a centro", "Balsa a derecha" };
+            var durations = new[] { 1.95f, 1.55f, 1.18f };
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                for (int i = 0; i < route.Length; i++)
+                {
+                    Press(buttons[route[i]]);
+                    _game.SendMessage("TickRiverCrossing", durations[i / 5]);
+                }
+                Assert.That(_root.GetComponentsInChildren<Text>().Single(label => label.name == "Estado del cruce").text,
+                    Does.Contain("Tramo 3/3").And.Contain("15 frutas"));
+                Assert.AreEqual(before + 6, _save.LoadLocal().journey.food);
+                Press("Repetir cruce");
+            }
+            Press("Cerrar cruce");
+            Assert.IsTrue(SceneButton("Jugar cruce de corrientes").gameObject.activeInHierarchy);
+        }
+
+        [Test]
+        public void SquadUpgradeShowsTheDefenderAndStopsAtLevelFour()
+        {
+            StartCampaign();
+            Press("Invocar");
+            int slot = Enumerable.Range(0, MergeGridManager.TotalSlots).First(index => _grid.GetUnitAt(index) != null);
+            GridUnitInstance defender = _grid.GetUnitAt(slot);
+            float initialHealth = defender.BattleMaxHealth;
+            Tap(slot);
+            Assert.That(_root.GetComponentsInChildren<Text>().Single(text => text.name == "Estadísticas en combate").text,
+                Does.Contain("vida"));
+            _economy.currentMana = 1000;
+            for (int i = 0; i < 4; i++) Press("Mejorar");
+            Assert.AreEqual(4, _economy.matchSummonLevel);
+            Assert.AreEqual(initialHealth + 24, defender.BattleMaxHealth);
+            Assert.That(_root.GetComponentsInChildren<Text>().Single(text => text.name == "Estadísticas en combate").text,
+                Does.Contain("Ataque"));
+        }
+
+        [Test]
+        public void CampaignCounterattacksDamageDefendersAndHealingCostsMana()
+        {
+            var profile = _save.LoadLocal();
+            profile.chapter = 3;
+            _save.SaveLocal(profile);
+            _game.SendMessage("LoadProfile");
+            StartCampaign();
+            Press("Invocar");
+            int i = Enumerable.Range(0, MergeGridManager.TotalSlots).First(index => _grid.GetUnitAt(index) != null);
+            var defender = _grid.GetUnitAt(i);
+            var combat = _root.GetComponentsInChildren<UnitCombatController>().Single(view => view.slotIndex == i && view.unitId == defender.unitId);
+            _game.SendMessage("SpawnEnemy", true);
+            var enemy = _root.GetComponentsInChildren<EnemyEntity>().Single(view => view.isBoss);
+            enemy.baseSpeed = 0;
+            enemy.transform.position = combat.transform.position + Vector3.up;
+            for (int frame = 0; frame < 40; frame++) _game.AdvanceMatch(.05f);
+            Assert.Less(defender.BattleHealth, defender.BattleMaxHealth);
+            Assert.Greater(defender.BattleHealth, 0);
+            float injured = defender.BattleHealth;
+            _economy.currentMana = 45;
+            Tap(i);
+            Assert.IsTrue(SceneButton("Curar capi").interactable);
+            Press("Curar capi");
+            Assert.AreEqual(27, _economy.currentMana);
+            Assert.Greater(defender.BattleHealth, injured);
+            Assert.LessOrEqual(defender.BattleHealth, defender.BattleMaxHealth);
         }
 
         private Button SceneButton(string name) =>

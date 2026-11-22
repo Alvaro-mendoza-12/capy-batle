@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using CapyMergeDefense.Data;
 using CapyMergeDefense.Gacha;
 using CapyMergeDefense.Grid;
@@ -238,6 +239,31 @@ namespace CapyMergeDefense.Tests.EditMode
 
             linked.identity.novvinAccountId = "different-account";
             Assert.IsNull(save.ImportSignedJson(JsonUtility.ToJson(linked)));
+        }
+
+        [Test]
+        public void ReadsProfilesSavedBeforeBillingFieldsExisted()
+        {
+            var save = _root.AddComponent<SaveAndBackendSyncService>();
+            var profile = new PlayerSavePayload
+            {
+                formatVersion = 17, chapter = 4, gold = 574,
+                playerId = CapyPlayerIdentity.NewPlayerId(), guestEntered = true, avatarUnitId = "capi_archer",
+                harvestRewardDay = 20200
+            };
+            var legacyChecksum = typeof(SaveAndBackendSyncService).GetMethod("ComputeChecksum", BindingFlags.NonPublic | BindingFlags.Static);
+            profile.checksum = (string)legacyChecksum.Invoke(null, new object[] { profile, true });
+            string legacy = JsonUtility.ToJson(profile)
+                .Replace(",\"ownedWeaponsMask\":0", "")
+                .Replace(",\"equippedWeapon\":-1", "")
+                .Replace(",\"firstRechargeMask\":0", "");
+
+            var loaded = save.ImportSignedJson(legacy);
+            Assert.IsNotNull(loaded);
+            Assert.AreEqual(profile.gold, loaded.gold);
+            Assert.AreEqual(profile.playerId, loaded.playerId);
+            Assert.AreEqual(20200, loaded.harvestRewardDay);
+            Assert.IsNull(save.ImportSignedJson(legacy.Replace("\"pantryChests\":0", "\"pantryChests\":0,\"ownedWeaponsMask\":2")));
         }
 
         [Test]

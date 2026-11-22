@@ -25,6 +25,7 @@ namespace CapyMergeDefense.Core
         {
             _refugeScenery = Rect("Paisaje de temporada", _home, Vector2.zero, _stage.sizeDelta);
             _seasonalLandscape = AddArt(_refugeScenery, null, Color.white);
+            _portraitScenes.Add(_seasonalLandscape);
             _seasonalWeather = AddArt(Rect("Clima animado", _refugeScenery, new Vector2(280, 240),
                 Vector2.one * 480), null, Color.white);
             _seasonalWeather.raycastTarget = false;
@@ -34,7 +35,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateRefugeDestinations()
         {
-            _destinationPanel = HubPanel("Paisajes del refugio", out var panel, 1330);
+            _destinationPanel = HubDestination("Paisajes del refugio", out var panel);
             Label("Título", panel, "Paisajes del refugio", new Vector2(-32, 530), new Vector2(826, 100), 63, Cream, true);
             AddClose("Cerrar paisajes", panel, 423, 539, () => _destinationPanel.gameObject.SetActive(false));
 

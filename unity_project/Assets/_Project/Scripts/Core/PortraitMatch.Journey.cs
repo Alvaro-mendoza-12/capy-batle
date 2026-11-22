@@ -39,6 +39,8 @@ namespace CapyMergeDefense.Core
             CreateCampaignMap();
             CreateWeeklyFestival();
             CreateOrchardArcade();
+            CreateJuncoJump();
+            CreateRiverCrossing();
             AddJourneyEntrances();
             CreateExpeditionTrack();
             CreateFireflyRescue();
@@ -53,10 +55,16 @@ namespace CapyMergeDefense.Core
             orchard.text = "Huerto";
             ApplyTabStyle(_orchardTab, false);
             _orchardModes = Rect("Modos del huerto", _routesPanel, Vector2.zero, Vector2.zero);
-            AddModeCard(_orchardModes, "Taller frutal", "Enlaza frutas vecinas y prepara 3 recetas · 45 segundos", 410, Moss,
-                () => OpenOrchardArcade(false), "UI/IconFestival", "Jugar taller frutal");
-            AddModeCard(_orchardModes, "Tómbola del huerto", "Usa 1 semilla ganada jugando y detén la aguja.", 153, Saffron,
-                () => OpenOrchardArcade(true), "UI/IconCoin", "Jugar tómbola");
+            AddOrchardGame(0, "Saltos del Junco", "Plataformas · 3 niveles", "Jugar Saltos del Junco",
+                OpenJuncoJump, LoadJumpArt("Jump"));
+            AddOrchardGame(1, "Cruce de corrientes", "Esquiva cajas · 3 tramos", "Jugar cruce de corrientes",
+                OpenRiverCrossing, V2Tex("UI/IconMana"));
+            AddOrchardGame(2, "Taller frutal", "Enlaza frutas del mismo tipo", "Jugar taller frutal",
+                () => OpenOrchardArcade(false), StoryImage("Lodge/OrchardFruit0"));
+            AddOrchardGame(3, "Tómbola del huerto", "Cambia semillas por premios", "Jugar tómbola",
+                () => OpenOrchardArcade(true), V2Tex("UI/IconCoin"));
+            AddOrchardGame(5, "Memoria del refugio", "Encuentra 4 parejas", "Jugar memoria desde Modos",
+                OpenMemory, V2Tex("UI/IconCards"));
             _orchardModes.gameObject.SetActive(false);
             MakeButton("Ver ruta de campaña", _routesPanel, new Vector2(0, -727), new Vector2(890, 100), Saffron,
                 OpenCampaignMap, out var trail);
@@ -68,10 +76,12 @@ namespace CapyMergeDefense.Core
 
             MakeButton("Abrir huerto de juegos", _home, new Vector2(0, -716), new Vector2(457, 93), Moss,
                 OpenPetPark, out var arcade);
-            arcade.text = "Huerto de juegos";
+            arcade.text = "Jardín de mascotas";
             MakeButton("Ver niveles desde inicio", _home, new Vector2(244, -716), new Vector2(453, 93), Saffron,
                 OpenCampaignMap, out _homeLevel);
             ((RectTransform)arcade.transform.parent).anchoredPosition = new Vector2(-245, -716);
+            PinPortraitEdge((RectTransform)arcade.transform.parent, upper: false);
+            PinPortraitEdge((RectTransform)_homeLevel.transform.parent, upper: false);
         }
 
         private void ShowOrchardModes()
@@ -84,6 +94,19 @@ namespace CapyMergeDefense.Core
             ApplyTabStyle(_regularBattleTab, false);
             ApplyTabStyle(_specialBattleTab, false);
             ApplyTabStyle(_orchardTab, true);
+        }
+
+        private void AddOrchardGame(int position, string title, string instructions, string name,
+            UnityEngine.Events.UnityAction open, Texture2D icon)
+        {
+            var at = new Vector2(position % 2 == 0 ? -243 : 243, 388 - position / 2 * 325);
+            var card = ArcadeKey(name, _orchardModes, "", at, new Vector2(454, 294), ArcadeInk, open, out var empty);
+            empty.gameObject.SetActive(false);
+            var art = AddArt(Rect("Vista del juego", card.transform, new Vector2(0, 66), Vector2.one * 111),
+                icon, Color.white);
+            art.preserveAspect = true;
+            Label("Nombre del juego", card.transform, title, new Vector2(0, -22), new Vector2(422, 80), 38, Cream, true);
+            Label("Objetivo", card.transform, instructions, new Vector2(0, -97), new Vector2(427, 71), 29, HubAccent);
         }
 
         private void RecordJourneyBattle(bool won, bool abandoned)
@@ -137,7 +160,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateCampaignMap()
         {
-            _journeyMap = HubPanel("Mapa de campaña", out var page, 1580);
+            _journeyMap = HubDestination("Mapa de campaña", out var page);
             _mapLandscape = ScenePreview(page, null, new Vector2(0, 20), new Vector2(936, 1138));
             _mapLandscape.color = new Color(.78f, .86f, .80f, 1f);
             _mapTitle = Label("Región", page, "", new Vector2(-43, 699), new Vector2(803, 92), 60, GoldStar, true);
@@ -260,7 +283,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateWeeklyFestival()
         {
-            _weeklyPanel = HubPanel("Expedición semanal", out var page, 1195);
+            _weeklyPanel = HubDestination("Expedición semanal", out var page);
             AddClose("Cerrar expedición", page, 429, 513, () => _weeklyPanel.gameObject.SetActive(false));
             ScenePreview(page, StoryImage("Lodge/Jungle"), new Vector2(0, 219), new Vector2(906, 422));
             Label("Título", page, "Expedición semanal", new Vector2(0, 510), new Vector2(777, 96), 61, Cream, true);

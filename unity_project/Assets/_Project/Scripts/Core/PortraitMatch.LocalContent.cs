@@ -9,9 +9,15 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        private RectTransform _wardrobe, _inventory, _petPark, _purchasePrompt;
-        private Text _wardrobeBalance, _skinAction, _inventoryBody, _parkTitle, _confirmBody, _confirmAction;
-        private Button _wardrobeButton, _pantryButton, _parkPrev, _parkNext, _confirmButton, _invStockTab, _invHistoryTab;
+        private RectTransform _wardrobe, _wardrobeSkinsGroup, _wardrobeWeaponsGroup, _inventory, _petPark, _purchasePrompt;
+        private Text _wardrobeBalance, _skinAction, _wardrobeGemsHeader, _inventoryBody, _parkTitle, _confirmBody, _confirmAction;
+        private Button _wardrobeButton, _wardrobeSkinsTab, _wardrobeWeaponsTab, _pantryButton, _parkPrev, _parkNext, _confirmButton, _invStockTab, _invHistoryTab;
+        private readonly Button[] _sanctuarySkinShopBtns = new Button[3];
+        private readonly Text[] _sanctuarySkinShopLabels = new Text[3];
+        private readonly Button[] _weaponShopBtns = new Button[4];
+        private readonly Text[] _weaponShopLabels = new Text[4];
+        private readonly Text[] _weaponShopStates = new Text[4];
+        private bool _wardrobeWeaponsTabActive;
         private RawImage _skinPreview, _parkWaterfall;
         private Action _pendingConfirmation;
         private readonly RawImage[] _parkPortraits = new RawImage[4];
@@ -106,40 +112,195 @@ namespace CapyMergeDefense.Core
 
         private void CreateWardrobe()
         {
-            _wardrobe = HubPanel("Vestidor de combate", out var page, 1310);
-            AddClose("Cerrar vestidor", page, 427, 568, () => _wardrobe.gameObject.SetActive(false));
-            var wTitle = Label("Título", page, "Vestidor de combate", new Vector2(-35, 566), new Vector2(816, 97), 59, GoldStar, true);
+            _wardrobe = HubDestination("Vestidor de combate", out var page);
+            AddClose("Cerrar vestidor", page, 427, 582, () => _wardrobe.gameObject.SetActive(false));
+            var wTitle = Label("Título", page, "Skins y Armas", new Vector2(-35, 582), new Vector2(816, 94), 58, GoldStar, true);
             AddLabelOutline(wTitle, PlumInk, 3);
-            var scenic = ScenePreview(page, StoryImage("Refuge"), new Vector2(0, 153), new Vector2(894, 590));
+            _wardrobeGemsHeader = Label("Saldo vestidor", page, "", new Vector2(0, 515), new Vector2(820, 44), 30, NovvinAqua, true);
+
+            _wardrobeSkinsTab = MakeButton("Pestaña skins vestidor", page, new Vector2(-218, 444), new Vector2(416, 74),
+                Moss, () => SwitchWardrobeTab(false), out var skinsTabLbl);
+            skinsTabLbl.text = "Skins";
+            _wardrobeWeaponsTab = MakeButton("Pestaña armas vestidor", page, new Vector2(218, 444), new Vector2(416, 74),
+                DeepTeal, () => SwitchWardrobeTab(true), out var weaponsTabLbl);
+            weaponsTabLbl.text = "Armas";
+
+            // --- TAB 1: SKINS (Arquero de la Luna + 3 Skins del Santuario) ---
+            _wardrobeSkinsGroup = Rect("Grupo skins vestidor", page, Vector2.zero, Vector2.zero);
+            var moonCard = HubCard("Skin Arquero de la luna", _wardrobeSkinsGroup, new Vector2(0, 212), new Vector2(894, 344), HubSlate, HubAmber);
+            var scenic = ScenePreview(moonCard, StoryImage("Refuge"), new Vector2(-260, 0), new Vector2(310, 290));
             scenic.color = new Color(.64f, .76f, .80f);
-            _skinPreview = AddArt(Rect("Vista de la skin", page, new Vector2(0, 119), Vector2.one * 456), null, Color.white);
-            var wName = Label("Nombre", page, "Arquero de la luna", new Vector2(0, -208), new Vector2(855, 90), 48, GoldStar, true);
+            _skinPreview = AddArt(Rect("Vista de la skin", moonCard, new Vector2(-260, 0), Vector2.one * 256), null, Color.white);
+            var wName = Label("Nombre", moonCard, "Arquero de la luna", new Vector2(150, 108), new Vector2(510, 62), 42, GoldStar, true);
             AddLabelOutline(wName, PlumInk, 2);
-            _wardrobeBalance = Label("Precio", page, "", new Vector2(0, -316), new Vector2(845, 109), 34, Parchment);
-            _wardrobeButton = MakeButton("Acción de skin lunar", page, new Vector2(0, -466), new Vector2(786, 111),
+            _wardrobeBalance = Label("Precio", moonCard, "", new Vector2(150, 10), new Vector2(510, 110), 28, Parchment);
+            _wardrobeButton = MakeButton("Acción de skin lunar", moonCard, new Vector2(150, -104), new Vector2(464, 82),
                 Saffron, WardrobeAction, out _skinAction);
+
+            for (int idx = 0; idx < 3; idx++)
+            {
+                int skinIndex = idx + 1;
+                float y = -62 - idx * 176;
+                var row = HubCard("Skin tienda " + skinIndex, _wardrobeSkinsGroup, new Vector2(0, y), new Vector2(894, 158), HubSlate, HubAccent);
+                var preview = AddArt(Rect("Icono skin", row, new Vector2(-362, 0), Vector2.one * 108), HeroPortrait("mascot"), SkinTints[skinIndex]);
+                preview.preserveAspect = true;
+                var nameLbl = Label("Nombre skin", row, SkinNames[skinIndex], new Vector2(-32, 30), new Vector2(465, 52), 34, Cream, true);
+                nameLbl.alignment = TextAnchor.MiddleLeft;
+                AddLabelOutline(nameLbl, PlumInk, 2);
+                var descLbl = Label("Detalle skin", row, $"Aspecto de guardián · {LocalContentRules.SanctuarySkinGemPrices[skinIndex]} gemas",
+                    new Vector2(-32, -26), new Vector2(465, 48), 26, Parchment);
+                descLbl.alignment = TextAnchor.MiddleLeft;
+                _sanctuarySkinShopBtns[idx] = MakeButton("Comprar skin " + skinIndex, row, new Vector2(292, 0), new Vector2(264, 84),
+                    Moss, () => OnSanctuarySkinShopClick(skinIndex), out _sanctuarySkinShopLabels[idx]);
+            }
+
+            // --- TAB 2: ARMAS (4 Armas de Combate con bonificaciones reales) ---
+            _wardrobeWeaponsGroup = Rect("Grupo armas vestidor", page, Vector2.zero, Vector2.zero);
+            for (int i = 0; i < LocalContentRules.Weapons.Length; i++)
+            {
+                int weaponIdx = i;
+                var spec = LocalContentRules.Weapons[i];
+                float y = 290 - i * 196;
+                var row = HubCard("Arma " + weaponIdx, _wardrobeWeaponsGroup, new Vector2(0, y), new Vector2(894, 176),
+                    HubSlate, i == LocalContentRules.Weapons.Length - 1 ? HubAmber : HubAccent);
+                AddV2Icon(row, spec.IconKey, new Vector2(-362, 0), new Vector2(104, 104));
+                var nameLbl = Label("Nombre arma", row, spec.Name, new Vector2(-30, 38), new Vector2(470, 50), 33, GoldStar, true);
+                nameLbl.alignment = TextAnchor.MiddleLeft;
+                AddLabelOutline(nameLbl, PlumInk, 2);
+                var descLbl = Label("Efecto arma", row, spec.Description, new Vector2(-30, -10), new Vector2(470, 44), 26, Cream);
+                descLbl.alignment = TextAnchor.MiddleLeft;
+                _weaponShopStates[i] = Label("Estado arma", row, "", new Vector2(-30, -52), new Vector2(470, 36), 24, NovvinAqua);
+                _weaponShopStates[i].alignment = TextAnchor.MiddleLeft;
+                _weaponShopBtns[i] = MakeButton("Acción arma " + weaponIdx, row, new Vector2(292, 0), new Vector2(264, 86),
+                    Saffron, () => OnWeaponShopClick(weaponIdx), out _weaponShopLabels[i]);
+            }
+            _wardrobeWeaponsGroup.gameObject.SetActive(false);
+
+            MakeButton("Recargar gemas vestidor", page, new Vector2(0, -594), new Vector2(820, 82), DeepTeal,
+                () => { _wardrobe.gameObject.SetActive(false); OpenGemsRecharge(); }, out var topupLbl);
+            topupLbl.text = "Recargar gemas (desde S/ 3.00)";
+
             MakeButton("Abrir vestidor del mercado", _offersGroup, new Vector2(0, -448), new Vector2(904, 102), Moss,
                 OpenWardrobe, out var shop);
-            shop.text = "Vestidor · Skins de combate";
+            shop.text = "Skins y Armas · Comprar con gemas";
+        }
+
+        private void SwitchWardrobeTab(bool weapons)
+        {
+            _wardrobeWeaponsTabActive = weapons;
+            if (_wardrobeSkinsGroup != null) _wardrobeSkinsGroup.gameObject.SetActive(!weapons);
+            if (_wardrobeWeaponsGroup != null) _wardrobeWeaponsGroup.gameObject.SetActive(weapons);
+            if (_wardrobeSkinsTab != null)
+            {
+                _wardrobeSkinsTab.interactable = weapons;
+                ApplyTabStyle(_wardrobeSkinsTab, !weapons);
+            }
+            if (_wardrobeWeaponsTab != null)
+            {
+                _wardrobeWeaponsTab.interactable = !weapons;
+                ApplyTabStyle(_wardrobeWeaponsTab, weapons);
+            }
+            RefreshWardrobe();
         }
 
         private void OpenWardrobe()
         {
-            RefreshWardrobe();
+            SwitchWardrobeTab(false);
             _wardrobe.SetAsLastSibling();
             _wardrobe.gameObject.SetActive(true);
         }
 
         private void RefreshWardrobe()
         {
+            if (_profile == null || _wardrobe == null) return;
             var items = _profile.localContent;
+            if (_wardrobeGemsHeader != null)
+                _wardrobeGemsHeader.text = $"Tu saldo actual: {_economy.gems:N0} gemas";
+
             bool asset = _stripLib.Get(MoonSkin + "_attack") != null;
             _wardrobeBalance.text = items.ownsMoonArcher
                 ? $"{(items.equipsMoonArcher ? "Equipada" : "En inventario")} · Cosmética para el Arquero"
-                : $"{LocalContentRules.MoonArcherPrice} gemas · Tu saldo {_economy.gems:N0}\nCapa lunar con animación propia";
-            _skinAction.text = !asset ? "Aspecto no disponible" : !items.ownsMoonArcher ? "Ver compra"
-                : items.equipsMoonArcher ? "Volver al aspecto clásico" : "Equipar";
+                : $"{LocalContentRules.MoonArcherPrice} gemas · Capa lunar con animación propia";
+            _skinAction.text = !asset ? "No disponible" : !items.ownsMoonArcher ? $"Comprar · {LocalContentRules.MoonArcherPrice} gemas"
+                : items.equipsMoonArcher ? "Volver a clásica" : "Equipar";
             _wardrobeButton.interactable = asset;
+
+            for (int idx = 0; idx < _sanctuarySkinShopBtns.Length; idx++)
+            {
+                if (_sanctuarySkinShopBtns[idx] == null) continue;
+                int skinIndex = idx + 1;
+                bool unlocked = (_profile.unlockedSkinsMask & (1 << skinIndex)) != 0;
+                bool equipped = _profile.equippedSkin == skinIndex;
+                int price = LocalContentRules.SanctuarySkinGemPrices[skinIndex];
+                _sanctuarySkinShopBtns[idx].interactable = !equipped;
+                ApplyButtonSkin(_sanctuarySkinShopBtns[idx], equipped ? "BtnGold" : unlocked ? "BtnJade" : "BtnMagic", Color.white, darkText: equipped);
+                _sanctuarySkinShopLabels[idx].text = equipped ? "Equipada" : unlocked ? "Equipar" : $"{price} gemas";
+            }
+
+            for (int i = 0; i < _weaponShopBtns.Length; i++)
+            {
+                if (_weaponShopBtns[i] == null) continue;
+                var spec = LocalContentRules.Weapons[i];
+                bool owned = LocalContentRules.OwnsWeapon(items, i);
+                bool equipped = owned && items.equippedWeapon == i;
+                _weaponShopStates[i].text = equipped ? "Equipada en combate" : owned ? "En tu armería" : $"Precio: {spec.GemPrice} gemas";
+                _weaponShopBtns[i].interactable = true;
+                ApplyButtonSkin(_weaponShopBtns[i], equipped ? "BtnGold" : owned ? "BtnJade" : "BtnMagic", Color.white, darkText: equipped);
+                _weaponShopLabels[i].text = equipped ? "Quitar" : owned ? "Equipar" : $"{spec.GemPrice} gemas";
+            }
+        }
+
+        private void OnSanctuarySkinShopClick(int skinIndex)
+        {
+            bool unlocked = (_profile.unlockedSkinsMask & (1 << skinIndex)) != 0;
+            if (unlocked)
+            {
+                EquipCapySkin(skinIndex);
+                RefreshWardrobe();
+                return;
+            }
+            int price = LocalContentRules.SanctuarySkinGemPrices[skinIndex];
+            string skinName = SkinNames[skinIndex];
+            OpenConfirmation("Comprar skin",
+                $"{skinName} · {price} gemas\nSaldo actual: {_economy.gems:N0} gemas",
+                _economy.gems >= price, () =>
+                {
+                    _profile.gems = _economy.gems;
+                    if (!LocalContentRules.PurchaseSanctuarySkin(_profile, skinIndex, skinName)) return;
+                    _economy.gems = _profile.gems;
+                    SaveProfile();
+                    ApplyEquippedSkinVisual();
+                    RefreshWardrobe();
+                    RefreshMarket();
+                    RefreshHud();
+                    PlayCue(2);
+                });
+        }
+
+        private void OnWeaponShopClick(int weaponIndex)
+        {
+            if (LocalContentRules.OwnsWeapon(_profile.localContent, weaponIndex))
+            {
+                LocalContentRules.EquipWeapon(_profile.localContent, weaponIndex);
+                SaveProfile();
+                RefreshWardrobe();
+                PlayCue(0);
+                return;
+            }
+            var spec = LocalContentRules.Weapons[weaponIndex];
+            OpenConfirmation("Comprar arma",
+                $"{spec.Name}\n{spec.Description}\nPrecio: {spec.GemPrice} gemas · Saldo: {_economy.gems:N0}",
+                _economy.gems >= spec.GemPrice, () =>
+                {
+                    _profile.gems = _economy.gems;
+                    if (!LocalContentRules.PurchaseWeapon(_profile, weaponIndex)) return;
+                    _economy.gems = _profile.gems;
+                    SaveProfile();
+                    RefreshWardrobe();
+                    RefreshMarket();
+                    RefreshHud();
+                    PlayCue(2);
+                });
         }
 
         private void WardrobeAction()
@@ -179,7 +340,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateInventory()
         {
-            _inventory = HubPanel("Inventario del refugio", out var page, 1320);
+            _inventory = HubDestination("Inventario del refugio", out var page);
             AddClose("Cerrar inventario", page, 425, 570, () => _inventory.gameObject.SetActive(false));
             var iTitle = Label("Título", page, "Inventario del refugio", new Vector2(-39, 567), new Vector2(815, 96), 58, GoldStar, true);
             AddLabelOutline(iTitle, PlumInk, 3);
@@ -234,7 +395,7 @@ namespace CapyMergeDefense.Core
 
         private void CreatePetPark()
         {
-            _petPark = HubPanel("Jardín de mascotas", out var page, 1580);
+            _petPark = HubDestination("Jardín de mascotas", out var page);
             AddClose("Cerrar jardín", page, 428, 697, () => _petPark.gameObject.SetActive(false));
             _parkTitle = Label("Título", page, "", new Vector2(-31, 691), new Vector2(841, 96), 54, GoldStar, true);
             AddLabelOutline(_parkTitle, PlumInk, 3);
@@ -339,8 +500,11 @@ namespace CapyMergeDefense.Core
             else if (_journeyPet.gameObject.activeSelf) _journeyPet.gameObject.SetActive(false);
             else if (_wardrobe.gameObject.activeSelf) _wardrobe.gameObject.SetActive(false);
             else if (_inventory.gameObject.activeSelf) _inventory.gameObject.SetActive(false);
+            else if (_jumpPanel.gameObject.activeSelf) CloseJuncoJump();
+            else if (_currentPanel.gameObject.activeSelf) CloseRiverCrossing();
             else if (_gardenTrail.gameObject.activeSelf) CloseGardenTrail();
             else if (_petPark.gameObject.activeSelf && _roomStory.gameObject.activeSelf) _roomStory.gameObject.SetActive(false);
+            else if (_petPark.gameObject.activeSelf && _memoryPanel.gameObject.activeSelf) _memoryPanel.gameObject.SetActive(false);
             else if (_petPark.gameObject.activeSelf) _petPark.gameObject.SetActive(false);
             else if (_dailyChallengePanel.gameObject.activeSelf) _dailyChallengePanel.gameObject.SetActive(false);
             else return false;
@@ -353,6 +517,8 @@ namespace CapyMergeDefense.Core
             _purchasePrompt.gameObject.SetActive(false);
             _wardrobe.gameObject.SetActive(false);
             _inventory.gameObject.SetActive(false);
+            CloseJuncoJump();
+            CloseRiverCrossing();
             _petPark.gameObject.SetActive(false);
             CloseGardenTrail();
             _dailyChallengePanel.gameObject.SetActive(false);

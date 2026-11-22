@@ -13,6 +13,8 @@ namespace CapyMergeDefense.Core
         private static readonly Color HubSlate = new Color32(41, 62, 55, 255);
         private static readonly Color HubAccent = new Color32(174, 219, 189, 255);
         private static readonly Color HubAmber = new Color32(255, 211, 141, 255);
+        private static readonly Color ArcadeGreen = new Color32(44, 111, 86, 255);
+        private static readonly Color ArcadeInk = new Color32(14, 36, 36, 255);
         private const int ExchangeGems = 20;
         private const int ExchangeGold = 300;
         private readonly Button[] _hubButtons = new Button[6];
@@ -31,14 +33,48 @@ namespace CapyMergeDefense.Core
         private RectTransform HubPanel(string name, out RectTransform shell, float height)
         {
             var layer = HubThemeRoot(name);
-            var shade = layer.gameObject.AddComponent<Image>();
-            shade.color = new Color(0.04f, 0.03f, 0.09f, 0.84f);
+            AddPortraitShade(layer, new Color(0.04f, 0.03f, 0.09f, 0.84f));
             shell = Rect("Panel", layer, new Vector2(0, 62), new Vector2(1002, height));
             if (IllustratedCardSurface(shell, featured: false, indigoModal: true) == null)
                 Surface(shell, HubCoal);
             layer.gameObject.AddComponent<ModalMotion>().Initialize(shell);
             layer.gameObject.SetActive(false);
             return layer;
+        }
+
+        private RectTransform HubDestination(string name, out RectTransform content)
+        {
+            var page = FullHubPage(name);
+            AddPortraitShade(page, new Color(.035f, .09f, .10f, .46f));
+            content = Rect("Contenido de sección", page, Vector2.zero, new Vector2(1080, 1800));
+            content.gameObject.AddComponent<JuncoScreen>().AlignCloseToTop = true;
+            return page;
+        }
+
+        private RectTransform ArcadePage(string name)
+        {
+            var page = FullHubPage(name);
+            AddPortraitShade(page, new Color32(13, 46, 45, 211));
+            return page;
+        }
+
+        private Button ArcadeKey(string name, Transform parent, string caption, Vector2 at, Vector2 size,
+            Color tint, UnityEngine.Events.UnityAction action, out Text label)
+        {
+            var key = Rect(name, parent, at, size);
+            var face = Surface(key, tint);
+            face.raycastTarget = true;
+            var button = key.gameObject.AddComponent<Button>();
+            button.targetGraphic = face;
+            var colors = button.colors;
+            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+            colors.pressedColor = new Color(.76f, .87f, .78f, 1f);
+            colors.disabledColor = new Color(.54f, .64f, .59f, .77f);
+            button.colors = colors;
+            if (action != null) button.onClick.AddListener(action);
+            label = Label("Etiqueta", key, caption, Vector2.zero, size - new Vector2(24, 10), 37,
+                tint == Saffron ? ArcadeInk : Cream, true);
+            return button;
         }
 
         private RectTransform HubCard(string name, Transform parent, Vector2 at, Vector2 size, Color fill, Color border)
@@ -70,6 +106,7 @@ namespace CapyMergeDefense.Core
         {
             _hubNav = FramedPlate("Navegación principal", _stage, new Vector2(0, -881),
                 new Vector2(1032, 138), Ink, NovvinAqua);
+            PinPortraitEdge(_hubNav, upper: false);
             AddHubTab(HubPage.Home, "Inicio", "UI/IconHeart");
             AddHubTab(HubPage.Battles, "Modos", "UI/IconMap");
             AddHubTab(HubPage.Team, "Equipo", "UI/IconTeam");
@@ -142,6 +179,8 @@ namespace CapyMergeDefense.Core
             _walletPanel.gameObject.SetActive(false);
             _productPanel.gameObject.SetActive(false);
             _settingsPanel.gameObject.SetActive(false);
+            if (_linkConflictPanel != null) _linkConflictPanel.gameObject.SetActive(false);
+            if (_logoutConfirmPanel != null) _logoutConfirmPanel.gameObject.SetActive(false);
             _recharge.gameObject.SetActive(false);
             _memoryPanel.gameObject.SetActive(false);
             _roomStory.gameObject.SetActive(false);
@@ -149,6 +188,16 @@ namespace CapyMergeDefense.Core
 
         private bool BackFromHubOverlay()
         {
+            if (_logoutConfirmPanel != null && _logoutConfirmPanel.gameObject.activeSelf)
+            {
+                _logoutConfirmPanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_linkConflictPanel != null && _linkConflictPanel.gameObject.activeSelf)
+            {
+                CancelLinkConflict();
+                return true;
+            }
             if (_avatarGallery.gameObject.activeSelf)
             {
                 CloseAvatarGallery();
@@ -187,7 +236,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateHubOverlays()
         {
-            _chestPanel = HubPanel("Cofre del refugio", out var chest, 1250);
+            _chestPanel = HubDestination("Cofre del refugio", out var chest);
             _chestPreview = AddV2Icon(chest, "Props/PropChest", new Vector2(0, 446), Vector2.one * 214);
             var cTitle = Label("Título", chest, "Cofre del refugio", new Vector2(0, 315), new Vector2(880, 85), 61, GoldStar, true);
             AddLabelOutline(cTitle, PlumInk, 3);
@@ -211,7 +260,7 @@ namespace CapyMergeDefense.Core
                 ClaimDailyChest, out _dailyClaimLabel);
             AddClose("Cerrar cofre", chest, 426, 541, () => _chestPanel.gameObject.SetActive(false));
 
-            _walletPanel = HubPanel("Monedas del refugio", out var wallet, 1110);
+            _walletPanel = HubDestination("Monedas del refugio", out var wallet);
             _walletIcon = AddV2Icon(wallet, "UI/IconCoin", new Vector2(0, 393), new Vector2(125, 125));
             _walletTitle = Label("Título", wallet, "", new Vector2(0, 259), new Vector2(850, 88), 62, Cream, true);
             _walletAmount = Label("Saldo", wallet, "", new Vector2(0, 152), new Vector2(850, 96), 80, HubAmber, true);

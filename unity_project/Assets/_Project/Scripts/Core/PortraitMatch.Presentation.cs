@@ -24,6 +24,12 @@ namespace CapyMergeDefense.Core
         private int _effectCursor;
         private Rect _lastSafeArea;
         private Vector2 _lastCanvasSize;
+        private Vector2Int _lastScreenSize;
+        private Rect _portraitArtBounds;
+        private PortraitSceneEdges _portraitSceneEdges;
+        private readonly List<RawImage> _portraitScenes = new List<RawImage>();
+        private readonly List<(RectTransform element, Vector2 designPosition, bool upper)> _portraitPins = new();
+        private readonly List<(RectTransform element, RawImage art)> _portraitCovers = new();
         private Button _pauseButton, _drawOne, _drawTen;
         private RectTransform _pausePanel, _resultPanel, _campPanel, _rosterPanel, _altarPanel, _effectLayer;
         private Text _resultTitle, _resultSummary, _resultGold, _resultPieces, _campBalance, _altarBalance, _pity, _drawStatus;
@@ -35,14 +41,87 @@ namespace CapyMergeDefense.Core
             var canvas = (RectTransform)_stage.parent;
             Vector2 size = canvas.rect.size;
             Rect safe = Screen.safeArea;
-            if (safe == _lastSafeArea && size == _lastCanvasSize) return;
             if (safe.width <= 0 || safe.height <= 0 || size.x <= 0 || size.y <= 0) return;
+            var screenSize = new Vector2Int(Screen.width, Screen.height);
+            if (safe != _lastSafeArea || size != _lastCanvasSize || screenSize != _lastScreenSize)
+                LayoutPortrait(canvas, size, safe, screenSize);
+
+            for (int i = _portraitScenes.Count - 1; i >= 0; i--)
+            {
+                var scene = _portraitScenes[i];
+                if (scene == null || !scene.isActiveAndEnabled || scene.texture == null) continue;
+                _portraitSceneEdges.SetScene(scene.texture, scene.color, _portraitArtBounds, scene.uvRect);
+                return;
+            }
+            _portraitSceneEdges.SetScene(null, Ink, _portraitArtBounds, new Rect(0, 0, 1, 1));
+        }
+
+        private void LayoutPortrait(RectTransform canvas, Vector2 size, Rect safe, Vector2Int screenSize)
+        {
+            if (_portraitSceneEdges == null)
+            {
+                var extension = Rect("Continuación del paisaje", canvas, Vector2.zero, Vector2.zero);
+                extension.anchorMin = Vector2.zero;
+                extension.anchorMax = Vector2.one;
+                extension.SetAsFirstSibling();
+                _portraitSceneEdges = extension.gameObject.AddComponent<PortraitSceneEdges>();
+                _portraitSceneEdges.raycastTarget = false;
+            }
             _lastSafeArea = safe;
             _lastCanvasSize = size;
-            Vector2 pixelsToCanvas = new Vector2(size.x / Screen.width, size.y / Screen.height);
-            _stage.anchoredPosition = Vector2.Scale(safe.center - new Vector2(Screen.width, Screen.height) * 0.5f, pixelsToCanvas);
+            _lastScreenSize = screenSize;
+            Vector2 pixelsToCanvas = new Vector2(size.x / screenSize.x, size.y / screenSize.y);
+            _stage.anchoredPosition = Vector2.Scale(safe.center - (Vector2)screenSize * .5f, pixelsToCanvas);
             float scale = Mathf.Min(1, safe.width * pixelsToCanvas.x / 1080, safe.height * pixelsToCanvas.y / 1920);
             _stage.localScale = Vector3.one * scale;
+            Vector2 artSize = _stage.sizeDelta * scale;
+            _portraitArtBounds = new Rect(_stage.anchoredPosition - artSize * .5f, artSize);
+            foreach (var (element, designPosition, upper) in _portraitPins)
+                PositionAtPortraitEdge(element, designPosition, upper);
+            foreach (var (element, art) in _portraitCovers)
+                ResizePortraitCover(element, art);
+        }
+
+        private void FillPortraitViewport(RectTransform element, RawImage art = null)
+        {
+            _portraitCovers.Add((element, art));
+            ResizePortraitCover(element, art);
+        }
+
+        private void ResizePortraitCover(RectTransform element, RawImage art)
+        {
+            float scale = _stage.localScale.y;
+            if (_lastCanvasSize.x <= 0 || scale <= 0) return;
+            Vector2 size = _lastCanvasSize / scale;
+            element.sizeDelta = size;
+            element.anchoredPosition = -_stage.anchoredPosition / scale;
+            if (art == null || art.texture == null) return;
+            float ratio = (size.x / size.y) / ((float)art.texture.width / art.texture.height);
+            float width = Mathf.Min(1, ratio);
+            float height = Mathf.Min(1, 1 / ratio);
+            art.uvRect = new Rect((1 - width) * .5f, (1 - height) * .5f, width, height);
+        }
+
+        private void AddPortraitShade(RectTransform parent, Color tint)
+        {
+            var backdrop = Rect("Fondo a pantalla completa", parent, Vector2.zero, _stage.sizeDelta);
+            backdrop.gameObject.AddComponent<Image>().color = tint;
+            FillPortraitViewport(backdrop);
+        }
+
+        private void PinPortraitEdge(RectTransform element, bool upper)
+        {
+            Vector2 designPosition = element.anchoredPosition;
+            _portraitPins.Add((element, designPosition, upper));
+            PositionAtPortraitEdge(element, designPosition, upper);
+        }
+
+        private void PositionAtPortraitEdge(RectTransform element, Vector2 designPosition, bool upper)
+        {
+            if (_lastScreenSize.y == 0 || _stage.localScale.y <= 0) return;
+            float safeHeight = _lastSafeArea.height * _lastCanvasSize.y / _lastScreenSize.y / _stage.localScale.y;
+            float extra = Mathf.Max(0, (safeHeight - _stage.sizeDelta.y) * .5f);
+            element.anchoredPosition = designPosition + Vector2.up * (upper ? extra : -extra);
         }
 
         private void CreateBattleControls()
@@ -82,8 +161,7 @@ namespace CapyMergeDefense.Core
         private RectTransform Modal(string name, out RectTransform panel, Vector2 size)
         {
             var overlay = Rect(name, _stage, Vector2.zero, new Vector2(1080, 1920));
-            var shade = overlay.gameObject.AddComponent<Image>();
-            shade.color = new Color(.065f, .035f, .12f, .82f);
+            AddPortraitShade(overlay, new Color(.065f, .035f, .12f, .82f));
             panel = FramedPlate("Panel", overlay, Vector2.zero, size + Vector2.one * 12, Ink, NovvinAqua);
             overlay.gameObject.AddComponent<ModalMotion>().Initialize(panel);
             return overlay;
@@ -127,6 +205,7 @@ namespace CapyMergeDefense.Core
             if (_selectedSlot >= 0) _units[_selectedSlot].Tile.color = Color.clear;
             _selectionRange.gameObject.SetActive(false);
             _selectedSlot = -1;
+            RefreshBattleReadout();
         }
 
         private void TapSlot(int index)
@@ -153,6 +232,7 @@ namespace CapyMergeDefense.Core
             _selectedSlot = index;
             _units[index].Tile.color = new Color(0.96f, 0.78f, 0.32f, 0.36f);
             ShowAttackReach(index);
+            RefreshBattleReadout(force: true);
             if (_catalog.TryGetValue(target.unitId, out UnitCatalogEntry unit))
                 _status.text = $"{unit.name} · rango {target.rank}. Toca otra casilla para mover o fusionar.";
         }

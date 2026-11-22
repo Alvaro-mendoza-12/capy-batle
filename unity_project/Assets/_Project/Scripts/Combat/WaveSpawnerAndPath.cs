@@ -16,6 +16,7 @@ namespace CapyMergeDefense.Combat
         public int crystalDamage;
         public float stunResistance;
         public int Lane { get; set; } = -1;
+        internal BattleElement Element { get; set; }
         internal int LifeVersion { get; private set; }
         public int manaReward = 4;
         public bool DrivenByMatch { get; set; }
@@ -40,6 +41,7 @@ namespace CapyMergeDefense.Combat
             stunTimer = 0f;
             isBoss = boss;
             Lane = -1;
+            Element = BattleElement.Neutral;
             crystalDamage = boss ? 3 : 1;
             stunResistance = 0;
             gameObject.SetActive(true);

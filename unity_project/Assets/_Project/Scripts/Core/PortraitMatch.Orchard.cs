@@ -31,7 +31,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateOrchardArcade()
         {
-            _journeyArcade = HubPanel("Huerto de juegos", out var panel, 1510);
+            _journeyArcade = HubDestination("Huerto de juegos", out var panel);
             var hTitle = Label("Título", panel, "Huerto de juegos", new Vector2(-38, 662), new Vector2(835, 96), 60, GoldStar, true);
             AddLabelOutline(hTitle, PlumInk, 3);
             AddClose("Cerrar huerto de juegos", panel, 427, 662, CloseArcade);

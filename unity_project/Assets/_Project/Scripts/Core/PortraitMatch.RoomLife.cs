@@ -129,7 +129,7 @@ namespace CapyMergeDefense.Core
                 () => OpenOrchardArcade(false), out var toys);
             toys.text = "Huerto de juegos";
 
-            _roomStory = HubPanel("Historia del refugio", out var lore, 1100);
+            _roomStory = HubDestination("Historia del refugio", out var lore);
             AddClose("Cerrar historia", lore, 424, 470, () => _roomStory.gameObject.SetActive(false));
             Label("Título", lore, "La casa de los guardianes", new Vector2(-38, 414), new Vector2(774, 102), 59, Linen, true);
             AddV2Icon(lore, "UI/IconTeam", new Vector2(0, 261), new Vector2(155, 143));

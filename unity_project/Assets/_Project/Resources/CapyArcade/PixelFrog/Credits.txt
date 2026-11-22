@@ -1,0 +1,10 @@
+Pixel Adventure 1 by Pixel Frog. Original PNG assets licensed under CC0 1.0 Universal.
+https://pixelfrog-assets.itch.io/pixel-adventure-1
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Saltos del Junco uses selected Ninja Frog animations, fruit sprites, Green background and the terrain atlas.
+CAPY-BATTLE supplies the level, controls, timer and rewards.
+
+Kings and Pigs, Pixel Frog (CC0 1.0): https://pixelfrog-assets.itch.io/kings-and-pigs
+ReedPatrol.png and ReedChief.png are the Run sheets for Pig and King Pig.
+RiverCrate.png is the Box Idle sprite from Kings and Pigs. ReedRaft.png is original to Capy Battle.

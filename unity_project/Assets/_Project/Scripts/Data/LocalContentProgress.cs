@@ -13,11 +13,51 @@ namespace CapyMergeDefense.Data
         public bool equipsMoonArcher;
         public int pantryChests;
         public List<string> history = new List<string>();
+        public int ownedWeaponsMask;
+        public int equippedWeapon = -1;
+        public int firstRechargeMask;
+    }
+
+    public readonly struct SanctuaryWeaponSpec
+    {
+        public readonly int Index;
+        public readonly string Name;
+        public readonly string Description;
+        public readonly int GemPrice;
+        public readonly string IconKey;
+        public readonly float DamageBonus;
+        public readonly float SpeedBonus;
+        public readonly float BossDamageBonus;
+        public readonly int StartingManaBonus;
+
+        public SanctuaryWeaponSpec(int index, string name, string desc, int gemPrice, string iconKey,
+            float dmgBonus, float spdBonus, float bossBonus, int manaBonus)
+        {
+            Index = index;
+            Name = name;
+            Description = desc;
+            GemPrice = gemPrice;
+            IconKey = iconKey;
+            DamageBonus = dmgBonus;
+            SpeedBonus = spdBonus;
+            BossDamageBonus = bossBonus;
+            StartingManaBonus = manaBonus;
+        }
     }
 
     internal static class LocalContentRules
     {
         internal const int MoonArcherPrice = 180;
+
+        internal static readonly int[] SanctuarySkinGemPrices = { 0, 150, 240, 360 };
+
+        internal static readonly SanctuaryWeaponSpec[] Weapons =
+        {
+            new SanctuaryWeaponSpec(0, "Arco de Bambú Solar", "+10% daño global a tus defensores", 120, "VFX/ProjArrow", 0.10f, 0f, 0f, 0),
+            new SanctuaryWeaponSpec(1, "Bastón de Escarcha Real", "+8% velocidad de ataque global", 220, "VFX/ProjFrost", 0f, 0.08f, 0f, 0),
+            new SanctuaryWeaponSpec(2, "Lanza del Rayo Novvin", "+15% daño a jefes y +10 maná inicial", 350, "VFX/ProjLightning", 0f, 0f, 0.15f, 10),
+            new SanctuaryWeaponSpec(3, "Hoja del Sol Eterno", "+18% daño global y +12% vel. de ataque", 550, "VFX/ProjSolar", 0.18f, 0.12f, 0f, 0)
+        };
 
         internal static bool PurchaseMoonArcher(PlayerSavePayload profile)
         {
@@ -32,6 +72,46 @@ namespace CapyMergeDefense.Data
         {
             if (!items.ownsMoonArcher) return false;
             items.equipsMoonArcher = !items.equipsMoonArcher;
+            return true;
+        }
+
+        internal static bool PurchaseSanctuarySkin(PlayerSavePayload profile, int skinIndex, string skinName)
+        {
+            if (profile == null || skinIndex <= 0 || skinIndex >= SanctuarySkinGemPrices.Length) return false;
+            int bit = 1 << skinIndex;
+            if ((profile.unlockedSkinsMask & bit) != 0) return false;
+            int price = SanctuarySkinGemPrices[skinIndex];
+            if (profile.gems < price) return false;
+            profile.gems -= price;
+            profile.unlockedSkinsMask |= bit;
+            profile.equippedSkin = skinIndex;
+            Record(profile.localContent, $"Compraste skin {skinName} · −{price} gemas");
+            return true;
+        }
+
+        internal static bool OwnsWeapon(LocalContentProgress items, int weaponIndex)
+        {
+            if (items == null || weaponIndex < 0 || weaponIndex >= Weapons.Length) return false;
+            return (items.ownedWeaponsMask & (1 << weaponIndex)) != 0;
+        }
+
+        internal static bool PurchaseWeapon(PlayerSavePayload profile, int weaponIndex)
+        {
+            if (profile?.localContent == null || weaponIndex < 0 || weaponIndex >= Weapons.Length) return false;
+            if (OwnsWeapon(profile.localContent, weaponIndex)) return false;
+            var spec = Weapons[weaponIndex];
+            if (profile.gems < spec.GemPrice) return false;
+            profile.gems -= spec.GemPrice;
+            profile.localContent.ownedWeaponsMask |= 1 << weaponIndex;
+            profile.localContent.equippedWeapon = weaponIndex;
+            Record(profile.localContent, $"Compraste arma {spec.Name} · −{spec.GemPrice} gemas");
+            return true;
+        }
+
+        internal static bool EquipWeapon(LocalContentProgress items, int weaponIndex)
+        {
+            if (!OwnsWeapon(items, weaponIndex)) return false;
+            items.equippedWeapon = items.equippedWeapon == weaponIndex ? -1 : weaponIndex;
             return true;
         }
 

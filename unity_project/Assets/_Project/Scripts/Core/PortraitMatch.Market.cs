@@ -10,8 +10,8 @@ namespace CapyMergeDefense.Core
         private RectTransform _offersGroup, _resourcesGroup;
         private Button _offersTab, _resourcesTab;
         private PortraitArtwork _productArtwork;
-        private Text _productName, _productHeader, _productStatus;
-        private Button _productHeroButton;
+        private Text _productName, _productHeader, _productStatus, _productBuyLabel;
+        private Button _productHeroButton, _productBuyButton;
         private PlayStoreProduct _selectedOffer;
         private readonly Text[] _productBenefits = new Text[3];
         private readonly Text[] _productDescriptions = new Text[3];
@@ -24,12 +24,13 @@ namespace CapyMergeDefense.Core
             var bgTex = V2Tex("UI/HubBackdrop");
             if (bgTex != null)
             {
-                var bg = AddArt(page, bgTex, Color.white);
+                var bg = AddArt(Rect("Ilustración de sección", page, Vector2.zero, _stage.sizeDelta), bgTex, Color.white);
+                FillPortraitViewport(bg.rectTransform, bg);
                 bg.raycastTarget = true;
             }
             else
             {
-                Surface(page, HubCoal).raycastTarget = true;
+                AddPortraitShade(page, HubCoal);
                 var photo = ScenePreview(page, StoryImage("Refuge"), new Vector2(0, 633), new Vector2(1080, 655));
                 photo.color = new Color(.22f, .34f, .29f, 1f);
             }
@@ -134,7 +135,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateProductDetails()
         {
-            _productPanel = HubPanel("Detalle del paquete", out var page, 1420);
+            _productPanel = HubDestination("Detalle del paquete", out var page);
             _productName = Label("Paquete", page, "", new Vector2(-38, 592), new Vector2(805, 88), 55, GoldStar, true);
             AddClose("Cerrar paquete", page, 428, 628, () => _productPanel.gameObject.SetActive(false));
             _productHeader = Label("Tipo de paquete", page, "", new Vector2(0, 490), new Vector2(840, 69), 30, Parchment);
@@ -161,8 +162,21 @@ namespace CapyMergeDefense.Core
                     SelectCollectionHero(id);
                 }, out var hero);
             hero.text = "Ver al Caballero Rayo";
-            var footer = HubCard("Disponibilidad del paquete", page, new Vector2(0, -550), new Vector2(856, 116), HubCoal, HubAmber);
-            _productStatus = Label("Estado de compra", footer, "", Vector2.zero, new Vector2(768, 82), 30, Cream, true);
+            _productBuyButton = MakeButton("Comprar paquete tienda", page, new Vector2(0, -536), new Vector2(733, 96),
+                Saffron, ConfirmSelectedStoreBundlePurchase, out _productBuyLabel);
+            _productStatus = Label("Estado de compra", page, "", new Vector2(0, -636), new Vector2(840, 62), 27, Parchment);
+        }
+
+        private void ConfirmSelectedStoreBundlePurchase()
+        {
+            if (_selectedOffer == null || _billing?.IsProductAvailable(_selectedOffer.sku) != true) return;
+            string price = _billing.GetDisplayPrice(_selectedOffer);
+            var offer = _selectedOffer;
+            OpenConfirmation(
+                "Sí, ir a pagar",
+                $"¿Estás seguro de realizar esta compra?\n{offer.name}\nPrecio: {price}\nSe abrirá Google Play para pagar.",
+                true,
+                () => ExecutePlayStorePurchase(offer));
         }
 
         private void ShowProduct(PlayStoreProduct product)
@@ -171,22 +185,28 @@ namespace CapyMergeDefense.Core
             _productName.text = product.name;
             _productArtwork.texture = OfferArtwork(product);
             _productHeroButton.gameObject.SetActive(!product.removes_optional_ads);
+            bool owned = product.removes_optional_ads ? _profile.noAdsPassPurchased : _profile.welcomePackPurchased;
+            string price = _billing != null ? _billing.GetDisplayPrice(product) : product.FormattedFallbackPrice;
             if (product.removes_optional_ads)
             {
-                _productHeader.text = "Beneficios previstos para una compra única";
+                _productHeader.text = "Compra única permanente con Google Play";
                 SetProductBenefit(0, "Cofre de ausencia", "Incluye el beneficio de duplicar el oro del cofre.", V2Tex("Props/PropChest"));
                 SetProductBenefit(1, "Reanimación", "Incluye el beneficio de reanimar cuando el modo lo permita.", V2Tex("UI/IconHeart"));
-                SetProductBenefit(2, "Recompensas opcionales", "El pase está pensado para canjear esos beneficios sin ver anuncios.", V2Tex("UI/IconStar"));
-                _productStatus.text = "Pase aún inactivo en esta versión";
+                SetProductBenefit(2, "Recompensas opcionales", "Canjea beneficios adicionales sin ver anuncios.", V2Tex("UI/IconStar"));
+                _productStatus.text = owned ? "Ya activo en tu cuenta." : "Compra segura vía Google Play Billing.";
             }
             else
             {
                 _productHeader.text = "Contenido fijo · Un paquete por cuenta";
-                SetProductBenefit(0, $"{product.gems:N0} gemas", "Úsalas para aspectos o en el Santuario.", V2Tex("UI/IconGem"));
+                SetProductBenefit(0, $"{product.gems:N0} gemas", "Úsalas en Skins, Armas o el Santuario.", V2Tex("UI/IconGem"));
                 SetProductBenefit(1, $"{product.gold:N0} de oro", "Úsalo para subir de nivel a tus defensores.", V2Tex("UI/IconCoin"));
                 SetProductBenefit(2, ShortHeroName(product.guaranteed_unit_id) + " · Épico", "Desbloquea al Caballero Rayo para tu formación.", HeroPortrait(product.guaranteed_unit_id));
-                _productStatus.text = "Google Play · Compra aún no disponible";
+                _productStatus.text = owned ? "Paquete ya reclamado en esta cuenta." : "Entrega inmediata vía Google Play Billing.";
             }
+            bool available = _billing?.IsProductAvailable(product.sku) == true;
+            _productBuyButton.interactable = !owned && available;
+            _productBuyLabel.text = owned ? "Ya adquirido" : available ? $"Comprar · {price}" : "No disponible";
+            if (!owned && !available) _productStatus.text = _billing?.LastStatusMessage ?? "Producto pendiente en Google Play.";
             _productPanel.SetAsLastSibling();
             _productPanel.gameObject.SetActive(true);
         }

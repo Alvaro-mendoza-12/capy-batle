@@ -14,8 +14,7 @@ namespace CapyMergeDefense.Core
         private void CreateFirstPlayTutorial()
         {
             _lesson = Rect("Guía inicial", _stage, Vector2.zero, _stage.sizeDelta);
-            var shade = _lesson.gameObject.AddComponent<Image>();
-            shade.color = new Color(.022f, .012f, .038f, .68f);
+            AddPortraitShade(_lesson, new Color(.022f, .012f, .038f, .68f));
             var panel = Rect("Consejo de Capi", _lesson, new Vector2(0, -335), new Vector2(948, 448));
             if (IllustratedPanel(panel, true) == null) Surface(panel, Parchment);
             _starterCard = HubCard("Carta de bienvenida", panel, new Vector2(-286, 48), new Vector2(228, 240), HubSlate, HubAmber);

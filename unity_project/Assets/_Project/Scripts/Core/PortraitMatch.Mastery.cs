@@ -90,6 +90,13 @@ namespace CapyMergeDefense.Core
             float m = 1f + MasteryLevel(0) * 0.04f;
             if (_profile != null && _profile.equippedRelic == 3 && IsBossWave) m *= 1.20f;
             else if (_profile != null && _profile.equippedRelic == 2 && IsBossWave) m *= 1.15f;
+            int w = _profile?.localContent?.equippedWeapon ?? -1;
+            if (w >= 0 && w < LocalContentRules.Weapons.Length && LocalContentRules.OwnsWeapon(_profile.localContent, w))
+            {
+                var spec = LocalContentRules.Weapons[w];
+                if (spec.DamageBonus > 0f) m *= 1f + spec.DamageBonus;
+                if (spec.BossDamageBonus > 0f && IsBossWave) m *= 1f + spec.BossDamageBonus;
+            }
             return m;
         }
 
@@ -99,10 +106,20 @@ namespace CapyMergeDefense.Core
             if (_profile != null && _profile.equippedRelic == 1 &&
                 (_mode == DefenseMode.Frost || _mode == DefenseMode.Jungle || _mode == DefenseMode.Desert || _mode == DefenseMode.Flood))
                 bonus += 0.12f;
+            int w = _profile?.localContent?.equippedWeapon ?? -1;
+            if (w >= 0 && w < LocalContentRules.Weapons.Length && LocalContentRules.OwnsWeapon(_profile.localContent, w))
+                bonus += LocalContentRules.Weapons[w].SpeedBonus;
             return bonus;
         }
 
-        internal int MasteryStartingManaBonus() => MasteryLevel(2) * 3;
+        internal int MasteryStartingManaBonus()
+        {
+            int bonus = MasteryLevel(2) * 3;
+            int w = _profile?.localContent?.equippedWeapon ?? -1;
+            if (w >= 0 && w < LocalContentRules.Weapons.Length && LocalContentRules.OwnsWeapon(_profile.localContent, w))
+                bonus += LocalContentRules.Weapons[w].StartingManaBonus;
+            return bonus;
+        }
         internal float MasteryGoldMultiplier() => 1f + MasteryLevel(3) * 0.06f;
         internal int MasteryBonusCrystalLives() => MasteryLevel(4) / 5;
         internal float MasteryMergeDamageBonus() => MasteryLevel(5) * 0.03f;

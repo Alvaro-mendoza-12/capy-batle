@@ -182,16 +182,19 @@ namespace CapyMergeDefense.Core
             _effectsQuality = Mathf.Clamp(PlayerPrefs.GetInt("CAPY_EFFECTS_QUALITY", 1), 0, 2);
             ApplyPerformanceMode();
 
-            _settingsPanel = HubPanel("Ajustes de Aguas de Junco", out var settings, 1290);
+            _settingsPanel = HubDestination("Ajustes de Aguas de Junco", out var settings);
             AddV2Icon(settings, "UI/IconSettings", new Vector2(-254, 526), new Vector2(83, 82));
             var setTitle = Label("Título", settings, "Ajustes", new Vector2(22, 528), new Vector2(560, 92), 77, GoldStar, true);
             AddLabelOutline(setTitle, PlumInk, 3);
-            _audioSettingsTab = MakeButton("Ver ajustes de sonido", settings, new Vector2(-225, 404), new Vector2(415, 94),
-                Moss, () => SwitchSettings(false), out var audioTabLabel);
+            _audioSettingsTab = MakeButton("Ver ajustes de sonido", settings, new Vector2(-292, 404), new Vector2(276, 94),
+                Moss, () => SwitchSettingsTab(0), out var audioTabLabel);
             audioTabLabel.text = "Sonido";
-            _displaySettingsTab = MakeButton("Ver ajustes de pantalla", settings, new Vector2(225, 404), new Vector2(415, 94),
-                DeepTeal, () => SwitchSettings(true), out var displayTabLabel);
-            displayTabLabel.text = "Pantalla y efectos";
+            _displaySettingsTab = MakeButton("Ver ajustes de pantalla", settings, new Vector2(0, 404), new Vector2(276, 94),
+                DeepTeal, () => SwitchSettingsTab(1), out var displayTabLabel);
+            displayTabLabel.text = "Pantalla";
+            _accountSettingsTab = MakeButton("Ver ajustes de cuenta", settings, new Vector2(292, 404), new Vector2(276, 94),
+                DeepTeal, () => SwitchSettingsTab(2), out var accountTabLabel);
+            accountTabLabel.text = "Cuenta";
 
             _audioSettings = HubCard("Audio", settings, new Vector2(0, -15), new Vector2(883, 667), HubSlate, HubAccent);
             Label("Título", _audioSettings, "Volumen", new Vector2(-226, 244), new Vector2(320, 70), 51, Cream, true);
@@ -217,24 +220,31 @@ namespace CapyMergeDefense.Core
             Label("Descripción", _displaySettings, "Partículas, destellos y vibración del escenario.",
                 new Vector2(0, -257), new Vector2(791, 65), 29, Cream);
 
+            CreateAccountSettingsCard(settings);
             Label("Versión", settings, $"CAPY-BATTLE  ·  {Application.version}",
                 new Vector2(0, -407), new Vector2(841, 54), 29, Cream);
             MakeButton("Repetir la guía de defensa", settings, new Vector2(0, -521), new Vector2(833, 91),
                 DeepTeal, StartGuidedDefense, out var review);
             review.text = "Repetir la guía de defensa";
             AddClose("Cerrar ajustes", settings, 426, 565, () => _settingsPanel.gameObject.SetActive(false));
-            SwitchSettings(false);
+            SwitchSettingsTab(0);
             RefreshSettingsLabels();
         }
 
-        private void SwitchSettings(bool display)
+        private void SwitchSettings(bool display) => SwitchSettingsTab(display ? 1 : 0);
+
+        private void SwitchSettingsTab(int tabIndex)
         {
-            _audioSettings.gameObject.SetActive(!display);
-            _displaySettings.gameObject.SetActive(display);
-            _audioSettingsTab.interactable = display;
-            _displaySettingsTab.interactable = !display;
-            ApplyTabStyle(_audioSettingsTab, !display);
-            ApplyTabStyle(_displaySettingsTab, display);
+            _audioSettings.gameObject.SetActive(tabIndex == 0);
+            _displaySettings.gameObject.SetActive(tabIndex == 1);
+            if (_accountSettings != null) _accountSettings.gameObject.SetActive(tabIndex == 2);
+            _audioSettingsTab.interactable = tabIndex != 0;
+            _displaySettingsTab.interactable = tabIndex != 1;
+            if (_accountSettingsTab != null) _accountSettingsTab.interactable = tabIndex != 2;
+            ApplyTabStyle(_audioSettingsTab, tabIndex == 0);
+            ApplyTabStyle(_displaySettingsTab, tabIndex == 1);
+            if (_accountSettingsTab != null) ApplyTabStyle(_accountSettingsTab, tabIndex == 2);
+            if (tabIndex == 2) RefreshAccountSettingsView();
         }
 
         private Slider VolumeControl(Transform panel, string name, float y, out Text amount, System.Action<float> change)

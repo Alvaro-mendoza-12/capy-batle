@@ -74,6 +74,11 @@ namespace CapyMergeDefense.Tests.PlayMode
 
             Press("Mercado");
             AuditScreen("Mercado -> Paquetes");
+            Press("Abrir vestidor del mercado");
+            AuditScreen("Vestidor -> Skins");
+            Press("Pestaña armas vestidor");
+            AuditScreen("Vestidor -> Armas");
+            Press("Cerrar vestidor");
             Press("Canjes del mercado");
             AuditScreen("Mercado -> Canjes");
 
@@ -83,7 +88,12 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Cerrar recarga");
 
             Press("Ajustes");
-            AuditScreen("Ajustes");
+            AuditScreen("Ajustes -> Sonido");
+            Press("Ver ajustes de pantalla");
+            AuditScreen("Ajustes -> Pantalla");
+            Press("Ver ajustes de cuenta");
+            AuditScreen("Ajustes -> Cuenta NOVVIN");
+            Press("Ver ajustes de sonido");
             Press("Cerrar ajustes");
 
             Press("Perfil");

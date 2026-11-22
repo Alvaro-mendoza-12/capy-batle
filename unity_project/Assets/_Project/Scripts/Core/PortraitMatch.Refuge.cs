@@ -99,6 +99,7 @@ namespace CapyMergeDefense.Core
             _home = Rect("Campamento de las termas", _stage, Vector2.zero, _stage.sizeDelta);
             Texture2D background = StoryImage("Refuge") ?? Resources.Load<Texture2D>(Art + "junco_refuge");
             RawImage landscape = AddArt(_home, background, background == null ? DeepTeal : Color.white);
+            _portraitScenes.Add(landscape);
             AddWaterAndWind(landscape);
             CreateRefugeScenery();
             CreateRefugeMotes();
@@ -115,6 +116,7 @@ namespace CapyMergeDefense.Core
             _homeGold = MakeCurrencyButton("Oro", new Vector2(-311, 874), Sigil.Coin, HubAmber, () => OpenWallet(false));
             _homeGems = MakeCurrencyButton("Gemas", new Vector2(40, 874), Sigil.Gem, HubAccent, () => OpenWallet(true));
             Button settingsBtn = MakeButton("Ajustes", _home, new Vector2(379, 874), new Vector2(224, 89), DeepTeal, OpenSettings, out var settings);
+            PinPortraitEdge((RectTransform)settingsBtn.transform, upper: true);
             AddV2Icon(settingsBtn.transform, "UI/IconSettings", new Vector2(-68, 1), new Vector2(48, 48));
             settings.text = "Ajustes";
             settings.rectTransform.anchoredPosition = new Vector2(25, 2);
@@ -149,6 +151,7 @@ namespace CapyMergeDefense.Core
             _offlineLabel.resizeTextMaxSize = 39;
             _offlineAmount = Label("Recompensa del cofre", _offline.transform, "", new Vector2(25, -23), new Vector2(155, 32), 24, HubAmber, true);
 
+            CreateLobbyIdentityChip();
             _homeNotice = Label("Aviso del refugio", _home, "", new Vector2(0, -693), new Vector2(930, 68), 40, Cream, true);
             AddLabelOutline(_homeNotice, PlumInk, 3);
 
@@ -178,6 +181,7 @@ namespace CapyMergeDefense.Core
         private Text MakeCurrencyButton(string name, Vector2 at, Sigil icon, Color tint, UnityEngine.Events.UnityAction click)
         {
             var frame = HubCard(name + " disponible", _home, at, new Vector2(319, 89), HubCoal, tint);
+            PinPortraitEdge(frame, upper: true);
             var hit = frame.GetComponent<Image>();
             hit.raycastTarget = true;
             var button = frame.gameObject.AddComponent<Button>();
@@ -394,7 +398,7 @@ namespace CapyMergeDefense.Core
         {
             CreateLoadingScreen();
             _intro = Rect("Presentación del estudio", _stage, Vector2.zero, _stage.sizeDelta);
-            _intro.gameObject.AddComponent<Image>().color = new Color32(247, 251, 255, 255);
+            AddPortraitShade(_intro, new Color32(247, 251, 255, 255));
             _introFade = _intro.gameObject.AddComponent<CanvasGroup>();
             var logo = Rect("Logotipo animado", _intro, Vector2.zero, Vector2.zero);
             _introLogoFade = logo.gameObject.AddComponent<CanvasGroup>();
@@ -457,9 +461,12 @@ namespace CapyMergeDefense.Core
             AnimateFireflyRescue(now);
             AnimateDefeatLights();
             AnimateCreek(now);
+            AnimatePresentationNovvinHook();
             AdvanceIntro(delta);
             AnimatePulse(delta);
         }
+
+        private void AnimatePresentationNovvinHook() => PumpNovvinAuth();
 
         internal void AdvanceIntro(float delta)
         {
@@ -500,6 +507,7 @@ namespace CapyMergeDefense.Core
                 _homeGold.text = $"{_economy.permanentGold:N0}";
                 _homeGems.text = $"{_economy.gems:N0}";
                 if (_homeLevel != null) _homeLevel.text = $"Niveles · {Data.JourneyRules.StageName(_economy.currentChapter)}";
+                RefreshLobbyIdentityChip();
             }
             RefreshPulse();
         }

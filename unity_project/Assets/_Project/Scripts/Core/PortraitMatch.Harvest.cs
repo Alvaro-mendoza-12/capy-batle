@@ -45,7 +45,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateHarvestGame()
         {
-            _harvestPanel = HubPanel("Cosecha de temporada", out var body, 1500);
+            _harvestPanel = HubDestination("Cosecha de temporada", out var body);
             _harvestTitle = Label("Título de cosecha", body, "", new Vector2(-38, 648), new Vector2(784, 91), 55, Cream, true);
             AddClose("Cerrar cosecha", body, 429, 649, CloseHarvest);
             _harvestScore = Label("Frutas recogidas", body, "", new Vector2(-213, 505), new Vector2(467, 85), 36, Mint, true);

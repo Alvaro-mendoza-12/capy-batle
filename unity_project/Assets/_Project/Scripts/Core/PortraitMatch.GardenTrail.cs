@@ -32,7 +32,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateGardenTrail()
         {
-            _gardenTrail = HubPanel("Paseo de huellas", out var page, 1510);
+            _gardenTrail = HubDestination("Paseo de huellas", out var page);
             AddClose("Cerrar paseo", page, 428, 659, CloseGardenTrail);
             var trailTitle = Label("Título", page, "Paseo de huellas", new Vector2(-30, 653), new Vector2(810, 83), 57, GoldStar, true);
             AddLabelOutline(trailTitle, PlumInk, 3);

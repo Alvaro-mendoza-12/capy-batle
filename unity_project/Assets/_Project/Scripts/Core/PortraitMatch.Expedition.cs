@@ -40,7 +40,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateExpeditionTrack()
         {
-            _expeditionTrack = HubPanel("Ruta de siete días", out var pane, 1230);
+            _expeditionTrack = HubDestination("Ruta de siete días", out var pane);
             AddClose("Cerrar ruta semanal", pane, 427, 528, () => _expeditionTrack.gameObject.SetActive(false));
             Label("Título", pane, "Ruta de los guardianes", new Vector2(-41, 525), new Vector2(810, 91), 58, Cream, true);
             ScenePreview(pane, StoryImage("JourneyMap"), new Vector2(0, 277), new Vector2(891, 320));
@@ -102,7 +102,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateFireflyRescue()
         {
-            _fireflyPanel = HubPanel("Rescate de luciérnagas", out var pane, 1480);
+            _fireflyPanel = HubDestination("Rescate de luciérnagas", out var pane);
             AddClose("Cerrar rescate", pane, 431, 647, () => _fireflyPanel.gameObject.SetActive(false));
             Label("Título", pane, "Rescate de luciérnagas", new Vector2(-39, 648), new Vector2(804, 94), 56, Cream, true);
             var forest = ScenePreview(pane, StoryImage("JourneyMap"), new Vector2(0, 74), new Vector2(900, 975));
@@ -122,8 +122,8 @@ namespace CapyMergeDefense.Core
             _fireflyStart = MakeButton("Empezar rescate", pane, new Vector2(0, -546), new Vector2(818, 103), Saffron,
                 StartRescue, out _fireflyStartText);
 
-            AddModeCard(_orchardModes, "Rescate de luciérnagas", "Nivel progresivo · Toca el farol encendido · 35 s", -104,
-                Clay, OpenFireflyRescue, "UI/IconFestival", "Jugar rescate de luciérnagas");
+            AddOrchardGame(4, "Rescate de luciérnagas", "Toca el farol encendido", "Jugar rescate de luciérnagas",
+                OpenFireflyRescue, V2Tex("UI/IconFestival"));
         }
 
         private void OpenFireflyRescue()
@@ -131,7 +131,7 @@ namespace CapyMergeDefense.Core
             _rescuePlaying = false;
             SetFirefly(-1);
             _fireflyStart.interactable = true;
-            _fireflyStartText.text = "Empezar · 35 segundos";
+            _fireflyStartText.text = "Salir a buscar · 35 s";
             _fireflyInfo.text = $"Nivel {RescueLevel:00} · Meta {CurrentRescueGoal} luces\nToca el farol que se encienda.";
             _fireflyPanel.SetAsLastSibling();
             _fireflyPanel.gameObject.SetActive(true);

@@ -43,7 +43,9 @@ namespace CapyMergeDefense.Core
         {
             _lodge = Rect("Casa de las termas", _stage, Vector2.zero, _stage.sizeDelta);
             var inside = StoryImage("Lodge/Interior");
-            AddArt(_lodge, inside, inside != null ? Color.white : HubCoal).raycastTarget = true;
+            var interior = AddArt(_lodge, inside, inside != null ? Color.white : HubCoal);
+            interior.raycastTarget = true;
+            _portraitScenes.Add(interior);
             CreateRoomLife();
             var plaque = CedarCard("Nombre de la casa", _lodge, new Vector2(0, 813), new Vector2(905, 125));
             Label("Título", plaque, "Casa de las termas", Vector2.zero, new Vector2(841, 94), 64, Cream, true);

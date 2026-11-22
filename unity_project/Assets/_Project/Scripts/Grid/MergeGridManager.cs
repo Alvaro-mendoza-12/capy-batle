@@ -15,6 +15,9 @@ namespace CapyMergeDefense.Grid
         internal int Hits;
         internal int StaggerProtection = -1;
         internal float LastAttackTime = float.NegativeInfinity;
+        internal float BattleHealth;
+        internal float BattleMaxHealth;
+        internal float NextEnemyHit;
     }
 
     public class MergeGridManager : MonoBehaviour
@@ -205,6 +208,14 @@ namespace CapyMergeDefense.Grid
         }
 
         public GridUnitInstance GetUnitAt(int slotIndex) => IsValidSlot(slotIndex) ? _slots[slotIndex] : null;
+
+        internal void RemoveDefeatedUnit(GridUnitInstance defeated)
+        {
+            if (GetUnitAt(defeated.slotIndex) != defeated) return;
+            _slots[defeated.slotIndex] = null;
+            OnSlotUpdated?.Invoke(defeated.slotIndex, null);
+            OnGridChanged?.Invoke();
+        }
 
         public bool CanMerge(int fromSlot, int toSlot)
         {

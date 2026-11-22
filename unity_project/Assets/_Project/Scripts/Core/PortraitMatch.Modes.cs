@@ -56,6 +56,7 @@ namespace CapyMergeDefense.Core
         private readonly RectTransform[] _gateShrines = new RectTransform[2];
         private readonly RectTransform[] _frontlinePortals = new RectTransform[3];
         private RawImage _battleBackdrop;
+        private ArenaTerrainFill _arenaTerrainFill;
         private Texture2D _campaignBackground;
         private Text _battleTitle, _leftTower, _rightTower, _aidLabel;
         private Button _aidButton;
@@ -86,6 +87,40 @@ namespace CapyMergeDefense.Core
             ConfigureMode(DefenseMode.Campaign);
         }
 
+        private void ApplyArenaRouteEnding()
+        {
+            var arena = _battleBackdrop.texture;
+            Rect removal = arena?.name switch
+            {
+                "Arena" => UnityEngine.Rect.MinMaxRect(.087f, .252f, .169f, .347f),
+                "ArenaFrost" => UnityEngine.Rect.MinMaxRect(.095f, .257f, .174f, .355f),
+                "ArenaJungle" => UnityEngine.Rect.MinMaxRect(.091f, .257f, .187f, .371f),
+                "ArenaDesert" => UnityEngine.Rect.MinMaxRect(.085f, .251f, .195f, .363f),
+                _ => default
+            };
+            if (removal.width == 0f)
+            {
+                if (_arenaTerrainFill != null) _arenaTerrainFill.gameObject.SetActive(false);
+                return;
+            }
+            if (_arenaTerrainFill == null)
+            {
+                var layer = Rect("Terreno entre el portal y el cristal", _battle, Vector2.zero, Vector2.zero);
+                layer.SetAsFirstSibling();
+                _arenaTerrainFill = layer.gameObject.AddComponent<ArenaTerrainFill>();
+                _arenaTerrainFill.raycastTarget = false;
+            }
+
+            Vector2 size = _battle.sizeDelta;
+            _arenaTerrainFill.texture = arena;
+            _arenaTerrainFill.color = _battleBackdrop.color;
+            _arenaTerrainFill.rectTransform.sizeDelta = Vector2.Scale(removal.size, size);
+            _arenaTerrainFill.rectTransform.anchoredPosition = Vector2.Scale(
+                new Vector2(removal.center.x - .5f, .5f - removal.center.y), size);
+            _arenaTerrainFill.uvRect = new Rect(.238f, 1f - removal.yMax, removal.width, removal.height);
+            _arenaTerrainFill.gameObject.SetActive(true);
+        }
+
         private void ConfigureMode(DefenseMode mode)
         {
             _mode = mode;
@@ -113,6 +148,7 @@ namespace CapyMergeDefense.Core
             };
             _battleBackdrop.texture = themed ?? (frontline ? V2Tex("Arenas/ArenaOleada") :
                 TwoTowers ? StoryImage("Towers") : _campaignBackground) ?? _campaignBackground;
+            ApplyArenaRouteEnding();
             _battleTitle.text = mode switch
             {
                 DefenseMode.Campaign => Data.JourneyRules.RegionName(_routeLevel),
@@ -276,13 +312,26 @@ namespace CapyMergeDefense.Core
         {
             RectTransform card = HubCard(title, panel, new Vector2(0, y), new Vector2(946, 218), HubSlate,
                 tint == Clay || tint == Saffron ? HubAmber : HubAccent);
-            Texture2D art = title == "Asedio solar" || icon == "UI/IconCards" ? V2Tex("Arenas/ArenaOleada") : icon switch
+            bool jumpCourse = buttonName == "Jugar Saltos del Junco";
+            Texture2D art = jumpCourse ? LoadJumpArt("Background")
+                : title == "Asedio solar" || icon == "UI/IconCards" ? V2Tex("Arenas/ArenaOleada") : icon switch
             {
                 "UI/IconFestival" or "UI/IconCoin" => StoryImage("JourneyMap"),
                 "UI/IconMap" or "UI/IconHeart" => StoryImage("Towers"),
                 _ => StoryImage("Arena")
             };
-            ScenePreview(card, art, new Vector2(-338, 0), new Vector2(211, 177));
+            var preview = ScenePreview(card, art, new Vector2(-338, 0), new Vector2(211, 177));
+            if (jumpCourse)
+            {
+                preview.uvRect = new UnityEngine.Rect(0, 0, 2.35f, 2);
+                AddJumpLedge(preview.rectTransform, new UnityEngine.Rect(-60, -52, 153, 24), LoadJumpArt("Terrain"));
+                var frog = AddArt(Rect("Rana", preview.transform, new Vector2(-28, 3), Vector2.one * 100),
+                    LoadJumpArt("Jump"), Color.white);
+                DrawJumpFrames(frog, frog.texture as Texture2D, 0);
+                var fruit = AddArt(Rect("Fruta", preview.transform, new Vector2(53, 26), Vector2.one * 49),
+                    LoadJumpArt("Bananas"), Color.white);
+                DrawJumpFrames(fruit, fruit.texture as Texture2D, 0);
+            }
             AddV2Icon(card, icon, new Vector2(-384, -51), new Vector2(67, 64));
             Surface(Rect("Color del modo", card, new Vector2(-457, 0), new Vector2(8, 148)), tint);
             var heading = Label("Modo", card, title, new Vector2(-40, 48), new Vector2(360, 65), 40, Cream, true);

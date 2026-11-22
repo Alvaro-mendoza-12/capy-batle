@@ -4,7 +4,10 @@ using UnityEngine.UI;
 namespace CapyMergeDefense.Core
 {
     // Marker on styled hub screens. The illustrated navigation and combat retain their own treatments.
-    internal sealed class JuncoScreen : MonoBehaviour { }
+    internal sealed class JuncoScreen : MonoBehaviour
+    {
+        internal bool AlignCloseToTop;
+    }
 
     public sealed partial class PortraitMatch
     {

@@ -60,6 +60,15 @@ namespace CapyMergeDefense.Data
         internal static int Region(int number) => (Mathf.Max(1, number) - 1) / StagesPerRegion + 1;
         internal static int LocalStage(int number) => (Mathf.Max(1, number) - 1) % StagesPerRegion + 1;
         internal static string StageName(int number) => $"{Region(number)}-{LocalStage(number):00}";
+        internal static int CampaignExtraEnemies(int number) => Mathf.Clamp((Mathf.Max(1, number) - 5) / 4, 0, 11);
+        internal static float CampaignWavePressure(int number, int wave, bool boss)
+        {
+            int stage = Mathf.Max(1, number);
+            if (stage <= 2) return 1f;
+            float progressPressure = Mathf.Min(0.44f, (stage - 2) * (boss ? .016f : .010f));
+            float lateWavePressure = Mathf.Min(.12f, Mathf.Max(0, wave - 2) * .015f);
+            return 1f + progressPressure + lateWavePressure;
+        }
         internal static int StageWaves(int number) => number switch
         {
             1 => 3,

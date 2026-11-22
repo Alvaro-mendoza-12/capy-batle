@@ -106,7 +106,7 @@ namespace CapyMergeDefense.EditorTools
             return value;
         }
 
-        [MenuItem("Capy Merge Defense/Aplicar icono de Capy")]
+        [MenuItem("CAPY-BATTLE/Aplicar iconos de CAPY-BATTLE")]
         private static void AssignAppIcon()
         {
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Resources/CapyStory/Brand/CapyIcon.png");
@@ -116,6 +116,18 @@ namespace CapyMergeDefense.EditorTools
                 int count = PlayerSettings.GetIconSizes(target, IconKind.Application).Length;
                 if (count > 0)
                     PlayerSettings.SetIcons(target, Enumerable.Repeat(icon, count).ToArray(), IconKind.Application);
+            }
+            var fg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Resources/CapyStory/Brand/Adaptive/ic_launcher_foreground.png");
+            var bg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Resources/CapyStory/Brand/Adaptive/ic_launcher_background.png");
+            if (fg != null && bg != null)
+            {
+                var adaptiveKind = UnityEditor.Android.AndroidPlatformIconKind.Adaptive;
+                var adaptiveIcons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, adaptiveKind);
+                for (int i = 0; i < adaptiveIcons.Length; i++)
+                {
+                    adaptiveIcons[i].SetTextures(bg, fg);
+                }
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, adaptiveKind, adaptiveIcons);
             }
         }
     }

@@ -13,7 +13,7 @@ namespace CapyMergeDefense.Auth
         public string playerId = "";
         public string accountMode = "none";          // "none", "guest", "novvin"
         public string sessionState = "signed_out";   // "signed_out", "active", "offline_grace", "expired", "revoked"
-        public string authMethod = "";               // "guest", "novvin_pkce_sso", "novvin_direct_https"
+        public string authMethod = "";               // "guest", "novvin_pkce_sso"
         public string novvinAccountId = "";
         public string novvinUsername = "";
         public string novvinDisplayName = "";

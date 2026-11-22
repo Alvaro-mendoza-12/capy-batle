@@ -22,7 +22,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateDailyChallenge()
         {
-            _dailyChallengePanel = HubPanel("Desafío diario del puente", out var page, 1190);
+            _dailyChallengePanel = HubDestination("Desafío diario del puente", out var page);
             AddClose("Cerrar desafío diario", page, 429, 510, () => _dailyChallengePanel.gameObject.SetActive(false));
             var titleLbl = Label("Título", page, "Desafío del puente", new Vector2(-38, 511), new Vector2(792, 99), 55, GoldStar, true);
             AddLabelOutline(titleLbl, PlumInk, 3);

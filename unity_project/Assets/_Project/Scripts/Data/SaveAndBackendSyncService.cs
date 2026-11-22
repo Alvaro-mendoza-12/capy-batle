@@ -50,6 +50,10 @@ namespace CapyMergeDefense.Data
         public LocalContentProgress localContent = new LocalContentProgress();
         public int gardenTrailRewardDay;
         public int harvestRewardDay;
+        public int arcadeFruitRewardDay;
+        public int arcadeJumpBestLevel;
+        public int arcadeCurrentRewardDay;
+        public List<string> deliveredPlayReceipts = new List<string>();
         public List<string> battleLineup = new List<string>();
         public string playerId;
         public bool guestEntered;
@@ -63,11 +67,25 @@ namespace CapyMergeDefense.Data
     {
         private const int GuestSaveVersion = 17;
         private const int LinkedSaveVersion = 18;
+        private const int ArcadeSaveVersion = 19;
+        private const int ArcadeCoursesSaveVersion = 20;
+        private const int PlayReceiptSaveVersion = 21;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
 
-        public string ComputeChecksum(PlayerSavePayload p)
+        [Serializable]
+        private sealed class LocalContentBeforeBilling
+        {
+            public int rescueLevel, dailyChallengeDay, wheelFreeDay;
+            public bool ownsMoonArcher, equipsMoonArcher;
+            public int pantryChests;
+            public List<string> history;
+        }
+
+        public string ComputeChecksum(PlayerSavePayload p) => ComputeChecksum(p, preBilling: false);
+
+        private static string ComputeChecksum(PlayerSavePayload p, bool preBilling)
         {
             string raw = $"{p.gold}|{p.gems}|{p.chapter}|{p.pityCounter}|{p.lastLogoutUnixUtc}|{p.welcomePackPurchased}|{p.noAdsPassPurchased}|{Salt}";
             if (p.formatVersion >= 2)
@@ -125,7 +143,7 @@ namespace CapyMergeDefense.Data
                             progress.Append(':').Append(p.masteryLevels[m]);
                 }
                 if (p.formatVersion >= 13)
-                    progress.Append('|').Append(JsonUtility.ToJson(p.localContent));
+                    progress.Append('|').Append(preBilling ? SerializeLegacyLocalContent(p.localContent) : JsonUtility.ToJson(p.localContent));
                 if (p.formatVersion >= 14)
                     progress.Append('|').Append(p.gardenTrailRewardDay);
                 if (p.formatVersion >= 15 && p.battleLineup != null)
@@ -138,6 +156,13 @@ namespace CapyMergeDefense.Data
                         .Append('|').Append(p.avatarUnitId).Append('|').Append(p.avatarStage);
                 if (p.formatVersion >= LinkedSaveVersion)
                     progress.Append('|').Append(JsonUtility.ToJson(p.identity));
+                if (p.formatVersion >= ArcadeSaveVersion)
+                    progress.Append('|').Append(p.arcadeFruitRewardDay);
+                if (p.formatVersion >= ArcadeCoursesSaveVersion)
+                    progress.Append('|').Append(p.arcadeJumpBestLevel).Append('|').Append(p.arcadeCurrentRewardDay);
+                if (p.formatVersion >= PlayReceiptSaveVersion && p.deliveredPlayReceipts != null)
+                    foreach (var receipt in p.deliveredPlayReceipts)
+                        progress.Append('|').Append(receipt);
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -147,6 +172,17 @@ namespace CapyMergeDefense.Data
                 foreach (byte b in hash) sb.Append(b.ToString("x2"));
                 return sb.ToString();
             }
+        }
+
+        private static string SerializeLegacyLocalContent(LocalContentProgress content)
+        {
+            if (content == null) return string.Empty;
+            return JsonUtility.ToJson(new LocalContentBeforeBilling
+            {
+                rescueLevel = content.rescueLevel, dailyChallengeDay = content.dailyChallengeDay,
+                wheelFreeDay = content.wheelFreeDay, ownsMoonArcher = content.ownsMoonArcher,
+                equipsMoonArcher = content.equipsMoonArcher, pantryChests = content.pantryChests, history = content.history
+            });
         }
 
         public void SaveLocal(PlayerSavePayload payload)
@@ -164,7 +200,10 @@ namespace CapyMergeDefense.Data
             NormalizeJourney(payload);
             CapyPlayerIdentity.Normalize(payload);
             NormalizeAccountIdentity(payload);
-            payload.formatVersion = payload.identity.IsNovvinLinked ? LinkedSaveVersion : GuestSaveVersion;
+            payload.formatVersion = payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
+                : payload.arcadeJumpBestLevel > 0 || payload.arcadeCurrentRewardDay > 0
+                ? ArcadeCoursesSaveVersion : payload.arcadeFruitRewardDay > 0 ? ArcadeSaveVersion
+                : payload.identity.IsNovvinLinked ? LinkedSaveVersion : GuestSaveVersion;
             payload.unlockedSkinsMask |= 1;
             payload.checksum = ComputeChecksum(payload);
             return JsonUtility.ToJson(payload);
@@ -264,7 +303,12 @@ namespace CapyMergeDefense.Data
             try
             {
                 var payload = JsonUtility.FromJson<PlayerSavePayload>(json);
-                if (payload == null || payload.checksum != ComputeChecksum(payload)) return null;
+                if (payload == null || payload.formatVersion > PlayReceiptSaveVersion) return null;
+                bool matches = payload.checksum == ComputeChecksum(payload);
+                if (!matches && (payload.formatVersion is < 13 or > LinkedSaveVersion ||
+                    json.Contains("\"ownedWeaponsMask\"") || json.Contains("\"equippedWeapon\"") ||
+                    json.Contains("\"firstRechargeMask\"") || payload.checksum != ComputeChecksum(payload, preBilling: true)))
+                    return null;
                 if (payload.formatVersion < 14)
                 {
                     payload.gardenTrailRewardDay = 0;
@@ -275,6 +319,11 @@ namespace CapyMergeDefense.Data
                         if (payload.chapter > 1 && !payload.journey.adopted.Contains(starter)) payload.journey.adopted.Add(starter);
                 }
                 payload.harvestRewardDay = payload.formatVersion >= 16 ? Mathf.Max(0, payload.harvestRewardDay) : 0;
+                payload.arcadeFruitRewardDay = payload.formatVersion >= ArcadeSaveVersion ? Mathf.Max(0, payload.arcadeFruitRewardDay) : 0;
+                payload.arcadeJumpBestLevel = payload.formatVersion >= ArcadeCoursesSaveVersion ? Mathf.Max(0, payload.arcadeJumpBestLevel) : 0;
+                payload.arcadeCurrentRewardDay = payload.formatVersion >= ArcadeCoursesSaveVersion ? Mathf.Max(0, payload.arcadeCurrentRewardDay) : 0;
+                if (payload.formatVersion < PlayReceiptSaveVersion || payload.deliveredPlayReceipts == null)
+                    payload.deliveredPlayReceipts = new List<string>();
                 if (payload.formatVersion >= GuestSaveVersion)
                 {
                     if (!CapyPlayerIdentity.IsPlayerId(payload.playerId)) return null;
@@ -283,7 +332,8 @@ namespace CapyMergeDefense.Data
                 }
                 if (payload.formatVersion >= LinkedSaveVersion)
                 {
-                    if (payload.identity?.IsNovvinLinked != true || payload.identity.playerId != payload.playerId)
+                    if (payload.identity == null || payload.identity.playerId != payload.playerId ||
+                        (payload.formatVersion == LinkedSaveVersion && !payload.identity.IsNovvinLinked))
                         return null;
                 }
                 else

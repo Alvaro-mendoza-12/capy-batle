@@ -1,29 +1,29 @@
 # Productos para Google Play
 
-El proyecto Android usa el identificador provisional `com.capymergedefense.game`. Confirma el identificador definitivo antes de crear la aplicación en Play Console. El catálogo de ejecución está en `unity_project/Assets/_Project/Resources/CapyData/shop_and_gacha.json`. La vista de **Recarga** muestra las seis cantidades de gemas y **Mercado** muestra el paquete de bienvenida y el pase.
+El identificador de Capy Battle en Android y Play Console es `com.novvin.capybattle`. El catálogo de Unity está en `unity_project/Assets/_Project/Resources/CapyData/shop_and_gacha.json`. **Recarga** muestra las seis cantidades de gemas. **Mercado** muestra el paquete de bienvenida y el pase.
 
-| ID del producto | Tipo de compra | Contenido |
-| --- | --- | --- |
-| `pack_welcome_099` | No consumible | 300 gemas, 5.000 de oro y Capi-Caballero Rayo |
-| `pass_noads_299` | No consumible | Pase Sin Anuncios con beneficios de cofre y reanimación |
-| `gems_handful_099` | Consumible | 60 gemas, 120 en la primera compra |
-| `gems_bag_199` | Consumible | 150 gemas, 300 en la primera compra |
-| `gems_bag_499` | Consumible | 420 gemas, 840 en la primera compra |
-| `gems_bag_999` | Consumible | 950 gemas, 1.900 en la primera compra |
-| `gems_chest_2100` | Consumible | 2.100 gemas, 4.200 en la primera compra |
-| `gems_chest_5500` | Consumible | 5.500 gemas, 11.000 en la primera compra |
+| ID del producto | Tipo de compra | Contenido | Precio base en Perú |
+| --- | --- | --- | ---: |
+| `pack_welcome_099` | No consumible | 300 gemas, 5.000 de oro y Capi-Caballero Rayo | S/ 5 |
+| `pass_noads_299` | No consumible | Pase Sin Anuncios con beneficios de cofre y reanimación | S/ 12 |
+| `gems_handful_099` | Consumible | 60 gemas, 120 en la primera compra | S/ 3 |
+| `gems_bag_199` | Consumible | 150 gemas, 300 en la primera compra | S/ 6 |
+| `gems_bag_499` | Consumible | 420 gemas, 840 en la primera compra | S/ 10 |
+| `gems_bag_999` | Consumible | 950 gemas, 1.900 en la primera compra | S/ 16 |
+| `gems_chest_2100` | Consumible | 2.100 gemas, 4.200 en la primera compra | S/ 22 |
+| `gems_chest_5500` | Consumible | 5.500 gemas, 11.000 en la primera compra | S/ 30 |
 
-El catálogo conserva los precios de referencia del diseño. La pantalla de compra debe mostrar el precio localizado devuelto por Google Play.
+Los ocho productos tienen la opción `compra` guardada en borrador. Play Console calculó los precios regionales a partir del importe en soles. El cliente muestra el precio y usa el token de la opción que Play devuelve para la cuenta.
 
 ## Vinculación y prueba interna
 
-1. Sube un AAB firmado a un canal de pruebas internas de la aplicación definitiva. Crea los ocho productos de compra única y configura las cuentas de prueba de licencia.
-2. Conecta Unity IAP con Google Play y consulta los productos por ID. Habilita la compra únicamente para los productos que Google Play devuelva como disponibles.
+1. Usa un AAB firmado en un canal de pruebas de la aplicación y cuentas de prueba de licencia.
+2. El puente nativo de Google Play Billing 8.3 consulta los ocho ID y habilita el botón cuando Play ofrece la opción de compra.
 3. Valida el token en el servidor con la API de Google Play. Asocia cada compra con la cuenta del jugador y, en una sola transacción, registra el token y concede el producto. Lleva el bono de primera compra por cuenta y por SKU.
-4. Confirma o consume el producto después de concederlo de forma persistente. Reprocesa un token conocido sin volver a concederlo. Conserva las credenciales de Play exclusivamente en el servidor.
+4. La beta guarda el contenido y la huella del token en el mismo perfil antes de consumir o confirmar. La verificación y el registro por cuenta en el servidor siguen pendientes para la activación comercial. Conserva las credenciales de Play exclusivamente en el servidor.
 5. Prueba compras aprobadas, canceladas, pendientes, repetidas y restauradas. Comprueba en dos dispositivos que los consumibles se conceden una vez y que el pase vuelve a aparecer al restaurar.
 
-[Preparar Unity IAP](https://docs.unity.com/en-us/iap/set-up-in-app-purchasing) · [Validar recibos](https://docs.unity.com/en-us/iap/receipt-validation) · [Integrar Google Play Billing](https://developer.android.com/google/play/billing/integrate)
+[Opciones de compra y ofertas](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers) · [Probar Google Play Billing](https://developer.android.com/google/play/billing/test)
 
 ## Firma para una compilación de Google Play
 

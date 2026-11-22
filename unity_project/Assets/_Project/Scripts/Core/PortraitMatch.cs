@@ -52,6 +52,7 @@ namespace CapyMergeDefense.Core
             public RawImage[] StarIcons;
             public RawImage RarityRing;
             public RawImage SynergyBadge;
+            public RectTransform LifeFill;
         }
 
         private sealed class EnemyView
@@ -69,6 +70,7 @@ namespace CapyMergeDefense.Core
             public float HitFlashUntil;
             public float Facing;
             public EnemyKind Kind;
+            public float NextCounterattack;
             public float ActionDelay;
             public bool Raged;
         }
@@ -162,6 +164,13 @@ namespace CapyMergeDefense.Core
                 _wave.OnGameOver -= LoseMatch;
                 _wave.OnLivesChanged -= CrystalHurt;
             }
+            if (_billing != null)
+            {
+                _billing.OnCatalogUpdated -= RefreshBillingPricesUi;
+                _billing.DeliverPurchase = null;
+                _billing.OnPurchaseError -= HandlePlayBillingPurchaseError;
+            }
+            DisposeNovvinAuth();
             ReleasePresentationAssets();
         }
 
@@ -179,6 +188,8 @@ namespace CapyMergeDefense.Core
                 AccrueOfflineGold();
                 RefreshHud();
                 if (_chestPanel.gameObject.activeSelf) RefreshChest();
+                CheckPendingAndroidDeepLink();
+                if (!_novvinAuthBusy && _profile.identity?.IsNovvinLinked == true) RestoreNovvinSessionAsync();
             }
         }
 
@@ -253,6 +264,7 @@ namespace CapyMergeDefense.Core
             _campaignBackground = storyArena ?? Resources.Load<Texture2D>(Art + "thermal_grove_sun") ??
                                    Resources.Load<Texture2D>(Art + "thermal_grove");
             _battleBackdrop = AddArt(_battle, _campaignBackground, _campaignBackground == null ? Ink : Color.white);
+            _portraitScenes.Add(_battleBackdrop);
             BuildModularArenaEnvironment();
             // Everything in world units shares the arena mask, leaving HUD and input chrome separate.
             var viewport = Rect("Recorte de la arena", _battle, new Vector2(0, 73), new Vector2(1080, 1090));
@@ -304,6 +316,7 @@ namespace CapyMergeDefense.Core
                 combat.OnHitDetail += OnUnitHitDetail;
                 combat.OnChainBounce += SpawnChainLightning;
                 _units[i] = new UnitView { Art = portrait, Rank = rank, Combat = combat, Tile = selection };
+                CreateDefenderLifeBar(_units[i], slot);
             }
             dragLayer.SetAsLastSibling();
 
@@ -347,12 +360,14 @@ namespace CapyMergeDefense.Core
             CreateBattleLesson();
             CreateWaveCardsHud();
             CreateBattleCues();
+            CreateBattleReadout();
             CreateTowerHud();
             CreatePortalCels();
             ShowHome();
             CreateFirstPlayTutorial();
             CreateStudioIntro();
             CreateGuestAccess();
+            InitializeNovvinAuth();
 
             if (EventSystem.current == null)
             {
@@ -481,11 +496,12 @@ namespace CapyMergeDefense.Core
                 ? 4 + wave * 2
                 : _horde ? Mathf.Min(10 + (wave - 1) * 2, 46)
                 : _mode == DefenseMode.Campaign && _routeLevel == 1 ? 4 + wave * 2
-                : _mode == DefenseMode.Campaign && TwoTowers ? 6 + wave
+                : FirstTowerDefense ? 6 + wave
+                : _mode == DefenseMode.Campaign && TwoTowers ? 7 + wave + JourneyRules.CampaignExtraEnemies(_routeLevel)
                 : TwoTowers ? 8 + wave
                 : IsWaveCardsMode ? 9 + wave * 2
                 : _mode == DefenseMode.Campaign
-                    ? 10 + (wave - 1) * 2 + Mathf.Clamp((JourneyRules.LocalStage(_routeLevel) - 3) / 2, -2, 4)
+                    ? 10 + (wave - 1) * 2 + JourneyRules.CampaignExtraEnemies(_routeLevel)
                     : 10 + (wave - 1) * 2;
             _remainingToSpawn = _plannedEnemies;
             _spawnDelay = delay;
@@ -532,6 +548,8 @@ namespace CapyMergeDefense.Core
             }
             float now = Time.time;
             AnimatePresentation(Time.unscaledDeltaTime);
+            TickJuncoJump(Time.unscaledDeltaTime);
+            TickRiverCrossing(Time.unscaledDeltaTime);
             float pulse = 0.87f + 0.13f * Mathf.Sin(now * 3);
             _portal.localScale = Vector3.one * pulse;
             _crystal.localScale = Vector3.one * (0.94f + 0.07f * Mathf.Sin(now * 2));
@@ -600,6 +618,7 @@ namespace CapyMergeDefense.Core
                     continue;
                 }
                 AdvanceEnemyAction(view, delta);
+                TickEnemyCounterattack(view);
                 if (view.Enemy.currentHp < view.LastHp - 0.1f)
                 {
                     view.LastHp = view.Enemy.currentHp;
@@ -685,8 +704,13 @@ namespace CapyMergeDefense.Core
             if (_mode == DefenseMode.Campaign && _routeLevel == 1 && _wave.currentWave <= 3) hp *= .80f;
             if (_mode == DefenseMode.Campaign && TwoTowers)
             {
-                hp *= boss ? .46f : .58f;
+                hp *= FirstTowerDefense ? (boss ? .46f : .58f) : (boss ? .63f : .68f);
                 speed *= .88f;
+            }
+            if (_mode == DefenseMode.Campaign && _routeLevel > 2 && !FirstTowerDefense)
+            {
+                hp *= JourneyRules.CampaignWavePressure(_routeLevel, _wave.currentWave, boss);
+                speed *= 1f + Mathf.Min(_routeLevel - 2, 24) * .005f;
             }
             hp *= toughness;
             speed *= pace;
@@ -697,9 +721,11 @@ namespace CapyMergeDefense.Core
             List<Vector3> route = RouteFor(lane);
             view.Enemy.Initialize(route, hp, speed, boss);
             view.Enemy.Lane = lane;
+            view.Enemy.Element = AssignEnemyElement(kind);
             view.Enemy.crystalDamage = boss ? 3 : kind == EnemyKind.Elite ? 2 : 1;
             view.Enemy.stunResistance = kind == EnemyKind.Flyer ? .63f : 0;
             view.Kind = kind;
+            view.NextCounterattack = _matchClock + 1.55f;
             view.ActionDelay = 3.2f;
             view.Raged = false;
             view.Animation = EnemyArt(kind);
@@ -850,8 +876,20 @@ namespace CapyMergeDefense.Core
         {
             if (_playing && !_matchPaused && !IsWaveCardsMode && _economy.TryUpgradeSummonLevel())
             {
-                _status.text = "Nivel de invocación mejorado";
+                _status.text = $"Escuadrón Nv. {_economy.matchSummonLevel} · Más vida y mejores invocaciones";
                 StageBurst(new Vector2(8, -762), Saffron, 10);
+                foreach (var defender in _units)
+                {
+                    if (defender.Unit == null) continue;
+                    int oldAttack = Mathf.RoundToInt(defender.Combat.AttackPower);
+                    ApplySquadStats(defender, grantAdditionalHealth: true);
+                    int increased = Mathf.RoundToInt(defender.Combat.AttackPower) - oldAttack;
+                    Vector2 point = SlotCenter(defender.Unit.slotIndex);
+                    string text = increased > 0 ? $"+{increased} ataque · +8 vida" : "+8 vida";
+                    SpawnFloatingText(point + Vector2.up * 48, text, Saffron, 22, .74f, 1.08f);
+                    StageBurst(point, Saffron, 4);
+                }
+                RefreshBattleReadout(force: true);
                 PlayCue(2);
                 RefreshHud();
             }
@@ -868,6 +906,7 @@ namespace CapyMergeDefense.Core
                 slot.AttackStrip = null;
                 slot.IdleStrip = null;
                 UpdateUnitRankVisual(slot, null, null);
+                RefreshDefenderHealth(slot);
                 return;
             }
             _catalog.TryGetValue(unit.unitId, out UnitCatalogEntry stats);
@@ -879,6 +918,7 @@ namespace CapyMergeDefense.Core
             float mergeMastery = unit.rank >= 2 ? 1f + MasteryMergeDamageBonus() : 1f;
             float totalDamageMult = PlayerProgression.TotalPowerMultiplier(unitLv, evoStage) * MasteryGlobalDamageMultiplier() * mergeMastery;
             slot.Combat.Configure(unit, stats, totalDamageMult, evoStage, 1f + .05f * (trained?.attackTraining ?? 0));
+            ApplySquadStats(slot, grantAdditionalHealth: false);
             if (stats != null && IsUnitAttacker(stats))
                 slot.Combat.attackRange = Mathf.Max(slot.Combat.attackRange, LaneReach(slot.Combat.transform.localPosition));
             slot.AttackStrip = _stripLib.Get(unit.unitId + "_attack");
@@ -913,7 +953,15 @@ namespace CapyMergeDefense.Core
                         bonus += stats.adjacent_attack_speed_bonus * (1f + .05f *
                             (PlayerProgression.Find(_profile, adjacent.unitId)?.attackTraining ?? 0));
                 }
-                _units[i].Combat.attackSpeedBonusFromSynergy = bonus + MasteryGlobalSpeedBonus();
+                float newSpeed = bonus + MasteryGlobalSpeedBonus();
+                float gainedSpeed = newSpeed - _units[i].Combat.attackSpeedBonusFromSynergy;
+                _units[i].Combat.attackSpeedBonusFromSynergy = newSpeed;
+                if (_playing && _units[i].Unit != null && gainedSpeed > .01f && bonus > .01f)
+                {
+                    Vector2 at = SlotCenter(i);
+                    StageBurst(at, NovvinAqua, 5);
+                    SpawnFloatingText(at + Vector2.up * 51, $"+{Mathf.RoundToInt(gainedSpeed * 100)}% ritmo", NovvinAqua, 23, .70f, 1.05f);
+                }
                 if (_units[i].SynergyBadge == null && _units[i].Art != null)
                 {
                     _units[i].SynergyBadge = AddArt(Rect("AuraViento", _units[i].Art.transform.parent, new Vector2(-56, 48), new Vector2(34, 34)),
@@ -1016,7 +1064,8 @@ namespace CapyMergeDefense.Core
             _summonLabel.text = $"Invocar · {cost}";
             _summon.interactable = _playing && !_matchPaused && _economy.currentMana >= cost && _grid.FindFirstEmptySlot() >= 0;
             int upgrade = _economy.NextUpgradeCost;
-            _upgradeLabel.text = upgrade > 0 ? $"Mejorar\n{upgrade}" : "Máximo";
+            _upgradeLabel.text = upgrade > 0 ? $"Escuadrón\nNv. {_economy.matchSummonLevel} · {upgrade}" : "Escuadrón\nNv. 4 · Máximo";
+            RefreshBattleReadout();
             _upgrade.interactable = _playing && !_matchPaused && upgrade > 0 && _economy.currentMana >= upgrade;
             _offlineAmount.text = _offlineClaimable > 0 ? $"+{_offlineClaimable:N0} oro" : "Ver estado";
             _pauseButton.gameObject.SetActive(_playing);
