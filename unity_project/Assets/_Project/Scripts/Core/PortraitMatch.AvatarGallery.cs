@@ -10,7 +10,8 @@ namespace CapyMergeDefense.Core
     {
         private RectTransform _avatarGallery;
         private RawImage _profileAvatar, _avatarPreview;
-        private Text _avatarTitle, _avatarDescription, _avatarActionLabel;
+        private Image _avatarPreviewRim;
+        private Text _avatarTitle, _avatarDescription, _avatarActionLabel, _avatarPreviewCrest;
         private Button _avatarAction;
         private readonly List<(string UnitId, Button Button, Text State, RawImage Portrait)> _avatarChoices = new();
         private readonly Button[] _avatarForms = new Button[4];
@@ -23,9 +24,14 @@ namespace CapyMergeDefense.Core
             AddHeaderRibbon(panel, "Avatares", new Vector2(-38, 640), new Vector2(774, 110), 60);
             AddClose("Cerrar galería de avatares", panel, 428, 647, CloseAvatarGallery);
             var preview = HubCard("Vista previa de avatar", panel, new Vector2(0, 327), new Vector2(898, 442), HubSlate, HubAmber);
-            _avatarTitle = Label("Nombre de avatar", preview, "", new Vector2(0, 166), new Vector2(826, 64), 44, GoldStar, true);
-            _avatarPreview = AddArt(Rect("Retrato de avatar", preview, new Vector2(0, 28), Vector2.one * 211), null, Color.white);
-            _avatarDescription = Label("Requisito de avatar", preview, "", new Vector2(0, -113), new Vector2(828, 70), 28, Parchment);
+            _avatarTitle = Label("Nombre de avatar", preview, "", new Vector2(0, 168), new Vector2(826, 62), 44, GoldStar, true);
+            AddLabelOutline(_avatarTitle, PlumInk, 2);
+            CreateStudioMedallion("Medallón vista previa", preview, new Vector2(0, 32), 214f, GoldStar,
+                out _avatarPreviewRim, out var previewSlot, out _avatarPreviewCrest, showCrest: true);
+            var previewArt = AddArt(Rect("Retrato de avatar", previewSlot, Vector2.zero, previewSlot.sizeDelta), null, Color.white);
+            previewArt.preserveAspect = true;
+            _avatarPreview = previewArt;
+            _avatarDescription = Label("Requisito de avatar", preview, "", new Vector2(0, -112), new Vector2(828, 68), 27, Parchment);
             for (int stage = 0; stage < _avatarForms.Length; stage++)
             {
                 int captured = stage;
@@ -48,15 +54,21 @@ namespace CapyMergeDefense.Core
         {
             int index = _avatarChoices.Count;
             bool isNovvin = id == NovvinPhotoAvatarId;
+            Color rimColor = isNovvin
+                ? NovvinAqua
+                : (_catalog.TryGetValue(id, out var entry) ? RarityColor(entry.rarity) : GoldStar);
             var choice = HubCard("Elegir avatar " + id, list, Vector2.zero, new Vector2(880, 106),
-                HubSlate, isNovvin ? NovvinAqua : HubAccent);
+                HubSlate, isNovvin ? NovvinAqua : rimColor);
             choice.anchorMin = choice.anchorMax = new Vector2(.5f, 1);
             choice.anchoredPosition = new Vector2(0, -55 - 112 * index);
             Texture2D iconTex = isNovvin ? StoryImage("Brand/NovvinMark") : HeroPortrait(id);
-            var portrait = AddArt(Rect("Retrato", choice, new Vector2(-364, 0), Vector2.one * 88), iconTex, Color.white);
+            CreateStudioMedallion("Marco retrato " + id, choice, new Vector2(-364, 0), 86f, rimColor,
+                out _, out var thumbSlot, out _, showCrest: false);
+            var portrait = AddArt(Rect("Retrato", thumbSlot, Vector2.zero, thumbSlot.sizeDelta), iconTex, Color.white);
             portrait.preserveAspect = true;
             var label = Label("Nombre", choice, title, new Vector2(-55, 0), new Vector2(479, 81), 32, Cream, true);
             label.alignment = TextAnchor.MiddleLeft;
+            AddLabelOutline(label, PlumInk, 2);
             var state = Label("Estado", choice, "", new Vector2(286, 0), new Vector2(265, 80), 26, Parchment);
             var image = choice.GetComponent<Image>();
             image.raycastTarget = true;
@@ -151,6 +163,16 @@ namespace CapyMergeDefense.Core
                 : maximum >= stage
                     ? (isNovvin ? "Usar foto de NOVVIN" : "Usar avatar")
                     : (isNovvin ? "Requiere NOVVIN" : "Avatar bloqueado");
+            if (_avatarPreviewRim != null)
+            {
+                _avatarPreviewRim.color = isNovvin
+                    ? NovvinAqua
+                    : stage > 0
+                        ? EvoAuraColors[Mathf.Clamp(stage, 0, EvoAuraColors.Length - 1)]
+                        : (_catalog.TryGetValue(id, out var selectedUnit) ? RarityColor(selectedUnit.rarity) : GoldStar);
+            }
+            if (_avatarPreviewCrest != null)
+                _avatarPreviewCrest.text = isNovvin ? "NOVVIN" : mascot ? "JUNCO" : $"EVO {EvolutionStageRoman(stage)}";
             UpdateAvatarArt(_avatarPreview, id, stage, 0);
         }
 

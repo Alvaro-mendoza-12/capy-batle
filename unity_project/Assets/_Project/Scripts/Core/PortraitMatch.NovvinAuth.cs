@@ -40,6 +40,7 @@ namespace CapyMergeDefense.Core
 
         // UI elements for Lobby Identity Pill, Settings Account Tab, Conflict Modal & Logout Confirmation
         private RawImage _lobbyAvatar;
+        private Image _lobbyAvatarRim;
         private Text _lobbyPlayerName, _lobbyAccountBadge;
         private Button _accountSettingsTab;
         private RectTransform _accountSettings;
@@ -168,8 +169,9 @@ namespace CapyMergeDefense.Core
             pill.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(btn);
             btn.onClick.AddListener(() => { PlayCue(0); ShowHubPage(HubPage.Profile); });
 
-            var frame = HubCard("Marco avatar inicio", pill, new Vector2(-190, 0), Vector2.one * 78, HubSlate, HubAmber);
-            var lobbyAvatarArt = AddArt(Rect("Avatar activo inicio", frame, Vector2.zero, Vector2.one * 68),
+            CreateStudioMedallion("Marco avatar inicio", pill, new Vector2(-190, 0), 78f, GoldStar,
+                out _lobbyAvatarRim, out var lobbySlot, out _, showCrest: false);
+            var lobbyAvatarArt = AddArt(Rect("Avatar activo inicio", lobbySlot, Vector2.zero, lobbySlot.sizeDelta),
                 HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
             lobbyAvatarArt.preserveAspect = true;
             _lobbyAvatar = lobbyAvatarArt;
@@ -194,11 +196,18 @@ namespace CapyMergeDefense.Core
                     : "NOVVIN";
                 _lobbyAccountBadge.text = $"{stateTag} · Nv. {lvl}";
                 _lobbyAccountBadge.color = NovvinAqua;
+                if (_lobbyAvatarRim != null) _lobbyAvatarRim.color = NovvinAqua;
             }
             else
             {
                 _lobbyAccountBadge.text = $"Invitado · Nv. {lvl}";
                 _lobbyAccountBadge.color = HubAmber;
+                if (_lobbyAvatarRim != null)
+                {
+                    _lobbyAvatarRim.color = _catalog.TryGetValue(_profile.avatarUnitId ?? "", out var unitEntry)
+                        ? RarityColor(unitEntry.rarity)
+                        : GoldStar;
+                }
             }
             if (_profileAccountBtnLabel != null)
                 _profileAccountBtnLabel.text = _profile.identity?.IsNovvinLinked == true ? "Cuenta NOVVIN" : "Vincular NOVVIN";
