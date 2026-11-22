@@ -280,19 +280,66 @@ namespace CapyMergeDefense.Tests.PlayMode
             var cells = _root.GetComponentsInChildren<DragDropUnitController>();
             var source = cells.Single(cell => cell.slotIndex == 0);
             var target = cells.Single(cell => cell.slotIndex == 1);
+            var empty = cells.Single(cell => cell.slotIndex == 2);
+            var mergeBadge = DropBadge(target);
+            var moveBadge = DropBadge(empty);
             var pointer = new PointerEventData(EventSystem.current)
             {
                 pointerId = 42,
                 position = RectTransformUtility.WorldToScreenPoint(null, source.transform.position)
             };
             ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            Assert.IsFalse(DropBadge(source).gameObject.activeSelf);
+            Assert.IsTrue(mergeBadge.gameObject.activeInHierarchy);
+            Assert.AreEqual("FUSIÓN", mergeBadge.text);
+            Assert.IsTrue(moveBadge.gameObject.activeInHierarchy);
+            Assert.AreEqual("MOVER", moveBadge.text);
+            Assert.IsFalse(mergeBadge.raycastTarget);
             pointer.position = RectTransformUtility.WorldToScreenPoint(null, target.transform.position);
             pointer.pointerCurrentRaycast = new RaycastResult { gameObject = target.gameObject };
             ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.dragHandler);
+            Assert.AreEqual("FUSIÓN R2", mergeBadge.text);
             ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Assert.IsFalse(mergeBadge.gameObject.activeSelf);
+            Assert.IsFalse(moveBadge.gameObject.activeSelf);
             Assert.IsNull(_grid.GetUnitAt(0));
             Assert.AreEqual(2, _grid.GetUnitAt(1).rank);
         }
+
+        [Test]
+        public void PausingDragClearsGuideAndIgnoresOldReleaseAfterResume()
+        {
+            StartCampaign();
+            Press("Invocar");
+            var cells = _root.GetComponentsInChildren<DragDropUnitController>();
+            var source = cells.Single(cell => cell.slotIndex == 0);
+            var target = cells.Single(cell => cell.slotIndex == 1);
+            var unit = _grid.GetUnitAt(0);
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                pointerId = 41,
+                position = RectTransformUtility.WorldToScreenPoint(null, source.transform.position),
+                pointerCurrentRaycast = new RaycastResult { gameObject = target.gameObject }
+            };
+
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            Assert.IsTrue(DropBadge(target).gameObject.activeInHierarchy);
+            Press("Pausa");
+            Assert.IsFalse(DropBadge(target).gameObject.activeSelf);
+            Press("Continuar");
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Assert.AreSame(unit, _grid.GetUnitAt(0));
+            Assert.IsNull(_grid.GetUnitAt(1));
+
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            Assert.IsTrue(DropBadge(target).gameObject.activeInHierarchy);
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Assert.IsFalse(DropBadge(target).gameObject.activeSelf);
+            Assert.AreSame(unit, _grid.GetUnitAt(1));
+        }
+
+        private static Text DropBadge(DragDropUnitController cell) =>
+            cell.GetComponentsInChildren<Text>(true).Single(label => label.name == "Acción al soltar");
 
         [TestCase(42)]
         [TestCase(61)]
