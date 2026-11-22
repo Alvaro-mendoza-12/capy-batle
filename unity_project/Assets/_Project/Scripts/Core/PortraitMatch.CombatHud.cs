@@ -43,6 +43,53 @@ namespace CapyMergeDefense.Core
 
     public sealed partial class PortraitMatch
     {
+        private Text _summonCostCaption, _summonAvailabilityCaption;
+        private static readonly Color SummonReadyFill = new Color32(255, 203, 104, 255);
+        private static readonly Color SummonReadyInk = new Color32(42, 28, 17, 255);
+        private static readonly Color SummonBlockedFill = new Color32(33, 48, 60, 255);
+        private static readonly Color SummonBlockedHint = new Color32(255, 216, 147, 255);
+
+        private Button MakeClassicSummonButton(Transform parent)
+        {
+            var button = MakeCombatButton("Invocar", parent, new Vector2(-304, -762), new Vector2(316, 126),
+                Moss, Summon, out _summonLabel);
+            // Keep the original touch area and listener. The title, price and live reason cannot wrap into each other.
+            _summonLabel.text = "Invocar";
+            _summonLabel.rectTransform.anchoredPosition = new Vector2(0, 32);
+            _summonLabel.rectTransform.sizeDelta = new Vector2(288, 42);
+            _summonLabel.resizeTextMinSize = 34;
+            var states = button.colors;
+            states.disabledColor = Color.white; // The blocked face is drawn explicitly, not dimmed twice.
+            states.pressedColor = new Color32(215, 207, 191, 255);
+            button.colors = states;
+            _summonCostCaption = Label("Costo de invocación", button.transform, "", new Vector2(0, -5),
+                new Vector2(288, 30), 26, Cream);
+            _summonCostCaption.resizeTextMinSize = 24;
+            _summonAvailabilityCaption = Label("Disponibilidad de invocación", button.transform, "", new Vector2(0, -35),
+                new Vector2(288, 28), 23, Cream);
+            _summonAvailabilityCaption.resizeTextMinSize = 21;
+            return button;
+        }
+
+        private void RefreshClassicSummonButton(int cost)
+        {
+            bool readyToAct = _playing && !_matchPaused;
+            bool canAfford = _economy.currentMana >= cost;
+            bool hasSpace = readyToAct && _grid.FindFirstEmptySlot() >= 0;
+            bool available = readyToAct && canAfford && hasSpace;
+            _summon.interactable = available;
+            _summon.targetGraphic.color = available ? SummonReadyFill : SummonBlockedFill;
+            _summonLabel.color = available ? SummonReadyInk : Cream;
+            _summonCostCaption.color = _summonLabel.color;
+            _summonAvailabilityCaption.color = available ? SummonReadyInk : SummonBlockedHint;
+            _summonCostCaption.text = $"Costo: {cost} maná";
+            _summonAvailabilityCaption.text = !_playing ? "Fuera de combate"
+                : _matchPaused ? "Combate en pausa"
+                : !hasSpace ? "Libera una casilla"
+                : !canAfford ? $"Maná insuficiente (+{Mathf.CeilToInt(cost - _economy.currentMana)})"
+                : "Disponible";
+        }
+
         private void AddCombatPanel(string name, Transform parent, Vector2 position, Vector2 size)
         {
             var plate = Rect(name, parent, position, size).gameObject.AddComponent<CombatPlateGraphic>();
