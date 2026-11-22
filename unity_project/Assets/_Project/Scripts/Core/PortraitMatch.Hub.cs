@@ -195,6 +195,9 @@ namespace CapyMergeDefense.Core
             _recharge.gameObject.SetActive(false);
             if (_boutiquePreviewModal != null) _boutiquePreviewModal.gameObject.SetActive(false);
             if (_boutiquePanel != null) _boutiquePanel.gameObject.SetActive(false);
+            if (_missionsPanel != null) _missionsPanel.gameObject.SetActive(false);
+            if (_albumPanel != null) _albumPanel.gameObject.SetActive(false);
+            if (_comparePanel != null) _comparePanel.gameObject.SetActive(false);
             _memoryPanel.gameObject.SetActive(false);
             _roomStory.gameObject.SetActive(false);
         }
@@ -224,6 +227,21 @@ namespace CapyMergeDefense.Core
             if (_boutiquePanel != null && _boutiquePanel.gameObject.activeSelf)
             {
                 _boutiquePanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_comparePanel != null && _comparePanel.gameObject.activeSelf)
+            {
+                _comparePanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_albumPanel != null && _albumPanel.gameObject.activeSelf)
+            {
+                _albumPanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_missionsPanel != null && _missionsPanel.gameObject.activeSelf)
+            {
+                _missionsPanel.gameObject.SetActive(false);
                 return true;
             }
             if (BackFromLocalContent()) return true;

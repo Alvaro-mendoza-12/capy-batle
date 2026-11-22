@@ -451,6 +451,7 @@ namespace CapyMergeDefense.Core
             PlayCue(3);
             NotifyCompetitiveMerge(result);
             TriggerMergeOverdrive(result);
+            RecordMissionMerge();
             if (_battleLessonStep == LessonStep.Merge) SetBattleLessonStep(LessonStep.Watch);
             if (_catalog.TryGetValue(result.unitId, out UnitCatalogEntry unit))
                 _status.text = $"Fusión · {unit.name} de rango {result.rank}";
@@ -641,6 +642,7 @@ namespace CapyMergeDefense.Core
         {
             if (!PlayerProgression.TryUpgrade(_profile, id)) return;
             _economy.permanentGold = _profile.gold;
+            RecordMissionUpgrade();
             _audioManager?.PlaySfx("sfx_upgrade", 0.88f);
             SaveProfile();
             RefreshCamp();

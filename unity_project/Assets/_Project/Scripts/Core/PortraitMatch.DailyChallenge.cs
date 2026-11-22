@@ -34,9 +34,9 @@ namespace CapyMergeDefense.Core
             MakeButton("Desafío diario desde modos", _regularBattles, new Vector2(0, -573), new Vector2(940, 108), Moss,
                 OpenDailyChallenge, out var modeLabel);
             modeLabel.text = "Desafío del puente · Regla diaria";
-            MakeButton("Desafío diario desde eventos", _seasonEvents, new Vector2(0, -582), new Vector2(890, 88), Moss,
+            MakeButton("Desafío diario desde eventos", _seasonEvents, new Vector2(-233, -582), new Vector2(423, 88), Moss,
                 OpenDailyChallenge, out var eventLabel);
-            eventLabel.text = "Desafío diario · Regla del puente";
+            eventLabel.text = "Desafío diario";
         }
 
         private void OpenDailyChallenge()

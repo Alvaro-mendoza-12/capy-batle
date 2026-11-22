@@ -165,5 +165,56 @@ namespace CapyMergeDefense.Tests
             Assert.IsTrue(CosmeticCatalog.ToggleEquip(profile, "skin_samurai"));
             Assert.IsTrue(CosmeticCatalog.IsEquipped(profile, "skin_samurai"));
         }
+
+        [Test]
+        public void MissionsAlbumSetsAchievementsAndUtcEventRollAndPreventDuplicateClaims()
+        {
+            var profile = new PlayerSavePayload { chapter = 5, bestMergeRank = 4, gold = 0, gems = 0 };
+            int day = 20500;
+            MissionsAndAlbumCatalog.RollCounters(profile, day);
+
+            // Daily mission 0 (6 merges)
+            profile.commercial.dailyMerges = 6;
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimDailyMission(profile, day, 0));
+            Assert.AreEqual(150L, profile.gold);
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryClaimDailyMission(profile, day, 0), "Cannot claim daily mission twice.");
+
+            // Next day resets counters cleanly
+            MissionsAndAlbumCatalog.RollCounters(profile, day + 1);
+            Assert.AreEqual(0, profile.commercial.dailyMerges);
+            Assert.AreEqual(0, profile.commercial.dailyMissionsClaimedMask);
+
+            // Weekly mission 0 (4 wins)
+            profile.commercial.weeklyWins = 4;
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimWeeklyMission(profile, day + 1, 0));
+            Assert.AreEqual(20, profile.gems);
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryClaimWeeklyMission(profile, day + 1, 0));
+
+            // Permanent achievements (first win + merge master R4+)
+            var catalog = new List<UnitCatalogEntry>
+            {
+                new UnitCatalogEntry { unit_id = "capi_archer" },
+                new UnitCatalogEntry { unit_id = "capi_pyro" },
+                new UnitCatalogEntry { unit_id = "capi_frost" },
+                new UnitCatalogEntry { unit_id = "capi_wind_totem" }
+            };
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimAchievement(profile, catalog, "ach_first_win"));
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimAchievement(profile, catalog, "ach_merge_master"));
+            Assert.AreEqual(55, profile.gems);
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryClaimAchievement(profile, catalog, "ach_first_win"));
+
+            // Album set 1 (Guardianes del Manantial — all 4 unlocked by chapter 5!)
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimAlbumSet(profile, catalog, "set_sanctuary_core"));
+            Assert.AreEqual(90, profile.gems);
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryClaimAlbumSet(profile, catalog, "set_sanctuary_core"));
+
+            // Real UTC rotating event always returns valid title & subtitle
+            for (int w = 0; w < 3; w++)
+            {
+                var ev = MissionsAndAlbumCatalog.ActiveSpecialEvent(day + w * 7);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(ev.Title));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(ev.Subtitle));
+            }
+        }
     }
 }

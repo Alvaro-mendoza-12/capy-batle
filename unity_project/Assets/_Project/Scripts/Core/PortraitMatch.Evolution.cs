@@ -227,6 +227,7 @@ namespace CapyMergeDefense.Core
             if (!PlayerProgression.TryEvolve(_profile, _collectionSelectedId)) return;
             _economy.permanentGold = _profile.gold;
             GrantSeasonXp(60);
+            RecordMissionUpgrade();
             SaveProfile();
             _audioManager?.PlaySfx("sfx_victory", 0.90f, 0.04f);
             SelectCollectionHero(_collectionSelectedId);

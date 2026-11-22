@@ -390,6 +390,7 @@ namespace CapyMergeDefense.Core
             CreateCampPanels();
             CreateJourneyScreens();
             CreateBoutique();
+            CreateRetentionAndAlbumSystems();
             CreateBattleControls();
             CreateAimControls();
             CreateBattleLesson();
@@ -870,6 +871,7 @@ namespace CapyMergeDefense.Core
             int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * stageManaMult));
             _economy.AddMana(manaGain);
             _matchDefeated++;
+            RecordMissionKill(enemy.isBoss);
             Vector2 pos = (Vector2)enemy.transform.position * 100;
             FlashDefeatLight(pos, enemy.isBoss);
             StageBurst(pos, enemy.isBoss ? Saffron : NovvinAqua, enemy.isBoss ? 18 : 6);
@@ -920,6 +922,9 @@ namespace CapyMergeDefense.Core
                 _earnedGold += BossRushGold;
             }
             if (!abandoned) AwardCompetitiveRewards(won);
+            if (!abandoned) RecordMissionBattleFinished(won);
+            if (won && _earnedGold > 0 && Mathf.Abs(JourneyRules.Week(UtcDay())) % 3 == 0)
+                _earnedGold = (long)Math.Ceiling(_earnedGold * 1.20);
             if (won && _earnedGold > 0 && MasteryLevel(3) > 0)
                 _earnedGold = (long)Math.Ceiling(_earnedGold * MasteryGoldMultiplier());
             ClearBattleVfx();
