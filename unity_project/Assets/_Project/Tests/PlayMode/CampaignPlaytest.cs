@@ -1228,6 +1228,34 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void LocalLeagueDisclosesAiAndShowsPauseAwarePressureCountdown()
+        {
+            Text LabelByName(string name) =>
+                _root.GetComponentsInChildren<Text>(true).Single(label => label.name == name);
+
+            Press("Eventos");
+            Press("Elegir liga");
+            StringAssert.Contains("Contra la IA", LabelByName("TituloLiga").text);
+            StringAssert.Contains("Puesto local", LabelByName("Clasificacion").text);
+            Press("Jugar duelo desde liga");
+            StringAssert.Contains("RIVAL IA", LabelByName("NombreRival").text);
+            Assert.IsTrue(_root.GetComponentsInChildren<Text>(true).Any(label =>
+                label.name == "Oleada" && label.text == "DUELO VS. IA  ·  OLEADA 1 / 5"));
+
+            var timer = LabelByName("Próximo ataque del rival");
+            Assert.AreEqual("Ataque en 14 s", timer.text);
+            _game.AdvanceMatch(1.05f);
+            Assert.AreEqual("Ataque en 13 s", timer.text);
+            Press("Pausa");
+            _game.AdvanceMatch(4f);
+            Assert.AreEqual("Ataque en 13 s", timer.text);
+            Press("Continuar");
+            for (int i = 0; i < 261; i++) _game.AdvanceMatch(.05f);
+            Assert.AreEqual("Ataque en 15 s", timer.text);
+            StringAssert.Contains("envió un invasor extra", LabelByName("PresionDuelo").text);
+        }
+
+        [Test]
         public void ReplayingAnEarlierStageStoresPerformanceWithoutAdvancingCampaign()
         {
             var profile = _save.LoadLocal();
