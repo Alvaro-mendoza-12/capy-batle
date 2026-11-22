@@ -20,6 +20,8 @@ namespace CapyMergeDefense.Grid
         internal float NextEnemyHit;
     }
 
+    internal enum GridDropKind { Invalid, Move, Merge }
+
     public class MergeGridManager : MonoBehaviour
     {
         public const int Rows = 4;
@@ -136,17 +138,25 @@ namespace CapyMergeDefense.Grid
             return true;
         }
 
+        internal GridDropKind GetDropKind(int fromSlot, int toSlot)
+        {
+            if (fromSlot == toSlot || !IsValidSlot(fromSlot) || !IsValidSlot(toSlot) ||
+                _slots[fromSlot] == null) return GridDropKind.Invalid;
+            if (_slots[toSlot] == null) return GridDropKind.Move;
+            if (!CanMerge(fromSlot, toSlot) || allUnitIds.Count == 0) return GridDropKind.Invalid;
+            if (MergeRequiresAttacker(_slots[fromSlot], _slots[toSlot]) && !allUnitIds.Exists(IsAttacker))
+                return GridDropKind.Invalid;
+            return GridDropKind.Merge;
+        }
+
         public bool TryMoveOrMerge(int fromSlot, int toSlot)
         {
-            if (fromSlot == toSlot) return false;
-            if (!IsValidSlot(fromSlot) || !IsValidSlot(toSlot)) return false;
+            GridDropKind kind = GetDropKind(fromSlot, toSlot);
+            if (kind == GridDropKind.Invalid) return false;
+            GridUnitInstance source = _slots[fromSlot];
+            GridUnitInstance target = _slots[toSlot];
 
-            var source = _slots[fromSlot];
-            if (source == null) return false;
-
-            var target = _slots[toSlot];
-
-            if (target == null)
+            if (kind == GridDropKind.Move)
             {
                 _slots[toSlot] = source;
                 _slots[fromSlot] = null;
@@ -158,37 +168,36 @@ namespace CapyMergeDefense.Grid
                 return true;
             }
 
-            if (CanMerge(fromSlot, toSlot) && allUnitIds.Count > 0)
+            int newRank = source.rank + 1;
+            // Without an attacker the board may be unable to earn more mana.
+            var mergePool = MergeRequiresAttacker(source, target) ? allUnitIds.FindAll(IsAttacker) : allUnitIds;
+            if (mergePool.Count == 0) return false;
+            string newRandomUnit = mergePool[UnityEngine.Random.Range(0, mergePool.Count)];
+
+            var mergedUnit = new GridUnitInstance
             {
-                int newRank = source.rank + 1;
-                // Without an attacker the board may be unable to earn more mana.
-                bool otherAttacker = Array.Exists(_slots, unit =>
-                    unit != null && unit != source && unit != target && IsAttacker(unit.unitId));
-                var mergePool = IsAttacker(source.unitId) && !otherAttacker
-                    ? allUnitIds.FindAll(IsAttacker)
-                    : allUnitIds;
-                if (mergePool.Count == 0) return false;
-                string newRandomUnit = mergePool[UnityEngine.Random.Range(0, mergePool.Count)];
+                instanceId = Guid.NewGuid().ToString("N"),
+                unitId = newRandomUnit,
+                rank = newRank,
+                slotIndex = toSlot
+            };
 
-                var mergedUnit = new GridUnitInstance
-                {
-                    instanceId = Guid.NewGuid().ToString("N"),
-                    unitId = newRandomUnit,
-                    rank = newRank,
-                    slotIndex = toSlot
-                };
+            _slots[fromSlot] = null;
+            _slots[toSlot] = mergedUnit;
 
-                _slots[fromSlot] = null;
-                _slots[toSlot] = mergedUnit;
+            OnSlotUpdated?.Invoke(fromSlot, null);
+            OnUnitsMerged?.Invoke(fromSlot, toSlot, mergedUnit);
+            OnSlotUpdated?.Invoke(toSlot, mergedUnit);
+            OnGridChanged?.Invoke();
+            return true;
+        }
 
-                OnSlotUpdated?.Invoke(fromSlot, null);
-                OnUnitsMerged?.Invoke(fromSlot, toSlot, mergedUnit);
-                OnSlotUpdated?.Invoke(toSlot, mergedUnit);
-                OnGridChanged?.Invoke();
-                return true;
-            }
-
-            return false;
+        private bool MergeRequiresAttacker(GridUnitInstance source, GridUnitInstance target)
+        {
+            if (!IsAttacker(source.unitId)) return false;
+            foreach (var unit in _slots)
+                if (unit != null && unit != source && unit != target && IsAttacker(unit.unitId)) return false;
+            return true;
         }
 
         public List<int> GetOrthogonalNeighbors(int slotIndex)
