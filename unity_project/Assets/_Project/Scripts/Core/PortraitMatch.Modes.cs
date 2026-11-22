@@ -31,6 +31,7 @@ namespace CapyMergeDefense.Core
             _ when TwoTowers => TowerWaves,
             _ => WavesPerMatch
         };
+        private bool ShowsWaveLimit => _mode is not (DefenseMode.Horde or DefenseMode.TimeTrial);
         private const int FloodGold = 220;
         private int _floodDay;
         private int _floodReward;
@@ -47,7 +48,7 @@ namespace CapyMergeDefense.Core
             DefenseMode.WaveCards => "OLEADA · CARTAS",
             DefenseMode.BossRush => "ASALTO DE JEFES",
             DefenseMode.TimeTrial => "CONTRARRELOJ",
-            DefenseMode.ArenaDuel => "DUELO DE LIGA",
+            DefenseMode.ArenaDuel => "DUELO VS. IA",
             DefenseMode.LaneSiege => "ASEDIO SOLAR",
             _ => "CAMPAÑA"
         };

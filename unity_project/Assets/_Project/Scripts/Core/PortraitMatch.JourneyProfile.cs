@@ -11,7 +11,11 @@ namespace CapyMergeDefense.Core
         private InputField _nickname, _visitCode;
         private Text _profileSummary, _profileSetting, _visitSummary, _petTitle, _petDetails;
         private Text _profileLevel, _profileAccountStatus, _profileXpLabel, _profileFeedback;
-        private Text _profileRoute, _profileStars, _profileTrophies;
+        private Text _profileRoute, _profileStars, _profileTrophies, _ownTabLabel, _visitTabLabel;
+        private static readonly Color ProfileJade = new Color32(17, 48, 43, 255);
+        private static readonly Color ProfileMint = new Color32(164, 231, 199, 255);
+        private static readonly Color ProfilePaper = new Color32(255, 244, 214, 255);
+        private const string VisitHint = "Pega un código para abrir la tarjeta compartida de otro guardián.";
         private RectTransform _profileXpFill;
         private PortraitArtwork _guestArt;
         private RawImage _guestLandscape, _petPortrait;
@@ -27,18 +31,16 @@ namespace CapyMergeDefense.Core
             _journeyProfile = FullHubPage("Mi perfil");
             AddHeaderRibbon(_journeyProfile, "Perfil de guardián", new Vector2(-34, 804), new Vector2(760, 124), 50);
             AddClose("Cerrar perfil", _journeyProfile, 453, 804, () => ShowHubPage(HubPage.Home));
-            _ownTab = MakeButton("Mi perfil de guardián", _journeyProfile, new Vector2(-238, 645), new Vector2(451, 90),
-                Moss, () => ShowVisitorTab(false), out var mine);
-            mine.text = "Mi perfil";
-            _visitTab = MakeButton("Visitar perfil", _journeyProfile, new Vector2(238, 645), new Vector2(451, 90),
-                DeepTeal, () => ShowVisitorTab(true), out var visit);
-            visit.text = "Visitar";
+            _ownTab = MakeProfileAction("Mi perfil de guardián", "Mi perfil", _journeyProfile,
+                new Vector2(-238, 645), new Vector2(451, 90), false, () => ShowVisitorTab(false), out _ownTabLabel);
+            _visitTab = MakeProfileAction("Visitar perfil", "Visitar", _journeyProfile,
+                new Vector2(238, 645), new Vector2(451, 90), false, () => ShowVisitorTab(true), out _visitTabLabel);
 
             _ownerProfile = Rect("Mis mascotas", _journeyProfile, Vector2.zero, Vector2.zero);
             // Profile-only palette and geometry: no shared skin or gameplay changes.
-            var jade = new Color32(17, 48, 43, 255);
-            var mint = new Color32(164, 231, 199, 255);
-            var paper = new Color32(255, 244, 214, 255);
+            var jade = ProfileJade;
+            var mint = ProfileMint;
+            var paper = ProfilePaper;
             var banner = ProfileSurface("Registro de jugador", _ownerProfile, new Vector2(0, 410),
                 new Vector2(932, 350), jade);
             ProfileSurface("Borde dorado", banner, new Vector2(0, 172), new Vector2(932, 6), GoldStar);
@@ -47,17 +49,14 @@ namespace CapyMergeDefense.Core
             _profileAvatar = AddArt(Rect("Avatar de CAPY-BATTLE", banner, new Vector2(-325, 37), Vector2.one * 210),
                 HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
             _profileAvatar.preserveAspect = true;
-            MakeButton("Abrir galería de avatares", banner, new Vector2(-325, -109), new Vector2(236, 70),
-                DeepTeal, OpenAvatarGallery, out var avatars);
-            avatars.text = "Avatares";
+            MakeProfileAction("Abrir galería de avatares", "Avatares", banner, new Vector2(-325, -109),
+                new Vector2(236, 70), false, OpenAvatarGallery, out _);
             _nickname = ProfileInput(banner, "Nombre del guardián", "Tu nombre de guardián", new Vector2(22, 91),
                 new Vector2(420, 72), 22);
             _nickname.textComponent.fontSize = 32;
             _nickname.onEndEdit.AddListener(_ => SaveDisplayName());
-            MakeButton("Guardar nombre", banner, new Vector2(337, 91), new Vector2(170, 72), Saffron,
-                SaveDisplayName, out var save);
-            save.text = "Guardar";
-            save.resizeTextMinSize = 28;
+            MakeProfileAction("Guardar nombre", "Guardar", banner, new Vector2(337, 91), new Vector2(170, 72),
+                true, SaveDisplayName, out _);
             _profileLevel = ProfileText("Nivel de guardián", banner, "", new Vector2(110, 27), new Vector2(620, 45), 38, paper, true);
             _profileAccountStatus = ProfileText("Estado de cuenta", banner, "", new Vector2(110, -22), new Vector2(620, 36), 27, mint);
             _profileXpLabel = ProfileText("Experiencia", banner, "", new Vector2(110, -66), new Vector2(620, 34), 26, paper);
@@ -73,14 +72,16 @@ namespace CapyMergeDefense.Core
             _profileRoute = ProfileStat("Ruta", -317, paper, jade);
             _profileStars = ProfileStat("Estrellas", 0, paper, jade);
             _profileTrophies = ProfileStat("Trofeos", 317, paper, jade);
-            MakeButton("Copiar mi perfil", _ownerProfile, new Vector2(-310, 40), new Vector2(292, 88), DeepTeal,
-                CopyJourneyProfile, out var share);
-            share.text = "Copiar código";
-            MakeButton("Cambiar destino de Inicio", _ownerProfile, new Vector2(0, 40), new Vector2(292, 88), Moss,
-                CycleProfileSetting, out _profileSetting);
-            MakeButton("Cuenta NOVVIN perfil", _ownerProfile, new Vector2(310, 40), new Vector2(292, 88), Saffron,
-                OpenAccountSettingsFromProfile, out _profileAccountBtnLabel);
-            _profileAccountBtnLabel.text = "Vincular NOVVIN";
+            MakeProfileAction("Copiar mi perfil", "Copiar código", _ownerProfile, new Vector2(-310, 40), new Vector2(292, 88),
+                true, CopyJourneyProfile, out _);
+            var homeAction = MakeProfileAction("Cambiar destino de Inicio", "Cambiar Inicio", _ownerProfile,
+                new Vector2(0, 40), new Vector2(292, 88), false, CycleProfileSetting, out var homeTitle);
+            homeTitle.rectTransform.anchoredPosition = new Vector2(0, 15);
+            homeTitle.rectTransform.sizeDelta = new Vector2(270, 34);
+            _profileSetting = ProfileText("Destino actual", homeAction.transform, "", new Vector2(0, -19),
+                new Vector2(270, 30), 23, ProfileMint);
+            MakeProfileAction("Cuenta NOVVIN perfil", "Vincular NOVVIN", _ownerProfile,
+                new Vector2(310, 40), new Vector2(292, 88), false, OpenAccountSettingsFromProfile, out _profileAccountBtnLabel);
             ProfileSurface("Fondo de confirmación", _ownerProfile, new Vector2(0, -38), new Vector2(932, 48), jade);
             _profileFeedback = ProfileText("Confirmación del perfil", _ownerProfile, "", new Vector2(0, -38),
                 new Vector2(920, 42), 27, paper);
@@ -112,6 +113,40 @@ namespace CapyMergeDefense.Core
             CreateVisitorProfile();
             CreatePetCard();
             CreateAvatarGallery();
+        }
+
+        private Button MakeProfileAction(string name, string caption, Transform parent, Vector2 center, Vector2 size,
+            bool primary, UnityEngine.Events.UnityAction click, out Text captionLabel)
+        {
+            var frame = ProfileSurface(name, parent, center, size, primary ? ProfileMint : ProfileJade);
+            var face = frame.GetComponent<Image>();
+            face.raycastTarget = true;
+            var button = frame.gameObject.AddComponent<Button>();
+            button.targetGraphic = face;
+            button.transition = Selectable.Transition.ColorTint;
+            var states = button.colors;
+            states.normalColor = Color.white;
+            states.highlightedColor = new Color32(242, 248, 244, 255);
+            states.selectedColor = new Color32(222, 236, 228, 255);
+            states.pressedColor = new Color32(198, 216, 205, 255);
+            states.disabledColor = Color.white;
+            states.fadeDuration = .07f;
+            button.colors = states;
+            frame.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(button);
+            ProfileSurface("Borde inferior", frame, new Vector2(0, -size.y * .5f + 3),
+                new Vector2(size.x, 6), primary ? GoldStar : ProfileMint);
+            captionLabel = Label("Texto", frame, caption, new Vector2(0, 3), size - new Vector2(22, 14),
+                30, primary ? ProfileJade : ProfilePaper, true);
+            captionLabel.resizeTextMinSize = 25;
+            button.onClick.AddListener(() => { PlayCue(0); click(); });
+            return button;
+        }
+
+        private static void SetProfileTab(Button tab, Text caption, bool active)
+        {
+            tab.interactable = !active;
+            tab.targetGraphic.color = active ? ProfileMint : ProfileJade;
+            caption.color = active ? ProfileJade : ProfilePaper;
         }
 
         private RectTransform ProfileSurface(string name, Transform parent, Vector2 center, Vector2 size, Color color)
@@ -175,10 +210,8 @@ namespace CapyMergeDefense.Core
         {
             _ownerProfile.gameObject.SetActive(!visitor);
             _visitorProfile.gameObject.SetActive(visitor);
-            _ownTab.interactable = visitor;
-            _visitTab.interactable = !visitor;
-            ApplyTabStyle(_ownTab, !visitor);
-            ApplyTabStyle(_visitTab, visitor);
+            SetProfileTab(_ownTab, _ownTabLabel, !visitor);
+            SetProfileTab(_visitTab, _visitTabLabel, visitor);
         }
 
         private void RefreshJourneyProfile()
@@ -206,7 +239,7 @@ namespace CapyMergeDefense.Core
             _profileStars.text = JourneyRules.Stars(journey).ToString("N0");
             _profileTrophies.text = _profile.arenaTrophies.ToString("N0");
             _profileFeedback.text = "";
-            _profileSetting.text = journey.openCabin ? "Inicio · Cabaña" : $"Inicio · {RefugeNames[_refugeDestination]}";
+            _profileSetting.text = journey.openCabin ? "Cabaña" : RefugeNames[_refugeDestination];
             RefreshLobbyIdentityChip();
 
             _profilePets.Sort((a, b) =>
@@ -251,19 +284,21 @@ namespace CapyMergeDefense.Core
         private void CreateVisitorProfile()
         {
             _visitorProfile = Rect("Visitante", _journeyProfile, Vector2.zero, Vector2.zero);
-            _visitCode = ProfileInput(_visitorProfile, "Código de perfil", "Pega el código JUNCO", new Vector2(-94, 491),
-                new Vector2(731, 93), 1024);
-            MakeButton("Abrir visita", _visitorProfile, new Vector2(375, 491), new Vector2(165, 93), Saffron,
-                OpenVisitorCard, out var view);
-            view.text = "Ver";
+            _visitCode = ProfileInput(_visitorProfile, "Código de perfil", "Código JUNCO", new Vector2(-196, 491),
+                new Vector2(534, 93), 1024);
+            MakeProfileAction("Pegar código de visita", "Pegar", _visitorProfile, new Vector2(167, 491),
+                new Vector2(164, 93), false, PasteVisitorCode, out _);
+            MakeProfileAction("Abrir visita", "Ver tarjeta", _visitorProfile, new Vector2(365, 491),
+                new Vector2(192, 93), true, OpenVisitorCard, out _);
             var card = HubCard("Tarjeta de visitante", _visitorProfile, new Vector2(0, -145), new Vector2(931, 1113), HubSlate, HubAccent);
             _guestLandscape = AddArt(Rect("Paisaje compartido", card, new Vector2(0, 174), new Vector2(881, 650)),
                 StoryImage("Refuge"), Color.white);
             _guestArt = AddArt(Rect("Mascota destacada", card, new Vector2(0, -46), Vector2.one * 276), HeroPortrait("mascot"), Color.white);
             _guestArt.preserveAspect = true;
-            _visitSummary = Label("Progreso compartido", card,
-                "Pega el código que te comparta otro guardián para visitar su tarjeta.",
+            _visitSummary = Label("Progreso compartido", card, VisitHint,
                 new Vector2(0, -325), new Vector2(844, 295), 47, Cream, true);
+            SetVisitorArtwork(false);
+            _visitCode.onValueChanged.AddListener(_ => ShowVisitorHint(VisitHint));
             _visitorProfile.gameObject.SetActive(false);
         }
 
@@ -285,11 +320,36 @@ namespace CapyMergeDefense.Core
             _profileFeedback.text = "Código copiado · Comparte tu tarjeta de progreso";
         }
 
+        private void SetVisitorArtwork(bool visible)
+        {
+            _guestLandscape.gameObject.SetActive(visible && _guestLandscape.texture != null);
+            _guestArt.gameObject.SetActive(visible && _guestArt.texture != null);
+        }
+
+        private void ShowVisitorHint(string message)
+        {
+            SetVisitorArtwork(false);
+            _visitSummary.text = message;
+            _visitSummary.rectTransform.anchoredPosition = Vector2.zero;
+        }
+
+        private void PasteVisitorCode()
+        {
+            string clipboard = GUIUtility.systemCopyBuffer?.Trim();
+            if (!JourneyRules.TryVisit(clipboard, out _))
+            {
+                ShowVisitorHint("No hay un código JUNCO válido en el portapapeles.");
+                return;
+            }
+            _visitCode.SetTextWithoutNotify(clipboard);
+            ShowVisitorHint("Código pegado. Toca Ver tarjeta para abrirlo.");
+        }
+
         private void OpenVisitorCard()
         {
             if (!JourneyRules.TryVisit(_visitCode.text, out var card))
             {
-                _visitSummary.text = "No se pudo leer el código. Comprueba que empieza por JUNCO-.";
+                ShowVisitorHint("No se pudo leer el código. Comprueba que empieza por JUNCO-.");
                 return;
             }
             _guestLandscape.texture = StoryImage(card.setting == 3 ? "Lodge/Interior" : RefugeArt[card.setting]);
@@ -299,6 +359,8 @@ namespace CapyMergeDefense.Core
                 _guestLandscape.uvRect = new UnityEngine.Rect(0, .5f - ratio * .5f, 1f, ratio);
             }
             _guestArt.texture = HeroPortrait(_catalog.ContainsKey(card.pet ?? "") ? card.pet : "mascot");
+            SetVisitorArtwork(true);
+            _visitSummary.rectTransform.anchoredPosition = new Vector2(0, -325);
             _visitSummary.text = $"{card.name}\nGuardián nv. {card.level} · Ruta {JourneyRules.StageName(card.stage)}\n{card.stars} estrellas · {card.trophies} trofeos";
         }
 

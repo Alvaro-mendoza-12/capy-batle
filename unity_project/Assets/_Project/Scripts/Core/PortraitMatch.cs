@@ -361,7 +361,7 @@ namespace CapyMergeDefense.Core
             AddArt(_progress, null, NovvinAqua);
             _manaLabel = ResourceChip("Maná", _battle, new Vector2(-264, -645), 372, Sigil.Spark, NovvinAqua);
             _classicControlsRoot = Rect("Controles clásicos", _battle, Vector2.zero, Vector2.zero);
-            _summon = MakeCombatButton("Invocar", _classicControlsRoot, new Vector2(-304, -762), new Vector2(316, 126), Moss, Summon, out _summonLabel);
+            _summon = MakeClassicSummonButton(_classicControlsRoot);
             _upgrade = MakeCombatButton("Mejorar", _classicControlsRoot, new Vector2(0, -762), new Vector2(270, 126), DeepTeal, Upgrade, out _upgradeLabel);
             _status = Label("Estado", _battle, "", new Vector2(0, -878), new Vector2(929, 56), 31, Cream);
             CreateDragGuideCaption();
@@ -498,7 +498,7 @@ namespace CapyMergeDefense.Core
                 DefenseMode.Frost => "Valle nevado · Las cartas cuestan 2 de maná extra.",
                 DefenseMode.WaveCards => "Elige una carta abajo y toca una casilla, ¡o activa Comandante IA!",
                 DefenseMode.LaneSiege => "Asedio Solar · Toca los orbes dorados para ganar maná y proteger las 3 barricadas.",
-                DefenseMode.ArenaDuel => "Duelo de Liga · Fusiona rango 2+ para enviar presión al rival y ganar trofeos.",
+                DefenseMode.ArenaDuel => "Duelo local · Fusiona para debilitar a la IA o derrota a la reina.",
                 DefenseMode.BossRush => "¡Asalto de 3 jefes! Interrumpe sus rugidos con el Pulso termal.",
                 _ => "Invoca dos capis. Arrastra un capi sobre otro igual."
             };
@@ -1079,13 +1079,12 @@ namespace CapyMergeDefense.Core
         {
             _lifeLabel.text = $"Cristal  {_wave.crystalLives}/10";
             _waveLabel.text = _mode == DefenseMode.Campaign ? $"NIVEL {JourneyRules.StageName(_routeLevel)}  ·  OLEADA {_wave.currentWave} / {WaveLimit}" :
-                $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (TwoTowers || IsWaveCardsMode || IsBossRushMode ? $" / {WaveLimit}" : "");
+                $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (ShowsWaveLimit ? $" / {WaveLimit}" : "");
             if (IsBossWave) _waveLabel.text += "  ·  JEFE";
             _manaLabel.text = $"Maná  {Mathf.FloorToInt(_economy.currentMana)}";
             _goldLabel.text = $"Oro  {_economy.permanentGold}";
             int cost = Mathf.RoundToInt(_economy.GetNextSummonManaCost());
-            _summonLabel.text = $"Invocar · {cost}";
-            _summon.interactable = _playing && !_matchPaused && _economy.currentMana >= cost && _grid.FindFirstEmptySlot() >= 0;
+            RefreshClassicSummonButton(cost);
             int upgrade = _economy.NextUpgradeCost;
             _upgradeLabel.text = upgrade > 0 ? $"Escuadrón\nNv. {_economy.matchSummonLevel} · {upgrade}" : "Escuadrón\nNv. 4 · Máximo";
             RefreshBattleReadout();

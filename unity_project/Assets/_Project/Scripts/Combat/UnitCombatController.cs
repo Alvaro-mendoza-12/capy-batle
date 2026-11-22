@@ -24,7 +24,6 @@ namespace CapyMergeDefense.Combat
         private GridUnitInstance _unit;
         private UnitCatalogEntry _stats;
         private float _trainingPower = 1f;
-        private float _manaElapsed;
         private string Ability => _stats?.CombatAbility ?? unitId;
         private EnemyEntity _drawingTarget;
         private float _drawRemaining;
@@ -72,7 +71,6 @@ namespace CapyMergeDefense.Combat
             float rawRange = stats != null && stats.attack_range > 0f ? stats.attack_range : 5.2f;
             attackRange = rawRange + (evolutionStage >= 3 ? 0.45f : 0f);
             _unit = unit;
-            _manaElapsed = 0f;
             _bowRecoveryLeft = 0;
             _drawRemaining = 0;
             _drawingTarget = null;
@@ -83,11 +81,11 @@ namespace CapyMergeDefense.Combat
             if (_unit == null) return;
             if (Ability == "capi_alchemist")
             {
-                _manaElapsed += deltaTime;
+                _unit.ManaGenerationElapsed += deltaTime;
                 float interval = Stat(_stats?.mana_generation_interval, 4);
-                if (_manaElapsed >= interval)
+                if (_unit.ManaGenerationElapsed >= interval)
                 {
-                    _manaElapsed -= interval;
+                    _unit.ManaGenerationElapsed -= interval;
                     onGenerateMana?.Invoke(Stat(_stats?.mana_generation_amount, 6) * rank * _trainingPower);
                 }
             }

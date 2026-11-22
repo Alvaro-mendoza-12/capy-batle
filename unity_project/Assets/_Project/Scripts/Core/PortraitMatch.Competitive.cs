@@ -10,7 +10,7 @@ namespace CapyMergeDefense.Core
 {
     /// <summary>
     /// Commercial Production Ecosystem (v1.4.0):
-    /// 1. Competitive League PvP Duel ("Duelo de Liga") vs. scaled Rival Commander with live Rush-Royale pressure sends & Trophy Ladder.
+    /// 1. Local League Duel ("Duelo de Liga") against a scripted rival with pressure sends and a local trophy ladder.
     /// 2. PvZ-inspired "Asedio Solar" (3-lane barricades + tappable glowing Solar Mana Orbs!).
     /// 3. 30-Day Season Pass ("Pase del Santuario" — 10 long-term tiers with Gold, Gems, Essences & Skins).
     /// 4. Unlockable Capybara Skins ("Clásico", "Guardia Novvin", "Invernal", "Dorado Solar").
@@ -20,6 +20,8 @@ namespace CapyMergeDefense.Core
         private const int SeasonMaxTier = 10;
         private const int SeasonXpPerTier = 100;
         private const int ArenaDuelWaves = 5;
+        private const float FirstRivalPressureSeconds = 14f;
+        private const float RivalPressureSeconds = 15f;
         private const int LaneSiegeWaves = 5;
         private const int DailyLeagueEssenceCap = 3;
 
@@ -67,9 +69,10 @@ namespace CapyMergeDefense.Core
         // Live Arena Duel HUD state
         private RectTransform _duelHud;
         private RectTransform _rivalHpFill;
-        private Text _duelRivalName, _duelScoreText;
+        private Text _duelRivalName, _duelScoreText, _rivalPressureLabel;
         private float _rivalHp = 100f;
-        private float _rivalPressureTimer = 14f;
+        private float _rivalPressureTimer = FirstRivalPressureSeconds;
+        private int _lastRivalPressureSeconds = -1;
         private string _currentRivalName = "Capitán Yuzu";
         private int _duelTrophyDelta;
         private int _duelEssenceEarned;
@@ -103,13 +106,15 @@ namespace CapyMergeDefense.Core
             _duelHud = Rect("HUD Duelo de Liga", _battle, Vector2.zero, Vector2.zero);
             var rivalCard = FramedPlate("Rival de Liga", _duelHud, new Vector2(246, 671), new Vector2(450, 82), Ink, NovvinViolet);
             _duelRivalName = Label("NombreRival", rivalCard, "Rival", new Vector2(0, 17), new Vector2(390, 34), 24, GoldStar, true);
-            var barBg = Rect("BarraRivalBg", rivalCard, new Vector2(0, -17), new Vector2(360, 14));
+            var barBg = Rect("BarraRivalBg", rivalCard, new Vector2(-96, -17), new Vector2(205, 14));
             AddArt(barBg, null, new Color32(34, 24, 56, 255));
             _rivalHpFill = Rect("BarraRivalFill", barBg, Vector2.zero, Vector2.zero);
             _rivalHpFill.anchorMin = Vector2.zero;
             _rivalHpFill.anchorMax = Vector2.up;
             _rivalHpFill.pivot = new Vector2(0, 0.5f);
             AddArt(_rivalHpFill, null, Clay);
+            _rivalPressureLabel = Label("Próximo ataque del rival", rivalCard, "", new Vector2(109, -16),
+                new Vector2(186, 32), 22, Cream, true);
             _duelScoreText = Label("PresionDuelo", _duelHud, "", new Vector2(0, 598), new Vector2(720, 36), 24, NovvinAqua, true);
             AddLabelOutline(_duelScoreText, PlumInk, 2);
             _duelHud.gameObject.SetActive(false);
@@ -154,12 +159,13 @@ namespace CapyMergeDefense.Core
             {
                 _goldLabel.transform.parent.gameObject.SetActive(false);
                 _rivalHp = 100f;
-                _rivalPressureTimer = 14f;
+                _rivalPressureTimer = FirstRivalPressureSeconds;
+                _lastRivalPressureSeconds = -1;
                 _duelTrophyDelta = 0;
                 _duelEssenceEarned = 0;
                 int tierIdx = Mathf.Clamp(_profile.arenaTrophies / 300, 0, LeagueRivals.Length - 1);
                 _currentRivalName = LeagueRivals[tierIdx].Name;
-                _duelRivalName.text = $"RIVAL · {_currentRivalName}";
+                _duelRivalName.text = $"RIVAL IA · {_currentRivalName}";
                 _duelScoreText.text = $"{LeagueNameFor(_profile.arenaTrophies)} · Fusiona rango 2+ para enviar presión";
                 RefreshCompetitiveHud();
             }
@@ -206,11 +212,11 @@ namespace CapyMergeDefense.Core
             if (!_playing || _matchPaused) return;
             if (IsArenaDuelMode)
             {
-                // Rival steadily loses small HP as player clears waves and sends periodic scouts
+                // The scripted rival dispatches an extra invader on a fixed timer.
                 _rivalPressureTimer -= delta;
                 if (_rivalPressureTimer <= 0f)
                 {
-                    _rivalPressureTimer = 15f;
+                    _rivalPressureTimer = RivalPressureSeconds;
                     SpawnEnemy(false);
                     _duelScoreText.text = $"¡{_currentRivalName} envió un invasor extra a tu tablero!";
                     SpawnFloatingText(new Vector2(0, 390), "¡ATAQUE RIVAL!", Peach, 34, 0.9f, 1.25f);
@@ -264,6 +270,13 @@ namespace CapyMergeDefense.Core
             if (IsArenaDuelMode && _rivalHpFill != null)
             {
                 _rivalHpFill.anchorMax = new Vector2(Mathf.Clamp01(_rivalHp / 100f), 1f);
+                int seconds = Mathf.Max(0, Mathf.CeilToInt(_rivalPressureTimer));
+                if (seconds != _lastRivalPressureSeconds)
+                {
+                    _lastRivalPressureSeconds = seconds;
+                    _rivalPressureLabel.text = $"Ataque en {seconds} s";
+                    _rivalPressureLabel.color = seconds <= 3 ? Peach : Cream;
+                }
             }
             else if (IsLaneSiegeMode)
             {
@@ -346,12 +359,12 @@ namespace CapyMergeDefense.Core
             leagueCard.anchorMin = leagueCard.anchorMax = new Vector2(0.5f, 1f);
             leagueCard.anchoredPosition = new Vector2(0, -210);
             AddV2Icon(leagueCard, "UI/IconBoss", new Vector2(-366, 124), new Vector2(78, 84));
-            Label("TituloLiga", leagueCard, "Liga Competitiva", new Vector2(20, 134), new Vector2(680, 62), 46, GoldStar, true);
+            Label("TituloLiga", leagueCard, "Liga local · Contra la IA", new Vector2(20, 134), new Vector2(680, 62), 46, GoldStar, true);
             _leagueSummary = Label("ResumenLiga", leagueCard, "", new Vector2(0, 62), new Vector2(840, 56), 30, NovvinAqua, true);
             _leagueBoardText = Label("Clasificacion", leagueCard, "", new Vector2(0, -24), new Vector2(840, 108), 24, Parchment);
             MakeButton("Jugar duelo desde liga", leagueCard, new Vector2(0, -134), new Vector2(660, 86), Clay,
                 () => StartDefense(DefenseMode.ArenaDuel), out var duelLbl);
-            duelLbl.text = "Jugar Duelo de Liga (+Trofeos y Esencias)";
+            duelLbl.text = "Jugar contra la IA";
             duelLbl.resizeTextMaxSize = 31;
 
             // 2. 30-Day Season Pass ("Pase del Santuario") Card
@@ -411,9 +424,9 @@ namespace CapyMergeDefense.Core
             var lines = new List<string>(4);
             foreach (var r in LeagueRivals)
                 if (r.Trophies > trophies) rank++;
-            lines.Add($"Tu puesto en liga: #{rank}   ·   Meta diaria: {_profile.leagueDailyEssences}/{DailyLeagueEssenceCap} esencias");
+            lines.Add($"Puesto local: #{rank}   ·   Meta diaria: {_profile.leagueDailyEssences}/{DailyLeagueEssenceCap} esencias");
             int showIdx = Mathf.Clamp(trophies / 300, 0, LeagueRivals.Length - 2);
-            lines.Add($"Rivales cercanos: {LeagueRivals[showIdx].Name} ({LeagueRivals[showIdx].Trophies})  ·  {LeagueRivals[showIdx + 1].Name} ({LeagueRivals[showIdx + 1].Trophies})");
+            lines.Add($"Rivales IA: {LeagueRivals[showIdx].Name} ({LeagueRivals[showIdx].Trophies})  ·  {LeagueRivals[showIdx + 1].Name} ({LeagueRivals[showIdx + 1].Trophies})");
             _leagueBoardText.text = string.Join("\n", lines);
 
             int unlockedTier = Mathf.Clamp(_profile.seasonXp / SeasonXpPerTier, 0, SeasonMaxTier);

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using CapyMergeDefense.Combat;
 using CapyMergeDefense.Core;
 using CapyMergeDefense.Data;
@@ -1226,6 +1227,87 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(SceneButton("Recarga gems_handful_099").gameObject.activeInHierarchy);
             Assert.IsTrue(SceneButton("Recarga gems_chest_5500").gameObject.activeInHierarchy);
         }
+
+        [Test]
+        public void LocalLeagueDisclosesAiAndShowsPauseAwarePressureCountdown()
+        {
+            Text LabelByName(string name) =>
+                _root.GetComponentsInChildren<Text>(true).Single(label => label.name == name);
+
+            Press("Eventos");
+            Press("Elegir liga");
+            StringAssert.Contains("Contra la IA", LabelByName("TituloLiga").text);
+            StringAssert.Contains("Puesto local", LabelByName("Clasificacion").text);
+            Press("Jugar duelo desde liga");
+            StringAssert.Contains("RIVAL IA", LabelByName("NombreRival").text);
+            Assert.IsTrue(_root.GetComponentsInChildren<Text>(true).Any(label =>
+                label.name == "Oleada" && label.text == "DUELO VS. IA  ·  OLEADA 1 / 5"));
+
+            var timer = LabelByName("Próximo ataque del rival");
+            Assert.AreEqual("Ataque en 14 s", timer.text);
+            _game.AdvanceMatch(1.05f);
+            Assert.AreEqual("Ataque en 13 s", timer.text);
+            Press("Pausa");
+            _game.AdvanceMatch(4f);
+            Assert.AreEqual("Ataque en 13 s", timer.text);
+            Press("Continuar");
+            for (int i = 0; i < 261; i++) _game.AdvanceMatch(.05f);
+            Assert.AreEqual("Ataque en 15 s", timer.text);
+            StringAssert.Contains("envió un invasor extra", LabelByName("PresionDuelo").text);
+        }
+
+        [Test]
+        public void MovingAlchemistKeepsPartialManaChargeAcrossSlots()
+        {
+            StartCampaign();
+            Assert.IsTrue(_grid.TrySpawnUnitAt(4, "capi_alchemist", 1, out var original));
+            var noEnemies = new List<EnemyEntity>();
+            float mana = 0f;
+            void Tick(int slot, float seconds) =>
+                AlchemistSlotCombat(slot).TickCombat(seconds, noEnemies, amount => mana += amount);
+
+            Tick(4, 3f);
+            Assert.IsTrue(_grid.TryMoveOrMerge(4, 6));
+            Assert.AreSame(original, _grid.GetUnitAt(6));
+            Tick(6, .75f);
+            Assert.AreEqual(0f, mana);
+            Assert.IsTrue(_grid.TryMoveOrMerge(6, 4));
+            Tick(4, .5f);
+            Assert.AreEqual(6f, mana);
+            Tick(4, 3.5f);
+            Assert.AreEqual(6f, mana);
+            Tick(4, .5f);
+            Assert.AreEqual(12f, mana);
+        }
+
+        [Test]
+        public void NewAlchemistAndFusedAlchemistStartWithNoManaCharge()
+        {
+            StartCampaign();
+            _grid.ConfigureSummons(new[] { "capi_alchemist" }, _ => false);
+            Assert.IsTrue(_grid.TrySpawnUnitAt(4, "capi_alchemist", 1, out var first));
+            var noEnemies = new List<EnemyEntity>();
+            float mana = 0f;
+            void Tick(int slot, float seconds) =>
+                AlchemistSlotCombat(slot).TickCombat(seconds, noEnemies, amount => mana += amount);
+
+            Tick(4, 3.75f);
+            Assert.IsTrue(_grid.TryMoveOrMerge(4, 6));
+            Assert.IsTrue(_grid.TrySpawnUnitAt(4, "capi_alchemist", 1, out _));
+            Tick(4, .5f);
+            Assert.AreEqual(0f, mana, "A fresh summon must not inherit the previous occupant’s timer.");
+            Assert.IsTrue(_grid.TryMoveOrMerge(4, 6));
+            Assert.AreNotSame(first, _grid.GetUnitAt(6));
+            Assert.AreEqual(2, _grid.GetUnitAt(6).rank);
+            Tick(6, .5f);
+            Assert.AreEqual(0f, mana, "A new fusion must not inherit either ingredient’s charge.");
+            Tick(6, 3.75f);
+            Assert.AreEqual(12f, mana);
+        }
+
+        private UnitCombatController AlchemistSlotCombat(int slot) =>
+            _root.GetComponentsInChildren<UnitCombatController>().Single(combat =>
+                combat.name == "Combate de la casilla " + (slot + 1));
 
         [Test]
         public void ReplayingAnEarlierStageStoresPerformanceWithoutAdvancingCampaign()
