@@ -31,6 +31,76 @@ namespace CapyMergeDefense.Core
         private readonly List<(RectTransform element, Vector2 designPosition, bool upper)> _portraitPins = new();
         private readonly List<(RectTransform element, RawImage art)> _portraitCovers = new();
         private Button _pauseButton, _drawOne, _drawTen;
+        private DragDropUnitController _guidedDrag;
+        private Text _dragGuideCaption;
+        private static readonly Color32 MoveHint = new Color32(56, 210, 177, 96);
+        private static readonly Color32 MergeHint = new Color32(248, 182, 75, 105);
+
+        private void CreateDragGuideCaption()
+        {
+            var plate = Surface(Rect("Guía de arrastre", _battle, Vector2.zero, new Vector2(940, 56)),
+                new Color32(34, 31, 47, 255));
+            _dragGuideCaption = Label("Acción prevista", plate.transform, "", Vector2.zero,
+                new Vector2(916, 53), 28, Cream, true);
+            plate.gameObject.SetActive(false);
+        }
+
+        private bool BeginDragGuide(DragDropUnitController controller)
+        {
+            if (_guidedDrag != null) return false;
+            _guidedDrag = controller;
+            RefreshDragGuide();
+            return true;
+        }
+
+        private void RefreshDragGuide()
+        {
+            if (_guidedDrag == null) return;
+            int from = _guidedDrag.slotIndex;
+            int hover = _guidedDrag.HoveredSlot;
+            int nextRank = (_grid.GetUnitAt(from)?.rank ?? 0) + 1;
+            GridDropKind hoveredKind = _grid.GetDropKind(from, hover);
+            bool legalDestination = false;
+            for (int i = 0; i < _units.Length; i++)
+            {
+                UnitView slot = _units[i];
+                GridDropKind kind = _grid.GetDropKind(from, i);
+                bool show = kind != GridDropKind.Invalid;
+                slot.DropHighlight.gameObject.SetActive(show);
+                slot.DropBadge.gameObject.SetActive(show);
+                if (!show) continue;
+                legalDestination = true;
+                bool merge = kind == GridDropKind.Merge;
+                Color tint = merge ? MergeHint : MoveHint;
+                if (i == hover) tint.a = .72f;
+                slot.DropHighlight.color = tint;
+                slot.DropBadge.text = merge ? (i == hover ? $"FUSIÓN R{nextRank}" : "FUSIÓN") : "MOVER";
+                slot.DropBadge.color = merge ? GoldStar : Mint;
+            }
+
+            RectTransform plate = (RectTransform)_dragGuideCaption.transform.parent;
+            plate.anchoredPosition = _status.rectTransform.anchoredPosition;
+            plate.gameObject.SetActive(_status.gameObject.activeSelf);
+            _dragGuideCaption.text = hoveredKind switch
+            {
+                GridDropKind.Move => "Mover · conserva tipo y rango",
+                GridDropKind.Merge => $"Fusionar · rango {nextRank}, tipo aleatorio",
+                _ => legalDestination ? "Suelta sobre MOVER o FUSIÓN" : "No hay destinos válidos para este capi"
+            };
+        }
+
+        private void EndDragGuide(DragDropUnitController controller)
+        {
+            if (_guidedDrag != controller) return;
+            _guidedDrag = null;
+            foreach (var slot in _units)
+            {
+                if (slot?.DropHighlight != null) slot.DropHighlight.gameObject.SetActive(false);
+                if (slot?.DropBadge != null) slot.DropBadge.gameObject.SetActive(false);
+            }
+            if (_dragGuideCaption != null && _dragGuideCaption.transform.parent != null)
+                _dragGuideCaption.transform.parent.gameObject.SetActive(false);
+        }
         private RectTransform _pausePanel, _resultPanel, _campPanel, _rosterPanel, _altarPanel, _effectLayer;
         private Text _resultTitle, _resultSummary, _resultGold, _resultPieces, _campBalance, _altarBalance, _pity, _drawStatus;
         private PortraitArtwork _resultHero;
@@ -173,6 +243,7 @@ namespace CapyMergeDefense.Core
             if (_aiming) _status.text = "Pulso listo para usar.";
             CancelAim();
             _matchPaused = true;
+            _guidedDrag?.CancelDrag();
             RefreshBattleLessonVisibility();
             _pausePanel.SetAsLastSibling();
             _pausePanel.gameObject.SetActive(true);

@@ -10,6 +10,9 @@ namespace CapyMergeDefense.Core
         private RectTransform _journeyProfile, _ownerProfile, _visitorProfile, _profileList, _journeyPet;
         private InputField _nickname, _visitCode;
         private Text _profileSummary, _profileSetting, _visitSummary, _petTitle, _petDetails;
+        private Text _profileLevel, _profileAccountStatus, _profileXpLabel, _profileFeedback;
+        private Text _profileRoute, _profileStars, _profileTrophies;
+        private RectTransform _profileXpFill;
         private PortraitArtwork _guestArt;
         private RawImage _guestLandscape, _petPortrait;
         private Button _ownTab, _visitTab, _adoptPet, _findFruit;
@@ -32,36 +35,61 @@ namespace CapyMergeDefense.Core
             visit.text = "Visitar";
 
             _ownerProfile = Rect("Mis mascotas", _journeyProfile, Vector2.zero, Vector2.zero);
-            _nickname = ProfileInput(_ownerProfile, "Nombre del guardián", "Tu nombre de guardián", new Vector2(-70, 510),
-                new Vector2(713, 90), 22);
-            _nickname.onEndEdit.AddListener(_ => SaveDisplayName());
-            MakeButton("Guardar nombre", _ownerProfile, new Vector2(364, 510), new Vector2(138, 89), Saffron,
-                SaveDisplayName, out var save);
-            save.text = "Guardar";
-
-            var banner = HubCard("Registro de jugador", _ownerProfile, new Vector2(0, 343), new Vector2(932, 210), HubSlate, HubAmber);
-            _profileAvatar = AddArt(Rect("Avatar de CAPY-BATTLE", banner, new Vector2(-315, 21), Vector2.one * 139),
+            // Profile-only palette and geometry: no shared skin or gameplay changes.
+            var jade = new Color32(17, 48, 43, 255);
+            var mint = new Color32(164, 231, 199, 255);
+            var paper = new Color32(255, 244, 214, 255);
+            var banner = ProfileSurface("Registro de jugador", _ownerProfile, new Vector2(0, 410),
+                new Vector2(932, 350), jade);
+            ProfileSurface("Borde dorado", banner, new Vector2(0, 172), new Vector2(932, 6), GoldStar);
+            ProfileText("Identidad", banner, "GUARDIÁN DE JUNCO", new Vector2(110, 145), new Vector2(620, 30), 25, mint, true);
+            ProfileSurface("Marco del avatar", banner, new Vector2(-325, 37), new Vector2(222, 222), new Color32(44, 86, 68, 255));
+            _profileAvatar = AddArt(Rect("Avatar de CAPY-BATTLE", banner, new Vector2(-325, 37), Vector2.one * 210),
                 HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
-            MakeButton("Abrir galería de avatares", banner, new Vector2(-315, -65), new Vector2(222, 62),
+            _profileAvatar.preserveAspect = true;
+            MakeButton("Abrir galería de avatares", banner, new Vector2(-325, -109), new Vector2(236, 70),
                 DeepTeal, OpenAvatarGallery, out var avatars);
             avatars.text = "Avatares";
-            _profileSummary = Label("Progreso", banner, "", new Vector2(97, 0), new Vector2(659, 179), 38, Cream, true);
-            AddLabelOutline(_profileSummary, PlumInk, 2);
-            MakeButton("Copiar mi perfil", _ownerProfile, new Vector2(-310, 187), new Vector2(292, 88), DeepTeal,
+            _nickname = ProfileInput(banner, "Nombre del guardián", "Tu nombre de guardián", new Vector2(22, 91),
+                new Vector2(420, 72), 22);
+            _nickname.textComponent.fontSize = 32;
+            _nickname.onEndEdit.AddListener(_ => SaveDisplayName());
+            MakeButton("Guardar nombre", banner, new Vector2(337, 91), new Vector2(170, 72), Saffron,
+                SaveDisplayName, out var save);
+            save.text = "Guardar";
+            save.resizeTextMinSize = 28;
+            _profileLevel = ProfileText("Nivel de guardián", banner, "", new Vector2(110, 27), new Vector2(620, 45), 38, paper, true);
+            _profileAccountStatus = ProfileText("Estado de cuenta", banner, "", new Vector2(110, -22), new Vector2(620, 36), 27, mint);
+            _profileXpLabel = ProfileText("Experiencia", banner, "", new Vector2(110, -66), new Vector2(620, 34), 26, paper);
+            var xpTrack = ProfileSurface("Carril de experiencia", banner, new Vector2(110, -103), new Vector2(610, 18),
+                new Color32(61, 88, 76, 255));
+            _profileXpFill = ProfileSurface("Avance de experiencia", xpTrack, Vector2.zero, Vector2.zero, mint);
+            _profileXpFill.anchorMin = Vector2.zero;
+            _profileXpFill.anchorMax = Vector2.one;
+            _profileXpFill.offsetMin = _profileXpFill.offsetMax = Vector2.zero;
+            _profileSummary = ProfileText("Recursos e identificador", banner, "", new Vector2(110, -145),
+                new Vector2(620, 48), 21, paper);
+
+            _profileRoute = ProfileStat("Ruta", -317, paper, jade);
+            _profileStars = ProfileStat("Estrellas", 0, paper, jade);
+            _profileTrophies = ProfileStat("Trofeos", 317, paper, jade);
+            MakeButton("Copiar mi perfil", _ownerProfile, new Vector2(-310, 40), new Vector2(292, 88), DeepTeal,
                 CopyJourneyProfile, out var share);
             share.text = "Copiar código";
-            MakeButton("Ambiente del perfil", _ownerProfile, new Vector2(0, 187), new Vector2(292, 88), Moss,
+            MakeButton("Cambiar destino de Inicio", _ownerProfile, new Vector2(0, 40), new Vector2(292, 88), Moss,
                 CycleProfileSetting, out _profileSetting);
-            MakeButton("Cuenta NOVVIN perfil", _ownerProfile, new Vector2(310, 187), new Vector2(292, 88), Saffron,
+            MakeButton("Cuenta NOVVIN perfil", _ownerProfile, new Vector2(310, 40), new Vector2(292, 88), Saffron,
                 OpenAccountSettingsFromProfile, out _profileAccountBtnLabel);
             _profileAccountBtnLabel.text = "Vincular NOVVIN";
-
-            var petsHdr = Label("Mascotas", _ownerProfile, "Mis mascotas", new Vector2(-225, 67), new Vector2(455, 76), 48, GoldStar, true);
+            ProfileSurface("Fondo de confirmación", _ownerProfile, new Vector2(0, -38), new Vector2(932, 48), jade);
+            _profileFeedback = ProfileText("Confirmación del perfil", _ownerProfile, "", new Vector2(0, -38),
+                new Vector2(920, 42), 27, paper);
+            var petsHdr = Label("Mascotas", _ownerProfile, "Mis mascotas", new Vector2(-225, -110), new Vector2(455, 76), 44, GoldStar, true);
             AddLabelOutline(petsHdr, PlumInk, 2);
-            Label("Comida de entrenamiento", _ownerProfile, "Toca una carta", new Vector2(289, 67),
-                new Vector2(361, 66), 31, NovvinAqua, true);
-            _profileList = VerticalHubList(_ownerProfile, "Colección del perfil", new Vector2(0, -361),
-                new Vector2(948, 685), ((_catalogOrder.Count + 2) / 3) * 222);
+            Label("Comida de entrenamiento", _ownerProfile, "Toca para entrenar", new Vector2(289, -110),
+                new Vector2(361, 66), 29, NovvinAqua, true);
+            _profileList = VerticalHubList(_ownerProfile, "Colección del perfil", new Vector2(0, -438),
+                new Vector2(948, 530), ((_catalogOrder.Count + 2) / 3) * 222);
             foreach (var unit in _catalogOrder)
             {
                 var pet = unit;
@@ -84,6 +112,33 @@ namespace CapyMergeDefense.Core
             CreateVisitorProfile();
             CreatePetCard();
             CreateAvatarGallery();
+        }
+
+        private RectTransform ProfileSurface(string name, Transform parent, Vector2 center, Vector2 size, Color color)
+        {
+            var frame = Rect(name, parent, center, size);
+            var face = frame.gameObject.AddComponent<Image>();
+            face.color = color;
+            face.raycastTarget = false;
+            return frame;
+        }
+
+        private Text ProfileText(string name, Transform parent, string value, Vector2 center, Vector2 size,
+            int fontSize, Color color, bool bold = false)
+        {
+            var text = Label(name, parent, value, center, size, fontSize, color, bold);
+            text.resizeTextMinSize = fontSize;
+            text.resizeTextMaxSize = fontSize;
+            return text;
+        }
+
+        private Text ProfileStat(string caption, float x, Color paper, Color ink)
+        {
+            var tile = ProfileSurface("Estadística " + caption, _ownerProfile, new Vector2(x, 160), new Vector2(298, 102), paper);
+            ProfileText("Categoría", tile, caption.ToUpperInvariant(), new Vector2(0, 26), new Vector2(274, 27), 23, ink, true);
+            var value = Label("Valor", tile, "", new Vector2(0, -16), new Vector2(274, 48), 35, ink, true);
+            value.resizeTextMinSize = 25;
+            return value;
         }
 
         private InputField ProfileInput(Transform parent, string name, string hint, Vector2 center, Vector2 size, int max)
@@ -112,6 +167,8 @@ namespace CapyMergeDefense.Core
             _nickname.SetTextWithoutNotify(_profile.journey.displayName);
             SaveProfile();
             RefreshLobbyIdentityChip();
+            if (_profileFeedback != null)
+                _profileFeedback.text = value.Length >= 2 ? "Nombre guardado" : "Nombre predeterminado · Escribe al menos 2 caracteres";
         }
 
         private void ShowVisitorTab(bool visitor)
@@ -131,15 +188,24 @@ namespace CapyMergeDefense.Core
             int guardianLevel = JourneyRules.GuardianLevel(journey.experience);
             long minimumXp = 40L * (guardianLevel - 1) * (guardianLevel - 1);
             long nextLevelXp = 40L * guardianLevel * guardianLevel;
-            string accountTag = _profile.identity?.IsNovvinLinked == true
-                ? $"NOVVIN ({_profile.identity.novvinDisplayName})"
-                : "Invitado local";
+            bool linked = _profile.identity?.IsNovvinLinked == true;
+            bool offline = linked && string.Equals(_profile.identity.sessionState, "offline_grace", System.StringComparison.OrdinalIgnoreCase);
+            _profileLevel.text = $"Guardián · Nivel {guardianLevel}";
+            _profileAccountStatus.text = linked ? (offline ? "NOVVIN · Sin conexión" : "Cuenta NOVVIN vinculada") : "Invitado · Progreso local";
+            _profileAccountStatus.color = linked && !offline ? new Color32(164, 231, 199, 255) : GoldStar;
+            long earnedXp = journey.experience - minimumXp;
+            long requiredXp = nextLevelXp - minimumXp;
+            _profileXpLabel.text = $"{earnedXp:N0} / {requiredXp:N0} EXP";
+            float progress = requiredXp > 0 ? Mathf.Clamp01((float)((double)earnedXp / requiredXp)) : 0f;
+            _profileXpFill.anchorMax = new Vector2(progress, 1);
             string shortId = !string.IsNullOrEmpty(_profile.playerId) && _profile.playerId.Length > 11
                 ? _profile.playerId.Substring(0, 11) + "…"
                 : _profile.playerId;
-            _profileSummary.text = $"Nivel {guardianLevel} · {journey.experience - minimumXp}/{nextLevelXp - minimumXp} EXP · {accountTag}\n" +
-                $"Ruta {JourneyRules.StageName(_economy.currentChapter)} · {JourneyRules.Stars(journey)} estrellas · ID {shortId}\n" +
-                $"{journey.food} frutas · {journey.tickets} semillas · {_profile.arenaTrophies} trofeos";
+            _profileSummary.text = $"{journey.food:N0} frutas · {journey.tickets:N0} semillas\nID {shortId}";
+            _profileRoute.text = JourneyRules.StageName(_economy.currentChapter);
+            _profileStars.text = JourneyRules.Stars(journey).ToString("N0");
+            _profileTrophies.text = _profile.arenaTrophies.ToString("N0");
+            _profileFeedback.text = "";
             _profileSetting.text = journey.openCabin ? "Inicio · Cabaña" : $"Inicio · {RefugeNames[_refugeDestination]}";
             RefreshLobbyIdentityChip();
 
@@ -216,7 +282,7 @@ namespace CapyMergeDefense.Core
                 trophies = _profile.arenaTrophies,
                 setting = journey.openCabin ? 3 : _refugeDestination
             });
-            _profileSummary.text = $"{DisplayName}\nCódigo de visita copiado\nPásalo a otro guardián";
+            _profileFeedback.text = "Código copiado · Comparte tu tarjeta de progreso";
         }
 
         private void OpenVisitorCard()
