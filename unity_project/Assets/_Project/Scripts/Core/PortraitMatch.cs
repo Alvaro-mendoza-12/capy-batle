@@ -44,6 +44,8 @@ namespace CapyMergeDefense.Core
             public RawImage Art;
             public Text Rank;
             public Image Tile;
+            public Image DropHighlight;
+            public Text DropBadge;
             public float Joined;
             public Texture2D Motion;
             public FrameStripLibrary.Strip AttackStrip;
@@ -143,6 +145,7 @@ namespace CapyMergeDefense.Core
             CreateInterface();
             _grid.OnSlotUpdated += SetUnit;
             _grid.OnGridChanged += RecalculateSupport;
+            _grid.OnGridChanged += RefreshDragGuide;
             _grid.OnUnitsMerged += ShowMerge;
             _wave.OnEnemyKilled += AwardMana;
             _wave.OnGameOver += LoseMatch;
@@ -156,6 +159,7 @@ namespace CapyMergeDefense.Core
             {
                 _grid.OnSlotUpdated -= SetUnit;
                 _grid.OnGridChanged -= RecalculateSupport;
+                _grid.OnGridChanged -= RefreshDragGuide;
                 _grid.OnUnitsMerged -= ShowMerge;
             }
             if (_wave != null)
@@ -303,9 +307,18 @@ namespace CapyMergeDefense.Core
                 drop.CanDrag = () => _playing && !_matchPaused;
                 drop.OnTap = TapSlot;
                 drop.TryPlace = TryPlace;
+                drop.BeginGuide = BeginDragGuide;
+                drop.RefreshGuide = RefreshDragGuide;
+                drop.EndGuide = EndDragGuide;
+                var feedback = Surface(Rect("Destino válido", slot, Vector2.zero, new Vector2(154, 124)), Color.clear);
+                feedback.gameObject.SetActive(false);
                 var portrait = AddArt(Rect("Unidad", slot, new Vector2(0, 18), new Vector2(168, 168)), null, Color.clear);
                 drop.unitArt = portrait;
                 var rank = Label("Rango", slot, "", new Vector2(56, -42), new Vector2(54, 34), 22, Color.clear, true);
+                var dropBadge = Label("Acción al soltar", slot, "", new Vector2(-25, -42), new Vector2(103, 34),
+                    22, Cream, true);
+                AddLabelOutline(dropBadge, Ink, 2);
+                dropBadge.gameObject.SetActive(false);
                 var combatNode = new GameObject("Combate de la casilla " + (i + 1));
                 combatNode.transform.SetParent(transform, false);
                 combatNode.transform.localPosition = pos / 100;
@@ -315,7 +328,11 @@ namespace CapyMergeDefense.Core
                 combat.OnAttack += FlashAttack;
                 combat.OnHitDetail += OnUnitHitDetail;
                 combat.OnChainBounce += SpawnChainLightning;
-                _units[i] = new UnitView { Art = portrait, Rank = rank, Combat = combat, Tile = selection };
+                _units[i] = new UnitView
+                {
+                    Art = portrait, Rank = rank, Combat = combat, Tile = selection,
+                    DropHighlight = feedback, DropBadge = dropBadge
+                };
                 CreateDefenderLifeBar(_units[i], slot);
             }
             dragLayer.SetAsLastSibling();
@@ -347,6 +364,7 @@ namespace CapyMergeDefense.Core
             _summon = MakeCombatButton("Invocar", _classicControlsRoot, new Vector2(-304, -762), new Vector2(316, 126), Moss, Summon, out _summonLabel);
             _upgrade = MakeCombatButton("Mejorar", _classicControlsRoot, new Vector2(0, -762), new Vector2(270, 126), DeepTeal, Upgrade, out _upgradeLabel);
             _status = Label("Estado", _battle, "", new Vector2(0, -878), new Vector2(929, 56), 31, Cream);
+            CreateDragGuideCaption();
             CreateHome();
             CreateStorePanel();
             CreateHubOverlays();
@@ -812,6 +830,7 @@ namespace CapyMergeDefense.Core
         {
             if (!_playing) return;
             _playing = false;
+            _guidedDrag?.CancelDrag();
             _matchPaused = false;
             LastMatchWon = won;
             SetBattleLessonStep(LessonStep.Off);
@@ -900,6 +919,8 @@ namespace CapyMergeDefense.Core
         private void SetUnit(int index, GridUnitInstance unit)
         {
             UnitView slot = _units[index];
+            if (_guidedDrag != null && _guidedDrag.slotIndex == index && slot.Unit != unit)
+                _guidedDrag.CancelDrag();
             slot.Unit = unit;
             if (unit == null)
             {
