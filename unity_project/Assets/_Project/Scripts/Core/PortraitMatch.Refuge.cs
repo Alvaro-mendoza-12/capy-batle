@@ -229,7 +229,7 @@ namespace CapyMergeDefense.Core
                 DeepTeal, () => StartDefense(DefenseMode.LocalCoop), "UI/IconHeart", "Jugar coop. local");
             AddModeCard(specialList, "Contrarreloj", "90 s · Vence a 16 invasores y conserva tu cristal.", -834,
                 Saffron, () => StartDefense(DefenseMode.TimeTrial), "UI/IconFestival", "Jugar contrarreloj");
-            AddModeCard(specialList, "Duelo de liga", "Duelo contra la IA · Envía presión al fusionar · +Trofeos", -1072,
+            AddModeCard(specialList, "Duelo de liga vs. IA", "Partida local · Fusiona para enviar presión · +Trofeos", -1072,
                 Clay, () => StartDefense(DefenseMode.ArenaDuel), "UI/IconBoss", "Jugar duelo de liga");
             for (int c = 0; c < specialList.childCount; c++)
             {

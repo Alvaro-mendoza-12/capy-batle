@@ -498,7 +498,7 @@ namespace CapyMergeDefense.Core
                 DefenseMode.Frost => "Valle nevado · Las cartas cuestan 2 de maná extra.",
                 DefenseMode.WaveCards => "Elige una carta abajo y toca una casilla, ¡o activa Comandante IA!",
                 DefenseMode.LaneSiege => "Asedio Solar · Toca los orbes dorados para ganar maná y proteger las 3 barricadas.",
-                DefenseMode.ArenaDuel => "Duelo de Liga · Fusiona rango 2+ para enviar presión al rival y ganar trofeos.",
+                DefenseMode.ArenaDuel => "Duelo local · Fusiona para debilitar a la IA o derrota a la reina.",
                 DefenseMode.BossRush => "¡Asalto de 3 jefes! Interrumpe sus rugidos con el Pulso termal.",
                 _ => "Invoca dos capis. Arrastra un capi sobre otro igual."
             };
@@ -1079,7 +1079,7 @@ namespace CapyMergeDefense.Core
         {
             _lifeLabel.text = $"Cristal  {_wave.crystalLives}/10";
             _waveLabel.text = _mode == DefenseMode.Campaign ? $"NIVEL {JourneyRules.StageName(_routeLevel)}  ·  OLEADA {_wave.currentWave} / {WaveLimit}" :
-                $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (TwoTowers || IsWaveCardsMode || IsBossRushMode ? $" / {WaveLimit}" : "");
+                $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (ShowsWaveLimit ? $" / {WaveLimit}" : "");
             if (IsBossWave) _waveLabel.text += "  ·  JEFE";
             _manaLabel.text = $"Maná  {Mathf.FloorToInt(_economy.currentMana)}";
             _goldLabel.text = $"Oro  {_economy.permanentGold}";
