@@ -157,9 +157,10 @@ namespace CapyMergeDefense.Core
             CloseHubOverlays();
             switch (page)
             {
+                case HubPage.Home: _audioManager?.SetMusic(Audio.MusicTrack.Refuge); break;
                 case HubPage.Battles: SwitchBattleList(false); RefreshBattleMenu(); break;
                 case HubPage.Team: SelectCampTabIndex(0); break;
-                case HubPage.Events: SelectEventTab(false); RollFestivalDay(); RefreshFestival(); break;
+                case HubPage.Events: SelectEventTab(false); RollFestivalDay(); RefreshFestival(); _audioManager?.SetMusic(Audio.MusicTrack.EventFestival); break;
                 case HubPage.Market: SelectMarketTab(true); RefreshMarket(); break;
                 case HubPage.Profile: ShowVisitorTab(false); RefreshJourneyProfile(); break;
             }

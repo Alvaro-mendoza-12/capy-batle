@@ -153,7 +153,8 @@ namespace CapyMergeDefense.Core
             AddLabelOutline(_offlineAmount, PlumInk, 2);
 
             CreateLobbyIdentityChip();
-            _homeNotice = Label("Aviso del refugio", _home, "", new Vector2(0, -693), new Vector2(930, 68), 40, Cream, true);
+            _homeNotice = Label("Aviso del refugio", _home, "", new Vector2(0, -514), new Vector2(930, 56), 34, Cream, true);
+            PinPortraitEdge(_homeNotice.rectTransform, upper: false);
             AddLabelOutline(_homeNotice, PlumInk, 3);
 
             CreateHubNavigation();

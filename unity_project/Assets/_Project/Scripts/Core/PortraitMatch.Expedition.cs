@@ -256,8 +256,12 @@ namespace CapyMergeDefense.Core
                 _profile.localContent.rescueLevel = Mathf.Min(999, _profile.localContent.rescueLevel + 1);
                 RegisterExpeditionActivity();
                 AddWeeklyPoint();
+                int elapsedSec = Mathf.Max(1, Mathf.RoundToInt(35f - Mathf.Max(0f, _rescueEnd - Time.unscaledTime)));
+                bool best = _profile?.commercial != null && (_profile.commercial.fireflyBestSeconds == 0 || elapsedSec < _profile.commercial.fireflyBestSeconds);
+                if (best) _profile.commercial.fireflyBestSeconds = elapsedSec;
+                RecordMissionMinigameWin(3);
                 SaveProfile();
-                _fireflyInfo.text = $"{_rescueScore} luces a salvo · +6 frutas y +20 EXP · Nv.{RescueLevel:00} abierto";
+                _fireflyInfo.text = $"{_rescueScore} luces en {elapsedSec}s{(best ? " ¡Récord!" : "")} · +6 frutas · Nv.{RescueLevel:00} abierto";
                 _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
                 PlayCue(2);
                 return;

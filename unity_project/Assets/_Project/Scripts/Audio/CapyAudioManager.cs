@@ -4,7 +4,7 @@ using UnityEngine.Audio;
 
 namespace CapyMergeDefense.Audio
 {
-    public enum MusicTrack { None, Refuge, Battle, Boss, Lodge, Winter, Desert, Jungle }
+    public enum MusicTrack { None, Refuge, Battle, Boss, Lodge, Winter, Desert, Jungle, EventFestival }
     public enum AmbienceTrack { None, ForestStream, Marsh, Fireplace, WinterWind, DesertWind, JungleNight }
 
     /// <summary>
@@ -167,6 +167,7 @@ namespace CapyMergeDefense.Audio
                 MusicTrack.Winter => "bgm_winter",
                 MusicTrack.Desert => "bgm_desert",
                 MusicTrack.Jungle => "bgm_jungle",
+                MusicTrack.EventFestival => "bgm_event_festival",
                 _ => null
             };
             if (clipName == null)

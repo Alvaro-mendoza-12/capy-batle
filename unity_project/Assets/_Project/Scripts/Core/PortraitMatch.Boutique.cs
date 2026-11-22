@@ -417,17 +417,22 @@ namespace CapyMergeDefense.Core
 
         private void AttachLiveCosmeticVisualNodes()
         {
-            // 1. Refuge Lobby Decorations (Torii Arch + Floating Lanterns) inside _juncoScenery
-            if (_juncoScenery != null)
+            // 1. Refuge Lobby Decorations (Torii Arch + Floating Lanterns) on _home behind campers so they shine in ALL 3 landscapes!
+            if (_home != null)
             {
-                _lobbyDecorTorii = AddArt(Rect("Decoración Torii", _juncoScenery, new Vector2(-336, 178), new Vector2(270, 270)),
+                Transform decorParent = _home;
+                int camperSibling = _livingCampers.Count > 0 && _livingCampers[0].Image != null
+                    ? _livingCampers[0].Image.transform.parent.GetSiblingIndex() : decorParent.childCount;
+                _lobbyDecorTorii = AddArt(Rect("Decoración Torii", decorParent, new Vector2(-344, 24), new Vector2(268, 268)),
                     CosmeticTex("CapyV2/Cosmetics/decor_torii_arch"), Color.white);
                 _lobbyDecorTorii.preserveAspect = true;
+                _lobbyDecorTorii.rectTransform.SetSiblingIndex(Mathf.Max(1, camperSibling));
                 _lobbyDecorTorii.gameObject.SetActive(false);
 
-                _lobbyDecorLanterns = AddArt(Rect("Decoración Linternas", _juncoScenery, new Vector2(296, -158), new Vector2(210, 210)),
+                _lobbyDecorLanterns = AddArt(Rect("Decoración Linternas", decorParent, new Vector2(308, -96), new Vector2(214, 214)),
                     CosmeticTex("CapyV2/Cosmetics/decor_lantern_pond"), Color.white);
                 _lobbyDecorLanterns.preserveAspect = true;
+                _lobbyDecorLanterns.rectTransform.SetSiblingIndex(Mathf.Max(1, camperSibling));
                 _lobbyDecorLanterns.gameObject.SetActive(false);
             }
 
@@ -446,19 +451,23 @@ namespace CapyMergeDefense.Core
                 _lobbyEmoteBubble.gameObject.SetActive(false);
             }
 
-            // 3. Profile Frame overlays on BOTH Lobby Identity Medallion & Profile Medallion
+            // 3. Profile Frame overlays placed cleanly ABOVE the medallion rim in BOTH Lobby & Profile!
             if (_profileAvatarRim != null)
             {
-                _profileMedallionFrame = AddArt(Rect("Marco cosmético perfil", _profileAvatarRim.transform, Vector2.zero, Vector2.one * 246f),
+                var rimRt = _profileAvatarRim.rectTransform;
+                _profileMedallionFrame = AddArt(Rect("Marco cosmético perfil", rimRt.parent, rimRt.anchoredPosition, Vector2.one * 252f),
                     null, Color.white);
                 _profileMedallionFrame.preserveAspect = true;
+                _profileMedallionFrame.rectTransform.SetAsLastSibling();
                 _profileMedallionFrame.gameObject.SetActive(false);
             }
             if (_lobbyAvatarRim != null)
             {
-                _lobbyMedallionFrame = AddArt(Rect("Marco cosmético lobby", _lobbyAvatarRim.transform, Vector2.zero, Vector2.one * 98f),
+                var rimRt = _lobbyAvatarRim.rectTransform;
+                _lobbyMedallionFrame = AddArt(Rect("Marco cosmético lobby", rimRt.parent, rimRt.anchoredPosition, Vector2.one * 102f),
                     null, Color.white);
                 _lobbyMedallionFrame.preserveAspect = true;
+                _lobbyMedallionFrame.rectTransform.SetAsLastSibling();
                 _lobbyMedallionFrame.gameObject.SetActive(false);
             }
 
@@ -474,8 +483,9 @@ namespace CapyMergeDefense.Core
             if (_lobbyDecorTorii != null) _lobbyDecorTorii.gameObject.SetActive(decorId == "decor_torii_arch");
             if (_lobbyDecorLanterns != null) _lobbyDecorLanterns.gameObject.SetActive(decorId == "decor_lantern_pond");
 
-            // Lobby Mascot Hat
+            // Lobby Mascot Hat (perches cleanly above taller Boutique skins OR standard mascot head!)
             string hatId = _profile.commercial.equippedHatId;
+            bool hasTallSkin = !string.IsNullOrEmpty(_profile.commercial.equippedBoutiqueSkinId);
             if (_lobbyMascotHat != null)
             {
                 bool showHat = !string.IsNullOrEmpty(hatId) && CosmeticCatalog.TryGet(hatId, out var hatSpec);
@@ -484,9 +494,11 @@ namespace CapyMergeDefense.Core
                 {
                     _lobbyMascotHat.texture = CosmeticTex(hs.ArtResource);
                     _lobbyMascotHat.rectTransform.anchoredPosition = hatId == "hat_novvin_shades"
-                        ? new Vector2(18, 22) : new Vector2(0, 96);
+                        ? new Vector2(hasTallSkin ? -6 : 18, hasTallSkin ? 42 : 22)
+                        : new Vector2(0, hasTallSkin ? 132 : 96);
                     _lobbyMascotHat.rectTransform.sizeDelta = hatId == "hat_novvin_shades"
-                        ? new Vector2(118, 72) : new Vector2(138, 138);
+                        ? new Vector2(106, 64)
+                        : (hasTallSkin ? new Vector2(106, 106) : new Vector2(138, 138));
                 }
             }
 

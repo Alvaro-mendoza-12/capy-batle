@@ -556,7 +556,13 @@ namespace CapyMergeDefense.Core
             _economy.AddPermanentGold(gold);
             _profile.journey.experience += xp;
             _profile.journey.orchardPlays++;
-            if (won) PlayerProgression.AddFragments(_profile, "capi_lightning", 2);
+            if (_profile?.commercial != null && _vikingKills > _profile.commercial.vikingBestWave)
+                _profile.commercial.vikingBestWave = _vikingKills;
+            if (won)
+            {
+                PlayerProgression.AddFragments(_profile, "capi_lightning", 2);
+                RecordMissionMinigameWin(8);
+            }
             LocalContentRules.Record(_profile.localContent,
                 won ? $"Incursión Vikinga ganada · +{gold} oro y 2 frag. Rayo" : $"Incursión Vikinga · {_vikingKills} bajas · +{gold} oro");
             SaveProfile();

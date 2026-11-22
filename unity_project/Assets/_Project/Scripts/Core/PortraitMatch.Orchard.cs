@@ -332,10 +332,14 @@ namespace CapyMergeDefense.Core
             _economy.AddPermanentGold(60);
             AddWeeklyPoint();
             RegisterExpeditionActivity();
+            int score = 100 + Mathf.Max(0, Mathf.CeilToInt(_recipeEnd - Time.unscaledTime)) * 10;
+            bool best = _profile?.commercial != null && score > _profile.commercial.orchardBestScore;
+            if (best) _profile.commercial.orchardBestScore = score;
+            RecordMissionMinigameWin(2);
             SaveProfile();
             RefreshHud();
             _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
-            _puzzleStatus.text = "¡Serviste las tres recetas!\n+9 frutas · +60 oro · +25 EXP";
+            _puzzleStatus.text = $"¡Serviste las tres recetas! · {score} pts{(best ? " ¡Récord!" : "")}\n+9 frutas · +60 oro · +25 EXP";
         }
 
         private void UpdateRecipeLabels(float now)

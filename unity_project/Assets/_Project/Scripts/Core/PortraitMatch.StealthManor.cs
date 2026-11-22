@@ -492,6 +492,10 @@ namespace CapyMergeDefense.Core
             _profile.journey.food += fruit;
             _profile.journey.experience += xp;
             _profile.journey.orchardPlays++;
+            int reached = _stealthFloor + 1;
+            if (_profile?.commercial != null && reached > _profile.commercial.stealthBestFloor)
+                _profile.commercial.stealthBestFloor = reached;
+            if (won) RecordMissionMinigameWin(7);
             LocalContentRules.Record(_profile.localContent,
                 won ? $"Sigilo en la Mansión superado · +{gold} oro" : $"Sigilo en la Mansión · +{gold} oro");
             SaveProfile();

@@ -1,0 +1,423 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using CapyMergeDefense.Combat;
+using CapyMergeDefense.Core;
+using CapyMergeDefense.Data;
+using CapyMergeDefense.Economy;
+using CapyMergeDefense.Grid;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Tests
+{
+    public class CommercialProductPlaytest
+    {
+        private GameObject _root;
+        private PortraitMatch _game;
+        private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.Save();
+            _root = new GameObject("CommercialProductRoot");
+            _game = _root.AddComponent<PortraitMatch>();
+            yield return null;
+            yield return null;
+            Invoke("FinishIntro");
+            var guestBtn = FindButton("Entrar como invitado");
+            if (guestBtn != null && guestBtn.gameObject.activeInHierarchy) guestBtn.onClick.Invoke();
+            yield return null;
+            // Ensure tutorial modal doesn't block tests
+            var skipTut = FindButton("Saltar guía");
+            if (skipTut != null && skipTut.gameObject.activeInHierarchy) skipTut.onClick.Invoke();
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_root != null) UnityEngine.Object.Destroy(_root);
+            yield return null;
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.Save();
+        }
+
+        private T Field<T>(string name) => (T)typeof(PortraitMatch).GetField(name, Any).GetValue(_game);
+        private void Invoke(string name, params object[] args) => typeof(PortraitMatch).GetMethod(name, Any).Invoke(_game, args);
+
+        private Button FindButton(string exactName)
+        {
+            foreach (var b in _root.GetComponentsInChildren<Button>(true))
+                if (b.name == exactName) return b;
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Boutique18CosmeticsPreviewPurchaseEquipAndLiveLobbyRenderingWorkEndToEnd()
+        {
+            var profile = Field<PlayerSavePayload>("_profile");
+            var economy = Field<EconomyAndOfflineManager>("_economy");
+            economy.AddPermanentGold(5000);
+            economy.AddGems(1200);
+            profile.gold = economy.permanentGold;
+            profile.gems = economy.gems;
+
+            // Open Boutique and inspect all 6 categories
+            _game.OpenBoutique();
+            yield return null;
+            var boutiquePanel = Field<RectTransform>("_boutiquePanel");
+            Assert.IsTrue(boutiquePanel.gameObject.activeInHierarchy);
+
+            int seenTotal = 0;
+            for (int c = 0; c < 6; c++)
+            {
+                _game.SelectBoutiqueCategory((CosmeticCategory)c);
+                yield return null;
+                seenTotal += CosmeticCatalog.ByCategory((CosmeticCategory)c).Count;
+            }
+            Assert.AreEqual(18, seenTotal);
+
+            // Open Live Preview Modal for Hat, buy via CosmeticCatalog, equip across all 6 categories
+            _game.OpenBoutiquePreview("hat_yuzu_crown");
+            yield return null;
+            var previewModal = Field<RectTransform>("_boutiquePreviewModal");
+            Assert.IsTrue(previewModal.gameObject.activeInHierarchy);
+            previewModal.gameObject.SetActive(false);
+
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "skin_samurai"));
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "hat_yuzu_crown"));
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "vfx_sakura_petals"));
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "emote_yuzu_happy"));
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "frame_solar_crown"));
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "decor_torii_arch"));
+            Assert.AreEqual(6, CosmeticCatalog.OwnedCount(profile));
+            Assert.IsFalse(CosmeticCatalog.TryPurchase(profile, "skin_samurai"), "Duplicate purchase must be rejected.");
+
+            boutiquePanel.gameObject.SetActive(false);
+            _game.ApplyAllEquippedCosmetics();
+            yield return null;
+
+            // Verify live visual objects are genuinely active in Lobby & Profile!
+            Assert.IsTrue(Field<PortraitArtwork>("_lobbyMascotHat").gameObject.activeSelf);
+            Assert.IsTrue(Field<PortraitArtwork>("_lobbyDecorTorii").gameObject.activeSelf);
+            Assert.IsTrue(Field<PortraitArtwork>("_lobbyMedallionFrame").gameObject.activeSelf);
+            Assert.IsTrue(Field<PortraitArtwork>("_profileMedallionFrame").gameObject.activeSelf);
+
+            // Trigger interactive Emote bubble in Living Lobby
+            _game.TriggerLobbyEmote();
+            yield return null;
+            Assert.IsTrue(Field<RectTransform>("_lobbyEmoteBubble").gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator CollectionAlbumComparatorMissionsAchievementsAndSpecialEventWorkEndToEnd()
+        {
+            var profile = Field<PlayerSavePayload>("_profile");
+            var economy = Field<EconomyAndOfflineManager>("_economy");
+            profile.chapter = 6;
+            economy.currentChapter = 6;
+            profile.bestMergeRank = 4;
+            profile.commercial.dailyMerges = 6;
+            profile.commercial.weeklyWins = 4;
+
+            // Open Collection Album and claim Set 1 (Guardianes del Manantial)
+            _game.OpenCollectionAlbum();
+            yield return null;
+            Assert.IsTrue(Field<RectTransform>("_albumPanel").gameObject.activeInHierarchy);
+            int gemsBefore = economy.gems;
+            var claimSetBtn = FindButton("CobrarAlbum_set_sanctuary_core");
+            Assert.IsNotNull(claimSetBtn);
+            Assert.IsTrue(claimSetBtn.interactable);
+            claimSetBtn.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(gemsBefore + 35, economy.gems);
+            Field<RectTransform>("_albumPanel").gameObject.SetActive(false);
+
+            // Open Side-by-Side Hero Comparator & cycle comparison
+            _game.OpenHeroComparator();
+            yield return null;
+            Assert.IsTrue(Field<RectTransform>("_comparePanel").gameObject.activeInHierarchy);
+            string verdictA = Field<Text>("_compareVerdict").text;
+            Assert.IsFalse(string.IsNullOrWhiteSpace(verdictA));
+            FindButton("Comparar siguiente B").onClick.Invoke();
+            yield return null;
+            Assert.AreNotEqual(verdictA, Field<Text>("_compareVerdict").text);
+            Field<RectTransform>("_comparePanel").gameObject.SetActive(false);
+
+            // Open Missions & Achievements Board across all 3 tabs and claim rewards
+            _game.OpenMissionsPanel(0);
+            yield return null;
+            Assert.IsTrue(Field<RectTransform>("_missionsPanel").gameObject.activeInHierarchy);
+            long goldBefore = economy.permanentGold;
+            FindButton("CobrarDiaria_0").onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(goldBefore + 150, economy.permanentGold);
+
+            _game.SelectMissionsTab(2);
+            yield return null;
+            int gemsAchBefore = economy.gems;
+            FindButton("CobrarLogro_ach_first_win").onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(gemsAchBefore + 15, economy.gems);
+            Field<RectTransform>("_missionsPanel").gameObject.SetActive(false);
+        }
+
+        [UnityTest]
+        public IEnumerator CombatDepthSynergiesTargetingMergeOverdriveAndBoss2ObsidianColossusWorkEndToEnd()
+        {
+            var profile = Field<PlayerSavePayload>("_profile");
+            var economy = Field<EconomyAndOfflineManager>("_economy");
+            profile.chapter = 10;
+            economy.currentChapter = 10;
+            foreach (string id in new[] { "capi_archer", "capi_pyro", "capi_frost", "capi_lightning", "capi_seismic_golem" })
+                if (!profile.journey.adopted.Contains(id)) profile.journey.adopted.Add(id);
+
+            // Start Stage 1-08 (Trono de Obsidiana — Boss 2 Coloso Obsidiana!)
+            Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 8);
+            yield return null;
+
+            var grid = _root.GetComponent<MergeGridManager>();
+            grid.ClearGrid();
+            grid.TrySpawnUnitAt(0, "capi_pyro", 2, out _);
+            grid.TrySpawnUnitAt(1, "capi_pyro", 2, out _);
+            grid.TrySpawnUnitAt(2, "capi_frost", 2, out _);
+            grid.TrySpawnUnitAt(3, "capi_lightning", 2, out _);
+            yield return null;
+
+            // Verify 3-element synergy (Armonía del Junco) activated!
+            Assert.IsTrue(_game.ActiveSynergySummary.Contains("Armonía"),
+                "3 distinct elements on board must trigger Armonía del Junco synergy.");
+
+            // Select unit 3 and cycle Tactical Target Priority
+            Invoke("TapSlot", 3);
+            yield return null;
+            var prioBtn = FindButton("Prioridad objetivo");
+            Assert.IsNotNull(prioBtn);
+            prioBtn.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(Field<Text>("_fieldPriorityLabel").text.Contains("Avanzado"));
+
+            // Merge two Rank-2 Pyros into Rank-3 to trigger ¡FUSIÓN SUPREMA!
+            Assert.IsTrue(grid.TryMoveOrMerge(0, 1));
+            yield return null;
+            Assert.GreaterOrEqual(_game.MatchSupremeMerges, 1, "Rank 3+ merge must trigger Merge Overdrive.");
+
+            // Spawn Boss 2 (Coloso Obsidiana) directly and verify Obsidian Shield + Phase 2 + Phase 3!
+            Invoke("SpawnEnemy", true);
+            yield return null;
+            var boss = Field<EnemyEntity>("_activeBoss");
+            Assert.IsNotNull(boss);
+            Assert.AreEqual(1, boss.bossArchetype, "Stage 1-08 boss must be Obsidian Colossus.");
+            Assert.Greater(boss.shieldHp, 0f, "Obsidian Colossus must spawn with Obsidian Shield.");
+            Assert.IsTrue(Field<RectTransform>("_bossShieldBack").gameObject.activeSelf);
+
+            // Break shield and drop HP to Phase 2 (<= 65%) and Phase 3 (<= 30%)
+            boss.TakeDamage(boss.shieldHp + 5f, isCrit: false, bonusVsShield: true);
+            Assert.AreEqual(0f, boss.shieldHp, 0.01f);
+            boss.currentHp = boss.maxHp * 0.60f;
+            _game.AdvanceMatch(0.05f);
+            Assert.AreEqual(1, boss.bossPhase, "Boss 2 must enter Phase 2 (Escort + Seismic) at <= 65% HP.");
+            boss.currentHp = boss.maxHp * 0.25f;
+            _game.AdvanceMatch(0.05f);
+            Assert.AreEqual(2, boss.bossPhase, "Boss 2 must enter Phase 3 (Volcanic Frenzy) at <= 30% HP.");
+            Assert.Greater(boss.critVulnerabilityMultiplier, 1.4f);
+
+            Invoke("EndMatch", false, true);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator DeepenedMinigamesAndNewStudioAudioClipsLoadAndPlayCleanly()
+        {
+            foreach (string clipName in new[]
+            {
+                "sfx_merge_nova", "sfx_cosmetic_equip", "sfx_achievement_unlock",
+                "sfx_boss_shield_break", "sfx_emote_pop", "bgm_event_festival"
+            })
+            {
+                var clip = Resources.Load<AudioClip>("CapyAudio/" + clipName);
+                Assert.IsNotNull(clip, $"Missing studio audio asset: CapyAudio/{clipName}");
+                Assert.Greater(clip.length, 0.1f);
+            }
+
+            // Verify deepened Harvest scoring + personal best persistence
+            Invoke("OpenHarvest");
+            yield return null;
+            Invoke("StartHarvestRun");
+            _game.AdvanceHarvest(2.05f); // clear lead countdown
+            for (int i = 0; i < 12; i++)
+            {
+                int target = Field<int>("_harvestTarget");
+                Invoke("MoveHarvestCapi", target);
+                _game.AdvanceHarvest(1.6f);
+            }
+            yield return null;
+            var profile = Field<PlayerSavePayload>("_profile");
+            Assert.Greater(profile.commercial.harvestBestScore, 100, "Deepened Harvest must persist high score with combos + Golden Yuzu.");
+            Assert.GreaterOrEqual(profile.commercial.totalMinigameWins, 1);
+            Invoke("CloseHarvest");
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureCommercialTransformationShowcaseWhenRequested()
+        {
+            if (Environment.GetEnvironmentVariable("CAPY_CAPTURE_COMMERCIAL") != "1")
+                yield break;
+
+            string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "playtest", "audit-commercial-after"));
+            Directory.CreateDirectory(outDir);
+
+            // Dedicated GPU camera + RenderTexture (ScreenSpaceCamera renders cleanly in -batchmode with zero WaitForEndOfFrame hang!)
+            var camGo = new GameObject("CommercialCaptureCamera");
+            var cam = camGo.AddComponent<Camera>();
+            camGo.AddComponent<AudioListener>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.06f, 0.05f, 0.14f, 1f);
+            cam.orthographic = true;
+            cam.aspect = 1080f / 1920f;
+            var rt = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            cam.targetTexture = rt;
+            var canvas = _root.GetComponentInChildren<Canvas>(true);
+            var origRenderMode = canvas.renderMode;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 10f;
+            _game.ApplyResponsiveLayoutForTest(new Vector2Int(1080, 1920), new Rect(0, 0, 1080, 1920));
+
+            try
+            {
+                var profile = Field<PlayerSavePayload>("_profile");
+                var economy = Field<EconomyAndOfflineManager>("_economy");
+                profile.chapter = 10;
+                economy.currentChapter = 10;
+                economy.AddPermanentGold(6500);
+                economy.AddGems(1500);
+                profile.gold = economy.permanentGold;
+                profile.gems = economy.gems;
+                profile.bestMergeRank = 4;
+                profile.commercial.dailyMerges = 6;
+                profile.commercial.dailyKills = 18;
+                profile.commercial.weeklyWins = 4;
+                foreach (string id in new[] { "capi_archer", "capi_pyro", "capi_frost", "capi_wind_totem", "capi_lightning", "capi_seismic_golem" })
+                    if (!profile.journey.adopted.Contains(id)) profile.journey.adopted.Add(id);
+
+                // Equip full showcase cosmetic set
+                CosmeticCatalog.TryPurchase(profile, "skin_samurai");
+                CosmeticCatalog.TryPurchase(profile, "hat_yuzu_crown");
+                CosmeticCatalog.TryPurchase(profile, "vfx_sakura_petals");
+                CosmeticCatalog.TryPurchase(profile, "emote_yuzu_happy");
+                CosmeticCatalog.TryPurchase(profile, "frame_solar_crown");
+                CosmeticCatalog.TryPurchase(profile, "decor_torii_arch");
+                economy.permanentGold = profile.gold;
+                economy.gems = profile.gems;
+                _game.ApplyAllEquippedCosmetics();
+                _game.RefreshLobbyMissionsBadge();
+                yield return null;
+
+                // 01: Living Lobby with Samurai Capi + Yuzu Crown + Torii Arch + Solar Frame + Emote Bubble + Quick Bar
+                _game.TriggerLobbyEmote();
+                yield return null;
+                Snap(cam, rt, outDir, "01_living_lobby_cosmetics.png");
+
+                // 02: Mercado with Boutique Hero Showcase Card
+                FindButton("Mercado").onClick.Invoke();
+                yield return null;
+                Snap(cam, rt, outDir, "02_mercado_boutique_card.png");
+
+                // 03: Boutique Skins
+                _game.OpenBoutique();
+                _game.SelectBoutiqueCategory(CosmeticCategory.Skin);
+                yield return null;
+                Snap(cam, rt, outDir, "03_boutique_skins.png");
+
+                // 04: Interactive Live Preview Modal (Crown Hat on Capi!)
+                _game.OpenBoutiquePreview("hat_yuzu_crown");
+                yield return null;
+                Snap(cam, rt, outDir, "04_boutique_preview_hat.png");
+                Field<RectTransform>("_boutiquePreviewModal").gameObject.SetActive(false);
+
+                // 05: Boutique Profile Frames
+                _game.SelectBoutiqueCategory(CosmeticCategory.Frame);
+                yield return null;
+                Snap(cam, rt, outDir, "05_boutique_frames.png");
+                Field<RectTransform>("_boutiquePanel").gameObject.SetActive(false);
+
+                // 06: Collection Album (5 Sets)
+                FindButton("Equipo").onClick.Invoke();
+                yield return null;
+                FindButton("Coleccion").onClick.Invoke();
+                yield return null;
+                _game.OpenCollectionAlbum();
+                yield return null;
+                Snap(cam, rt, outDir, "06_collection_album.png");
+                Field<RectTransform>("_albumPanel").gameObject.SetActive(false);
+
+                // 07: Side-by-Side Hero Comparator
+                _game.OpenHeroComparator();
+                yield return null;
+                Snap(cam, rt, outDir, "07_hero_comparator.png");
+                Field<RectTransform>("_comparePanel").gameObject.SetActive(false);
+
+                // 08: Missions & Real UTC Rotating Event Board
+                _game.OpenMissionsPanel(0);
+                yield return null;
+                Snap(cam, rt, outDir, "08_missions_and_utc_event.png");
+                Field<RectTransform>("_missionsPanel").gameObject.SetActive(false);
+
+                // 09: Guardian Profile with Equipped Solar Crown Frame
+                FindButton("Perfil").onClick.Invoke();
+                yield return null;
+                Snap(cam, rt, outDir, "09_profile_solar_frame.png");
+
+                // 10: Stage 1-08 Trono de Obsidiana — Boss 2 Coloso Obsidiana + Obsidian Shield Bar + Target Priority Card
+                Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 8);
+                yield return null;
+                var grid = _root.GetComponent<MergeGridManager>();
+                grid.ClearGrid();
+                grid.TrySpawnUnitAt(0, "capi_pyro", 2, out _);
+                grid.TrySpawnUnitAt(1, "capi_frost", 2, out _);
+                grid.TrySpawnUnitAt(2, "capi_lightning", 3, out _);
+                grid.TrySpawnUnitAt(4, "capi_archer", 2, out _);
+                Invoke("TapSlot", 2);
+                Invoke("SpawnEnemy", true);
+                _game.AdvanceMatch(0.45f);
+                yield return null;
+                Snap(cam, rt, outDir, "10_boss2_obsidian_colossus.png");
+
+                Invoke("EndMatch", false, true);
+                yield return null;
+            }
+            finally
+            {
+                _game.ResetResponsiveLayoutForTest();
+                canvas.renderMode = origRenderMode;
+                canvas.worldCamera = null;
+                cam.targetTexture = null;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
+                UnityEngine.Object.DestroyImmediate(camGo);
+            }
+        }
+
+        private static void Snap(Camera cam, RenderTexture rt, string dir, string filename)
+        {
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            File.WriteAllBytes(Path.Combine(dir, filename), tex.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(tex);
+        }
+    }
+}

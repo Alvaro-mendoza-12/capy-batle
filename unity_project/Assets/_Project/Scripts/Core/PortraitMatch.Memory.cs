@@ -192,19 +192,26 @@ namespace CapyMergeDefense.Core
                 _memoryStatus.text = $"{_memoryPairs}/4 parejas · {_memoryMoves} intentos";
                 return;
             }
+            int stars = _memoryMoves <= 6 ? 3 : _memoryMoves <= 9 ? 2 : 1;
+            bool bestRecord = _profile?.commercial != null && (_profile.commercial.memoryBestMoves == 0 || _memoryMoves < _profile.commercial.memoryBestMoves);
+            if (bestRecord) _profile.commercial.memoryBestMoves = _memoryMoves;
+            RecordMissionMinigameWin(1);
+            string starStr = $"{stars}★" + (bestRecord ? " · ¡Récord!" : "");
             if (_profile.memoryRewardDay < UtcDay())
             {
                 _profile.memoryRewardDay = UtcDay();
                 _economy.AddPermanentGold(60);
                 SaveProfile();
                 _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
-                _memoryStatus.text = $"¡Cuatro parejas en {_memoryMoves} intentos! +60 oro";
-                if (_memoryPrizeLabel != null) _memoryPrizeLabel.text = "+60 oro añadidos a tu inventario";
+                _memoryStatus.text = $"¡4 parejas en {_memoryMoves} intentos! ({starStr}) · +60 oro";
+                if (_memoryPrizeLabel != null) _memoryPrizeLabel.text = $"+60 oro añadidos · Mejor marca: {_profile.commercial.memoryBestMoves} intentos";
                 RefreshHud();
             }
             else
             {
-                _memoryStatus.text = $"¡Cuatro parejas en {_memoryMoves} intentos!";
+                SaveProfile();
+                _memoryStatus.text = $"¡4 parejas en {_memoryMoves} intentos! ({starStr})";
+                if (_memoryPrizeLabel != null) _memoryPrizeLabel.text = $"Mejor marca personal: {_profile.commercial.memoryBestMoves} intentos";
             }
         }
 

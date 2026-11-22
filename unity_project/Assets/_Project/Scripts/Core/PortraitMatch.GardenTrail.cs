@@ -190,6 +190,13 @@ namespace CapyMergeDefense.Core
 
             bool won = _trailCollected == 3 && _trailLayout[_trailPosition] == 'S';
             _trailFinished = won || _trailMoves >= TrailSteps;
+            if (won)
+            {
+                int stars = _trailMoves <= 7 ? 3 : _trailMoves <= 9 ? 2 : 1;
+                if (_profile?.commercial != null && stars > _profile.commercial.trailBestStars)
+                    _profile.commercial.trailBestStars = stars;
+                RecordMissionMinigameWin(4);
+            }
             bool reward = won && _trailDay == UtcDay() && _profile.gardenTrailRewardDay < _trailDay;
             if (reward)
             {
@@ -201,6 +208,7 @@ namespace CapyMergeDefense.Core
                 RefreshHud();
                 _audioManager?.PlaySfx("sfx_recipe_done");
             }
+            else if (won) SaveProfile();
             FrameStripLibrary.ApplyFrame(_trailActor, _stripLib.Get("mascot_walk"), 0);
             RefreshGardenTrail();
             if (reward) _trailReward.text = $"+{TrailFruitReward} frutas y +1 semilla al inventario";

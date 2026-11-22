@@ -67,6 +67,7 @@ namespace CapyMergeDefense.Core
             if (slot?.Unit == null || !_playing || _matchPaused)
             {
                 _fieldCard.gameObject.SetActive(false);
+                if (_cue != null) _cue.anchoredPosition = new Vector2(0, -514);
                 return;
             }
 
@@ -93,6 +94,7 @@ namespace CapyMergeDefense.Core
             _fieldHeal.interactable = unit.BattleHealth < unit.BattleMaxHealth && mana >= HealManaCost(unit);
             RefreshFieldPriorityUi(slot);
             _fieldCard.gameObject.SetActive(true);
+            if (_cue != null) _cue.anchoredPosition = new Vector2(0, -464);
         }
 
         private static int HealManaCost(GridUnitInstance unit) => 16 + unit.rank * 2;
