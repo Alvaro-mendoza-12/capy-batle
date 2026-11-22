@@ -6,6 +6,14 @@ using UnityEngine;
 
 namespace CapyMergeDefense.Combat
 {
+    public enum TargetPriority
+    {
+        Closest = 0,
+        First = 1,
+        Strongest = 2,
+        Weakest = 3
+    }
+
     public class UnitCombatController : MonoBehaviour
     {
         public string unitId;
@@ -16,10 +24,15 @@ namespace CapyMergeDefense.Combat
         public float attackInterval = 0.8f;
         public float attackRange = 4.0f;
         public float attackSpeedBonusFromSynergy;
+        public float synergyDamageBonus;
+        public float synergyAoeBonus;
+        public float synergySlowDurationBonus;
+        public TargetPriority targetPriority = TargetPriority.Closest;
         public float LastAttackTime => _unit?.LastAttackTime ?? float.NegativeInfinity;
         public event Action<Vector3, Vector3, string> OnAttack;
         public event Action<Vector3, Vector3, string, float, bool, bool> OnHitDetail;
         public event Action<Vector3, Vector3> OnChainBounce;
+        public event Action<Vector3, string, Color> OnElementalCombo;
 
         private GridUnitInstance _unit;
         private UnitCatalogEntry _stats;
@@ -39,9 +52,16 @@ namespace CapyMergeDefense.Combat
         internal float BowDrawFraction => _drawDuration > 0 ? Mathf.Clamp01(1 - _drawRemaining / _drawDuration) : 0;
         private readonly EnemyEntity[] _chain = new EnemyEntity[16];
 
-        public float EffectiveAttackInterval => attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy);
+        public float EffectiveAttackInterval
+        {
+            get
+            {
+                float mudPenalty = _unit != null && _unit.MudSlowUntil > Time.time ? -0.30f : 0f;
+                return attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy + mudPenalty);
+            }
+        }
         internal float SquadDamageMultiplier { get; set; } = 1f;
-        internal float AttackPower => baseDamage * (1f + (rank - 1) * .65f) * SquadDamageMultiplier;
+        internal float AttackPower => baseDamage * (1f + (rank - 1) * .65f) * SquadDamageMultiplier * (1f + synergyDamageBonus);
         internal BattleElement Element => BattleElements.ForAbility(Ability);
 
         public bool DelayAttack(float duration)
@@ -71,10 +91,25 @@ namespace CapyMergeDefense.Combat
             float rawRange = stats != null && stats.attack_range > 0f ? stats.attack_range : 5.2f;
             attackRange = rawRange + (evolutionStage >= 3 ? 0.45f : 0f);
             _unit = unit;
+            targetPriority = (TargetPriority)Mathf.Clamp(unit.TargetPriority, 0, 3);
             _bowRecoveryLeft = 0;
             _drawRemaining = 0;
             _drawingTarget = null;
         }
+
+        public void CycleTargetPriority()
+        {
+            targetPriority = (TargetPriority)(((int)targetPriority + 1) % 4);
+            if (_unit != null) _unit.TargetPriority = (int)targetPriority;
+        }
+
+        public static string TargetPriorityLabel(TargetPriority mode) => mode switch
+        {
+            TargetPriority.First => "Avanzado",
+            TargetPriority.Strongest => "Fuerte/Jefe",
+            TargetPriority.Weakest => "Débil",
+            _ => "Cercano"
+        };
 
         public void TickCombat(float deltaTime, List<EnemyEntity> activeEnemies, Action<float> onGenerateMana)
         {
@@ -103,12 +138,12 @@ namespace CapyMergeDefense.Combat
                     _drawingTarget = null;
                     if (targetInReach == null || !targetInReach.isActiveAndEnabled ||
                         (targetInReach.transform.position - transform.position).sqrMagnitude > attackRange * attackRange)
-                        targetInReach = Closest(activeEnemies, transform.position, attackRange, 0);
+                        targetInReach = SelectTarget(activeEnemies, transform.position, attackRange);
                     if (targetInReach != null) Strike(targetInReach, activeEnemies);
                     return;
                 }
                 if (_unit.AttackCooldown > 0) return;
-                _drawingTarget = Closest(activeEnemies, transform.position, attackRange, 0);
+                _drawingTarget = SelectTarget(activeEnemies, transform.position, attackRange);
                 if (_drawingTarget != null)
                 {
                     _drawDuration = Mathf.Clamp(EffectiveAttackInterval * .41f, .17f, BowDrawSeconds);
@@ -117,7 +152,7 @@ namespace CapyMergeDefense.Combat
                 return;
             }
             if (_unit.AttackCooldown > 0) return;
-            EnemyEntity target = Closest(activeEnemies, transform.position, attackRange, 0);
+            EnemyEntity target = SelectTarget(activeEnemies, transform.position, attackRange);
             if (target == null) return;
             Strike(target, activeEnemies);
         }
@@ -131,6 +166,7 @@ namespace CapyMergeDefense.Combat
             _unit.LastAttackTime = Time.time;
             float damage = AttackPower * BattleElements.Multiplier(Element, target.Element);
             bool isCrit = false;
+            bool bonusVsShield = Element is BattleElement.Lightning or BattleElement.Stone;
             if (Ability == "capi_archer" && target.isBoss)
             {
                 damage *= Stat(_stats?.boss_damage_multiplier, 1.35f);
@@ -148,23 +184,61 @@ namespace CapyMergeDefense.Combat
                 OnArrowLaunched.Invoke(transform.position, target, damage, isCrit);
                 return;
             }
-            target.TakeDamage(damage);
+
+            bool wasWet = target.IsWetOrFrosted;
+            bool wasBurning = target.IsBurning;
+
+            if (Ability == "capi_lightning" && wasWet)
+            {
+                damage *= 1.28f;
+                isCrit = true;
+                target.ApplyStun(0.35f);
+                OnElementalCombo?.Invoke(impact, "¡ELECTROCUCIÓN!", new Color(0.32f, 0.96f, 1f, 1f));
+            }
+
+            target.TakeDamage(damage, isCrit, bonusVsShield);
             OnAttack?.Invoke(transform.position, impact, Ability);
             bool stunnedWave = false;
             switch (Ability)
             {
                 case "capi_pyro":
-                    float radius = Stat(_stats?.aoe_radius, 1.4f);
+                    float radius = Stat(_stats?.aoe_radius, 1.4f) + synergyAoeBonus;
                     if (unitId == "fenec" && evolutionStage >= 1) radius += .32f;
                     AffectAround(activeEnemies, target, impact, radius, damage, 0);
+                    if (target.isActiveAndEnabled)
+                    {
+                        target.ApplyBurn(AttackPower * 0.22f, 3.0f);
+                        if (wasWet)
+                        {
+                            target.slowTimer = Mathf.Min(target.slowTimer, 0.3f);
+                            AffectAround(activeEnemies, null, impact, radius + 0.55f, AttackPower * 0.35f, 0);
+                            OnElementalCombo?.Invoke(impact, "¡VAPOR TERMAL!", new Color(1f, 0.78f, 0.36f, 1f));
+                        }
+                    }
                     if (unitId == "fenec" && evolutionStage >= 2)
                         StrikeWithSecondTail(target, impact, damage, activeEnemies);
                     break;
                 case "capi_frost":
                     if (target.isActiveAndEnabled)
-                        target.ApplySlow(Stat(_stats?.slow_factor, 0.3f), Stat(_stats?.slow_duration, 2f));
+                    {
+                        float slowDur = Stat(_stats?.slow_duration, 2f) * (1f + synergySlowDurationBonus);
+                        target.ApplySlow(Stat(_stats?.slow_factor, 0.3f), slowDur);
+                        target.ApplyBrittle(0.15f, slowDur);
+                        if (wasBurning)
+                        {
+                            target.burnTimer = 0f;
+                            AffectAround(activeEnemies, null, impact, 1.75f, AttackPower * 0.35f, 0);
+                            OnElementalCombo?.Invoke(impact, "¡VAPOR TERMAL!", new Color(0.55f, 0.96f, 1f, 1f));
+                        }
+                    }
                     break;
                 case "capi_seismic_golem":
+                    if (target.isActiveAndEnabled)
+                    {
+                        bool firstShred = target.armorShredTimer <= 0f;
+                        target.ApplyArmorShred(0.20f, 3.5f);
+                        if (firstShred) OnElementalCombo?.Invoke(impact, "¡GRIETA -20%!", new Color(0.95f, 0.72f, 0.38f, 1f));
+                    }
                     int frequency = Mathf.Max(1, _stats?.stun_every_n_hits ?? 5);
                     if (_unit.Hits % frequency == 0)
                     {
@@ -228,6 +302,31 @@ namespace CapyMergeDefense.Combat
                 next.TakeDamage(damage);
                 last = next;
             }
+        }
+
+        private EnemyEntity SelectTarget(List<EnemyEntity> enemies, Vector3 origin, float radius)
+        {
+            if (targetPriority == TargetPriority.Closest) return Closest(enemies, origin, radius, 0);
+            EnemyEntity chosen = null;
+            float maxDistSq = radius * radius;
+            float bestScore = float.NegativeInfinity;
+            foreach (EnemyEntity enemy in enemies)
+            {
+                if (enemy == null || !enemy.isActiveAndEnabled) continue;
+                float distSq = (enemy.transform.position - origin).sqrMagnitude;
+                if (distSq > maxDistSq) continue;
+                float score = targetPriority switch
+                {
+                    TargetPriority.First => enemy.PathProgress,
+                    TargetPriority.Strongest => (enemy.isBoss ? 1000000f : 0f) + enemy.currentHp + enemy.shieldHp,
+                    TargetPriority.Weakest => -(enemy.maxHp > 0f ? enemy.currentHp / enemy.maxHp : 1f),
+                    _ => -distSq
+                };
+                if (score <= bestScore) continue;
+                bestScore = score;
+                chosen = enemy;
+            }
+            return chosen;
         }
 
         private EnemyEntity Closest(List<EnemyEntity> enemies, Vector3 origin, float radius, int visited)

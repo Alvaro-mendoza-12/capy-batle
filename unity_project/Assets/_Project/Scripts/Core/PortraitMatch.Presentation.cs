@@ -426,6 +426,7 @@ namespace CapyMergeDefense.Core
             if (!placed) _status.text = "Elige una casilla libre o un capi idéntico del mismo rango.";
             else if (!merged)
             {
+                if (_units[to]?.Unit != null) _units[to].Unit.MudSlowUntil = 0f;
                 _audioManager?.PlaySfx("sfx_card_deploy", 0.65f);
                 _status.text = "Unidad reubicada.";
             }
@@ -442,12 +443,14 @@ namespace CapyMergeDefense.Core
                 SaveProfile();
             }
             Vector2 center = SlotCenter(to);
+            Color fxColor = EquippedMergeVfxColor(GoldStar);
             ShowPulseEffect(center);
-            StageBurst(center, GoldStar, 16);
-            SpawnRingBurst(center, GoldStar, 210f, 0.38f);
-            SpawnFloatingText(center + Vector2.up * 32, $"¡FUSIÓN ★{result.rank}!", GoldStar, 38, 0.85f, 1.35f);
+            StageBurst(center, fxColor, 16);
+            SpawnRingBurst(center, fxColor, 210f, 0.38f);
+            SpawnFloatingText(center + Vector2.up * 32, $"¡FUSIÓN ★{result.rank}!", fxColor, 38, 0.85f, 1.35f);
             PlayCue(3);
             NotifyCompetitiveMerge(result);
+            TriggerMergeOverdrive(result);
             if (_battleLessonStep == LessonStep.Merge) SetBattleLessonStep(LessonStep.Watch);
             if (_catalog.TryGetValue(result.unitId, out UnitCatalogEntry unit))
                 _status.text = $"Fusión · {unit.name} de rango {result.rank}";

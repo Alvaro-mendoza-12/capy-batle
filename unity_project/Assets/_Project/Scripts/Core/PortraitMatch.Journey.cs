@@ -153,6 +153,17 @@ namespace CapyMergeDefense.Core
 
             _economy.currentChapter++;
             _earnedGold += JourneyRules.FirstClearGold(_routeLevel);
+            var clearedSpec = CampaignStageCatalog.Get(_routeLevel);
+            if (clearedSpec.FirstClearGems > 0)
+            {
+                _economy.AddGems(clearedSpec.FirstClearGems);
+                _journeyResult += $" · +{clearedSpec.FirstClearGems} gemas";
+            }
+            if (clearedSpec.GrantsPantryChest)
+            {
+                _profile.localContent.pantryChests++;
+                _journeyResult += " · +1 cofre hito 10";
+            }
             if (_routeLevel == 1 && !_profile.journey.adopted.Contains("capi_pyro"))
             {
                 PlayerProgression.AddFragments(_profile, "capi_pyro", 2);
@@ -281,8 +292,10 @@ namespace CapyMergeDefense.Core
             int waves = JourneyRules.StageWaves(stage);
             int cleared = Mathf.Min(best?.waves ?? 0, waves);
             string timing = best?.bestSeconds > 0 && best.waves <= waves
-                ? $" · Récord {best.bestSeconds / 60}:{best.bestSeconds % 60:00}" : "";
-            _mapInfo.text = $"Nivel {JourneyRules.StageName(stage)}  ·  {cleared}/{waves} oleadas\n{best?.stars ?? 0}/3 estrellas{timing}\n{CampaignEncounterHint(stage)} · +{JourneyRules.FirstClearGold(stage)} oro en primera victoria";
+                ? $" · {best.bestSeconds / 60}:{best.bestSeconds % 60:00}" : "";
+            var spec = CampaignStageCatalog.Get(stage);
+            string bossTag = spec.Boss == CampaignBossArchetype.ObsidianColossus ? " · JEFE: Coloso Obsidiana" : "";
+            _mapInfo.text = $"{spec.Code} {spec.Title}  ·  {cleared}/{waves} ol. · {best?.stars ?? 0}/3★{timing}{bossTag}\n{spec.Modifier} · +{JourneyRules.FirstClearGold(stage)} oro +{spec.FirstClearGems} gemas";
         }
 
         private static string CampaignEncounterHint(int stage)

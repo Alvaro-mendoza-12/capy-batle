@@ -343,6 +343,7 @@ namespace CapyMergeDefense.Core
                 combat.OnAttack += FlashAttack;
                 combat.OnHitDetail += OnUnitHitDetail;
                 combat.OnChainBounce += SpawnChainLightning;
+                combat.OnElementalCombo += HandleElementalCombo;
                 _units[i] = new UnitView
                 {
                     Art = portrait, Shadow = contactShadow, Rank = rank, Combat = combat, Tile = selection,
@@ -394,6 +395,7 @@ namespace CapyMergeDefense.Core
             CreateWaveCardsHud();
             CreateBattleCues();
             CreateBattleReadout();
+            CreateCombatDepthHud();
             CreateTowerHud();
             CreatePortalCels();
             ShowHome();
@@ -479,6 +481,7 @@ namespace CapyMergeDefense.Core
             LastMatchWon = false;
             ClearSelection();
             _playing = true;
+            ResetCombatDepthMatchState();
             GiveFirstCampaignArcher(BeginBattleLesson());
             if (mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2)
                 _grid.TrySpawnUnitAt(4, "capi_archer", 1, out _);
@@ -654,6 +657,7 @@ namespace CapyMergeDefense.Core
                     continue;
                 }
                 AdvanceEnemyAction(view, delta);
+                AdvanceMultiPhaseBoss(view);
                 TickEnemyCounterattack(view);
                 if (view.Enemy.currentHp < view.LastHp - 0.1f)
                 {
@@ -758,6 +762,12 @@ namespace CapyMergeDefense.Core
                 hp *= JourneyRules.CampaignWavePressure(_routeLevel, _wave.currentWave, boss);
                 speed *= 1f + Mathf.Min(_routeLevel - 2, 24) * .005f;
             }
+            if (_mode == DefenseMode.Campaign)
+            {
+                var stageSpec = CampaignStageCatalog.Get(_routeLevel);
+                hp *= stageSpec.HpMult;
+                speed *= stageSpec.SpeedMult;
+            }
             hp *= toughness;
             speed *= pace;
             if (_mode == DefenseMode.Flood || (_mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 1))
@@ -792,6 +802,7 @@ namespace CapyMergeDefense.Core
                 string warning = _mode == DefenseMode.Flood ? "Se enfurece al perder la mitad de su vida" :
                     "Se enfurece al 50% · Interrumpe su rugido con el Pulso";
                 BattleCue(_bossName.text, warning, view.Animation[0]);
+                ConfigureSpawnedBossDepth(view);
                 _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.03f);
             }
             view.Tint = kind == EnemyKind.Elite ? new Color32(233, 177, 252, 255) : Color.white;
@@ -826,6 +837,7 @@ namespace CapyMergeDefense.Core
             enemy.DrivenByMatch = true;
             enemy.OnDied += _wave.HandleEnemyKilled;
             enemy.OnReachedCrystal += EnemyReachedDefense;
+            enemy.OnShieldBroken += HandleBossShieldBroken;
             var shadow = GroundShadow(_enemyShadowLayer, 108f);
             shadow.color = new Color(0.11f, 0.07f, 0.19f, 0.56f);
             shadow.gameObject.SetActive(false);
@@ -852,12 +864,14 @@ namespace CapyMergeDefense.Core
 
         private void AwardMana(EnemyEntity enemy)
         {
-            _economy.AddMana(enemy.manaReward);
+            float stageManaMult = _mode == DefenseMode.Campaign ? CampaignStageCatalog.Get(_routeLevel).ManaKillMult : 1f;
+            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * stageManaMult));
+            _economy.AddMana(manaGain);
             _matchDefeated++;
             Vector2 pos = (Vector2)enemy.transform.position * 100;
             FlashDefeatLight(pos, enemy.isBoss);
             StageBurst(pos, enemy.isBoss ? Saffron : NovvinAqua, enemy.isBoss ? 18 : 6);
-            SpawnFloatingText(pos + Vector2.up * 26, $"+{enemy.manaReward} Maná", NovvinAqua, 25, 0.52f, 1.1f);
+            SpawnFloatingText(pos + Vector2.up * 26, $"+{manaGain} Maná", NovvinAqua, 25, 0.52f, 1.1f);
             _audioManager?.PlaySfx(enemy.isBoss ? "sfx_chest_open" : "sfx_enemy_die", enemy.isBoss ? 0.95f : 0.45f);
             if (_mode == DefenseMode.TimeTrial) _trialKills++;
             if (!enemy.isBoss) return;
@@ -1038,6 +1052,7 @@ namespace CapyMergeDefense.Core
                 if (_units[i].SynergyBadge != null)
                     _units[i].SynergyBadge.gameObject.SetActive(_units[i].Unit != null && bonus > 0.01f);
             }
+            RecalculateBoardSynergies();
         }
 
         private void AnimateUnit(UnitView view, float now)
@@ -1147,6 +1162,8 @@ namespace CapyMergeDefense.Core
             _progress.sizeDelta = new Vector2(886 * Mathf.Clamp01(progress), 0);
             _bossMeter.gameObject.SetActive(_activeBoss != null);
             if (_activeBoss != null) _bossFill.sizeDelta = new Vector2(440 * (_activeBoss.currentHp / _activeBoss.maxHp), 8);
+            RefreshBossShieldHud();
+            RefreshSynergyBannerVisibility();
             RefreshHomeAndPulse();
             RefreshModeHud();
             RefreshWaveCardsUi();

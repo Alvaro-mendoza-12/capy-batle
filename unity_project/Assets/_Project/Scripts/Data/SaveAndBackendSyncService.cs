@@ -60,6 +60,7 @@ namespace CapyMergeDefense.Data
         public string avatarUnitId;
         public int avatarStage;
         public PlayerIdentityProfile identity;
+        public CommercialProgress commercial = new CommercialProgress();
         public string checksum;
     }
 
@@ -70,6 +71,7 @@ namespace CapyMergeDefense.Data
         private const int ArcadeSaveVersion = 19;
         private const int ArcadeCoursesSaveVersion = 20;
         private const int PlayReceiptSaveVersion = 21;
+        private const int CommercialSaveVersion = 22;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
@@ -163,6 +165,8 @@ namespace CapyMergeDefense.Data
                 if (p.formatVersion >= PlayReceiptSaveVersion && p.deliveredPlayReceipts != null)
                     foreach (var receipt in p.deliveredPlayReceipts)
                         progress.Append('|').Append(receipt);
+                if (p.formatVersion >= CommercialSaveVersion && p.commercial != null)
+                    progress.Append('|').Append(JsonUtility.ToJson(p.commercial));
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -200,7 +204,8 @@ namespace CapyMergeDefense.Data
             NormalizeJourney(payload);
             CapyPlayerIdentity.Normalize(payload);
             NormalizeAccountIdentity(payload);
-            payload.formatVersion = payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
+            payload.formatVersion = payload.commercial != null && payload.commercial.HasAnyData ? CommercialSaveVersion
+                : payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
                 : payload.arcadeJumpBestLevel > 0 || payload.arcadeCurrentRewardDay > 0
                 ? ArcadeCoursesSaveVersion : payload.arcadeFruitRewardDay > 0 ? ArcadeSaveVersion
                 : payload.identity.IsNovvinLinked ? LinkedSaveVersion : GuestSaveVersion;
@@ -264,6 +269,10 @@ namespace CapyMergeDefense.Data
         {
             payload.battleLineup ??= new List<string>();
             payload.localContent ??= new LocalContentProgress();
+            payload.commercial ??= new CommercialProgress();
+            payload.commercial.ownedCosmetics ??= new List<string>();
+            payload.commercial.claimedAlbumSets ??= new List<string>();
+            payload.commercial.claimedAchievements ??= new List<string>();
             payload.localContent.history ??= new List<string>();
             payload.localContent.rescueLevel = Mathf.Clamp(payload.localContent.rescueLevel, 0, 999);
             payload.localContent.pantryChests = Mathf.Max(0, payload.localContent.pantryChests);
@@ -303,7 +312,7 @@ namespace CapyMergeDefense.Data
             try
             {
                 var payload = JsonUtility.FromJson<PlayerSavePayload>(json);
-                if (payload == null || payload.formatVersion > PlayReceiptSaveVersion) return null;
+                if (payload == null || payload.formatVersion > CommercialSaveVersion) return null;
                 bool matches = payload.checksum == ComputeChecksum(payload);
                 if (!matches && (payload.formatVersion is < 13 or > LinkedSaveVersion ||
                     json.Contains("\"ownedWeaponsMask\"") || json.Contains("\"equippedWeapon\"") ||

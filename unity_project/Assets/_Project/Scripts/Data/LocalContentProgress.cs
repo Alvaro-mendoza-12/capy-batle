@@ -18,6 +18,56 @@ namespace CapyMergeDefense.Data
         public int firstRechargeMask;
     }
 
+    [Serializable]
+    public sealed class CommercialProgress
+    {
+        public List<string> ownedCosmetics = new List<string>();
+        public string equippedBoutiqueSkinId = "";
+        public string equippedHatId = "";
+        public string equippedVfxId = "";
+        public string equippedEmoteId = "";
+        public string equippedFrameId = "";
+        public string equippedRefugeDecorId = "";
+        public List<string> claimedAlbumSets = new List<string>();
+        public List<string> claimedAchievements = new List<string>();
+        public int dailyMissionDay;
+        public int dailyMerges;
+        public int dailyKills;
+        public int dailyGames;
+        public int dailyMissionsClaimedMask;
+        public int weeklyMissionCycle;
+        public int weeklyWins;
+        public int weeklyUpgrades;
+        public int weeklyMinigamesMask;
+        public int weeklyMissionsClaimedMask;
+        public int totalMerges;
+        public int totalBossKills;
+        public int totalMinigameWins;
+        public int harvestBestScore;
+        public int orchardBestScore;
+        public int memoryBestMoves;
+        public int fireflyBestSeconds;
+        public int trailBestStars;
+        public int stealthBestFloor;
+        public int vikingBestWave;
+
+        public bool HasAnyData =>
+            (ownedCosmetics != null && ownedCosmetics.Count > 0) ||
+            !string.IsNullOrEmpty(equippedBoutiqueSkinId) ||
+            !string.IsNullOrEmpty(equippedHatId) ||
+            !string.IsNullOrEmpty(equippedVfxId) ||
+            !string.IsNullOrEmpty(equippedEmoteId) ||
+            !string.IsNullOrEmpty(equippedFrameId) ||
+            !string.IsNullOrEmpty(equippedRefugeDecorId) ||
+            (claimedAlbumSets != null && claimedAlbumSets.Count > 0) ||
+            (claimedAchievements != null && claimedAchievements.Count > 0) ||
+            dailyMissionDay > 0 || dailyMerges > 0 || dailyKills > 0 || dailyGames > 0 || dailyMissionsClaimedMask > 0 ||
+            weeklyMissionCycle > 0 || weeklyWins > 0 || weeklyUpgrades > 0 || weeklyMinigamesMask > 0 || weeklyMissionsClaimedMask > 0 ||
+            totalMerges > 0 || totalBossKills > 0 || totalMinigameWins > 0 ||
+            harvestBestScore > 0 || orchardBestScore > 0 || memoryBestMoves > 0 ||
+            fireflyBestSeconds > 0 || trailBestStars > 0 || stealthBestFloor > 0 || vikingBestWave > 0;
+    }
+
     public readonly struct SanctuaryWeaponSpec
     {
         public readonly int Index;

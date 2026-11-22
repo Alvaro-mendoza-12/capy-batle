@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using CapyMergeDefense.Combat;
+using CapyMergeDefense.Data;
+using CapyMergeDefense.Grid;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CapyMergeDefense.Tests
+{
+    public class CommercialTransformationEditTests
+    {
+        private GameObject _root;
+
+        [SetUp]
+        public void SetUp() => _root = new GameObject("CommercialEditTestRoot");
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_root != null) Object.DestroyImmediate(_root);
+        }
+
+        [Test]
+        public void CampaignStageCatalogProvidesTenHandcraftedStagesAndTwoDistinctBosses()
+        {
+            var titles = new HashSet<string>();
+            bool hasMudQueen = false;
+            bool hasColossus = false;
+            for (int stage = 1; stage <= CampaignStageCatalog.HandcraftedStageCount; stage++)
+            {
+                var spec = CampaignStageCatalog.Get(stage);
+                Assert.AreEqual(stage, spec.Stage);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(spec.Title));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(spec.Modifier));
+                Assert.Greater(spec.FirstClearGems, 0);
+                titles.Add(spec.Title);
+                if (spec.Boss == CampaignBossArchetype.MudQueen) hasMudQueen = true;
+                if (spec.Boss == CampaignBossArchetype.ObsidianColossus) hasColossus = true;
+            }
+            Assert.AreEqual(10, titles.Count, "All 10 Chapter 1 stages must have distinct titles.");
+            Assert.IsTrue(hasMudQueen, "Chapter 1 must include Boss 1 (Reina del Fango).");
+            Assert.IsTrue(hasColossus, "Chapter 1 must include Boss 2 (Coloso Obsidiana).");
+            Assert.AreEqual(CampaignBossArchetype.ObsidianColossus, CampaignStageCatalog.Get(8).Boss);
+            Assert.IsTrue(CampaignStageCatalog.Get(10).GrantsPantryChest);
+        }
+
+        [Test]
+        public void CombatTargetingPriorityAndElementalCombosAndBossShieldWorkCorrectly()
+        {
+            var route = new List<Vector3> { new Vector3(-3f, 0f, 0f), new Vector3(3f, 0f, 0f) };
+            var enemies = new List<EnemyEntity>();
+
+            EnemyEntity MakeEnemy(Vector3 pos, float hp, bool boss)
+            {
+                var go = new GameObject("Enemy");
+                go.transform.SetParent(_root.transform, false);
+                var e = go.AddComponent<EnemyEntity>();
+                e.DrivenByMatch = true;
+                e.Initialize(route, hp, 1f, boss);
+                go.transform.position = pos;
+                enemies.Add(e);
+                return e;
+            }
+
+            var closeWeak = MakeEnemy(new Vector3(0.5f, 0f, 0f), 80f, false);
+            var farBoss = MakeEnemy(new Vector3(2.2f, 0f, 0f), 500f, true);
+            farBoss.SetShield(100f);
+            bool shieldBroken = false;
+            farBoss.OnShieldBroken += _ => shieldBroken = true;
+
+            var unitGo = new GameObject("LightningUnit");
+            unitGo.transform.SetParent(_root.transform, false);
+            unitGo.transform.position = Vector3.zero;
+            var ctrl = unitGo.AddComponent<UnitCombatController>();
+            var inst = new GridUnitInstance { unitId = "capi_lightning", rank = 2, slotIndex = 0, TargetPriority = (int)TargetPriority.Strongest };
+            var stats = new UnitCatalogEntry
+            {
+                unit_id = "capi_lightning",
+                base_damage = 60f,
+                attack_interval = 0.5f,
+                attack_range = 6f,
+                chain_bounces = 2,
+                chain_damage_falloff = 0.8f
+            };
+            ctrl.Configure(inst, stats);
+            Assert.AreEqual(TargetPriority.Strongest, ctrl.targetPriority);
+
+            // Apply Frost/Wet to Boss first, then let Lightning trigger ¡ELECTROCUCIÓN! + 1.5x shield shatter!
+            farBoss.ApplySlow(0.3f, 2.5f);
+            farBoss.ApplyBrittle(0.15f, 2.5f);
+            string comboLabel = null;
+            ctrl.OnElementalCombo += (_, lbl, __) => comboLabel = lbl;
+
+            ctrl.TickCombat(0.1f, enemies, null);
+            Assert.AreEqual("¡ELECTROCUCIÓN!", comboLabel, "Lightning hitting a frosted boss must trigger Electrocución.");
+            Assert.IsTrue(shieldBroken, "Lightning (1.5x shield bonus) + Electrocución must shatter 100 HP Obsidian Shield.");
+            Assert.AreEqual(0f, farBoss.shieldHp, 0.01f);
+            Assert.Less(farBoss.currentHp, 500f, "Overflow damage after shield shatter must hit Boss HP.");
+
+            // Verify Burn DoT ticks smoothly over time
+            closeWeak.ApplyBurn(20f, 2.0f);
+            closeWeak.Advance(1.0f);
+            Assert.Less(closeWeak.currentHp, 80f, "Burn DoT must deal continuous damage in Advance().");
+        }
+
+        [Test]
+        public void CommercialProgressSaveVersion22RoundTripsWithoutBreakingLegacyGuestFormat()
+        {
+            var save = _root.AddComponent<SaveAndBackendSyncService>();
+            var guest = new PlayerSavePayload { chapter = 1, guestEntered = true };
+            string guestJson = save.ExportSignedJson(guest);
+            Assert.AreEqual(17, guest.formatVersion, "Empty commercial state must preserve legacy GuestSaveVersion 17.");
+
+            guest.commercial.ownedCosmetics.Add("skin_samurai");
+            guest.commercial.equippedHatId = "hat_yuzu_crown";
+            guest.commercial.harvestBestScore = 42;
+            string v22Json = save.ExportSignedJson(guest);
+            Assert.AreEqual(22, guest.formatVersion, "Populated commercial progress must use CommercialSaveVersion 22.");
+
+            var reloaded = save.ImportSignedJson(v22Json);
+            Assert.IsNotNull(reloaded);
+            Assert.Contains("skin_samurai", reloaded.commercial.ownedCosmetics);
+            Assert.AreEqual("hat_yuzu_crown", reloaded.commercial.equippedHatId);
+            Assert.AreEqual(42, reloaded.commercial.harvestBestScore);
+
+            // Tampering with commercial JSON must invalidate checksum
+            Assert.IsNull(save.ImportSignedJson(v22Json.Replace("hat_yuzu_crown", "hat_lotus_leaf")));
+        }
+    }
+}

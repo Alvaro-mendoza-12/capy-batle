@@ -91,6 +91,7 @@ namespace CapyMergeDefense.Core
             _fieldStats.text = $"{currentLife}/{Mathf.RoundToInt(unit.BattleMaxHealth)} vida · {power} · {BattleElements.DisplayName(slot.Combat.Element)}";
             _fieldHealText.text = $"Curar · {HealManaCost(unit)}";
             _fieldHeal.interactable = unit.BattleHealth < unit.BattleMaxHealth && mana >= HealManaCost(unit);
+            RefreshFieldPriorityUi(slot);
             _fieldCard.gameObject.SetActive(true);
         }
 
