@@ -20,13 +20,18 @@ unity_project/*.mdb
 unity_project/*.opendb
 unity_project/*.VC.db
 unity_project/.vs/
+unity_project/.utmp/
 
 # Large binary build archives & transient QA captures
 playtest/*.apk
+playtest/*.apks
 playtest/*.aab
 playtest/*.zip
 playtest/qa-*/
 playtest/visual-*/
+playtest/audit-*/
+playtest/logs/
+playtest/CapyBattle-Windows-*/
 playtest/*_BurstDebugInformation_DoNotShip/
 *.log
 *.tmp

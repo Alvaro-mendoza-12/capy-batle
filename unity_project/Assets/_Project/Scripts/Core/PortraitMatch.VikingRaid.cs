@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace CapyMergeDefense.Core
 {
     /// <summary>
-    /// Incursión Vikinga — Real-time snowy fjord action-survivor arena inspired by Viking Village & 3D Game Kit.
-    /// Pilot Capi Vikingo freely across the fjord, auto-throw spinning axes at incoming Frost Raiders,
-    /// unleash Storm Shout AoE, collect mid-run Power Runes, and defeat the Frost Chieftain boss.
+    /// Incursión Vikinga — Full-screen snowy fjord action-survivor arena.
+    /// Pilot Capi Vikingo across the fjord, auto-throw spinning axes at Frost Raiders,
+    /// unleash Storm Shout AoE, collect Power Runes, and defeat the Frost Chieftain boss.
     /// </summary>
     public sealed partial class PortraitMatch
     {
@@ -24,10 +24,12 @@ namespace CapyMergeDefense.Core
         {
             public RectTransform Rect;
             public RawImage Art;
+            public RectTransform HpFill;
             public Vector2 Pos;
             public float Hp;
             public float MaxHp;
             public float Speed;
+            public float HitFlash;
             public bool IsBoss;
             public bool Active;
         }
@@ -46,11 +48,11 @@ namespace CapyMergeDefense.Core
         {
             public RectTransform Rect;
             public Vector2 Pos;
-            public int Kind; // 0 = +1 Axe, 1 = +Speed, 2 = +Damage, 3 = +1 Shield
+            public int Kind;
             public bool Active;
         }
 
-        private RectTransform _vikingPanel, _vikingArena, _vikingHero, _vikingShoutRing;
+        private RectTransform _vikingPanel, _vikingArena, _vikingWorld, _vikingHero, _vikingShoutRing, _vikingPausePanel;
         private RawImage _vikingHeroArt;
         private Text _vikingStatus, _vikingGuide, _vikingShoutLabel;
         private Button _vikingShoutBtn, _vikingRetryBtn;
@@ -62,27 +64,40 @@ namespace CapyMergeDefense.Core
         private float _vikingElapsed, _vikingSpawnCd, _vikingAxeCd, _vikingShoutCd, _vikingShoutAnim, _vikingInvuln;
         private int _vikingHearts, _vikingKills, _vikingAxeCount;
         private float _vikingSpeedMult, _vikingDamageMult;
-        private bool _vikingPlaying, _vikingFinished, _vikingBossSpawned;
+        private bool _vikingPlaying, _vikingFinished, _vikingBossSpawned, _vikingPaused;
         private bool _vikingUp, _vikingDown, _vikingLeft, _vikingRight;
 
         private void CreateVikingRaid()
         {
-            _vikingPanel = ArcadePage("Incursión Vikinga");
-            var header = Rect("Cabecera vikinga", _vikingPanel, new Vector2(0, 823), new Vector2(1080, 182));
-            PinPortraitEdge(header, upper: true);
-            Label("Título vikingo", header, "Incursión Vikinga", new Vector2(-36, 0), new Vector2(820, 108), 54, NovvinAqua, true);
-            AddClose("Cerrar incursión vikinga", header, 455, 1, CloseVikingRaid);
+            _vikingPanel = CreateMinigameChrome(
+                "Incursión Vikinga",
+                "Incursión Vikinga",
+                NovvinAqua,
+                "Cerrar incursión vikinga",
+                "Pausar vikingo",
+                CloseVikingRaid,
+                ToggleVikingPause,
+                out var topHud,
+                out var bottomDock,
+                out _,
+                topHeight: 204f,
+                bottomHeight: 356f);
 
-            _vikingStatus = Label("Estado vikingo", _vikingPanel, "", new Vector2(0, 650), new Vector2(1010, 74), 36, Cream, true);
+            // Top Safe-Area HUD live timer / lives / kills / axes pill
+            CreateHudPill(topHud, "Estado vikingo", new Vector2(0f, -44f), new Vector2(968f, 70f),
+                "UI/IconTeam", NovvinAqua, out _vikingStatus);
+            _vikingStatus.resizeTextMaxSize = 31;
 
-            _vikingArena = Rect("Fiordo nevado", _vikingPanel, new Vector2(0, 48), new Vector2(VikingArenaW, VikingArenaH));
-            _vikingArena.gameObject.AddComponent<RectMask2D>();
+            // Stretched full-screen snowy fjord arena!
             Texture2D frostTex = StoryImage("ArenaFrost") ?? StoryImage("Lodge/Winter");
-            var bg = AddArt(_vikingArena, frostTex, frostTex != null ? new Color(0.84f, 0.92f, 1f, 1f) : new Color32(34, 58, 86, 255));
-            bg.raycastTarget = false;
+            _vikingArena = CreateFramedPlayfield(_vikingPanel, "Fiordo nevado", 1044f, 1280f,
+                frostTex != null ? new Color(0.86f, 0.94f, 1f, 1f) : new Color32(34, 58, 86, 255), frostTex);
+            _vikingWorld = Rect("Mundo fiordo", _vikingArena, Vector2.zero, new Vector2(VikingArenaW, VikingArenaH));
+            StretchPortraitBand(_vikingArena, topReserved: 234f, bottomReserved: 384f, minHeight: 880f, maxHeight: 1600f,
+                scaledChild: _vikingWorld, designChildSize: new Vector2(VikingArenaW, VikingArenaH));
 
             // Storm Shout expanding ring
-            _vikingShoutRing = Rect("Onda grito vikingo", _vikingArena, Vector2.zero, Vector2.one * 80);
+            _vikingShoutRing = Rect("Onda grito vikingo", _vikingWorld, Vector2.zero, Vector2.one * 80);
             var shoutImg = AddArt(_vikingShoutRing, _pulseTexture ?? CreateRingTexture(), GoldStar);
             shoutImg.raycastTarget = false;
             _vikingShoutRing.gameObject.SetActive(false);
@@ -91,32 +106,38 @@ namespace CapyMergeDefense.Core
             Texture2D runeTex = V2Tex("UI/IconMana") ?? V2Tex("UI/IconGem");
             for (int i = 0; i < VikingMaxRunes; i++)
             {
-                var r = Rect("Runa vikinga " + i, _vikingArena, Vector2.zero, new Vector2(68, 68));
-                AddArt(Rect("Aura runa", r, Vector2.zero, Vector2.one * 82), _pulseTexture ?? CreateRingTexture(), NovvinAqua).raycastTarget = false;
-                var art = AddArt(Rect("Símbolo runa", r, Vector2.zero, Vector2.one * 54), runeTex, GoldStar);
+                var r = Rect("Runa vikinga " + i, _vikingWorld, Vector2.zero, new Vector2(72, 72));
+                AddArt(Rect("Aura runa", r, Vector2.zero, Vector2.one * 88), _pulseTexture ?? CreateRingTexture(), NovvinAqua).raycastTarget = false;
+                var art = AddArt(Rect("Símbolo runa", r, Vector2.zero, Vector2.one * 58), runeTex, GoldStar);
                 art.preserveAspect = true;
                 art.raycastTarget = false;
                 r.gameObject.SetActive(false);
                 _vikingRunes.Add(new VikingRune { Rect = r });
             }
 
-            // Enemy Raider pool
+            // Enemy Raider pool with grounded shadows + live HP bars!
             Texture2D raiderTex = StoryImage("Enemies/GlacierFox") ?? StoryImage("Enemies/Bandit");
             for (int i = 0; i < VikingMaxEnemies; i++)
             {
-                var r = Rect("Invasor vikingo " + i, _vikingArena, Vector2.zero, new Vector2(88, 88));
-                var art = AddArt(r, raiderTex, Color.white);
+                var r = Rect("Invasor vikingo " + i, _vikingWorld, Vector2.zero, new Vector2(92, 92));
+                GroundShadow(r, 76f).rectTransform.anchoredPosition = new Vector2(0f, -34f);
+                var art = AddArt(Rect("Sprite invasor", r, Vector2.zero, Vector2.one * 92f), raiderTex, Color.white);
                 art.preserveAspect = true;
                 art.raycastTarget = false;
+                var hpTrack = Rect("Marco HP vikingo", r, new Vector2(0f, -48f), new Vector2(76f, 10f));
+                AddArt(hpTrack, null, new Color32(18, 14, 34, 232));
+                var hpFill = Rect("HP vikingo", hpTrack, new Vector2(-35f, 0f), new Vector2(70f, 6f));
+                hpFill.pivot = new Vector2(0f, 0.5f);
+                AddArt(hpFill, null, Clay);
                 r.gameObject.SetActive(false);
-                _vikingEnemies.Add(new VikingRaider { Rect = r, Art = art });
+                _vikingEnemies.Add(new VikingRaider { Rect = r, Art = art, HpFill = hpFill });
             }
 
             // Spinning Axe projectile pool
             Texture2D axeTex = V2Tex("VFX/ProjSolar") ?? V2Tex("VFX/ProjArrow");
             for (int i = 0; i < VikingMaxAxes; i++)
             {
-                var r = Rect("Hacha vikinga " + i, _vikingArena, Vector2.zero, new Vector2(58, 58));
+                var r = Rect("Hacha vikinga " + i, _vikingWorld, Vector2.zero, new Vector2(62, 62));
                 var art = AddArt(r, axeTex, GoldStar);
                 art.preserveAspect = true;
                 art.raycastTarget = false;
@@ -124,40 +145,68 @@ namespace CapyMergeDefense.Core
                 _vikingAxes.Add(new VikingAxe { Rect = r });
             }
 
-            // Hero Viking Capybara
-            _vikingHero = Rect("Capi vikingo", _vikingArena, Vector2.zero, new Vector2(102, 102));
-            AddArt(Rect("Anillo héroe vikingo", _vikingHero, Vector2.zero, Vector2.one * 116),
-                _pulseTexture ?? CreateRingTexture(), new Color(0.32f, 0.92f, 1f, 0.42f)).raycastTarget = false;
-            var heroArt = AddArt(Rect("Cuerpo vikingo", _vikingHero, Vector2.zero, Vector2.one * 96),
+            // Hero Viking Capybara with soft shadow & aqua battle aura
+            _vikingHero = Rect("Capi vikingo", _vikingWorld, Vector2.zero, new Vector2(106, 106));
+            GroundShadow(_vikingHero, 92f).rectTransform.anchoredPosition = new Vector2(0f, -36f);
+            AddArt(Rect("Anillo héroe vikingo", _vikingHero, Vector2.zero, Vector2.one * 124),
+                _pulseTexture ?? CreateRingTexture(), new Color(0.32f, 0.92f, 1f, 0.48f)).raycastTarget = false;
+            var heroArt = AddArt(Rect("Cuerpo vikingo", _vikingHero, Vector2.zero, Vector2.one * 100),
                 HeroPortrait("capi_lightning") ?? HeroPortrait("mascot"), Color.white);
             heroArt.preserveAspect = true;
             _vikingHeroArt = heroArt;
 
-            // Controls (D-Pad + Storm Shout)
-            var controls = Rect("Mandos vikingos", _vikingPanel, new Vector2(0, -720), new Vector2(1040, 380));
-            PinPortraitEdge(controls, upper: false);
-            _vikingGuide = Label("Guía vikinga", controls, "", new Vector2(0, 152), new Vector2(990, 62), 29, HubAmber);
+            // Bottom Thumb-Zone D-Pad + Illustrated Storm Shout CTA
+            _vikingGuide = Label("Guía vikinga", bottomDock, "", new Vector2(0f, 114f), new Vector2(972f, 50f), 26, HubAmber, true);
+            _vikingGuide.resizeTextMinSize = 18;
+            _vikingGuide.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_vikingGuide, PlumInk, 2);
 
-            BindStealthHold(ArcadeKey("Vikingo arriba", controls, "▲", new Vector2(-230, 52), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Vikingo arriba", bottomDock, "▲", new Vector2(-224f, 34f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _vikingUp = held);
-            BindStealthHold(ArcadeKey("Vikingo abajo", controls, "▼", new Vector2(-230, -134), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Vikingo abajo", bottomDock, "▼", new Vector2(-224f, -124f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _vikingDown = held);
-            BindStealthHold(ArcadeKey("Vikingo izquierda", controls, "◀", new Vector2(-410, -41), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Vikingo izquierda", bottomDock, "◀", new Vector2(-396f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _vikingLeft = held);
-            BindStealthHold(ArcadeKey("Vikingo derecha", controls, "▶", new Vector2(-50, -41), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Vikingo derecha", bottomDock, "▶", new Vector2(-52f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _vikingRight = held);
 
-            _vikingShoutBtn = ArcadeKey("Grito de tormenta", controls, "Grito de\ntormenta", new Vector2(280, -41), new Vector2(360, 168),
+            _vikingShoutBtn = MakeButton("Grito de tormenta", bottomDock, new Vector2(276f, -45f), new Vector2(396f, 162f),
                 Clay, TriggerVikingStormShout, out _vikingShoutLabel);
-            _vikingShoutLabel.resizeTextMaxSize = 34;
+            _vikingShoutLabel.text = "Grito de\ntormenta";
+            _vikingShoutLabel.resizeTextMaxSize = 36;
 
-            _vikingRetryBtn = ArcadeKey("Repetir incursión vikinga", _vikingPanel, "Luchar de nuevo", new Vector2(0, 40), new Vector2(490, 114),
-                Saffron, ResetVikingRaid, out _);
+            _vikingRetryBtn = MakeButton("Repetir incursión vikinga", _vikingPanel, new Vector2(0f, 40f), new Vector2(520f, 114f),
+                Saffron, ResetVikingRaid, out var retryLbl);
+            retryLbl.text = "Luchar de nuevo";
             _vikingRetryBtn.gameObject.SetActive(false);
+
+            _vikingPausePanel = CreateMinigamePauseOverlay(
+                _vikingPanel,
+                "Incursión Vikinga",
+                "Continuar vikingo",
+                "Reiniciar vikingo pausa",
+                "Salir vikingo",
+                () => _vikingPaused = false,
+                () => { _vikingPaused = false; ResetVikingRaid(); },
+                CloseVikingRaid);
+        }
+
+        private void ToggleVikingPause()
+        {
+            if (_vikingPanel == null || !_vikingPanel.gameObject.activeSelf) return;
+            _vikingPaused = !_vikingPaused;
+            if (_vikingPaused) _vikingUp = _vikingDown = _vikingLeft = _vikingRight = false;
+            if (_vikingPausePanel != null)
+            {
+                _vikingPausePanel.SetAsLastSibling();
+                _vikingPausePanel.gameObject.SetActive(_vikingPaused);
+            }
         }
 
         private void OpenVikingRaid()
         {
+            _vikingPaused = false;
+            if (_vikingPausePanel != null) _vikingPausePanel.gameObject.SetActive(false);
             _vikingPanel.SetAsLastSibling();
             _vikingPanel.gameObject.SetActive(true);
             ResetVikingRaid();
@@ -167,7 +216,9 @@ namespace CapyMergeDefense.Core
         {
             if (_vikingPanel == null) return;
             _vikingPlaying = false;
+            _vikingPaused = false;
             _vikingUp = _vikingDown = _vikingLeft = _vikingRight = false;
+            if (_vikingPausePanel != null) _vikingPausePanel.gameObject.SetActive(false);
             _vikingPanel.gameObject.SetActive(false);
         }
 
@@ -188,6 +239,7 @@ namespace CapyMergeDefense.Core
             _vikingPlaying = true;
             _vikingFinished = false;
             _vikingBossSpawned = false;
+            _vikingPaused = false;
             _vikingUp = _vikingDown = _vikingLeft = _vikingRight = false;
 
             foreach (var e in _vikingEnemies) { e.Active = false; e.Rect.gameObject.SetActive(false); }
@@ -202,7 +254,7 @@ namespace CapyMergeDefense.Core
 
         private void TriggerVikingStormShout()
         {
-            if (!_vikingPlaying || _vikingShoutCd > 0f) return;
+            if (!_vikingPlaying || _vikingPaused || _vikingShoutCd > 0f) return;
             _vikingShoutCd = VikingShoutCooldown;
             _vikingShoutAnim = 0.45f;
             _vikingShoutRing.anchoredPosition = _vikingPos;
@@ -230,7 +282,7 @@ namespace CapyMergeDefense.Core
 
         internal void TickVikingRaid(float dt)
         {
-            if (!_vikingPlaying || _vikingPanel == null || !_vikingPanel.gameObject.activeInHierarchy) return;
+            if (!_vikingPlaying || _vikingPaused || _vikingPanel == null || !_vikingPanel.gameObject.activeInHierarchy) return;
             dt = Mathf.Min(dt, 0.05f);
             _vikingElapsed += dt;
 
@@ -245,7 +297,6 @@ namespace CapyMergeDefense.Core
                 if (_vikingShoutAnim <= 0f) _vikingShoutRing.gameObject.SetActive(false);
             }
 
-            // Player 360 movement
             float mx = (_vikingRight || Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1f : 0f)
                      - (_vikingLeft || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1f : 0f);
             float my = (_vikingUp || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W) ? 1f : 0f)
@@ -260,7 +311,6 @@ namespace CapyMergeDefense.Core
                 ? new Color(1f, 0.5f, 0.5f, 0.7f)
                 : Color.white;
 
-            // Spawn Raiders + Frost Chieftain Boss at 30s
             _vikingSpawnCd -= dt;
             if (!_vikingBossSpawned && _vikingElapsed >= 30f)
             {
@@ -274,7 +324,6 @@ namespace CapyMergeDefense.Core
                 _vikingSpawnCd = Mathf.Lerp(1.35f, 0.62f, Mathf.Clamp01(_vikingElapsed / VikingGoalSeconds));
             }
 
-            // Auto-throw spinning Viking Axes at nearest enemy
             _vikingAxeCd -= dt;
             if (_vikingAxeCd <= 0f)
             {
@@ -286,7 +335,6 @@ namespace CapyMergeDefense.Core
                 }
             }
 
-            // Advance axes
             for (int i = 0; i < _vikingAxes.Count; i++)
             {
                 var axe = _vikingAxes[i];
@@ -316,7 +364,6 @@ namespace CapyMergeDefense.Core
                 }
             }
 
-            // Collect Power Runes
             for (int i = 0; i < _vikingRunes.Count; i++)
             {
                 var r = _vikingRunes[i];
@@ -329,11 +376,17 @@ namespace CapyMergeDefense.Core
                 }
             }
 
-            // Advance enemies toward Capi Vikingo
             for (int i = 0; i < _vikingEnemies.Count; i++)
             {
                 var e = _vikingEnemies[i];
                 if (!e.Active) continue;
+                if (e.HitFlash > 0f)
+                {
+                    e.HitFlash = Mathf.Max(0f, e.HitFlash - dt);
+                    e.Art.color = e.HitFlash > 0f
+                        ? new Color(1f, 0.92f, 0.72f, 1f)
+                        : e.IsBoss ? new Color32(170, 232, 255, 255) : Color.white;
+                }
                 Vector2 dir = _vikingPos - e.Pos;
                 float d = dir.magnitude;
                 if (d > 1f) e.Pos += (dir / d) * (e.Speed * dt);
@@ -381,8 +434,12 @@ namespace CapyMergeDefense.Core
             slot.Pos = pos;
             slot.MaxHp = boss ? 210f : 32f + _vikingElapsed * 0.9f;
             slot.Hp = slot.MaxHp;
+            slot.HitFlash = 0f;
             slot.Speed = boss ? 132f : Random.Range(125f, 182f);
-            slot.Rect.sizeDelta = boss ? new Vector2(148, 148) : new Vector2(88, 88);
+            float dim = boss ? 152f : 92f;
+            slot.Rect.sizeDelta = new Vector2(dim, dim);
+            slot.Art.rectTransform.sizeDelta = new Vector2(dim, dim);
+            if (slot.HpFill != null) slot.HpFill.localScale = Vector3.one;
             slot.Art.texture = boss
                 ? (StoryImage("Enemies/Queen") ?? StoryImage("Enemies/Guard"))
                 : (StoryImage("Enemies/GlacierFox") ?? StoryImage("Enemies/Bandit"));
@@ -436,6 +493,10 @@ namespace CapyMergeDefense.Core
         private void DamageVikingRaider(VikingRaider e, float amount)
         {
             e.Hp -= amount;
+            e.HitFlash = 0.12f;
+            if (e.HpFill != null && e.MaxHp > 0f)
+                e.HpFill.localScale = new Vector3(Mathf.Clamp01(e.Hp / e.MaxHp), 1f, 1f);
+            _audioManager?.PlaySfx("sfx_enemy_hit", 0.36f, 0.10f, minCooldown: 0.07f);
             if (e.Hp > 0f) return;
             e.Active = false;
             e.Rect.gameObject.SetActive(false);
@@ -500,6 +561,7 @@ namespace CapyMergeDefense.Core
                 won ? $"Incursión Vikinga ganada · +{gold} oro y 2 frag. Rayo" : $"Incursión Vikinga · {_vikingKills} bajas · +{gold} oro");
             SaveProfile();
             RefreshHud();
+            if (won) _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
             _vikingStatus.text = won
                 ? $"¡Fiordo defendido! +{gold} oro · +2 frag. Rayo · +{xp} EXP"
                 : $"Caíste tras {_vikingKills} invasores · +{gold} oro · +{xp} EXP";

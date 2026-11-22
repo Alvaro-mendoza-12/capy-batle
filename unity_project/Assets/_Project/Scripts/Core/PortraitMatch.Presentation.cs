@@ -30,6 +30,22 @@ namespace CapyMergeDefense.Core
         private readonly List<RawImage> _portraitScenes = new List<RawImage>();
         private readonly List<(RectTransform element, Vector2 designPosition, bool upper)> _portraitPins = new();
         private readonly List<(RectTransform element, RawImage art)> _portraitCovers = new();
+        private readonly List<PortraitBand> _portraitBands = new();
+        private bool _responsiveTestOverride;
+        private Vector2Int _overrideScreenSize;
+        private Rect _overrideSafeArea;
+
+        private sealed class PortraitBand
+        {
+            public RectTransform Element;
+            public float TopReserved;
+            public float BottomReserved;
+            public float MinHeight;
+            public float MaxHeight;
+            public RectTransform ScaledChild;
+            public Vector2 DesignChildSize;
+            public bool StretchChildAxes;
+        }
         private Button _pauseButton, _drawOne, _drawTen;
         private DragDropUnitController _guidedDrag;
         private Text _dragGuideCaption;
@@ -107,12 +123,12 @@ namespace CapyMergeDefense.Core
 
         private void FitSafeArea()
         {
-            if (_stage == null || Screen.width == 0 || Screen.height == 0) return;
+            if (_stage == null) return;
             var canvas = (RectTransform)_stage.parent;
             Vector2 size = canvas.rect.size;
-            Rect safe = Screen.safeArea;
-            if (safe.width <= 0 || safe.height <= 0 || size.x <= 0 || size.y <= 0) return;
-            var screenSize = new Vector2Int(Screen.width, Screen.height);
+            Vector2Int screenSize = _responsiveTestOverride ? _overrideScreenSize : new Vector2Int(Screen.width, Screen.height);
+            Rect safe = _responsiveTestOverride ? _overrideSafeArea : Screen.safeArea;
+            if (screenSize.x <= 0 || screenSize.y <= 0 || safe.width <= 0 || safe.height <= 0 || size.x <= 0 || size.y <= 0) return;
             if (safe != _lastSafeArea || size != _lastCanvasSize || screenSize != _lastScreenSize)
                 LayoutPortrait(canvas, size, safe, screenSize);
 
@@ -124,6 +140,37 @@ namespace CapyMergeDefense.Core
                 return;
             }
             _portraitSceneEdges.SetScene(null, Ink, _portraitArtBounds, new Rect(0, 0, 1, 1));
+        }
+
+        internal void ApplyResponsiveLayoutForTest(Vector2Int screenSize, Rect safeArea)
+        {
+            _responsiveTestOverride = true;
+            _overrideScreenSize = screenSize;
+            _overrideSafeArea = safeArea;
+            var canvas = (RectTransform)_stage.parent;
+            // Compute exact ScaleWithScreenSize (Expand, 1080x1920) canvas dimensions for any virtual device!
+            float scaleX = screenSize.x / 1080f;
+            float scaleY = screenSize.y / 1920f;
+            float factor = Mathf.Min(scaleX, scaleY);
+            Vector2 virtualCanvas = new Vector2(screenSize.x / factor, screenSize.y / factor);
+            LayoutPortrait(canvas, virtualCanvas, safeArea, screenSize);
+        }
+
+        internal void ResetResponsiveLayoutForTest()
+        {
+            _responsiveTestOverride = false;
+            _lastScreenSize = Vector2Int.zero;
+            FitSafeArea();
+        }
+
+        internal Rect CurrentPortraitSafeBounds()
+        {
+            if (_stage == null || _lastScreenSize.x <= 0 || _lastScreenSize.y <= 0 || _stage.localScale.x <= 0f)
+                return new Rect(-540f, -960f, 1080f, 1920f);
+            float scale = _stage.localScale.x;
+            float safeW = _lastSafeArea.width * _lastCanvasSize.x / _lastScreenSize.x / scale;
+            float safeH = _lastSafeArea.height * _lastCanvasSize.y / _lastScreenSize.y / scale;
+            return new Rect(-safeW * 0.5f, -safeH * 0.5f, safeW, safeH);
         }
 
         private void LayoutPortrait(RectTransform canvas, Vector2 size, Rect safe, Vector2Int screenSize)
@@ -148,8 +195,70 @@ namespace CapyMergeDefense.Core
             _portraitArtBounds = new Rect(_stage.anchoredPosition - artSize * .5f, artSize);
             foreach (var (element, designPosition, upper) in _portraitPins)
                 PositionAtPortraitEdge(element, designPosition, upper);
+            foreach (var band in _portraitBands)
+                ResizePortraitBand(band);
             foreach (var (element, art) in _portraitCovers)
                 ResizePortraitCover(element, art);
+        }
+
+        private void StretchPortraitBand(RectTransform element, float topReserved, float bottomReserved,
+            float minHeight = 760f, float maxHeight = 1660f,
+            RectTransform scaledChild = null, Vector2 designChildSize = default, bool stretchChildAxes = false)
+        {
+            var band = new PortraitBand
+            {
+                Element = element,
+                TopReserved = topReserved,
+                BottomReserved = bottomReserved,
+                MinHeight = minHeight,
+                MaxHeight = maxHeight,
+                ScaledChild = scaledChild,
+                DesignChildSize = designChildSize,
+                StretchChildAxes = stretchChildAxes
+            };
+            _portraitBands.Add(band);
+            ResizePortraitBand(band);
+        }
+
+        private void SetPortraitBandChild(RectTransform bandElement, RectTransform scaledChild, Vector2 designChildSize, bool stretchChildAxes = false)
+        {
+            for (int i = 0; i < _portraitBands.Count; i++)
+            {
+                if (_portraitBands[i].Element != bandElement) continue;
+                _portraitBands[i].ScaledChild = scaledChild;
+                _portraitBands[i].DesignChildSize = designChildSize;
+                _portraitBands[i].StretchChildAxes = stretchChildAxes;
+                ResizePortraitBand(_portraitBands[i]);
+                return;
+            }
+        }
+
+        private void ResizePortraitBand(PortraitBand band)
+        {
+            if (band?.Element == null || _lastScreenSize.y == 0 || _stage.localScale.y <= 0) return;
+            float safeHeight = _lastSafeArea.height * _lastCanvasSize.y / _lastScreenSize.y / _stage.localScale.y;
+            float topY = safeHeight * 0.5f - band.TopReserved;
+            float bottomY = -safeHeight * 0.5f + band.BottomReserved;
+            float targetH = Mathf.Clamp(topY - bottomY, band.MinHeight, band.MaxHeight);
+            float centerY = (topY + bottomY) * 0.5f;
+            band.Element.sizeDelta = new Vector2(band.Element.sizeDelta.x, targetH);
+            band.Element.anchoredPosition = new Vector2(band.Element.anchoredPosition.x, centerY);
+            if (band.ScaledChild != null && band.DesignChildSize.x > 0f && band.DesignChildSize.y > 0f)
+            {
+                float sx = band.Element.sizeDelta.x / band.DesignChildSize.x;
+                float sy = targetH / band.DesignChildSize.y;
+                if (band.StretchChildAxes)
+                {
+                    // Cap non-uniform ratio so platformers fill tall screens cleanly without squashing sprites
+                    float cappedSy = Mathf.Min(sy, sx * 1.18f);
+                    band.ScaledChild.localScale = new Vector3(sx, cappedSy, 1f);
+                }
+                else
+                {
+                    float s = Mathf.Min(sx, sy);
+                    band.ScaledChild.localScale = new Vector3(s, s, 1f);
+                }
+            }
         }
 
         private void FillPortraitViewport(RectTransform element, RawImage art = null)

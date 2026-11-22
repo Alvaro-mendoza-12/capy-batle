@@ -16,41 +16,111 @@ namespace CapyMergeDefense.Core
         private static readonly string[] WheelPrizes = { "35 oro", "6 frutas", "2 fragmentos", "1 cofre", "1 esencia", "30 EXP" };
 
         private const int OrchardRecipes = 3;
-        private RectTransform _journeyArcade, _puzzleZone, _wheelZone, _arcadeOrigin;
+        private RectTransform _journeyArcade, _puzzleZone, _wheelZone, _arcadeOrigin, _orchardPausePanel;
+        private RectTransform _puzzleBottomGroup, _wheelBottomGroup;
         private Text _puzzleStatus, _wheelStatus, _wheelButtonLabel;
         private Button _wheelButton, _dailyWheelButton, _recipeTabBtn, _wheelTabBtn, _clearRecipeButton;
         private readonly Button[] _recipeTiles = new Button[16];
         private readonly Text[] _recipeLabels = new Text[16];
         private readonly RawImage[] _recipeImages = new RawImage[16];
+        private readonly Image[] _recipeStarBadges = new Image[OrchardRecipes];
         private readonly int[] _orchardBoard = new int[16];
         private readonly int[] _fruitChain = new int[16];
         private int _chainLength, _recipesMade, _recipeKind;
-        private float _recipeEnd;
-        private bool _puzzlePlaying;
+        private float _recipeEnd, _orchardPausedAt;
+        private bool _puzzlePlaying, _orchardPaused, _orchardOnWheel;
         private RawImage _recipeTarget;
 
         private void CreateOrchardArcade()
         {
-            _journeyArcade = HubDestination("Huerto de juegos", out var panel);
-            var hTitle = Label("Título", panel, "Huerto de juegos", new Vector2(-38, 662), new Vector2(835, 96), 60, GoldStar, true);
-            AddLabelOutline(hTitle, PlumInk, 3);
-            AddClose("Cerrar huerto de juegos", panel, 427, 662, CloseArcade);
-            _recipeTabBtn = MakeButton("Pestaña recetas", panel, new Vector2(-231, 529), new Vector2(440, 92), Moss,
+            _journeyArcade = CreateMinigameChrome(
+                "Huerto de juegos",
+                "Huerto de juegos",
+                GoldStar,
+                "Cerrar huerto de juegos",
+                "Pausar taller",
+                CloseArcade,
+                ToggleOrchardPause,
+                out var topHud,
+                out var bottomDock,
+                out _,
+                topHeight: 212f,
+                bottomHeight: 242f);
+
+            // Clean Tab Switcher integrated into the Top Safe-Area HUD
+            _recipeTabBtn = MakeButton("Pestaña recetas", topHud, new Vector2(-248f, -44f), new Vector2(468f, 82f), Moss,
                 () => SwitchArcade(false), out var recipes);
             recipes.text = "Taller frutal";
-            _wheelTabBtn = MakeButton("Pestaña tómbola", panel, new Vector2(231, 529), new Vector2(440, 92), DeepTeal,
+            recipes.resizeTextMaxSize = 33;
+            _wheelTabBtn = MakeButton("Pestaña tómbola", topHud, new Vector2(248f, -44f), new Vector2(468f, 82f), DeepTeal,
                 () => SwitchArcade(true), out var wheel);
             wheel.text = "Tómbola";
-            _puzzleZone = Rect("Recetas", panel, Vector2.zero, Vector2.zero);
-            _wheelZone = Rect("Tómbola del huerto", panel, Vector2.zero, Vector2.zero);
-            CreateRecipeGrid();
-            CreateWheel();
+            wheel.resizeTextMaxSize = 33;
+
+            // Stretched Center Playfield zones
+            _puzzleZone = CreateFramedPlayfield(_journeyArcade, "Recetas", 1044f, 1390f,
+                new Color32(146, 174, 152, 255), StoryImage("PetPark") ?? StoryImage("Refuge"));
+            var puzzleInner = Rect("Mesa del taller", _puzzleZone, Vector2.zero, new Vector2(1010f, 1260f));
+            StretchPortraitBand(_puzzleZone, topReserved: 242f, bottomReserved: 270f, minHeight: 960f, maxHeight: 1700f,
+                scaledChild: puzzleInner, designChildSize: new Vector2(1010f, 1260f));
+
+            _wheelZone = CreateFramedPlayfield(_journeyArcade, "Tómbola del huerto", 1044f, 1390f,
+                new Color32(28, 30, 56, 255));
+            var wheelInner = Rect("Escenario tómbola", _wheelZone, Vector2.zero, new Vector2(1010f, 1240f));
+            StretchPortraitBand(_wheelZone, topReserved: 242f, bottomReserved: 270f, minHeight: 960f, maxHeight: 1700f,
+                scaledChild: wheelInner, designChildSize: new Vector2(1010f, 1240f));
+
+            // Bottom Thumb-Zone Control groups (swapped cleanly per tab)
+            _puzzleBottomGroup = Rect("Controles taller", bottomDock, Vector2.zero, bottomDock.sizeDelta);
+            _wheelBottomGroup = Rect("Controles tómbola", bottomDock, Vector2.zero, bottomDock.sizeDelta);
+
+            CreateRecipeGrid(puzzleInner, _puzzleBottomGroup);
+            CreateWheel(wheelInner, _wheelBottomGroup);
+
+            _orchardPausePanel = CreateMinigamePauseOverlay(
+                _journeyArcade,
+                "Huerto",
+                "Continuar taller",
+                "Reiniciar taller",
+                "Salir taller",
+                ResumeOrchardPause,
+                () => { _orchardPaused = false; SwitchArcade(_orchardOnWheel); if (!_orchardOnWheel) StartRecipePuzzle(); },
+                CloseArcade);
+        }
+
+        private void ToggleOrchardPause()
+        {
+            if (_journeyArcade == null || !_journeyArcade.gameObject.activeSelf) return;
+            if (_orchardPaused)
+            {
+                ResumeOrchardPause();
+                return;
+            }
+            _orchardPaused = true;
+            _orchardPausedAt = Time.unscaledTime;
+            if (_orchardPausePanel != null)
+            {
+                _orchardPausePanel.SetAsLastSibling();
+                _orchardPausePanel.gameObject.SetActive(true);
+            }
+        }
+
+        private void ResumeOrchardPause()
+        {
+            if (!_orchardPaused) return;
+            float pausedDuration = Mathf.Max(0f, Time.unscaledTime - _orchardPausedAt);
+            if (_puzzlePlaying && !float.IsInfinity(_recipeEnd))
+                _recipeEnd += pausedDuration;
+            _orchardPaused = false;
+            if (_orchardPausePanel != null) _orchardPausePanel.gameObject.SetActive(false);
         }
 
         private void OpenOrchardArcade(bool wheel, RectTransform origin = null)
         {
             _arcadeOrigin = origin;
             if (_arcadeOrigin != null) _arcadeOrigin.gameObject.SetActive(false);
+            _orchardPaused = false;
+            if (_orchardPausePanel != null) _orchardPausePanel.gameObject.SetActive(false);
             _journeyArcade.SetAsLastSibling();
             _journeyArcade.gameObject.SetActive(true);
             SwitchArcade(wheel);
@@ -61,6 +131,8 @@ namespace CapyMergeDefense.Core
         private void CloseArcade(bool restoreOrigin)
         {
             _puzzlePlaying = false;
+            _orchardPaused = false;
+            if (_orchardPausePanel != null) _orchardPausePanel.gameObject.SetActive(false);
             ResetWheel();
             _journeyArcade.gameObject.SetActive(false);
             if (restoreOrigin && _arcadeOrigin != null) _arcadeOrigin.gameObject.SetActive(true);
@@ -69,10 +141,15 @@ namespace CapyMergeDefense.Core
 
         private void SwitchArcade(bool wheel)
         {
+            _orchardOnWheel = wheel;
             _puzzlePlaying = false;
+            _orchardPaused = false;
+            if (_orchardPausePanel != null) _orchardPausePanel.gameObject.SetActive(false);
             ResetWheel();
             _puzzleZone.gameObject.SetActive(!wheel);
             _wheelZone.gameObject.SetActive(wheel);
+            if (_puzzleBottomGroup != null) _puzzleBottomGroup.gameObject.SetActive(!wheel);
+            if (_wheelBottomGroup != null) _wheelBottomGroup.gameObject.SetActive(wheel);
             ApplyTabStyle(_recipeTabBtn, !wheel);
             ApplyTabStyle(_wheelTabBtn, wheel);
             if (!wheel)
@@ -83,47 +160,75 @@ namespace CapyMergeDefense.Core
             }
         }
 
-        private void CreateRecipeGrid()
+        private void CreateRecipeGrid(RectTransform puzzleInner, RectTransform bottomDock)
         {
-            _clearRecipeButton = MakeButton("Deshacer enlace del taller", _puzzleZone, new Vector2(242, -505), new Vector2(404, 105),
-                DeepTeal, ClearRecipeChain, out var reset);
-            reset.text = "Limpiar enlace";
-            _recipeTarget = AddArt(Rect("Ingrediente objetivo", _puzzleZone, new Vector2(-351, 361), Vector2.one * 103), null, Color.white);
-            _puzzleStatus = Label("Receta", _puzzleZone, "", new Vector2(63, 355), new Vector2(728, 159), 36, Cream, true);
+            // Framed Objective Header inside playfield top
+            var objectiveBar = HubCard("Objetivo receta", puzzleInner, new Vector2(0f, 524f), new Vector2(968f, 178f), HubSlate, HubAmber);
+            var targetBadge = Rect("Fondo objetivo", objectiveBar, new Vector2(-384f, 0f), new Vector2(128f, 128f));
+            StyleBeveledSurface(targetBadge, new Color32(24, 28, 56, 240), GoldStar, shadowY: -4);
+            _recipeTarget = AddArt(Rect("Ingrediente objetivo", targetBadge, Vector2.zero, Vector2.one * 102f), null, Color.white);
+
+            _puzzleStatus = Label("Receta", objectiveBar, "", new Vector2(46f, 16f), new Vector2(688f, 114f), 34, Cream, true);
+            _puzzleStatus.alignment = TextAnchor.MiddleLeft;
+            _puzzleStatus.resizeTextMinSize = 20;
+            _puzzleStatus.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(_puzzleStatus, PlumInk, 2);
+
+            // 3 visual recipe progress pips
+            for (int r = 0; r < OrchardRecipes; r++)
+            {
+                var pip = Rect("Receta pip " + r, objectiveBar, new Vector2(-190f + r * 92f, -60f), new Vector2(74f, 22f));
+                _recipeStarBadges[r] = Surface(pip, new Color32(34, 42, 68, 220));
+            }
+
+            // Spacious 4x4 Fruit Board occupying full center playfield! (228x220 tiles -> huge & crisp!)
+            var boardPlate = Rect("Tablero frutal", puzzleInner, new Vector2(0f, -86f), new Vector2(972f, 980f));
+            StyleBeveledSurface(boardPlate, new Color32(18, 30, 38, 212), new Color32(166, 212, 168, 200), shadowY: -6);
+
             for (int i = 0; i < _recipeTiles.Length; i++)
             {
                 int index = i;
-                var pos = new Vector2(-333 + i % 4 * 222, 175 - i / 4 * 172);
-                var tileFrame = Rect("Fruta del taller " + (i + 1), _puzzleZone, pos, new Vector2(194, 143));
+                var pos = new Vector2(-354f + (i % 4) * 236f, 345f - (i / 4) * 230f);
+                var tileFrame = Rect("Fruta del taller " + (i + 1), boardPlate, pos, new Vector2(218f, 210f));
                 var tileBg = Surface(tileFrame, new Color32(48, 44, 78, 255));
                 tileBg.raycastTarget = true;
                 var tileRim = tileFrame.gameObject.AddComponent<Outline>();
                 tileRim.effectColor = PlumInk;
                 tileRim.effectDistance = new Vector2(3, -3);
                 var tileShadow = tileFrame.gameObject.AddComponent<Shadow>();
-                tileShadow.effectColor = new Color(0.06f, 0.04f, 0.14f, 0.52f);
+                tileShadow.effectColor = new Color(0.06f, 0.04f, 0.14f, 0.56f);
                 tileShadow.effectDistance = new Vector2(0, -6);
                 var tileBtn = tileFrame.gameObject.AddComponent<Button>();
                 tileBtn.targetGraphic = tileBg;
                 tileFrame.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(tileBtn);
                 tileBtn.onClick.AddListener(() => { PlayCue(0); PickRecipeFruit(index); });
                 _recipeTiles[i] = tileBtn;
-                _recipeLabels[i] = Label("Texto", tileFrame, "—", new Vector2(0, -43), new Vector2(182, 46), 30, PlumInk, true);
-                _recipeImages[i] = AddArt(Rect("Ingrediente", tileFrame, new Vector2(0, 16), Vector2.one * 94),
+                _recipeLabels[i] = Label("Texto", tileFrame, "—", new Vector2(0f, -68f), new Vector2(198f, 44f), 31, PlumInk, true);
+                _recipeImages[i] = AddArt(Rect("Ingrediente", tileFrame, new Vector2(0f, 18f), Vector2.one * 124f),
                     null, Color.clear);
             }
-            MakeButton("Empezar receta", _puzzleZone, new Vector2(-242, -505), new Vector2(404, 105), Saffron,
+
+            // Bottom Thumb-Zone Controls: Reward reminder + Start & Clear buttons!
+            var rewardLbl = Label("Premio del taller", bottomDock, "Premio al completar 3 recetas · +9 frutas · +60 oro · +25 EXP",
+                new Vector2(0f, 70f), new Vector2(960f, 52f), 28, GoldStar, true);
+            rewardLbl.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(rewardLbl, PlumInk, 2);
+
+            MakeButton("Empezar receta", bottomDock, new Vector2(-246f, -34f), new Vector2(468f, 108f), Saffron,
                 StartRecipePuzzle, out var play);
             play.text = "Empezar receta";
-            var rewardLbl = Label("Premio del taller", _puzzleZone, "Premio · 9 frutas y 60 oro", new Vector2(0, -623),
-                new Vector2(866, 76), 35, GoldStar, true);
-            AddLabelOutline(rewardLbl, PlumInk, 2);
+            play.resizeTextMaxSize = 36;
+
+            _clearRecipeButton = MakeButton("Deshacer enlace del taller", bottomDock, new Vector2(246f, -34f), new Vector2(468f, 108f),
+                DeepTeal, ClearRecipeChain, out var reset);
+            reset.text = "Limpiar enlace";
+            reset.resizeTextMaxSize = 36;
         }
 
         private void StartRecipePuzzle()
         {
             _puzzlePlaying = true;
+            _orchardPaused = false;
             _recipesMade = 0;
             _recipeEnd = float.PositiveInfinity;
             PrepareRecipe();
@@ -136,6 +241,10 @@ namespace CapyMergeDefense.Core
             _recipeKind = _recipesMade == 0 ? 0 : _visualRandom.Next(OrchardPlants.Length);
             _recipeTarget.texture = StoryImage("Lodge/OrchardFruit" + _recipeKind);
             _recipeTarget.gameObject.SetActive(true);
+            for (int r = 0; r < _recipeStarBadges.Length; r++)
+                if (_recipeStarBadges[r] != null)
+                    _recipeStarBadges[r].color = r < _recipesMade ? GoldStar : new Color32(40, 48, 76, 220);
+
             for (int i = 0; i < _orchardBoard.Length; i++) _orchardBoard[i] = _visualRandom.Next(OrchardPlants.Length);
             // Seed one connected path so every recipe can be completed regardless of the draw.
             bool vertical = _recipesMade > 0 && _visualRandom.Next(2) == 0;
@@ -154,6 +263,7 @@ namespace CapyMergeDefense.Core
                 _recipeImages[i].texture = StoryImage("Lodge/OrchardFruit" + _orchardBoard[i]);
                 _recipeImages[i].color = _recipeImages[i].texture != null ? Color.white : Color.clear;
                 _recipeTiles[i].targetGraphic.color = OrchardPlantColors[_orchardBoard[i]];
+                _recipeTiles[i].transform.localScale = Vector3.one;
             }
             HighlightRecipeChoices();
         }
@@ -176,9 +286,10 @@ namespace CapyMergeDefense.Core
 
         private void PickRecipeFruit(int index)
         {
-            if (!_puzzlePlaying || Time.unscaledTime >= _recipeEnd || !_recipeTiles[index].interactable) return;
+            if (!_puzzlePlaying || _orchardPaused || Time.unscaledTime >= _recipeEnd || !_recipeTiles[index].interactable) return;
             _fruitChain[_chainLength++] = index;
             _recipeTiles[index].targetGraphic.color = Color.white;
+            _recipeTiles[index].transform.localScale = Vector3.one * 1.05f;
             if (_chainLength < 4)
             {
                 HighlightRecipeChoices();
@@ -200,7 +311,10 @@ namespace CapyMergeDefense.Core
         {
             if (!_puzzlePlaying) return;
             for (int i = 0; i < _chainLength; i++)
+            {
                 _recipeTiles[_fruitChain[i]].targetGraphic.color = OrchardPlantColors[_recipeKind];
+                _recipeTiles[_fruitChain[i]].transform.localScale = Vector3.one;
+            }
             _chainLength = 0;
             HighlightRecipeChoices();
         }
@@ -209,6 +323,8 @@ namespace CapyMergeDefense.Core
         {
             _puzzlePlaying = false;
             HighlightRecipeChoices();
+            for (int r = 0; r < _recipeStarBadges.Length; r++)
+                if (_recipeStarBadges[r] != null) _recipeStarBadges[r].color = GoldStar;
             var progress = _profile.journey;
             progress.puzzleWins++;
             progress.food += 9;
@@ -218,11 +334,13 @@ namespace CapyMergeDefense.Core
             RegisterExpeditionActivity();
             SaveProfile();
             RefreshHud();
+            _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
             _puzzleStatus.text = "¡Serviste las tres recetas!\n+9 frutas · +60 oro · +25 EXP";
         }
 
         private void UpdateRecipeLabels(float now)
         {
+            if (_orchardPaused) return;
             if (now >= _recipeEnd)
             {
                 _puzzlePlaying = false;
@@ -237,7 +355,7 @@ namespace CapyMergeDefense.Core
         private void AnimateJourneyGames(float now)
         {
             AnimateJourneyPet(now);
-            if (!_journeyArcade.gameObject.activeSelf) return;
+            if (!_journeyArcade.gameObject.activeSelf || _orchardPaused) return;
             if (_puzzlePlaying) UpdateRecipeLabels(now);
             AnimateOrchardWheel(now);
         }

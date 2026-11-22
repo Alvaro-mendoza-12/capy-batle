@@ -16,18 +16,24 @@ namespace CapyMergeDefense.Core
         private static readonly int[] HarvestPrizes = { 12, 14, 16 };
         private static readonly float[] HarvestBeatSeconds = { 1.50f, 1.35f, 1.20f };
 
-        private RectTransform _harvestPanel;
+        private RectTransform _harvestPanel, _harvestBoard, _harvestPausePanel;
+        private RectTransform _harvestGoalFill, _harvestCatchBurst, _harvestPopRect;
         private Text _harvestEventTitle, _harvestEventInfo, _harvestTitle, _harvestTimer, _harvestScore, _harvestResult, _harvestActionText;
-        private RawImage _harvestFruit, _harvestCapi, _harvestActionIcon, _harvestEventFruit;
+        private Text _harvestStreakLabel, _harvestPopText;
+        private RawImage _harvestFruit, _harvestFruitHalo, _harvestFruitShadow, _harvestCapi, _harvestCapiShadow, _harvestActionIcon, _harvestEventFruit;
+        private RawImage _harvestBurstImg;
+        private readonly RawImage[] _harvestCanopyFruits = new RawImage[6];
         private Button _harvestAction;
         private readonly Button[] _harvestButtons = new Button[3];
         private readonly Image[] _harvestLanes = new Image[3];
-        private int _harvestDay, _harvestVariant, _harvestLane, _harvestDrop, _harvestCaught, _harvestTarget;
-        private float _harvestTime;
-        private bool _harvestRunning;
+        private int _harvestDay, _harvestVariant, _harvestLane, _harvestDrop, _harvestCaught, _harvestTarget, _harvestStreak;
+        private float _harvestTime, _harvestCatchAnim, _harvestPopAnim, _harvestDropSpawnAge;
+        private Vector2 _harvestPopOrigin;
+        private bool _harvestRunning, _harvestPaused;
 
         private static string HarvestArt(string name) => "CapyHarvest/PixelFrog/" + name;
-        private static float HarvestLaneX(int lane) => (lane - 1) * 282;
+        // 336px spacing fills the 1044px orchard cleanly while RoundToInt(x / 282) still yields -1, 0, +1!
+        private static float HarvestLaneX(int lane) => (lane - 1) * 336f;
 
         private void CreateHarvestEvent(Transform events)
         {
@@ -45,43 +51,165 @@ namespace CapyMergeDefense.Core
 
         private void CreateHarvestGame()
         {
-            _harvestPanel = HubDestination("Cosecha de temporada", out var body);
-            _harvestTitle = Label("Título de cosecha", body, "", new Vector2(-38, 648), new Vector2(784, 91), 55, Cream, true);
-            AddClose("Cerrar cosecha", body, 429, 649, CloseHarvest);
-            _harvestScore = Label("Frutas recogidas", body, "", new Vector2(-213, 505), new Vector2(467, 85), 36, Mint, true);
-            _harvestTimer = Label("Estado de cosecha", body, "", new Vector2(225, 505), new Vector2(391, 85), 34, GoldStar, true);
+            _harvestPanel = CreateMinigameChrome(
+                "Cosecha de temporada",
+                "Cosecha de temporada",
+                GoldStar,
+                "Cerrar cosecha",
+                "Pausar cosecha",
+                CloseHarvest,
+                ToggleHarvestPause,
+                out var topHud,
+                out var bottomDock,
+                out _harvestTitle,
+                topHeight: 204f,
+                bottomHeight: 306f);
 
-            var board = HubCard("Tablero de cosecha", body, new Vector2(0, 35), new Vector2(918, 820), HubSlate, HubAccent);
-            var scenery = ScenePreview(board, StoryImage("Refuge"), Vector2.zero, new Vector2(877, 770));
-            scenery.color = new Color32(96, 122, 111, 255);
+            // Top HUD status chips + visual goal progress rail
+            CreateHudPill(topHud, "Frutas recogidas", new Vector2(-264f, -38f), new Vector2(468f, 68f),
+                "UI/IconHeart", Mint, out _harvestScore);
+            _harvestScore.color = Mint;
+            CreateHudPill(topHud, "Estado de cosecha", new Vector2(264f, -38f), new Vector2(468f, 68f),
+                "UI/IconStar", GoldStar, out _harvestTimer);
+            _harvestTimer.color = GoldStar;
+
+            var goalTrack = Rect("Barra meta cosecha", topHud, new Vector2(-60f, -84f), new Vector2(820f, 12f));
+            Surface(goalTrack, new Color32(12, 16, 36, 225));
+            _harvestGoalFill = Rect("Progreso meta cosecha", goalTrack, Vector2.zero, Vector2.zero);
+            _harvestGoalFill.anchorMin = Vector2.zero;
+            _harvestGoalFill.anchorMax = Vector2.up;
+            _harvestGoalFill.pivot = new Vector2(0f, 0.5f);
+            AddArt(_harvestGoalFill, null, NovvinAqua);
+
+            _harvestStreakLabel = Label("Racha cosecha", topHud, "", new Vector2(424f, -84f), new Vector2(150f, 30f), 22, GoldStar, true);
+            _harvestStreakLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_harvestStreakLabel, PlumInk, 2);
+
+            // Full-screen stretching orchard playfield (fills the ENTIRE center between HUD and bottom dock!)
+            _harvestBoard = CreateFramedPlayfield(_harvestPanel, "Tablero de cosecha", 1044f, 1344f,
+                new Color32(166, 204, 178, 255), StoryImage("Refuge"));
+            StretchPortraitBand(_harvestBoard, topReserved: 234f, bottomReserved: 334f, minHeight: 960f, maxHeight: 1680f);
+
+            // Subtle sunlit canopy header + wooden orchard floor strip inside playfield
+            var canopy = Rect("Copa del huerto", _harvestBoard, Vector2.zero, Vector2.zero);
+            canopy.anchorMin = new Vector2(0f, 0.85f);
+            canopy.anchorMax = new Vector2(1f, 1f);
+            canopy.offsetMin = canopy.offsetMax = Vector2.zero;
+            AddArt(canopy, null, new Color(0.06f, 0.20f, 0.14f, 0.42f));
+
+            var ground = Rect("Suelo del huerto", _harvestBoard, Vector2.zero, Vector2.zero);
+            ground.anchorMin = new Vector2(0f, 0f);
+            ground.anchorMax = new Vector2(1f, 0.18f);
+            ground.offsetMin = ground.offsetMax = Vector2.zero;
+            AddArt(ground, null, new Color(0.11f, 0.24f, 0.14f, 0.52f));
+
+            // 6 ambient ripening fruits nestled in the orchard canopy for rich visual life
+            for (int i = 0; i < _harvestCanopyFruits.Length; i++)
+            {
+                float fx = -415f + i * 166f;
+                float fy = (i % 2 == 0) ? -44f : -78f;
+                var cf = Rect("Fruta de copa " + i, canopy, new Vector2(fx, fy), Vector2.one * 74f);
+                cf.anchorMin = cf.anchorMax = new Vector2(0.5f, 1f);
+                cf.anchoredPosition = new Vector2(fx, fy);
+                _harvestCanopyFruits[i] = AddArt(cf, Resources.Load<Texture2D>(HarvestArt("Apple")),
+                    new Color(1f, 1f, 1f, 0.72f));
+                _harvestCanopyFruits[i].uvRect = new Rect((i * 2 % 17) / 17f, 0f, 1f / 17f, 1f);
+            }
+
+            // 3 wide full-height interactive sunlit orchard lanes (tappable directly + via thumb buttons!)
             for (int lane = 0; lane < _harvestButtons.Length; lane++)
             {
                 int capturedLane = lane;
                 float x = HarvestLaneX(lane);
-                _harvestLanes[lane] = Surface(Rect("Carril de cosecha " + lane, board, new Vector2(x, 0), new Vector2(256, 723)),
-                    new Color32(7, 35, 33, 151));
-                MakeButtonForHarvest(lane, body, x, () => MoveHarvestCapi(capturedLane));
+                var laneRect = Rect("Carril de cosecha " + lane, _harvestBoard, new Vector2(x, 0f), new Vector2(316f, 0f));
+                laneRect.anchorMin = new Vector2(0.5f, 0.03f);
+                laneRect.anchorMax = new Vector2(0.5f, 0.97f);
+                laneRect.offsetMin = new Vector2(x - 158f, 0f);
+                laneRect.offsetMax = new Vector2(x + 158f, 0f);
+                _harvestLanes[lane] = Surface(laneRect, new Color32(10, 42, 40, 118));
+                _harvestLanes[lane].raycastTarget = true;
+                var laneTap = laneRect.gameObject.AddComponent<Button>();
+                laneTap.targetGraphic = _harvestLanes[lane];
+                laneTap.transition = Selectable.Transition.None;
+                laneTap.onClick.AddListener(() => { if (_harvestRunning && !_harvestPaused) { PlayCue(0); MoveHarvestCapi(capturedLane); } });
+
+                MakeButtonForHarvest(lane, bottomDock, x, () => MoveHarvestCapi(capturedLane));
             }
 
-            _harvestFruit = AddArt(Rect("Fruta en caída", board, Vector2.zero, Vector2.one * 138), null, Color.white);
-            _harvestCapi = AddArt(Rect("Recolector Capi", board, new Vector2(0, -279), Vector2.one * 182),
+            // Falling fruit ground shadow + golden halo + main crisp PixelFrog fruit sprite
+            _harvestFruitShadow = GroundShadow(_harvestBoard, 118f);
+            _harvestFruitShadow.color = new Color(0.08f, 0.06f, 0.14f, 0.42f);
+            _harvestFruitShadow.gameObject.SetActive(false);
+
+            _harvestFruitHalo = AddArt(Rect("Aura fruta cosecha", _harvestBoard, Vector2.zero, Vector2.one * 188f),
+                _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.88f, 0.36f, 0.72f));
+            _harvestFruitHalo.gameObject.SetActive(false);
+
+            _harvestFruit = AddArt(Rect("Fruta en caída", _harvestBoard, Vector2.zero, Vector2.one * 156f), null, Color.white);
+
+            // Collector Capi with soft ground shadow
+            _harvestCapiShadow = GroundShadow(_harvestBoard, 198f);
+            _harvestCapiShadow.color = new Color(0.09f, 0.06f, 0.16f, 0.56f);
+            _harvestCapi = AddArt(Rect("Recolector Capi", _harvestBoard, new Vector2(0f, -440f), Vector2.one * 212f),
                 HeroPortrait("mascot"), Color.white);
 
-            _harvestResult = Label("Instrucciones y resultado de cosecha", body, "", new Vector2(0, -564), new Vector2(884, 99), 32, Cream);
-            _harvestAction = MakeButton("Iniciar ronda de cosecha", body, new Vector2(0, -649), new Vector2(656, 91), Moss,
+            // Juicy catch ring burst + floating "+1 FRUTA!" feedback
+            _harvestCatchBurst = Rect("Destello captura cosecha", _harvestBoard, Vector2.zero, Vector2.one * 80f);
+            _harvestBurstImg = AddArt(_harvestCatchBurst, _pulseTexture ?? CreateRingTexture(), GoldStar);
+            _harvestCatchBurst.gameObject.SetActive(false);
+
+            _harvestPopRect = Rect("Pop captura cosecha", _harvestBoard, Vector2.zero, new Vector2(320f, 64f));
+            _harvestPopText = Label("Texto pop cosecha", _harvestPopRect, "+1 FRUTA!", Vector2.zero, new Vector2(320f, 64f), 42, GoldStar, true);
+            _harvestPopText.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_harvestPopText, PlumInk, 3);
+            _harvestPopRect.gameObject.SetActive(false);
+
+            // Bottom Thumb Dock: clear instructions/result + 3 big lane controls + Start/Replay CTA + CC credit
+            _harvestResult = Label("Instrucciones y resultado de cosecha", bottomDock, "",
+                new Vector2(0f, 108f), new Vector2(980f, 68f), 27, Cream);
+            _harvestResult.resizeTextMinSize = 18;
+            _harvestResult.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_harvestResult, PlumInk, 2);
+
+            _harvestAction = MakeButton("Iniciar ronda de cosecha", bottomDock, new Vector2(0f, -94f), new Vector2(720f, 78f), Moss,
                 StartHarvestRun, out _harvestActionText);
-            _harvestActionIcon = AddArt(Rect("Icono de la acción de cosecha", _harvestAction.transform, new Vector2(-231, 0), new Vector2(50, 52)),
+            _harvestActionText.resizeTextMaxSize = 34;
+            _harvestActionIcon = AddArt(Rect("Icono de la acción de cosecha", _harvestAction.transform, new Vector2(-248f, 0f), new Vector2(44f, 46f)),
                 Resources.Load<Texture2D>(HarvestArt("Play")), Color.white);
-            Label("Créditos de cosecha", body, "Pixel Adventure 1 · Pixel Frog · CC BY 4.0",
-                new Vector2(0, -704), new Vector2(870, 24), 22, HubAccent);
+
+            Label("Créditos de cosecha", bottomDock, "Pixel Adventure 1 · Pixel Frog · CC BY 4.0",
+                new Vector2(0f, -142f), new Vector2(920f, 24f), 19, HubAccent);
+
+            // Pause modal overlay
+            _harvestPausePanel = CreateMinigamePauseOverlay(
+                _harvestPanel,
+                "Cosecha",
+                "Continuar cosecha",
+                "Reiniciar cosecha",
+                "Salir cosecha",
+                () => _harvestPaused = false,
+                () => { _harvestPaused = false; OpenHarvest(); StartHarvestRun(); },
+                CloseHarvest);
         }
 
-        private void MakeButtonForHarvest(int lane, RectTransform body, float x, UnityEngine.Events.UnityAction move)
+        private void MakeButtonForHarvest(int lane, RectTransform bottomDock, float x, UnityEngine.Events.UnityAction move)
         {
-            _harvestButtons[lane] = MakeButton("Mover a " + HarvestLaneNames[lane], body, new Vector2(x, -446),
-                new Vector2(261, 102), DeepTeal, move, out var text);
-            text.text = HarvestLaneNames[lane];
-            text.resizeTextMaxSize = 34;
+            _harvestButtons[lane] = MakeButton("Mover a " + HarvestLaneNames[lane], bottomDock, new Vector2(x, 12f),
+                new Vector2(316f, 104f), DeepTeal, move, out var text);
+            text.text = lane == 0 ? "◀ Izquierda" : lane == 1 ? "● Centro" : "Derecha ▶";
+            text.resizeTextMaxSize = 33;
+            text.resizeTextMinSize = 20;
+        }
+
+        private void ToggleHarvestPause()
+        {
+            if (_harvestPanel == null || !_harvestPanel.gameObject.activeSelf) return;
+            _harvestPaused = !_harvestPaused;
+            if (_harvestPausePanel != null)
+            {
+                _harvestPausePanel.SetAsLastSibling();
+                _harvestPausePanel.gameObject.SetActive(_harvestPaused);
+            }
         }
 
         private void RefreshHarvestEvent()
@@ -101,27 +229,52 @@ namespace CapyMergeDefense.Core
             _harvestPanel.SetAsLastSibling();
             _harvestPanel.gameObject.SetActive(true);
             _harvestRunning = false;
+            _harvestPaused = false;
+            if (_harvestPausePanel != null) _harvestPausePanel.gameObject.SetActive(false);
             _harvestDay = UtcDay();
             _harvestVariant = _harvestDay % HarvestNames.Length;
             _harvestTitle.text = HarvestNames[_harvestVariant];
             _harvestActionText.text = "Empezar cosecha";
             _harvestActionIcon.texture = Resources.Load<Texture2D>(HarvestArt("Play"));
+            Texture2D fruitTex = Resources.Load<Texture2D>(HarvestArt(HarvestFruitNames[_harvestVariant]));
+            foreach (var cf in _harvestCanopyFruits)
+                if (cf != null) cf.texture = fruitTex;
             _harvestFruit.gameObject.SetActive(false);
-            _harvestCaught = _harvestDrop = 0;
+            if (_harvestFruitHalo != null) _harvestFruitHalo.gameObject.SetActive(false);
+            if (_harvestFruitShadow != null) _harvestFruitShadow.gameObject.SetActive(false);
+            if (_harvestCatchBurst != null) _harvestCatchBurst.gameObject.SetActive(false);
+            if (_harvestPopRect != null) _harvestPopRect.gameObject.SetActive(false);
+            _harvestCaught = _harvestDrop = _harvestStreak = 0;
+            _harvestCatchAnim = _harvestPopAnim = 0f;
             RefreshHarvestScore();
             _harvestTimer.text = "Cambia cada día";
             _harvestResult.text = $"Mueve a Capi al carril de la fruta antes de que caiga. Atrapa {HarvestGoal} de {HarvestDrops} para ganar {HarvestPrizes[_harvestVariant]} frutas.";
             _harvestAction.interactable = true;
             foreach (var button in _harvestButtons) button.interactable = false;
             MoveHarvestCapi(1);
+            PositionHarvestCapiImmediate();
         }
 
         private void CloseHarvest()
         {
             _harvestRunning = false;
+            _harvestPaused = false;
+            if (_harvestPausePanel != null) _harvestPausePanel.gameObject.SetActive(false);
             _harvestPanel.gameObject.SetActive(false);
             RefreshHarvestEvent();
             if (_hubPage == HubPage.Profile) RefreshJourneyProfile();
+        }
+
+        private float HarvestCapiY => _harvestBoard != null ? -_harvestBoard.rect.height * 0.5f + 168f : -440f;
+        private float HarvestDropTopY => _harvestBoard != null ? _harvestBoard.rect.height * 0.5f - 178f : 440f;
+        private float HarvestDropBottomY => HarvestCapiY + 12f;
+
+        private void PositionHarvestCapiImmediate()
+        {
+            if (_harvestCapi == null) return;
+            var pos = new Vector2(HarvestLaneX(_harvestLane), HarvestCapiY);
+            _harvestCapi.rectTransform.anchoredPosition = pos;
+            if (_harvestCapiShadow != null) _harvestCapiShadow.rectTransform.anchoredPosition = pos + new Vector2(0f, -72f);
         }
 
         private void StartHarvestRun()
@@ -132,14 +285,22 @@ namespace CapyMergeDefense.Core
             _harvestTitle.text = HarvestNames[_harvestVariant];
             _harvestAction.interactable = false;
             _harvestActionText.text = "En juego";
-            _harvestResult.text = "La fruta se recoge al llegar abajo. Puedes cambiar de carril.";
+            _harvestResult.text = "Toca los botones o un carril del huerto para atrapar la fruta.";
             foreach (var button in _harvestButtons) button.interactable = true;
             _harvestRunning = true;
-            _harvestCaught = _harvestDrop = 0;
+            _harvestPaused = false;
+            _harvestCaught = _harvestDrop = _harvestStreak = 0;
             _harvestTime = -HarvestLeadSeconds;
-            _harvestFruit.texture = Resources.Load<Texture2D>(HarvestArt(HarvestFruitNames[_harvestVariant]));
+            _harvestDropSpawnAge = 0f;
+            Texture2D fruitTex = Resources.Load<Texture2D>(HarvestArt(HarvestFruitNames[_harvestVariant]));
+            _harvestFruit.texture = fruitTex;
+            foreach (var cf in _harvestCanopyFruits)
+                if (cf != null) cf.texture = fruitTex;
             _harvestFruit.gameObject.SetActive(false);
+            if (_harvestFruitHalo != null) _harvestFruitHalo.gameObject.SetActive(false);
+            if (_harvestFruitShadow != null) _harvestFruitShadow.gameObject.SetActive(false);
             MoveHarvestCapi(1);
+            PositionHarvestCapiImmediate();
             QueueHarvestDrop();
             RefreshHarvestScore();
         }
@@ -150,26 +311,69 @@ namespace CapyMergeDefense.Core
             unsigned ^= unsigned >> 16;
             unsigned = unchecked(unsigned * 0x7FEB352Du);
             _harvestTarget = (int)((unsigned ^ (unsigned >> 15)) % 3);
+            _harvestDropSpawnAge = 0f;
             for (int lane = 0; lane < _harvestLanes.Length; lane++)
                 _harvestLanes[lane].color = lane == _harvestTarget
-                    ? new Color32(55, 124, 75, 202) : new Color32(7, 35, 33, 151);
+                    ? new Color32(64, 152, 92, 168) : new Color32(10, 42, 40, 118);
         }
 
         private void MoveHarvestCapi(int lane)
         {
-            _harvestLane = lane;
+            _harvestLane = Mathf.Clamp(lane, 0, 2);
             for (int i = 0; i < _harvestButtons.Length; i++)
-                ApplyButtonSkin(_harvestButtons[i], i == lane ? "BtnJade" : "BtnMagic", Color.white, darkText: false);
+                ApplyButtonSkin(_harvestButtons[i], i == _harvestLane ? "BtnJade" : "BtnMagic", Color.white, darkText: false);
         }
 
         private void RefreshHarvestScore()
         {
             _harvestScore.text = $"Recogidas · {_harvestCaught}/{HarvestGoal}";
+            if (_harvestGoalFill != null)
+            {
+                float ratio = Mathf.Clamp01(_harvestCaught / (float)HarvestGoal);
+                _harvestGoalFill.sizeDelta = new Vector2(820f * ratio, 0f);
+            }
+            if (_harvestStreakLabel != null)
+                _harvestStreakLabel.text = _harvestStreak >= 2 ? $"Racha ×{_harvestStreak}" : "";
+        }
+
+        private void TriggerHarvestCatchFeedback(bool caught, Vector2 at)
+        {
+            if (caught)
+            {
+                _harvestCatchAnim = 0.36f;
+                _harvestPopAnim = 0.68f;
+                _harvestPopOrigin = at + Vector2.up * 88f;
+                if (_harvestCatchBurst != null)
+                {
+                    _harvestCatchBurst.anchoredPosition = at;
+                    _harvestCatchBurst.sizeDelta = Vector2.one * 72f;
+                    _harvestCatchBurst.gameObject.SetActive(true);
+                }
+                if (_harvestPopRect != null)
+                {
+                    _harvestPopText.text = _harvestStreak >= 3 ? $"¡RACHA ×{_harvestStreak}!" : "+1 FRUTA!";
+                    _harvestPopText.color = _harvestStreak >= 3 ? GoldStar : Mint;
+                    _harvestPopRect.anchoredPosition = _harvestPopOrigin;
+                    _harvestPopRect.gameObject.SetActive(true);
+                }
+            }
+            else
+            {
+                _harvestPopAnim = 0.50f;
+                _harvestPopOrigin = at + Vector2.up * 60f;
+                if (_harvestPopRect != null)
+                {
+                    _harvestPopText.text = "¡Casi!";
+                    _harvestPopText.color = Peach;
+                    _harvestPopRect.anchoredPosition = _harvestPopOrigin;
+                    _harvestPopRect.gameObject.SetActive(true);
+                }
+            }
         }
 
         internal void AdvanceHarvest(float delta)
         {
-            if (!_harvestRunning || !_harvestPanel.gameObject.activeInHierarchy) return;
+            if (!_harvestRunning || _harvestPaused || !_harvestPanel.gameObject.activeInHierarchy) return;
             _harvestTime += delta;
             if (_harvestTime < 0)
             {
@@ -181,10 +385,19 @@ namespace CapyMergeDefense.Core
             while (_harvestTime >= duration && _harvestRunning)
             {
                 _harvestTime -= duration;
+                Vector2 impactAt = new Vector2(HarvestLaneX(_harvestTarget), HarvestDropBottomY);
                 if (_harvestLane == _harvestTarget)
                 {
                     _harvestCaught++;
-                    PlayCue(2);
+                    _harvestStreak++;
+                    _audioManager?.PlaySfx("sfx_fruit_link", 0.90f, 0.08f);
+                    TriggerHarvestCatchFeedback(true, impactAt);
+                }
+                else
+                {
+                    _harvestStreak = 0;
+                    PlayCue(1);
+                    TriggerHarvestCatchFeedback(false, impactAt);
                 }
                 _harvestDrop++;
                 RefreshHarvestScore();
@@ -192,30 +405,112 @@ namespace CapyMergeDefense.Core
                 else QueueHarvestDrop();
             }
             if (!_harvestRunning) return;
+            _harvestDropSpawnAge += delta;
             _harvestTimer.text = $"Turno {_harvestDrop + 1} de {HarvestDrops}";
+            float progress = Mathf.Clamp01(_harvestTime / duration);
+            float height = Mathf.Lerp(HarvestDropTopY, HarvestDropBottomY, progress);
+            float x = HarvestLaneX(_harvestTarget);
+            Vector2 fruitPos = new Vector2(x, height);
+
+            // Spawn pop-in spring scale (0.25 -> 1.18 -> 1.0)
+            float spawnT = Mathf.Clamp01(_harvestDropSpawnAge / 0.24f);
+            float popScale = spawnT < 0.65f
+                ? Mathf.Lerp(0.28f, 1.18f, spawnT / 0.65f)
+                : Mathf.Lerp(1.18f, 1.0f, (spawnT - 0.65f) / 0.35f);
+
             _harvestFruit.gameObject.SetActive(true);
-            float height = Mathf.Lerp(314, -276, _harvestTime / duration);
-            _harvestFruit.rectTransform.anchoredPosition = new Vector2(HarvestLaneX(_harvestTarget), height);
+            _harvestFruit.rectTransform.anchoredPosition = fruitPos;
+            _harvestFruit.rectTransform.localScale = Vector3.one * popScale;
             int frame = (int)(_harvestTime * 20) % 17;
             _harvestFruit.uvRect = new Rect(frame / 17f, 0, 1f / 17, 1);
+
+            if (_harvestFruitHalo != null)
+            {
+                _harvestFruitHalo.gameObject.SetActive(true);
+                _harvestFruitHalo.rectTransform.anchoredPosition = fruitPos;
+                float haloScale = popScale * (0.94f + 0.09f * Mathf.Sin(_harvestTime * 10f));
+                _harvestFruitHalo.rectTransform.localScale = Vector3.one * haloScale;
+            }
+            if (_harvestFruitShadow != null)
+            {
+                _harvestFruitShadow.gameObject.SetActive(true);
+                _harvestFruitShadow.rectTransform.anchoredPosition = new Vector2(x, HarvestCapiY - 72f);
+                float shScale = Mathf.Lerp(0.45f, 1.15f, progress);
+                _harvestFruitShadow.rectTransform.localScale = Vector3.one * shScale;
+            }
         }
 
         private void AnimateHarvest(float delta)
         {
             if (_harvestPanel == null || !_harvestPanel.gameObject.activeSelf) return;
-            if (!_paused) AdvanceHarvest(delta);
+            if (_harvestRunning && !_harvestPaused && !_paused)
+            {
+                if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) MoveHarvestCapi(_harvestLane - 1);
+                if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) MoveHarvestCapi(_harvestLane + 1);
+                AdvanceHarvest(delta);
+            }
+
+            float now = Time.unscaledTime;
+            // Gentle breeze sway on decorative canopy fruits
+            for (int i = 0; i < _harvestCanopyFruits.Length; i++)
+            {
+                var cf = _harvestCanopyFruits[i];
+                if (cf == null) continue;
+                int f = (int)((now * 10f + i * 3f)) % 17;
+                cf.uvRect = new Rect(f / 17f, 0f, 1f / 17f, 1f);
+                cf.rectTransform.localScale = Vector3.one * (0.94f + 0.06f * Mathf.Sin(now * 2.4f + i));
+            }
+
+            // Capi smooth lane dash + squash-and-stretch catch cheer
             var capi = _harvestCapi.rectTransform;
-            var target = new Vector2(HarvestLaneX(_harvestLane), -279);
-            bool moving = capi.anchoredPosition != target;
-            capi.anchoredPosition = Vector2.MoveTowards(capi.anchoredPosition, target, delta * 2400);
+            var target = new Vector2(HarvestLaneX(_harvestLane), HarvestCapiY);
+            bool moving = Vector2.Distance(capi.anchoredPosition, target) > 2f;
+            if (!_harvestPaused)
+                capi.anchoredPosition = Vector2.MoveTowards(capi.anchoredPosition, target, delta * 2800f);
+            if (_harvestCapiShadow != null)
+                _harvestCapiShadow.rectTransform.anchoredPosition = capi.anchoredPosition + new Vector2(0f, -72f);
+
+            if (_harvestCatchAnim > 0f)
+            {
+                _harvestCatchAnim = Mathf.Max(0f, _harvestCatchAnim - delta);
+                float ct = 1f - _harvestCatchAnim / 0.36f;
+                float bounce = Mathf.Sin(ct * Mathf.PI);
+                capi.localScale = new Vector3(1f - bounce * 0.08f, 1f + bounce * 0.16f, 1f);
+                if (_harvestCatchBurst != null)
+                {
+                    _harvestCatchBurst.sizeDelta = Vector2.one * Mathf.Lerp(72f, 260f, ct);
+                    Color bc = GoldStar;
+                    bc.a = 1f - ct;
+                    _harvestBurstImg.color = bc;
+                    if (_harvestCatchAnim <= 0f) _harvestCatchBurst.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                capi.localScale = Vector3.one;
+            }
+
+            if (_harvestPopAnim > 0f && _harvestPopRect != null)
+            {
+                _harvestPopAnim = Mathf.Max(0f, _harvestPopAnim - delta);
+                float pt = 1f - _harvestPopAnim / 0.68f;
+                _harvestPopRect.anchoredPosition = _harvestPopOrigin + Vector2.up * (pt * 92f);
+                Color tc = _harvestPopText.color;
+                tc.a = pt > 0.6f ? 1f - (pt - 0.6f) / 0.4f : 1f;
+                _harvestPopText.color = tc;
+                if (_harvestPopAnim <= 0f) _harvestPopRect.gameObject.SetActive(false);
+            }
+
             var strip = _stripLib.Get(moving ? "mascot_walk" : "mascot_play");
-            if (strip != null) Animation.FrameStripLibrary.ApplyLoop(_harvestCapi, strip, Time.unscaledTime, 7);
+            if (strip != null) Animation.FrameStripLibrary.ApplyLoop(_harvestCapi, strip, now, 7);
         }
 
         private void FinishHarvestRun()
         {
             _harvestRunning = false;
             _harvestFruit.gameObject.SetActive(false);
+            if (_harvestFruitHalo != null) _harvestFruitHalo.gameObject.SetActive(false);
+            if (_harvestFruitShadow != null) _harvestFruitShadow.gameObject.SetActive(false);
             foreach (var button in _harvestButtons) button.interactable = false;
             _harvestAction.interactable = true;
             _harvestActionText.text = "Volver a jugar";
@@ -229,14 +524,16 @@ namespace CapyMergeDefense.Core
                 _profile.journey.food += prize;
                 LocalContentRules.Record(_profile.localContent, $"Cosecha de temporada · +{prize} frutas");
                 SaveProfile();
-                _harvestResult.text = $"+{prize} frutas en tu inventario. Úsalas en Perfil → Mis mascotas.";
+                _harvestResult.text = $"¡Victoria! +{prize} frutas al inventario (Perfil → Mis mascotas).";
+                _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
                 PlayCue(3);
             }
             else
             {
                 _harvestResult.text = _harvestDay != UtcDay() ? "Cambió la cosecha del día. Empieza otra ronda."
-                    : won ? "Ya recogiste el premio de hoy. Puedes seguir practicando."
+                    : won ? "¡Cosecha completada! Premio diario ya recogido · Sigue practicando."
                     : $"Recogiste {_harvestCaught} de {HarvestDrops}. Necesitas {HarvestGoal} para ganar el premio.";
+                if (won) _audioManager?.PlaySfx("sfx_recipe_done", 0.88f, 0f);
             }
             _harvestTimer.text = won ? "¡Cosecha completa!" : "Fin de la ronda";
             RefreshHarvestEvent();

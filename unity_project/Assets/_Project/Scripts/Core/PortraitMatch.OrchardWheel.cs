@@ -64,55 +64,67 @@ namespace CapyMergeDefense.Core
             return slice;
         }
 
-        private void CreateWheel()
+        private void CreateWheel(RectTransform wheelInner, RectTransform bottomDock)
         {
-            var wheelCard = HubCard("Tómbola", _wheelZone, new Vector2(0, 97), new Vector2(903, 731), HubCoal, HubAmber);
-            var baseDisc = AddWheelSlice(wheelCard, "Aro tallado", 677, new Color32(214, 164, 94, 255), 0);
+            // Enlarged commercial centerpiece wheel occupying the center playfield generously
+            var wheelCard = HubCard("Tómbola", wheelInner, new Vector2(0f, 112f), new Vector2(964f, 944f), HubCoal, HubAmber);
+            var baseDisc = AddWheelSlice(wheelCard, "Aro tallado", 832f, new Color32(214, 164, 94, 255), 0);
             baseDisc.Sweep = 360;
             baseDisc.InnerRatio = 0;
-            _wheelRotor = Rect("Rueda giratoria", wheelCard, Vector2.zero, Vector2.one * 637);
+            _wheelRotor = Rect("Rueda giratoria", wheelCard, Vector2.zero, Vector2.one * 782f);
             for (int i = 0; i < WheelPrizes.Length; i++)
             {
-                AddWheelSlice(_wheelRotor, WheelPrizes[i], 635, WheelPalette[i], i);
+                AddWheelSlice(_wheelRotor, WheelPrizes[i], 780f, WheelPalette[i], i);
                 float radians = i * 60 * Mathf.Deg2Rad;
-                Vector2 position = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * 218;
-                _wheelRotorIcons[i] = AddArt(Rect("Icono de sector", _wheelRotor, position, Vector2.one * 87),
+                Vector2 position = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * 268f;
+                _wheelRotorIcons[i] = AddArt(Rect("Icono de sector", _wheelRotor, position, Vector2.one * 108f),
                     WheelArtwork(i), Color.white);
             }
-            var hub = AddWheelSlice(wheelCard, "Eje de la rueda", 121, new Color32(99, 55, 37, 255), 0);
+            var hub = AddWheelSlice(wheelCard, "Eje de la rueda", 148f, new Color32(99, 55, 37, 255), 0);
             hub.Sweep = 360;
             hub.InnerRatio = 0;
-            AddV2Icon(wheelCard, "UI/IconFestival", Vector2.zero, Vector2.one * 79);
+            AddV2Icon(wheelCard, "UI/IconFestival", Vector2.zero, Vector2.one * 96f);
             var needle = V2Tex("UI/WheelNeedle");
             if (needle != null)
             {
-                var marker = AddArt(Rect("Indicador fijo", wheelCard, new Vector2(0, 353), new Vector2(66, 129)),
+                var marker = AddArt(Rect("Indicador fijo", wheelCard, new Vector2(0f, 412f), new Vector2(72f, 138f)),
                     needle, Color.white);
                 marker.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);
             }
             else
             {
-                var pointer = AddWheelSlice(wheelCard, "Indicador fijo", 132, new Color32(247, 220, 126, 255), 3);
+                var pointer = AddWheelSlice(wheelCard, "Indicador fijo", 142f, new Color32(247, 220, 126, 255), 3);
                 pointer.Sweep = 44;
                 pointer.InnerRatio = 0;
-                pointer.rectTransform.anchoredPosition = new Vector2(0, 345);
+                pointer.rectTransform.anchoredPosition = new Vector2(0f, 405f);
             }
 
+            // Framed 6-prize legend bar cleanly beneath the centerpiece wheel
+            var legendCard = HubCard("Leyenda premios", wheelInner, new Vector2(0f, -492f), new Vector2(964f, 198f), HubSlate, HubAccent);
             for (int i = 0; i < WheelPrizes.Length; i++)
             {
-                Vector2 position = new Vector2(-296 + i % 3 * 296, -327 - i / 3 * 61);
-                var badge = Label("Premio posible", _wheelZone, WheelPrizes[i], position + new Vector2(24, 0),
-                    new Vector2(226, 47), 30, Cream, true);
+                Vector2 position = new Vector2(-304f + (i % 3) * 304f, 42f - (i / 3) * 82f);
+                var badge = Label("Premio posible", legendCard, WheelPrizes[i], position + new Vector2(28f, 0f),
+                    new Vector2(220f, 52f), 30, Cream, true);
                 badge.alignment = TextAnchor.MiddleLeft;
-                var sample = AddArt(Rect("Icono de premio", _wheelZone, position - new Vector2(112, 0), Vector2.one * 43),
+                AddLabelOutline(badge, PlumInk, 2);
+                var sample = AddArt(Rect("Icono de premio", legendCard, position - new Vector2(114f, 0f), Vector2.one * 48f),
                     WheelArtwork(i), Color.white);
                 sample.color = Color.Lerp(WheelPalette[i], Color.white, .80f);
             }
-            _wheelStatus = Label("Saldo de semillas", _wheelZone, "", new Vector2(0, -506), new Vector2(896, 111), 33, Cream, true);
-            _dailyWheelButton = MakeButton("Giro diario de tómbola", _wheelZone, new Vector2(-222, -626), new Vector2(421, 104),
+
+            // Bottom Thumb-Zone Controls: seed info + huge Daily & Seed Spin buttons!
+            _wheelStatus = Label("Saldo de semillas", bottomDock, "", new Vector2(0f, 68f), new Vector2(968f, 76f), 27, Cream, true);
+            _wheelStatus.resizeTextMinSize = 18;
+            _wheelStatus.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_wheelStatus, PlumInk, 2);
+
+            _dailyWheelButton = MakeButton("Giro diario de tómbola", bottomDock, new Vector2(-246f, -38f), new Vector2(468f, 108f),
                 Saffron, StartDailyWheel, out _dailyWheelLabel);
-            _wheelButton = MakeButton("Girar o parar tómbola", _wheelZone, new Vector2(222, -626), new Vector2(421, 104),
+            _dailyWheelLabel.resizeTextMaxSize = 35;
+            _wheelButton = MakeButton("Girar o parar tómbola", bottomDock, new Vector2(246f, -38f), new Vector2(468f, 108f),
                 Moss, PlayWheel, out _wheelButtonLabel);
+            _wheelButtonLabel.resizeTextMaxSize = 35;
 
             _wheelRewardPanel = HubPanel("Premio de la tómbola", out var panel, 940);
             AddClose("Cerrar premio de tómbola", panel, 426, 389, CloseWheelReward);
@@ -154,7 +166,7 @@ namespace CapyMergeDefense.Core
             {
                 WheelPhase.Spinning => "Toca Detener rueda para elegir el sector.",
                 WheelPhase.Settling => "La rueda está frenando…",
-                _ => $"{progress.tickets} semillas · Giro gratis: 1 de 6 por premio\nCon semilla, elige cuándo detener la rueda."
+                _ => $"{progress.tickets} semillas · Giro gratis: 1 de 6 por premio · Con semilla, detén cuando quieras."
             };
         }
 
@@ -269,4 +281,3 @@ namespace CapyMergeDefense.Core
         }
     }
 }
-

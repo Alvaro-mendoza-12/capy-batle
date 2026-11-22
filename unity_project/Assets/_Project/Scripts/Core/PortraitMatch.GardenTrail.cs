@@ -22,55 +22,106 @@ namespace CapyMergeDefense.Core
         private readonly Button[] _trailTiles = new Button[TrailWidth * TrailWidth];
         private readonly Text[] _trailLabels = new Text[TrailWidth * TrailWidth];
         private readonly RawImage[] _trailFruit = new RawImage[TrailWidth * TrailWidth];
-        private RectTransform _gardenTrail;
+        private RectTransform _gardenTrail, _trailPausePanel;
         private RawImage _trailActor;
         private Text _trailStatus, _trailReward, _trailRestartLabel;
         private string _trailLayout;
         private int _trailDay, _trailPosition, _trailDestination, _trailCollectedMask, _trailCollected, _trailMoves;
         private float _trailWalkStarted;
-        private bool _trailWalking, _trailFinished;
+        private bool _trailWalking, _trailFinished, _trailPaused;
 
         private void CreateGardenTrail()
         {
-            _gardenTrail = HubDestination("Paseo de huellas", out var page);
-            AddClose("Cerrar paseo", page, 428, 659, CloseGardenTrail);
-            var trailTitle = Label("Título", page, "Paseo de huellas", new Vector2(-30, 653), new Vector2(810, 83), 57, GoldStar, true);
-            AddLabelOutline(trailTitle, PlumInk, 3);
-            Label("Cómo jugar", page, "Recoge 3 frutas y vuelve a casa.\nToca una piedra vecina para mover a Capi.",
-                new Vector2(0, 526), new Vector2(889, 121), 38, Cream);
+            _gardenTrail = CreateMinigameChrome(
+                "Paseo de huellas",
+                "Paseo de huellas",
+                GoldStar,
+                "Cerrar paseo",
+                "Pausar paseo",
+                CloseGardenTrail,
+                ToggleGardenTrailPause,
+                out var topHud,
+                out var bottomDock,
+                out _,
+                topHeight: 204f,
+                bottomHeight: 226f);
 
-            var board = Rect("Sendero", page, new Vector2(0, 52), new Vector2(917, 804));
-            var art = ScenePreview(board, StoryImage("PetPark"), Vector2.zero, new Vector2(917, 804));
-            art.color = new Color(.67f, .81f, .65f);
+            // Top HUD live objective & steps pill
+            CreateHudPill(topHud, "Progreso del paseo", new Vector2(0f, -44f), new Vector2(968f, 74f),
+                "UI/IconMap", NovvinAqua, out _trailStatus);
+            _trailStatus.resizeTextMaxSize = 34;
+
+            // Stretched full-screen garden meadow playfield
+            var meadow = CreateFramedPlayfield(_gardenTrail, "Sendero", 1044f, 1410f,
+                new Color(.76f, .90f, .74f), StoryImage("PetPark") ?? StoryImage("JourneyMap"));
+            var boardInner = Rect("Tablero paseo", meadow, Vector2.zero, new Vector2(980f, 1140f));
+            StretchPortraitBand(meadow, topReserved: 234f, bottomReserved: 254f, minHeight: 960f, maxHeight: 1700f,
+                scaledChild: boardInner, designChildSize: new Vector2(980f, 1140f));
+
+            var tipBar = Rect("Cómo jugar caja", boardInner, new Vector2(0f, 512f), new Vector2(944f, 78f));
+            StyleBeveledSurface(tipBar, new Color32(18, 28, 44, 218), new Color32(154, 216, 174, 200), shadowY: -3);
+            var tipLbl = Label("Cómo jugar", tipBar, "Recoge 3 frutas y vuelve a Casa · Toca una piedra vecina",
+                Vector2.zero, new Vector2(912f, 64f), 29, Cream, true);
+            AddLabelOutline(tipLbl, PlumInk, 2);
+
+            var gridRoot = Rect("Piedras paseo", boardInner, new Vector2(0f, -44f), new Vector2(960f, 960f));
             for (int i = 0; i < _trailTiles.Length; i++)
             {
                 int index = i;
-                var tile = _trailTiles[i] = MakeButton("Piedra del paseo " + i, board,
-                    TrailCell(i), new Vector2(198, 166), DeepTeal, () => WalkGardenTrail(index), out _trailLabels[i]);
-                _trailLabels[i].rectTransform.anchoredPosition = new Vector2(0, -45);
-                _trailLabels[i].resizeTextMaxSize = 27;
-                _trailFruit[i] = AddArt(Rect("Fruta", tile.transform, new Vector2(0, 12), new Vector2(75, 75)),
+                var tile = _trailTiles[i] = MakeButton("Piedra del paseo " + i, gridRoot,
+                    TrailCell(i), new Vector2(218f, 214f), DeepTeal, () => WalkGardenTrail(index), out _trailLabels[i]);
+                _trailLabels[i].rectTransform.anchoredPosition = new Vector2(0f, -66f);
+                _trailLabels[i].rectTransform.sizeDelta = new Vector2(198f, 44f);
+                _trailLabels[i].resizeTextMaxSize = 29;
+                _trailFruit[i] = AddArt(Rect("Fruta", tile.transform, new Vector2(0f, 18f), new Vector2(96f, 96f)),
                     StoryImage("Lodge/OrchardFruit" + i % 3), Color.white);
                 _trailFruit[i].raycastTarget = false;
             }
 
-            _trailActor = AddArt(Rect("Capi", board, TrailCell(0), new Vector2(125, 125)), null, Color.white);
+            _trailActor = AddArt(Rect("Capi", gridRoot, TrailCell(0), new Vector2(152f, 152f)), null, Color.white);
             _trailActor.raycastTarget = false;
-            _trailStatus = Label("Progreso del paseo", page, "", new Vector2(0, -435),
-                new Vector2(891, 113), 40, Cream, true);
-            _trailReward = Label("Premio del paseo", page, "", new Vector2(0, -546),
-                new Vector2(887, 83), 31, HubAmber, true);
-            MakeButton("Reiniciar paseo", page, new Vector2(0, -657), new Vector2(754, 99), Saffron,
+
+            // Bottom Thumb-Zone Dock: daily reward status + large Restart CTA
+            _trailReward = Label("Premio del paseo", bottomDock, "", new Vector2(0f, 62f),
+                new Vector2(960f, 54f), 29, HubAmber, true);
+            _trailReward.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_trailReward, PlumInk, 2);
+
+            MakeButton("Reiniciar paseo", bottomDock, new Vector2(0f, -34f), new Vector2(900f, 104f), Saffron,
                 ResetGardenTrail, out _trailRestartLabel);
+            _trailRestartLabel.resizeTextMaxSize = 36;
+
+            _trailPausePanel = CreateMinigamePauseOverlay(
+                _gardenTrail,
+                "Paseo",
+                "Continuar paseo",
+                "Reiniciar paseo pausa",
+                "Salir paseo",
+                () => _trailPaused = false,
+                () => { _trailPaused = false; ResetGardenTrail(); },
+                CloseGardenTrail);
         }
 
         private static Vector2 TrailCell(int cell) =>
-            new Vector2(216 * (cell % TrailWidth - 1.5f), 185 * (1.5f - cell / TrailWidth));
+            new Vector2(236f * (cell % TrailWidth - 1.5f), 232f * (1.5f - cell / TrailWidth));
 
         internal static int TrailLayoutIndex(int day) => (day % TrailLayouts.Length + TrailLayouts.Length) % TrailLayouts.Length;
 
+        private void ToggleGardenTrailPause()
+        {
+            if (_gardenTrail == null || !_gardenTrail.gameObject.activeSelf) return;
+            _trailPaused = !_trailPaused;
+            if (_trailPausePanel != null)
+            {
+                _trailPausePanel.SetAsLastSibling();
+                _trailPausePanel.gameObject.SetActive(_trailPaused);
+            }
+        }
+
         private void OpenGardenTrail()
         {
+            _trailPaused = false;
+            if (_trailPausePanel != null) _trailPausePanel.gameObject.SetActive(false);
             ResetGardenTrail();
             _gardenTrail.SetAsLastSibling();
             _gardenTrail.gameObject.SetActive(true);
@@ -79,6 +130,8 @@ namespace CapyMergeDefense.Core
         private void CloseGardenTrail()
         {
             _trailWalking = false;
+            _trailPaused = false;
+            if (_trailPausePanel != null) _trailPausePanel.gameObject.SetActive(false);
             _gardenTrail.gameObject.SetActive(false);
         }
 
@@ -89,8 +142,8 @@ namespace CapyMergeDefense.Core
             _trailPosition = _trailLayout.IndexOf('S');
             _trailDestination = _trailPosition;
             _trailMoves = _trailCollected = _trailCollectedMask = 0;
-            _trailFinished = _trailWalking = false;
-            _trailActor.rectTransform.anchoredPosition = TrailCell(_trailPosition) + Vector2.up * 19;
+            _trailFinished = _trailWalking = _trailPaused = false;
+            _trailActor.rectTransform.anchoredPosition = TrailCell(_trailPosition) + Vector2.up * 22f;
             _trailActor.rectTransform.localScale = Vector3.one;
             FrameStripLibrary.ApplyFrame(_trailActor, _stripLib.Get("mascot_walk"), 0);
             RefreshGardenTrail();
@@ -98,7 +151,7 @@ namespace CapyMergeDefense.Core
 
         private bool CanWalkGardenTrail(int cell)
         {
-            if (_trailFinished || _trailWalking || cell < 0 || cell >= _trailTiles.Length || _trailLayout[cell] == '#')
+            if (_trailFinished || _trailWalking || _trailPaused || cell < 0 || cell >= _trailTiles.Length || _trailLayout[cell] == '#')
                 return false;
             int dx = Mathf.Abs(cell % TrailWidth - _trailPosition % TrailWidth);
             int dy = Mathf.Abs(cell / TrailWidth - _trailPosition / TrailWidth);
@@ -119,9 +172,9 @@ namespace CapyMergeDefense.Core
 
         private void AnimateGardenTrail(float now)
         {
-            if (!_gardenTrail.gameObject.activeInHierarchy || !_trailWalking) return;
+            if (!_gardenTrail.gameObject.activeInHierarchy || !_trailWalking || _trailPaused) return;
             float t = Mathf.Clamp01((now - _trailWalkStarted) / TrailWalkSeconds);
-            _trailActor.rectTransform.anchoredPosition = Vector2.Lerp(TrailCell(_trailPosition), TrailCell(_trailDestination), t) + Vector2.up * 19;
+            _trailActor.rectTransform.anchoredPosition = Vector2.Lerp(TrailCell(_trailPosition), TrailCell(_trailDestination), t) + Vector2.up * 22f;
             FrameStripLibrary.ApplyNormalized(_trailActor, _stripLib.Get("mascot_walk"), t);
             if (t < 1f) return;
 
@@ -192,4 +245,3 @@ namespace CapyMergeDefense.Core
         }
     }
 }
-

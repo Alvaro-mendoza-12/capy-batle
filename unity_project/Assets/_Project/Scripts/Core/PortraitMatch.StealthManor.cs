@@ -5,9 +5,9 @@ using UnityEngine.UI;
 namespace CapyMergeDefense.Core
 {
     /// <summary>
-    /// Sigilo en la Mansión — Top-down stealth infiltration mini-game inspired by Haunted House stealth.
-    /// Sneak past sweeping Ghost Lantern vision cones, hide behind stone pillars, use Cloak of Shadows,
-    /// collect 3 golden relics per floor, and escape across 3 escalating floors.
+    /// Sigilo en la Mansión — Full-screen top-down stealth infiltration mini-game.
+    /// Sneak past soft-feathered Ghost Lantern spotlight cones, hide behind gothic stone pillars,
+    /// trigger Cloak of Shadows, collect 3 golden relics per floor, and escape across 3 floors.
     /// </summary>
     public sealed partial class PortraitMatch
     {
@@ -34,7 +34,7 @@ namespace CapyMergeDefense.Core
             public float LookAngleRad;
         }
 
-        private RectTransform _stealthPanel, _stealthBoard, _stealthPlayer, _stealthExit;
+        private RectTransform _stealthPanel, _stealthBoard, _stealthWorld, _stealthPlayer, _stealthExit, _stealthPausePanel;
         private RawImage _stealthHeroArt, _stealthCloakAura;
         private Text _stealthStatus, _stealthGuide, _stealthCloakLabel;
         private Button _stealthCloakBtn, _stealthRetryBtn;
@@ -49,7 +49,7 @@ namespace CapyMergeDefense.Core
         private Vector2 _stealthPlayerPos;
         private int _stealthFloor, _stealthHearts, _stealthRelicsCollected;
         private float _stealthCloakLeft, _stealthCloakCd, _stealthInvuln;
-        private bool _stealthPlaying, _stealthFinished;
+        private bool _stealthPlaying, _stealthFinished, _stealthPaused;
         private bool _stealthUp, _stealthDown, _stealthLeft, _stealthRight;
 
         private static readonly string[] StealthFloorNames =
@@ -61,72 +61,88 @@ namespace CapyMergeDefense.Core
 
         private void CreateStealthManor()
         {
-            _stealthPanel = ArcadePage("Sigilo en la Mansión");
-            var header = Rect("Cabecera de mansión", _stealthPanel, new Vector2(0, 823), new Vector2(1080, 182));
-            PinPortraitEdge(header, upper: true);
-            Label("Título de mansión", header, "Sigilo en la Mansión", new Vector2(-36, 0), new Vector2(820, 108), 54, GoldStar, true);
-            AddClose("Cerrar sigilo", header, 455, 1, CloseStealthManor);
+            _stealthPanel = CreateMinigameChrome(
+                "Sigilo en la Mansión",
+                "Sigilo en la Mansión",
+                GoldStar,
+                "Cerrar sigilo",
+                "Pausar sigilo",
+                CloseStealthManor,
+                ToggleStealthPause,
+                out var topHud,
+                out var bottomDock,
+                out _,
+                topHeight: 204f,
+                bottomHeight: 356f);
 
-            _stealthStatus = Label("Estado de sigilo", _stealthPanel, "", new Vector2(0, 650), new Vector2(1010, 74), 36, Cream, true);
+            // Top Safe-Area HUD status pill
+            CreateHudPill(topHud, "Estado de sigilo", new Vector2(0f, -44f), new Vector2(968f, 70f),
+                "UI/IconBoss", GoldStar, out _stealthStatus);
+            _stealthStatus.resizeTextMaxSize = 31;
 
-            _stealthBoard = Rect("Tablero mansión", _stealthPanel, new Vector2(0, 48), new Vector2(StealthBoardW, StealthBoardH));
-            _stealthBoard.gameObject.AddComponent<RectMask2D>();
-            var floorBg = _stealthBoard.gameObject.AddComponent<Image>();
-            floorBg.color = new Color32(28, 22, 42, 255);
-            floorBg.raycastTarget = false;
+            // Stretched full-screen manor playfield (1044px wide, uniform scaled interior world!)
+            _stealthBoard = CreateFramedPlayfield(_stealthPanel, "Tablero mansión", 1044f, 1280f,
+                new Color32(24, 18, 38, 255));
+            _stealthWorld = Rect("Sala de mansión", _stealthBoard, Vector2.zero, new Vector2(StealthBoardW, StealthBoardH));
+            StretchPortraitBand(_stealthBoard, topReserved: 234f, bottomReserved: 384f, minHeight: 880f, maxHeight: 1600f,
+                scaledChild: _stealthWorld, designChildSize: new Vector2(StealthBoardW, StealthBoardH));
 
-            // Subtle candlelit tile grid lines
+            // Ornate candlelit stone tiles
             for (int r = -3; r <= 3; r++)
             {
-                var hLine = Rect("BaldosaH" + r, _stealthBoard, new Vector2(0, r * 130f), new Vector2(StealthBoardW, 2));
-                Surface(hLine, new Color(0.55f, 0.45f, 0.72f, 0.16f));
+                var hLine = Rect("BaldosaH" + r, _stealthWorld, new Vector2(0, r * 130f), new Vector2(StealthBoardW, 2));
+                Surface(hLine, new Color(0.62f, 0.50f, 0.84f, 0.18f));
             }
             for (int c = -3; c <= 3; c++)
             {
-                var vLine = Rect("BaldosaV" + c, _stealthBoard, new Vector2(c * 134f, 0), new Vector2(2, StealthBoardH));
-                Surface(vLine, new Color(0.55f, 0.45f, 0.72f, 0.16f));
+                var vLine = Rect("BaldosaV" + c, _stealthWorld, new Vector2(c * 134f, 0), new Vector2(2, StealthBoardH));
+                Surface(vLine, new Color(0.62f, 0.50f, 0.84f, 0.18f));
             }
 
-            // Stone pillars
+            // Gothic carved stone pillars with beveled stone caps & soft shadows
             for (int i = 0; i < _stealthPillars.Length; i++)
             {
-                var pillar = Rect("Pilar sombra " + i, _stealthBoard, Vector2.zero, new Vector2(128, 128));
-                Surface(pillar, new Color32(66, 56, 88, 255));
-                Surface(Rect("Borde pilar", pillar, new Vector2(0, 56), new Vector2(112, 8)), new Color32(120, 105, 152, 255));
+                var pillar = Rect("Pilar sombra " + i, _stealthWorld, Vector2.zero, new Vector2(128, 128));
+                StyleBeveledSurface(pillar, new Color32(62, 52, 92, 255), new Color32(156, 134, 198, 225), shadowY: -8);
+                var cap = Rect("Capitel pilar", pillar, new Vector2(0, 6), new Vector2(96, 96));
+                Surface(cap, new Color32(82, 70, 118, 255));
                 pillar.gameObject.SetActive(false);
                 _stealthPillars[i] = pillar;
             }
 
-            // Exit portal at top of manor
-            _stealthExit = Rect("Salida de la mansión", _stealthBoard, new Vector2(0, 442), new Vector2(170, 92));
-            Surface(_stealthExit, new Color32(46, 154, 134, 210));
-            Label("Etiqueta salida", _stealthExit, "SALIDA", Vector2.zero, new Vector2(160, 52), 30, Cream, true);
+            // Glowing Exit Portal at top of manor
+            _stealthExit = Rect("Salida de la mansión", _stealthWorld, new Vector2(0, 444), new Vector2(194, 92));
+            StyleBeveledSurface(_stealthExit, new Color32(46, 154, 134, 225), GoldStar, shadowY: -4);
+            var exitLbl = Label("Etiqueta salida", _stealthExit, "SALIDA", Vector2.zero, new Vector2(174, 52), 32, Cream, true);
+            AddLabelOutline(exitLbl, PlumInk, 2);
 
             // 3 Golden Relics
             Texture2D relicTex = V2Tex("UI/IconGem") ?? V2Tex("UI/IconCoin");
             for (int i = 0; i < StealthRelicsPerFloor; i++)
             {
-                var relic = Rect("Reliquia " + i, _stealthBoard, Vector2.zero, new Vector2(72, 72));
-                var glow = AddArt(Rect("Brillo reliquia", relic, Vector2.zero, Vector2.one * 86), _pulseTexture ?? CreateRingTexture(), GoldStar);
+                var relic = Rect("Reliquia " + i, _stealthWorld, Vector2.zero, new Vector2(78, 78));
+                var glow = AddArt(Rect("Brillo reliquia", relic, Vector2.zero, Vector2.one * 96), _pulseTexture ?? CreateRingTexture(), GoldStar);
                 glow.raycastTarget = false;
-                var art = AddArt(Rect("Icono reliquia", relic, Vector2.zero, Vector2.one * 58), relicTex, GoldStar);
+                var art = AddArt(Rect("Icono reliquia", relic, Vector2.zero, Vector2.one * 62), relicTex, GoldStar);
                 art.preserveAspect = true;
                 art.raycastTarget = false;
                 _stealthRelicNodes[i] = relic;
             }
 
-            // Patrolling Ghost Lanterns + sweeping vision beams
+            // Patrolling Ghost Lanterns with TRUE soft feathered triangular spotlight cone!
             Texture2D ghostTex = StoryImage("Enemies/Moth") ?? V2Tex("UI/IconBoss");
+            Texture2D spotlightTex = GetSpotlightConeTexture();
             for (int i = 0; i < StealthMaxPatrols; i++)
             {
-                var root = Rect("Patrulla " + i, _stealthBoard, Vector2.zero, new Vector2(82, 82));
-                var conePivot = Rect("Cono luz " + i, root, Vector2.zero, new Vector2(260, 118));
+                var root = Rect("Patrulla " + i, _stealthWorld, Vector2.zero, new Vector2(88, 88));
+                var conePivot = Rect("Cono luz " + i, root, Vector2.zero, new Vector2(265, 198));
                 conePivot.pivot = new Vector2(0f, 0.5f);
-                var coneImg = conePivot.gameObject.AddComponent<Image>();
-                coneImg.color = new Color(1f, 0.72f, 0.22f, 0.34f);
-                coneImg.raycastTarget = false;
+                var coneArt = AddArt(conePivot, spotlightTex, Color.white);
+                coneArt.raycastTarget = false;
 
-                var body = AddArt(Rect("Espectro", root, Vector2.zero, Vector2.one * 82), ghostTex, new Color32(255, 188, 138, 255));
+                var bodyShadow = GroundShadow(root, 72f);
+                bodyShadow.rectTransform.anchoredPosition = new Vector2(0f, -26f);
+                var body = AddArt(Rect("Espectro", root, Vector2.zero, Vector2.one * 86), ghostTex, new Color32(255, 204, 156, 255));
                 body.preserveAspect = true;
                 body.raycastTarget = false;
                 root.gameObject.SetActive(false);
@@ -140,37 +156,63 @@ namespace CapyMergeDefense.Core
                 };
             }
 
-            // Player Capybara
-            _stealthPlayer = Rect("Capi sigilo", _stealthBoard, new Vector2(0, -430), new Vector2(86, 86));
-            _stealthCloakAura = AddArt(Rect("Aura sombra", _stealthPlayer, Vector2.zero, Vector2.one * 108),
-                _pulseTexture ?? CreateRingTexture(), new Color(0.55f, 0.35f, 1f, 0.55f));
+            // Player Capybara with soft shadow & cloak aura
+            _stealthPlayer = Rect("Capi sigilo", _stealthWorld, new Vector2(0, -430), new Vector2(92, 92));
+            GroundShadow(_stealthPlayer, 82f).rectTransform.anchoredPosition = new Vector2(0f, -30f);
+            _stealthCloakAura = AddArt(Rect("Aura sombra", _stealthPlayer, Vector2.zero, Vector2.one * 118),
+                _pulseTexture ?? CreateRingTexture(), new Color(0.55f, 0.35f, 1f, 0.62f));
             _stealthCloakAura.gameObject.SetActive(false);
-            var heroArt = AddArt(Rect("Héroe sigilo", _stealthPlayer, Vector2.zero, Vector2.one * 86),
+            var heroArt = AddArt(Rect("Héroe sigilo", _stealthPlayer, Vector2.zero, Vector2.one * 90),
                 HeroPortrait("mascot"), Color.white);
             heroArt.preserveAspect = true;
             _stealthHeroArt = heroArt;
 
-            // Bottom D-Pad + Cloak of Shadows
-            var controls = Rect("Mandos de sigilo", _stealthPanel, new Vector2(0, -720), new Vector2(1040, 380));
-            PinPortraitEdge(controls, upper: false);
-            _stealthGuide = Label("Guía sigilo", controls, "", new Vector2(0, 152), new Vector2(990, 62), 29, HubAccent);
+            // Bottom Thumb-Zone D-Pad + Illustrated Cloak of Shadows button
+            _stealthGuide = Label("Guía sigilo", bottomDock, "", new Vector2(0f, 114f), new Vector2(972f, 50f), 26, HubAccent, true);
+            _stealthGuide.resizeTextMinSize = 18;
+            _stealthGuide.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(_stealthGuide, PlumInk, 2);
 
-            BindStealthHold(ArcadeKey("Sigilo arriba", controls, "▲", new Vector2(-230, 52), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Sigilo arriba", bottomDock, "▲", new Vector2(-224f, 34f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _stealthUp = held);
-            BindStealthHold(ArcadeKey("Sigilo abajo", controls, "▼", new Vector2(-230, -134), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Sigilo abajo", bottomDock, "▼", new Vector2(-224f, -124f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _stealthDown = held);
-            BindStealthHold(ArcadeKey("Sigilo izquierda", controls, "◀", new Vector2(-410, -41), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Sigilo izquierda", bottomDock, "◀", new Vector2(-396f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _stealthLeft = held);
-            BindStealthHold(ArcadeKey("Sigilo derecha", controls, "▶", new Vector2(-50, -41), new Vector2(170, 92), ArcadeGreen, null, out _),
+            BindStealthHold(ArcadeKey("Sigilo derecha", bottomDock, "▶", new Vector2(-52f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
                 held => _stealthRight = held);
 
-            _stealthCloakBtn = ArcadeKey("Capa de sombra", controls, "Capa de\nsombra", new Vector2(280, -41), new Vector2(360, 168),
+            _stealthCloakBtn = MakeButton("Capa de sombra", bottomDock, new Vector2(276f, -45f), new Vector2(396f, 162f),
                 DeepTeal, ActivateStealthCloak, out _stealthCloakLabel);
-            _stealthCloakLabel.resizeTextMaxSize = 34;
+            _stealthCloakLabel.text = "Capa de\nsombra";
+            _stealthCloakLabel.resizeTextMaxSize = 36;
 
-            _stealthRetryBtn = ArcadeKey("Repetir sigilo", _stealthPanel, "Jugar de nuevo", new Vector2(0, 40), new Vector2(490, 114),
-                Saffron, ResetStealthManor, out _);
+            _stealthRetryBtn = MakeButton("Repetir sigilo", _stealthPanel, new Vector2(0f, 40f), new Vector2(520f, 114f),
+                Saffron, ResetStealthManor, out var retryLbl);
+            retryLbl.text = "Jugar de nuevo";
             _stealthRetryBtn.gameObject.SetActive(false);
+
+            _stealthPausePanel = CreateMinigamePauseOverlay(
+                _stealthPanel,
+                "Sigilo",
+                "Continuar sigilo",
+                "Reiniciar sigilo pausa",
+                "Salir sigilo",
+                () => _stealthPaused = false,
+                () => { _stealthPaused = false; ResetStealthManor(); },
+                CloseStealthManor);
+        }
+
+        private void ToggleStealthPause()
+        {
+            if (_stealthPanel == null || !_stealthPanel.gameObject.activeSelf) return;
+            _stealthPaused = !_stealthPaused;
+            if (_stealthPaused) _stealthUp = _stealthDown = _stealthLeft = _stealthRight = false;
+            if (_stealthPausePanel != null)
+            {
+                _stealthPausePanel.SetAsLastSibling();
+                _stealthPausePanel.gameObject.SetActive(_stealthPaused);
+            }
         }
 
         private static void BindStealthHold(Button btn, System.Action<bool> onChanged)
@@ -181,6 +223,8 @@ namespace CapyMergeDefense.Core
 
         private void OpenStealthManor()
         {
+            _stealthPaused = false;
+            if (_stealthPausePanel != null) _stealthPausePanel.gameObject.SetActive(false);
             _stealthPanel.SetAsLastSibling();
             _stealthPanel.gameObject.SetActive(true);
             ResetStealthManor();
@@ -190,7 +234,9 @@ namespace CapyMergeDefense.Core
         {
             if (_stealthPanel == null) return;
             _stealthPlaying = false;
+            _stealthPaused = false;
             _stealthUp = _stealthDown = _stealthLeft = _stealthRight = false;
+            if (_stealthPausePanel != null) _stealthPausePanel.gameObject.SetActive(false);
             _stealthPanel.gameObject.SetActive(false);
         }
 
@@ -200,6 +246,7 @@ namespace CapyMergeDefense.Core
             _stealthHearts = 3;
             _stealthPlaying = true;
             _stealthFinished = false;
+            _stealthPaused = false;
             _stealthCloakLeft = 0f;
             _stealthCloakCd = 0f;
             _stealthInvuln = 0f;
@@ -219,7 +266,6 @@ namespace CapyMergeDefense.Core
                 _stealthRelicNodes[i].gameObject.SetActive(true);
             }
 
-            // Configure floor pillars, relic positions, and patrolling lantern ghosts
             Vector2[] pillars;
             Vector2[] relics;
             if (_stealthFloor == 0)
@@ -284,12 +330,12 @@ namespace CapyMergeDefense.Core
             p.Speed = speed;
             p.Phase = phase;
             p.VisionRange = range;
-            p.Cone.sizeDelta = new Vector2(range, 118f);
+            p.Cone.sizeDelta = new Vector2(range + 22f, 198f);
         }
 
         private void ActivateStealthCloak()
         {
-            if (!_stealthPlaying || _stealthCloakCd > 0f) return;
+            if (!_stealthPlaying || _stealthPaused || _stealthCloakCd > 0f) return;
             _stealthCloakLeft = StealthCloakDuration;
             _stealthCloakCd = StealthCloakCooldown;
             PlayCue(2);
@@ -298,7 +344,7 @@ namespace CapyMergeDefense.Core
 
         internal void TickStealthManor(float dt)
         {
-            if (!_stealthPlaying || _stealthPanel == null || !_stealthPanel.gameObject.activeInHierarchy) return;
+            if (!_stealthPlaying || _stealthPaused || _stealthPanel == null || !_stealthPanel.gameObject.activeInHierarchy) return;
             dt = Mathf.Min(dt, 0.05f);
 
             if (_stealthCloakLeft > 0f) _stealthCloakLeft = Mathf.Max(0f, _stealthCloakLeft - dt);
@@ -317,7 +363,6 @@ namespace CapyMergeDefense.Core
             candidate.x = Mathf.Clamp(candidate.x, -StealthBoardW * 0.5f + 46f, StealthBoardW * 0.5f - 46f);
             candidate.y = Mathf.Clamp(candidate.y, -StealthBoardH * 0.5f + 46f, StealthBoardH * 0.5f - 46f);
 
-            // Axis-separated pillar collision so Capi slides smoothly around corners
             Vector2 tryX = new Vector2(candidate.x, _stealthPlayerPos.y);
             if (!HitsStealthPillar(tryX, 34f)) _stealthPlayerPos.x = tryX.x;
             Vector2 tryY = new Vector2(_stealthPlayerPos.x, candidate.y);
@@ -331,7 +376,6 @@ namespace CapyMergeDefense.Core
                     ? new Color(1f, 0.5f, 0.5f, 0.75f)
                     : Color.white;
 
-            // Collect relics
             for (int i = 0; i < StealthRelicsPerFloor; i++)
             {
                 if (_stealthRelicTaken[i]) continue;
@@ -340,11 +384,11 @@ namespace CapyMergeDefense.Core
                     _stealthRelicTaken[i] = true;
                     _stealthRelicNodes[i].gameObject.SetActive(false);
                     _stealthRelicsCollected++;
+                    _audioManager?.PlaySfx("sfx_fruit_link", 0.88f, 0.06f);
                     PlayCue(2);
                 }
             }
 
-            // Update patrols & check lantern vision cone detection
             bool cloaked = _stealthCloakLeft > 0f || _stealthInvuln > 0f;
             for (int i = 0; i < _stealthActivePatrols; i++)
             {
@@ -382,11 +426,10 @@ namespace CapyMergeDefense.Core
                 }
             }
 
-            // Check Exit Portal once all 3 relics are collected
             bool exitReady = _stealthRelicsCollected >= StealthRelicsPerFloor;
             _stealthExit.GetComponent<Image>().color = exitReady
                 ? new Color32(46, 206, 152, 245)
-                : new Color32(55, 72, 92, 165);
+                : new Color32(55, 72, 92, 185);
             if (exitReady && (_stealthPlayerPos - _stealthExit.anchoredPosition).sqrMagnitude <= 82f * 82f)
             {
                 PlayCue(2);
@@ -453,6 +496,7 @@ namespace CapyMergeDefense.Core
                 won ? $"Sigilo en la Mansión superado · +{gold} oro" : $"Sigilo en la Mansión · +{gold} oro");
             SaveProfile();
             RefreshHud();
+            if (won) _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
             _stealthStatus.text = won
                 ? $"¡Mansión infiltrada! +{gold} oro · +{fruit} frutas · +{xp} EXP"
                 : $"¡Te descubrieron! Ganaste +{gold} oro · +{fruit} frutas";

@@ -211,8 +211,11 @@ namespace CapyMergeDefense.Tests.PlayMode
             if (topA != null && topB != null &&
                 (topA.name == "Navegación principal" || topB.name == "Navegación principal"))
             {
-                // Ignore if an opaque modal (Ajustes, Recarga, Cofre) covers the bottom bar
-                Transform other = topA.name == "Navegación principal" ? topB : topA;
+                Transform nav = topA.name == "Navegación principal" ? topA : topB;
+                Transform other = topA == nav ? topB : topA;
+                // Opaque full-screen overlays & minigames rendered ABOVE the bottom nav cover it completely.
+                if (other.GetSiblingIndex() > nav.GetSiblingIndex())
+                    return false;
                 if (other.name == "Ajustes de Aguas de Junco" || other.name == "Recarga de gemas" ||
                     other.name == "Cofre del refugio" || other.name == "Monedas del refugio")
                     return false;

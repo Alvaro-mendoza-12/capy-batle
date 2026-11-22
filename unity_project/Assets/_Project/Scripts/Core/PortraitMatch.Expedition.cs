@@ -10,7 +10,7 @@ namespace CapyMergeDefense.Core
     {
         private RawImage _creekWater;
         private FrameStripLibrary.Strip _creekWaterStrip;
-        private RectTransform _expeditionTrack, _fireflyPanel;
+        private RectTransform _expeditionTrack, _fireflyPanel, _fireflyPausePanel, _fireflyProgressFill;
         private Text _expeditionSummary, _fireflyInfo, _fireflyStartText;
         private Button _expeditionCollect, _fireflyStart;
         private readonly Image[] _dayMarkers = new Image[7];
@@ -20,10 +20,10 @@ namespace CapyMergeDefense.Core
         private readonly float[] _defeatSince = new float[20];
         private FrameStripLibrary.Strip _defeatStrip;
         private int _nextDefeatLight, _matchDefeated;
-        private bool _deployedFennec, _rescuePlaying;
+        private bool _deployedFennec, _rescuePlaying, _rescuePaused;
         private int _rescueScore, _lastFly = -1;
         private RawImage _fireflyBeacon;
-        private float _activeFlySince;
+        private float _activeFlySince, _rescuePausedAt;
         private int CurrentRescueGoal => 8 + Mathf.Min(8, _profile.localContent.rescueLevel);
         private int RescueLevel => _profile.localContent.rescueLevel + 1;
         private float _rescueEnd, _nextFly;
@@ -102,37 +102,116 @@ namespace CapyMergeDefense.Core
 
         private void CreateFireflyRescue()
         {
-            _fireflyPanel = HubDestination("Rescate de luciérnagas", out var pane);
-            AddClose("Cerrar rescate", pane, 431, 647, () => _fireflyPanel.gameObject.SetActive(false));
-            Label("Título", pane, "Rescate de luciérnagas", new Vector2(-39, 648), new Vector2(804, 94), 56, Cream, true);
-            var forest = ScenePreview(pane, StoryImage("JourneyMap"), new Vector2(0, 74), new Vector2(900, 975));
-            forest.color = new Color(.45f, .67f, .63f);
-            _fireflyInfo = Label("Progreso del rescate", pane, "", new Vector2(0, 482), new Vector2(891, 119), 37, Cream, true);
+            _fireflyPanel = CreateMinigameChrome(
+                "Rescate de luciérnagas",
+                "Rescate de luciérnagas",
+                GoldStar,
+                "Cerrar rescate",
+                "Pausar rescate",
+                CloseFireflyRescue,
+                ToggleFireflyPause,
+                out var topHud,
+                out var bottomDock,
+                out _,
+                topHeight: 206f,
+                bottomHeight: 224f);
+
+            // Top HUD live level / lights / timer pill + progress rail
+            CreateHudPill(topHud, "Progreso del rescate", new Vector2(0f, -34f), new Vector2(968f, 68f),
+                "UI/IconFestival", GoldStar, out _fireflyInfo);
+            _fireflyInfo.resizeTextMaxSize = 31;
+
+            var progressTrack = Rect("Carril rescate", topHud, new Vector2(0f, -84f), new Vector2(948f, 12f));
+            Surface(progressTrack, new Color32(12, 16, 36, 225));
+            _fireflyProgressFill = Rect("Avance rescate", progressTrack, Vector2.zero, Vector2.zero);
+            _fireflyProgressFill.anchorMin = Vector2.zero;
+            _fireflyProgressFill.anchorMax = Vector2.up;
+            _fireflyProgressFill.pivot = new Vector2(0f, 0.5f);
+            AddArt(_fireflyProgressFill, null, GoldStar);
+
+            // Stretched full-screen twilight willow sanctuary meadow!
+            var meadow = CreateFramedPlayfield(_fireflyPanel, "Pradera luciérnagas", 1044f, 1410f,
+                new Color(.62f, .82f, .76f), StoryImage("JourneyMap") ?? StoryImage("Refuge"));
+            var shrineGrid = Rect("Santuarios luciérnagas", meadow, Vector2.zero, new Vector2(980f, 1020f));
+            StretchPortraitBand(meadow, topReserved: 236f, bottomReserved: 252f, minHeight: 960f, maxHeight: 1700f,
+                scaledChild: shrineGrid, designChildSize: new Vector2(980f, 1020f));
+
             for (int i = 0; i < _fireflyTargets.Length; i++)
             {
                 int index = i;
-                var at = new Vector2(-269 + i % 3 * 269, 274 - i / 3 * 266);
-                var button = MakeButton("Refugio de luciérnaga " + i, pane, at, Vector2.one * 190, DeepTeal,
+                var at = new Vector2(-318f + (i % 3) * 318f, 326f - (i / 3) * 326f);
+                var button = MakeButton("Refugio de luciérnaga " + i, shrineGrid, at, Vector2.one * 272f, DeepTeal,
                     () => RescueFirefly(index), out _);
                 _fireflyTargets[i] = button;
-                _fireflyArt[i] = AddArt(Rect("Luz", button.transform, Vector2.zero, Vector2.one * 175), null, Color.clear);
+                _fireflyArt[i] = AddArt(Rect("Luz", button.transform, Vector2.zero, Vector2.one * 224f), null, Color.clear);
             }
-            _fireflyBeacon = AddArt(Rect("Luciérnaga visible", pane, Vector2.zero, Vector2.one * 80),
+            _fireflyBeacon = AddArt(Rect("Luciérnaga visible", shrineGrid, Vector2.zero, Vector2.one * 116f),
                 V2Tex("UI/IconFestival"), Color.clear);
-            _fireflyStart = MakeButton("Empezar rescate", pane, new Vector2(0, -546), new Vector2(818, 103), Saffron,
+
+            // Bottom Thumb-Zone Dock: clear reward badge + huge Start CTA
+            var rewardHint = Label("Premio rescate", bottomDock, "Toca cada farol iluminado · Premio por nivel: +6 frutas y +20 EXP",
+                new Vector2(0f, 62f), new Vector2(968f, 52f), 27, Mint, true);
+            rewardHint.verticalOverflow = VerticalWrapMode.Overflow;
+            AddLabelOutline(rewardHint, PlumInk, 2);
+
+            _fireflyStart = MakeButton("Empezar rescate", bottomDock, new Vector2(0f, -34f), new Vector2(900f, 106f), Saffron,
                 StartRescue, out _fireflyStartText);
+            _fireflyStartText.resizeTextMaxSize = 36;
+
+            _fireflyPausePanel = CreateMinigamePauseOverlay(
+                _fireflyPanel,
+                "Rescate",
+                "Continuar rescate",
+                "Reiniciar rescate pausa",
+                "Salir rescate",
+                ResumeFireflyPause,
+                () => { _rescuePaused = false; OpenFireflyRescue(); StartRescue(); },
+                CloseFireflyRescue);
 
             AddOrchardGame(4, "Rescate de luciérnagas", "Toca el farol encendido", "Jugar rescate de luciérnagas",
                 OpenFireflyRescue, V2Tex("UI/IconFestival"));
         }
 
+        private void ToggleFireflyPause()
+        {
+            if (_fireflyPanel == null || !_fireflyPanel.gameObject.activeSelf) return;
+            if (_rescuePaused) { ResumeFireflyPause(); return; }
+            _rescuePaused = true;
+            _rescuePausedAt = Time.unscaledTime;
+            if (_fireflyPausePanel != null)
+            {
+                _fireflyPausePanel.SetAsLastSibling();
+                _fireflyPausePanel.gameObject.SetActive(true);
+            }
+        }
+
+        private void ResumeFireflyPause()
+        {
+            if (!_rescuePaused) return;
+            float delta = Mathf.Max(0f, Time.unscaledTime - _rescuePausedAt);
+            if (_rescuePlaying) { _rescueEnd += delta; _nextFly += delta; }
+            _rescuePaused = false;
+            if (_fireflyPausePanel != null) _fireflyPausePanel.gameObject.SetActive(false);
+        }
+
+        private void CloseFireflyRescue()
+        {
+            _rescuePlaying = false;
+            _rescuePaused = false;
+            if (_fireflyPausePanel != null) _fireflyPausePanel.gameObject.SetActive(false);
+            _fireflyPanel.gameObject.SetActive(false);
+        }
+
         private void OpenFireflyRescue()
         {
             _rescuePlaying = false;
+            _rescuePaused = false;
+            if (_fireflyPausePanel != null) _fireflyPausePanel.gameObject.SetActive(false);
             SetFirefly(-1);
             _fireflyStart.interactable = true;
             _fireflyStartText.text = "Salir a buscar · 35 s";
-            _fireflyInfo.text = $"Nivel {RescueLevel:00} · Meta {CurrentRescueGoal} luces\nToca el farol que se encienda.";
+            _fireflyInfo.text = $"Nivel {RescueLevel:00} · Meta {CurrentRescueGoal} luces · Toca el farol encendido";
+            if (_fireflyProgressFill != null) _fireflyProgressFill.sizeDelta = Vector2.zero;
             _fireflyPanel.SetAsLastSibling();
             _fireflyPanel.gameObject.SetActive(true);
         }
@@ -140,17 +219,21 @@ namespace CapyMergeDefense.Core
         private void StartRescue()
         {
             _rescuePlaying = true;
+            _rescuePaused = false;
             _rescueScore = 0;
             _rescueEnd = Time.unscaledTime + 35;
             _nextFly = 0;
             _fireflyStart.interactable = false;
+            if (_fireflyProgressFill != null) _fireflyProgressFill.sizeDelta = Vector2.zero;
         }
 
         private void RescueFirefly(int index)
         {
-            if (!_rescuePlaying || !_fireflyPanel.gameObject.activeInHierarchy || index != _lastFly ||
+            if (!_rescuePlaying || _rescuePaused || !_fireflyPanel.gameObject.activeInHierarchy || index != _lastFly ||
                 Time.unscaledTime >= _rescueEnd) return;
             _rescueScore++;
+            if (_fireflyProgressFill != null)
+                _fireflyProgressFill.sizeDelta = new Vector2(948f * Mathf.Clamp01(_rescueScore / (float)CurrentRescueGoal), 0f);
             _audioManager?.PlaySfx("sfx_firefly_catch", 0.90f, 0.08f);
             if (_rescueScore >= CurrentRescueGoal) EndRescue(true);
             else
@@ -174,7 +257,8 @@ namespace CapyMergeDefense.Core
                 RegisterExpeditionActivity();
                 AddWeeklyPoint();
                 SaveProfile();
-                _fireflyInfo.text = $"{_rescueScore} luces a salvo · +6 frutas y +20 EXP\nNivel {RescueLevel:00} disponible";
+                _fireflyInfo.text = $"{_rescueScore} luces a salvo · +6 frutas y +20 EXP · Nv.{RescueLevel:00} abierto";
+                _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
                 PlayCue(2);
                 return;
             }
@@ -203,7 +287,7 @@ namespace CapyMergeDefense.Core
 
         private void AnimateFireflyRescue(float now)
         {
-            if (!_fireflyPanel.gameObject.activeInHierarchy || !_rescuePlaying) return;
+            if (!_fireflyPanel.gameObject.activeInHierarchy || !_rescuePlaying || _rescuePaused) return;
             if (now >= _rescueEnd) { EndRescue(false); return; }
             if (now >= _nextFly)
             {

@@ -58,7 +58,7 @@ namespace CapyMergeDefense.Core
             ApplyTabStyle(_orchardTab, false);
             _orchardModes = Rect("Modos del huerto", _routesPanel, Vector2.zero, Vector2.zero);
             _orchardList = VerticalHubList(_orchardModes, "Lista del huerto", new Vector2(0, -55),
-                new Vector2(960, 1179), 1320);
+                new Vector2(960, 1179), 1620);
             AddOrchardGame(0, "Saltos del Junco", "Plataformas · 3 niveles", "Jugar Saltos del Junco",
                 OpenJuncoJump, LoadJumpArt("Jump"));
             AddOrchardGame(1, "Cruce de corrientes", "Esquiva cajas · 3 tramos", "Jugar cruce de corrientes",
@@ -73,6 +73,10 @@ namespace CapyMergeDefense.Core
                 OpenStealthManor, StoryImage("Enemies/Moth") ?? V2Tex("UI/IconBoss"));
             AddOrchardGame(7, "Incursión Vikinga", "Acción fiordo · Hachas y runas", "Jugar incursión vikinga",
                 OpenVikingRaid, HeroPortrait("capi_lightning") ?? V2Tex("UI/IconTeam"));
+            AddOrchardGame(8, "Cosecha de temporada", "Atrapa frutas · Premio diario", "Jugar cosecha desde Huerto",
+                OpenHarvest, StoryImage("Lodge/OrchardFruit2") ?? StoryImage("Lodge/OrchardFruit0"));
+            AddOrchardGame(9, "Paseo de huellas", "Recoge 3 frutas y vuelve a casa", "Jugar paseo desde Huerto",
+                OpenGardenTrail, StoryImage("Lodge/OrchardFruit1") ?? V2Tex("UI/IconMap"));
             _orchardModes.gameObject.SetActive(false);
             MakeButton("Ver ruta de campaña", _routesPanel, new Vector2(0, -727), new Vector2(890, 100), Saffron,
                 OpenCampaignMap, out var trail);
@@ -117,8 +121,11 @@ namespace CapyMergeDefense.Core
             var art = AddArt(Rect("Vista del juego", card.transform, new Vector2(0, 66), Vector2.one * 111),
                 icon, Color.white);
             art.preserveAspect = true;
-            Label("Nombre del juego", card.transform, title, new Vector2(0, -22), new Vector2(422, 80), 38, Cream, true);
-            Label("Objetivo", card.transform, instructions, new Vector2(0, -97), new Vector2(427, 71), 29, HubAccent);
+            var titleLbl = Label("Nombre del juego", card.transform, title, new Vector2(0, -22), new Vector2(396, 76), 34, Cream, true);
+            titleLbl.resizeTextMinSize = 20;
+            AddLabelOutline(titleLbl, PlumInk, 2);
+            var subLbl = Label("Objetivo", card.transform, instructions, new Vector2(0, -96), new Vector2(404, 68), 27, HubAccent);
+            subLbl.resizeTextMinSize = 18;
         }
 
         private void RecordJourneyBattle(bool won, bool abandoned)

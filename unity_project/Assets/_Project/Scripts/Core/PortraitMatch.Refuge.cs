@@ -549,6 +549,7 @@ namespace CapyMergeDefense.Core
             Destroy(_pulseTexture);
             Destroy(_groundShadow);
             Destroy(_runeStone);
+            Destroy(_spotlightConeTexture);
             ReleaseMotion();
             ReleaseLivingEnvironment();
             foreach (Texture2D sigil in _sigils.Values) Destroy(sigil);
