@@ -923,6 +923,7 @@ namespace CapyMergeDefense.Core
             {
                 _economy.TrySpendManaForSummon();
                 StageBurst(SlotCenter(unit.slotIndex), Mint, 6);
+                _audioManager?.PlaySfx("sfx_summon", 0.78f, 0.06f);
                 if (summons == 0) _openingUnit = unit.unitId;
                 if (_battleLessonStep == LessonStep.Summon) SetBattleLessonStep(LessonStep.Merge);
                 if (summons == 1) _status.text = "Fusiona el par para subir de rango o cubre dos caminos.";

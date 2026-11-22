@@ -533,7 +533,7 @@ namespace CapyMergeDefense.Core
             if (_audioManager == null) return;
             switch (index)
             {
-                case 0: _audioManager.PlaySfx("sfx_btn_click", 0.72f); break;
+                case 0: _audioManager.PlayUi("sfx_btn_click", 0.72f); break;
                 case 1: _audioManager.PlaySfx("sfx_pulse", 0.90f); break;
                 case 2: _audioManager.PlaySfx("sfx_chest_open", 0.88f); break;
                 case 3: _audioManager.PlaySfx("sfx_merge", 0.92f); break;
