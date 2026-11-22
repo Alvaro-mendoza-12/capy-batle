@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Rendering;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -178,6 +181,38 @@ namespace CapyMergeDefense.EditorTools
                 }
             }
             Debug.Log($"[StudioOptimizer] VERIFIED: Mixer=OK(4 buses), Textures ASTC_4x4={astc4}, ASTC_6x6={astc6}, Other={nonAstc}; Audio Streaming/Vorbis={streaming}, ADPCM={adpcm}");
+        }
+    }
+
+    /// <summary>
+    /// Strips unused Hidden/Sentis/* neural-network shader variants pulled indirectly by
+    /// Editor AI packages (0 runtime references in CAPY-BATTLE), cutting Android build
+    /// shader compile time, .aab size, and runtime shader memory overhead.
+    /// </summary>
+    internal sealed class SentisUnusedShaderStripper : IPreprocessShaders, IPreprocessComputeShaders
+    {
+        public int callbackOrder => 0;
+
+        public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> data)
+        {
+            if (shader == null || data == null || data.Count == 0) return;
+            string path = AssetDatabase.GetAssetPath(shader);
+            if (shader.name.StartsWith("Hidden/Sentis/", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(path) && path.StartsWith("Packages/com.unity.ai.inference/", StringComparison.OrdinalIgnoreCase)))
+            {
+                data.Clear();
+            }
+        }
+
+        public void OnProcessComputeShader(ComputeShader shader, string kernelName, IList<ShaderCompilerData> data)
+        {
+            if (shader == null || data == null || data.Count == 0) return;
+            string path = AssetDatabase.GetAssetPath(shader);
+            if (shader.name.IndexOf("Sentis", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (!string.IsNullOrEmpty(path) && path.StartsWith("Packages/com.unity.ai.inference/", StringComparison.OrdinalIgnoreCase)))
+            {
+                data.Clear();
+            }
         }
     }
 }

@@ -43,39 +43,39 @@ namespace CapyMergeDefense.Core
             var paper = ProfilePaper;
             var banner = HubCard("Registro de jugador", _ownerProfile, new Vector2(0, 410),
                 new Vector2(932, 350), HubSlate, HubAmber);
-            var identityTag = ProfileText("Identidad", banner, "GUARDIÁN DE JUNCO", new Vector2(115, 140), new Vector2(610, 38), 23, GoldStar, true);
+            var identityTag = ProfileText("Identidad", banner, "GUARDIÁN DE JUNCO", new Vector2(115, 126), new Vector2(610, 34), 21, GoldStar, true);
             AddLabelOutline(identityTag, PlumInk, 2);
 
-            CreateStudioMedallion("Marco del avatar", banner, new Vector2(-325, 39), 214f, GoldStar,
+            CreateStudioMedallion("Marco del avatar", banner, new Vector2(-325, 39), 206f, GoldStar,
                 out _profileAvatarRim, out var avatarSlot, out _profileAvatarCrest, showCrest: true);
             var profileAvatarArt = AddArt(Rect("Avatar de CAPY-BATTLE", avatarSlot, Vector2.zero, avatarSlot.sizeDelta),
                 HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
             profileAvatarArt.preserveAspect = true;
             _profileAvatar = profileAvatarArt;
 
-            MakeProfileAction("Abrir galería de avatares", "Avatares", banner, new Vector2(-325, -109),
-                new Vector2(236, 70), false, OpenAvatarGallery, out _);
-            _nickname = ProfileInput(banner, "Nombre del guardián", "Tu nombre de guardián", new Vector2(22, 86),
-                new Vector2(420, 70), 22);
-            _nickname.textComponent.fontSize = 31;
+            MakeProfileAction("Abrir galería de avatares", "Avatares", banner, new Vector2(-325, -104),
+                new Vector2(236, 66), false, OpenAvatarGallery, out _);
+            _nickname = ProfileInput(banner, "Nombre del guardián", "Tu nombre de guardián", new Vector2(22, 76),
+                new Vector2(420, 64), 22);
+            _nickname.textComponent.fontSize = 30;
             _nickname.onEndEdit.AddListener(_ => SaveDisplayName());
-            MakeProfileAction("Guardar nombre", "Guardar", banner, new Vector2(337, 86), new Vector2(170, 70),
+            MakeProfileAction("Guardar nombre", "Guardar", banner, new Vector2(337, 76), new Vector2(170, 64),
                 true, SaveDisplayName, out _);
 
-            _profileLevel = ProfileText("Nivel de guardián", banner, "", new Vector2(115, 24), new Vector2(610, 48), 34, paper, true);
+            _profileLevel = ProfileText("Nivel de guardián", banner, "", new Vector2(115, 20), new Vector2(610, 44), 33, paper, true);
             AddLabelOutline(_profileLevel, PlumInk, 2);
-            _profileAccountStatus = ProfileText("Estado de cuenta", banner, "", new Vector2(115, -20), new Vector2(610, 40), 25, NovvinAqua, true);
+            _profileAccountStatus = ProfileText("Estado de cuenta", banner, "", new Vector2(115, -18), new Vector2(610, 36), 24, NovvinAqua, true);
             AddLabelOutline(_profileAccountStatus, PlumInk, 1);
-            _profileXpLabel = ProfileText("Experiencia", banner, "", new Vector2(115, -62), new Vector2(610, 38), 24, paper);
-            var xpTrack = Rect("Carril de experiencia", banner, new Vector2(115, -96), new Vector2(600, 20));
-            StyleBeveledSurface(xpTrack, new Color32(18, 16, 42, 248), new Color32(198, 156, 72, 220), shadowY: -3);
+            _profileXpLabel = ProfileText("Experiencia", banner, "", new Vector2(115, -52), new Vector2(610, 34), 22, paper);
+            var xpTrack = Rect("Carril de experiencia", banner, new Vector2(115, -80), new Vector2(596, 18));
+            StyleBeveledSurface(xpTrack, new Color32(15, 16, 40, 255), new Color32(132, 220, 224, 210), shadowY: -2);
             _profileXpFill = ProfileSurface("Avance de experiencia", xpTrack, Vector2.zero, Vector2.zero, NovvinAqua);
             _profileXpFill.anchorMin = Vector2.zero;
             _profileXpFill.anchorMax = Vector2.one;
             _profileXpFill.offsetMin = new Vector2(3, 3);
             _profileXpFill.offsetMax = new Vector2(-3, -3);
-            _profileSummary = ProfileText("Recursos e identificador", banner, "", new Vector2(115, -138),
-                new Vector2(610, 56), 21, Parchment);
+            _profileSummary = ProfileText("Recursos e identificador", banner, "", new Vector2(115, -116),
+                new Vector2(610, 52), 20, Parchment);
 
             _profileRoute = ProfileStat("Ruta", -317, paper, GoldStar);
             _profileStars = ProfileStat("Estrellas", 0, paper, GoldStar);

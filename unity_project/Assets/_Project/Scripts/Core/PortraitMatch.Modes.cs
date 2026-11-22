@@ -205,8 +205,7 @@ namespace CapyMergeDefense.Core
 
             _status.rectTransform.anchoredPosition = new Vector2(0, -514);
             ApplyBiomeAtmosphere(climate);
-            Color baseBackdrop = mode == DefenseMode.Campaign && themed == null ? CampaignPalette(climate) : Color.white;
-            _battleBackdrop.color = new Color(baseBackdrop.r * 0.91f, baseBackdrop.g * 0.91f, baseBackdrop.b * 0.92f, 1f);
+            _battleBackdrop.color = mode == DefenseMode.Campaign && themed == null ? CampaignPalette(climate) : Color.white;
             if (_arenaTerrainFill != null && _arenaTerrainFill.gameObject.activeSelf)
                 _arenaTerrainFill.color = _battleBackdrop.color;
             ConfigureCompetitiveMode(mode);

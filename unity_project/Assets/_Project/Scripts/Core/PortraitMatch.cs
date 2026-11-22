@@ -273,6 +273,9 @@ namespace CapyMergeDefense.Core
                                    Resources.Load<Texture2D>(Art + "thermal_grove");
             _battleBackdrop = AddArt(_battle, _campaignBackground, _campaignBackground == null ? Ink : Color.white);
             _portraitScenes.Add(_battleBackdrop);
+            var arenaContrastVeil = AddArt(Rect("Velo contraste arena", _battle, Vector2.zero, _battle.sizeDelta),
+                null, new Color(0.05f, 0.04f, 0.12f, 0.08f));
+            arenaContrastVeil.raycastTarget = false;
             BuildModularArenaEnvironment();
             // Everything in world units shares the arena mask AND its own child Canvas,
             // isolating 60-FPS combat rebuilds from static backdrops and Hub UI.
@@ -526,6 +529,7 @@ namespace CapyMergeDefense.Core
                 ? 4 + wave * 2
                 : _horde ? Mathf.Min(10 + (wave - 1) * 2, 46)
                 : _mode == DefenseMode.Campaign && _routeLevel == 1 ? 4 + wave * 2
+                : _mode == DefenseMode.Campaign && _routeLevel == 2 ? 6 + wave * 2
                 : FirstTowerDefense ? 6 + wave
                 : _mode == DefenseMode.Campaign && TwoTowers ? 7 + wave + JourneyRules.CampaignExtraEnemies(_routeLevel)
                 : TwoTowers ? 8 + wave
