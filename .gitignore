@@ -27,6 +27,7 @@ playtest/*.aab
 playtest/*.zip
 playtest/qa-*/
 playtest/visual-*/
+playtest/*_BurstDebugInformation_DoNotShip/
 *.log
 *.tmp
 .DS_Store

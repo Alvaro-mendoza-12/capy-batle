@@ -15,7 +15,7 @@ namespace CapyMergeDefense.Core
         private string _journeyResult = "";
         private RawImage _mapLandscape;
         private Text _homeLevel, _mapPlayLabel;
-        private RectTransform _orchardModes;
+        private RectTransform _orchardModes, _orchardList;
         private Button _orchardTab;
 
         private DefenseMode CampaignClimate => ((JourneyRules.Region(_routeLevel) - 1) % 4) switch
@@ -41,6 +41,8 @@ namespace CapyMergeDefense.Core
             CreateOrchardArcade();
             CreateJuncoJump();
             CreateRiverCrossing();
+            CreateStealthManor();
+            CreateVikingRaid();
             AddJourneyEntrances();
             CreateExpeditionTrack();
             CreateFireflyRescue();
@@ -55,6 +57,8 @@ namespace CapyMergeDefense.Core
             orchard.text = "Huerto";
             ApplyTabStyle(_orchardTab, false);
             _orchardModes = Rect("Modos del huerto", _routesPanel, Vector2.zero, Vector2.zero);
+            _orchardList = VerticalHubList(_orchardModes, "Lista del huerto", new Vector2(0, -55),
+                new Vector2(960, 1179), 1320);
             AddOrchardGame(0, "Saltos del Junco", "Plataformas · 3 niveles", "Jugar Saltos del Junco",
                 OpenJuncoJump, LoadJumpArt("Jump"));
             AddOrchardGame(1, "Cruce de corrientes", "Esquiva cajas · 3 tramos", "Jugar cruce de corrientes",
@@ -65,6 +69,10 @@ namespace CapyMergeDefense.Core
                 () => OpenOrchardArcade(true), V2Tex("UI/IconCoin"));
             AddOrchardGame(5, "Memoria del refugio", "Encuentra 4 parejas", "Jugar memoria desde Modos",
                 OpenMemory, V2Tex("UI/IconCards"));
+            AddOrchardGame(6, "Sigilo en la Mansión", "Esquiva luces · 3 pisos", "Jugar sigilo en la mansión",
+                OpenStealthManor, StoryImage("Enemies/Moth") ?? V2Tex("UI/IconBoss"));
+            AddOrchardGame(7, "Incursión Vikinga", "Acción fiordo · Hachas y runas", "Jugar incursión vikinga",
+                OpenVikingRaid, HeroPortrait("capi_lightning") ?? V2Tex("UI/IconTeam"));
             _orchardModes.gameObject.SetActive(false);
             MakeButton("Ver ruta de campaña", _routesPanel, new Vector2(0, -727), new Vector2(890, 100), Saffron,
                 OpenCampaignMap, out var trail);
@@ -99,8 +107,12 @@ namespace CapyMergeDefense.Core
         private void AddOrchardGame(int position, string title, string instructions, string name,
             UnityEngine.Events.UnityAction open, Texture2D icon)
         {
-            var at = new Vector2(position % 2 == 0 ? -243 : 243, 388 - position / 2 * 325);
-            var card = ArcadeKey(name, _orchardModes, "", at, new Vector2(454, 294), ArcadeInk, open, out var empty);
+            var parent = _orchardList != null ? _orchardList : _orchardModes;
+            var at = new Vector2(position % 2 == 0 ? -243 : 243, -158 - position / 2 * 316);
+            var card = ArcadeKey(name, parent, "", at, new Vector2(454, 294), ArcadeInk, open, out var empty);
+            var rt = (RectTransform)card.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = at;
             empty.gameObject.SetActive(false);
             var art = AddArt(Rect("Vista del juego", card.transform, new Vector2(0, 66), Vector2.one * 111),
                 icon, Color.white);

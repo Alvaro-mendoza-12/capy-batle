@@ -24,6 +24,7 @@ namespace CapyMergeDefense.Combat
         private GridUnitInstance _unit;
         private UnitCatalogEntry _stats;
         private float _trainingPower = 1f;
+        private float _manaElapsed;
         private string Ability => _stats?.CombatAbility ?? unitId;
         private EnemyEntity _drawingTarget;
         private float _drawRemaining;
@@ -66,9 +67,12 @@ namespace CapyMergeDefense.Combat
             _trainingPower = trainingPower;
             baseDamage = (stats?.base_damage ?? 20) * damageMultiplier * _trainingPower;
             float evoSpeedBonus = evolutionStage >= 2 ? 0.08f * (evolutionStage - 1) : 0f;
-            attackInterval = (stats?.attack_interval ?? 0.8f) / (1f + evoSpeedBonus);
-            attackRange = (stats?.attack_range ?? 4) + (evolutionStage >= 3 ? 0.45f : 0f);
+            float rawInterval = stats != null && stats.attack_interval > 0f ? stats.attack_interval : 1.0f;
+            attackInterval = rawInterval / (1f + evoSpeedBonus);
+            float rawRange = stats != null && stats.attack_range > 0f ? stats.attack_range : 5.2f;
+            attackRange = rawRange + (evolutionStage >= 3 ? 0.45f : 0f);
             _unit = unit;
+            _manaElapsed = 0f;
             _bowRecoveryLeft = 0;
             _drawRemaining = 0;
             _drawingTarget = null;
@@ -76,19 +80,18 @@ namespace CapyMergeDefense.Combat
 
         public void TickCombat(float deltaTime, List<EnemyEntity> activeEnemies, Action<float> onGenerateMana)
         {
-            if (_unit == null || Ability == "capi_wind_totem") return;
+            if (_unit == null) return;
             if (Ability == "capi_alchemist")
             {
-                _unit.AttackCooldown += deltaTime;
+                _manaElapsed += deltaTime;
                 float interval = Stat(_stats?.mana_generation_interval, 4);
-                if (_unit.AttackCooldown >= interval)
+                if (_manaElapsed >= interval)
                 {
-                    _unit.AttackCooldown -= interval;
-                    _unit.LastAttackTime = Time.time;
+                    _manaElapsed -= interval;
                     onGenerateMana?.Invoke(Stat(_stats?.mana_generation_amount, 6) * rank * _trainingPower);
                 }
-                return;
             }
+            if (baseDamage <= 0f || attackRange <= 0f) return;
 
             _unit.AttackCooldown -= deltaTime;
             _bowRecoveryLeft = Mathf.Max(0, _bowRecoveryLeft - deltaTime);

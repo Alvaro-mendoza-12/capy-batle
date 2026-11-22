@@ -41,15 +41,23 @@ namespace CapyMergeDefense.Core
 
         internal static EnemyKind SelectCampaignEnemy(int stage, int wave, int threatWave, int beat, bool boss)
         {
-            if (boss || wave < 2 || beat % 5 != 3)
-                return SelectEnemy(threatWave, beat, boss);
-            return ((Data.JourneyRules.Region(stage) - 1) % 4) switch
+            if (boss) return EnemyKind.Queen;
+            if (stage >= 2 && wave >= 2)
             {
-                1 => EnemyKind.Flyer,
-                2 => EnemyKind.Slinger,
-                3 => EnemyKind.Elite,
-                _ => SelectEnemy(threatWave, beat, false)
-            };
+                if (stage >= 4 && wave >= 3 && beat % 6 == 4) return EnemyKind.Elite;
+                if (stage >= 3 && beat % 5 == 2) return EnemyKind.Tank;
+                if (beat % 4 == 3)
+                {
+                    return ((Data.JourneyRules.Region(stage) - 1) % 4) switch
+                    {
+                        1 => EnemyKind.Flyer,
+                        2 => EnemyKind.Slinger,
+                        3 => EnemyKind.Elite,
+                        _ => wave >= 3 ? EnemyKind.Flyer : EnemyKind.Scout
+                    };
+                }
+            }
+            return SelectEnemy(threatWave, beat, false);
         }
 
         private bool BossEntersOnThisSpawn => IsBossWave &&
@@ -195,13 +203,13 @@ namespace CapyMergeDefense.Core
                 float at = Mathf.Clamp01(Vector3.Dot(origin - start, segment) / segment.sqrMagnitude);
                 nearest = Mathf.Min(nearest, (origin - (start + segment * at)).magnitude);
             }
-            return float.IsInfinity(nearest) ? 0 : nearest + .66f;
+            return float.IsInfinity(nearest) ? 0 : nearest + 1.35f;
         }
 
         private void ShowAttackReach(int index)
         {
             UnitView slot = _units[index];
-            if (slot.Unit.unitId == "capi_alchemist" || slot.Unit.unitId == "capi_wind_totem") return;
+            if (slot.Unit == null || slot.Combat.attackRange <= 0f) return;
             _selectionRange.texture = _pulseTexture ?? CreateRingTexture();
             _selectionRange.rectTransform.anchoredPosition = SlotCenter(index);
             // The outer rim of the texture is 87.5% of its extent.

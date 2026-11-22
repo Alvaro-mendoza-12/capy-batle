@@ -689,6 +689,73 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         // =========================================================================
+        // SCENARIO J: Bard/Alchemist combat attacks + Wide attack ranges + New Arcade Modes (Stealth Manor & Viking Raid)
+        // =========================================================================
+        [UnityTest]
+        public IEnumerator ScenarioJ_BardAndAlchemistAttackWithWideRangeAndNewArcadeModesPlay()
+        {
+            SpawnGameInstance();
+            CompleteIntroToAccessOrLobby();
+            Press("Continuar como invitado");
+            yield return null;
+
+            // 1. Verify ALL 25 units have generous range >= 5.0 and Bard (capi_wind_totem) + Alchemist deal damage
+            var catalogAsset = Resources.Load<TextAsset>("CapyData/units_catalog");
+            var catalog = JsonUtility.FromJson<UnitCatalog>(catalogAsset.text).units;
+            foreach (var u in catalog)
+            {
+                Assert.GreaterOrEqual(u.attack_range, 5.0f, $"Unit {u.unit_id} range must cover wide arena lanes.");
+                Assert.Greater(u.base_damage, 0f, $"Unit {u.unit_id} must actively deal damage.");
+            }
+
+            // 2. Verify UnitCombatController fires real attacks for capi_wind_totem (Guitar Bard) AND capi_alchemist
+            var bardGo = new GameObject("BardUnitTest");
+            var bard = bardGo.AddComponent<CapyMergeDefense.Combat.UnitCombatController>();
+            var bardStats = catalog.First(u => u.unit_id == "capi_wind_totem");
+            bard.Configure(new CapyMergeDefense.Grid.GridUnitInstance { unitId = "capi_wind_totem", rank = 1, slotIndex = 0 }, bardStats);
+            var enemyGo = new GameObject("TargetDummy");
+            enemyGo.transform.position = new Vector3(4.5f, 0f, 0f);
+            var enemy = enemyGo.AddComponent<CapyMergeDefense.Combat.EnemyEntity>();
+            enemy.maxHp = enemy.currentHp = 200f;
+            int bardShots = 0;
+            bard.OnAttack += (_, __, ___) => bardShots++;
+            bard.TickCombat(1.2f, new List<CapyMergeDefense.Combat.EnemyEntity> { enemy }, _ => { });
+            Assert.AreEqual(1, bardShots, "Guitar Bard (capi_wind_totem) MUST attack enemies in range.");
+            Assert.Less(enemy.currentHp, 200f, "Guitar Bard attack must reduce enemy HP.");
+
+            var alchGo = new GameObject("AlchemistUnitTest");
+            var alch = alchGo.AddComponent<CapyMergeDefense.Combat.UnitCombatController>();
+            var alchStats = catalog.First(u => u.unit_id == "capi_alchemist");
+            alch.Configure(new CapyMergeDefense.Grid.GridUnitInstance { unitId = "capi_alchemist", rank = 1, slotIndex = 1 }, alchStats);
+            float manaGenerated = 0f;
+            int alchShots = 0;
+            alch.OnAttack += (_, __, ___) => alchShots++;
+            alch.TickCombat(4.2f, new List<CapyMergeDefense.Combat.EnemyEntity> { enemy }, m => manaGenerated += m);
+            Assert.Greater(manaGenerated, 0f, "Alchemist must still generate mana.");
+            Assert.AreEqual(1, alchShots, "Alchemist must ALSO attack enemies.");
+            Object.DestroyImmediate(bardGo);
+            Object.DestroyImmediate(alchGo);
+            Object.DestroyImmediate(enemyGo);
+
+            // 3. Open Modos -> Huerto -> Sigilo en la Mansión & Incursión Vikinga and run ticks cleanly
+            Press("Batallas");
+            Press("Elegir juegos del huerto");
+            Press("Jugar sigilo en la mansión");
+            Assert.IsTrue(FindObj("Sigilo en la Mansión").activeInHierarchy);
+            Press("Capa de sombra");
+            for (int i = 0; i < 6; i++) _game.TickStealthManor(0.05f);
+            Press("Cerrar sigilo");
+            Assert.IsFalse(FindObj("Sigilo en la Mansión").activeInHierarchy);
+
+            Press("Jugar incursión vikinga");
+            Assert.IsTrue(FindObj("Incursión Vikinga").activeInHierarchy);
+            Press("Grito de tormenta");
+            for (int i = 0; i < 20; i++) _game.TickVikingRaid(0.05f);
+            Press("Cerrar incursión vikinga");
+            Assert.IsFalse(FindObj("Incursión Vikinga").activeInHierarchy);
+        }
+
+        // =========================================================================
         // VISUAL PROOF: Real GPU 1080x1920 Screenshots of ALL New CAPY-BATTLE Beta Screens
         // =========================================================================
         [UnityTest]

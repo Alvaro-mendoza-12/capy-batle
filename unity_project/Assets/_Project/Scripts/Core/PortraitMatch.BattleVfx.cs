@@ -179,6 +179,10 @@ namespace CapyMergeDefense.Core
                 SpawnRingBurst(impactPos, new Color(1f, 0.54f, 0.24f, 0.85f), 255f, 0.30f);
             else if (unitId == "capi_frost")
                 SpawnRingBurst(impactPos, new Color(0.42f, 0.94f, 1f, 0.78f), 140f, 0.28f);
+            else if (unitId == "capi_wind_totem")
+                SpawnRingBurst(impactPos, new Color(0.44f, 0.96f, 0.90f, 0.82f), 150f, 0.26f);
+            else if (unitId == "capi_alchemist")
+                SpawnRingBurst(impactPos, new Color(0.55f, 0.96f, 0.58f, 0.80f), 145f, 0.26f);
             else if (isStunWave)
             {
                 SpawnRingBurst(impactPos, Saffron, 310f, 0.42f);
@@ -194,6 +198,8 @@ namespace CapyMergeDefense.Core
                 "capi_archer" => V2Tex("VFX/ProjArrow"),
                 "capi_pyro" => V2Tex("VFX/ProjFire"),
                 "capi_frost" => V2Tex("VFX/ProjFrost"),
+                "capi_wind_totem" => V2Tex("VFX/ProjFrost"),
+                "capi_alchemist" => V2Tex("VFX/ProjFire"),
                 "capi_solar_valkyrie" => V2Tex("VFX/ProjSolar"),
                 "capi_lightning" => V2Tex("VFX/ProjLightning"),
                 _ => null
@@ -201,7 +207,12 @@ namespace CapyMergeDefense.Core
             effect.Image.texture = tex;
             if (tex != null)
             {
-                effect.Image.color = Color.white;
+                effect.Image.color = role switch
+                {
+                    "capi_wind_totem" => NovvinAqua,
+                    "capi_alchemist" => Mint,
+                    _ => Color.white
+                };
                 effect.Image.rectTransform.sizeDelta = role == "capi_archer"
                     ? new Vector2(76, 30)
                     : role == "capi_solar_valkyrie"
@@ -215,6 +226,8 @@ namespace CapyMergeDefense.Core
                 {
                     "capi_pyro" => Copper,
                     "capi_frost" => NovvinAqua,
+                    "capi_wind_totem" => NovvinAqua,
+                    "capi_alchemist" => Mint,
                     "capi_lightning" => GoldStar,
                     "marsh_slinger" => Lilac,
                     _ => Cream

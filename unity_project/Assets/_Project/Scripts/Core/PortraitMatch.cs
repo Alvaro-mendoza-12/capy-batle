@@ -550,6 +550,8 @@ namespace CapyMergeDefense.Core
             AnimatePresentation(Time.unscaledDeltaTime);
             TickJuncoJump(Time.unscaledDeltaTime);
             TickRiverCrossing(Time.unscaledDeltaTime);
+            TickStealthManor(Time.unscaledDeltaTime);
+            TickVikingRaid(Time.unscaledDeltaTime);
             float pulse = 0.87f + 0.13f * Mathf.Sin(now * 3);
             _portal.localScale = Vector3.one * pulse;
             _crystal.localScale = Vector3.one * (0.94f + 0.07f * Mathf.Sin(now * 2));
@@ -919,7 +921,7 @@ namespace CapyMergeDefense.Core
             float totalDamageMult = PlayerProgression.TotalPowerMultiplier(unitLv, evoStage) * MasteryGlobalDamageMultiplier() * mergeMastery;
             slot.Combat.Configure(unit, stats, totalDamageMult, evoStage, 1f + .05f * (trained?.attackTraining ?? 0));
             ApplySquadStats(slot, grantAdditionalHealth: false);
-            if (stats != null && IsUnitAttacker(stats))
+            if (stats != null && (IsUnitAttacker(stats) || stats.base_damage > 0f))
                 slot.Combat.attackRange = Mathf.Max(slot.Combat.attackRange, LaneReach(slot.Combat.transform.localPosition));
             slot.AttackStrip = _stripLib.Get(unit.unitId + "_attack");
             slot.IdleStrip = _stripLib.Get(unit.unitId + "_idle");
