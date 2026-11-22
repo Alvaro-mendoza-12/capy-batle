@@ -156,6 +156,7 @@ namespace CapyMergeDefense.Core
         {
             Vector2 impactPos = (Vector2)to * 100f;
             int dmgInt = Mathf.Max(1, Mathf.RoundToInt(damage));
+            _audioManager?.PlaySfx("sfx_enemy_hit", isCrit ? 0.60f : 0.34f, 0.12f, minCooldown: 0.065f);
             if (isCrit)
             {
                 SpawnFloatingText(impactPos, $"¡CRIT {dmgInt}!", GoldStar, 42, 0.80f, 1.42f);

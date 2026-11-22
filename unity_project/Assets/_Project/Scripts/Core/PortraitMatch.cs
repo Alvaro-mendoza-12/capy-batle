@@ -42,6 +42,7 @@ namespace CapyMergeDefense.Core
             public GridUnitInstance Unit;
             public UnitCombatController Combat;
             public RawImage Art;
+            public RawImage Shadow;
             public Text Rank;
             public Image Tile;
             public Image DropHighlight;
@@ -61,7 +62,9 @@ namespace CapyMergeDefense.Core
         {
             public EnemyEntity Enemy;
             public RawImage Art;
+            public RawImage Shadow;
             public RectTransform Health;
+            public RawImage HealthImage;
             public Color Tint;
             public Texture2D[] Animation;
             public Texture2D Motion;
@@ -100,7 +103,7 @@ namespace CapyMergeDefense.Core
         private SaveAndBackendSyncService _save;
         private PlayerSavePayload _profile;
         private static readonly Vector2 ArenaCenter = new Vector2(0, -73);
-        private RectTransform _stage, _battle, _battleWorld, _enemyLayer, _progress, _portal, _crystal;
+        private RectTransform _stage, _battle, _battleWorld, _enemyShadowLayer, _enemyLayer, _progress, _portal, _crystal;
         private Font _hubHeadingFont;
         private Font _font;
         private Font _displayFont;
@@ -118,6 +121,7 @@ namespace CapyMergeDefense.Core
         private int _selectedSlot = -1;
         private string _openingUnit;
         private float _matchClock;
+        private float _waveClearBounceUntil = -10f;
         private int _remainingToSpawn;
         private int _plannedEnemies;
         private float _spawnDelay;
@@ -269,9 +273,15 @@ namespace CapyMergeDefense.Core
                                    Resources.Load<Texture2D>(Art + "thermal_grove");
             _battleBackdrop = AddArt(_battle, _campaignBackground, _campaignBackground == null ? Ink : Color.white);
             _portraitScenes.Add(_battleBackdrop);
+            var arenaContrastVeil = AddArt(Rect("Velo contraste arena", _battle, Vector2.zero, _battle.sizeDelta),
+                null, new Color(0.05f, 0.04f, 0.12f, 0.08f));
+            arenaContrastVeil.raycastTarget = false;
             BuildModularArenaEnvironment();
-            // Everything in world units shares the arena mask, leaving HUD and input chrome separate.
+            // Everything in world units shares the arena mask AND its own child Canvas,
+            // isolating 60-FPS combat rebuilds from static backdrops and Hub UI.
             var viewport = Rect("Recorte de la arena", _battle, new Vector2(0, 73), new Vector2(1080, 1090));
+            viewport.gameObject.AddComponent<Canvas>();
+            viewport.gameObject.AddComponent<GraphicRaycaster>();
             viewport.gameObject.AddComponent<RectMask2D>();
             _battleWorld = Rect("Tablero", viewport, ArenaCenter, Vector2.zero);
             _portal = Ring("Pulso del portal", _wave.waypoints[0] * 100, NovvinAqua);
@@ -281,6 +291,7 @@ namespace CapyMergeDefense.Core
             _selectionRange.gameObject.SetActive(false);
 
             RectTransform seatsLayer = Rect("Piedras de colocación", _battleWorld, Vector2.zero, Vector2.zero);
+            _enemyShadowLayer = Rect("Sombras de enemigos", _battleWorld, Vector2.zero, Vector2.zero);
             _enemyLayer = Rect("Enemigos", _battleWorld, Vector2.zero, Vector2.zero);
             RectTransform dragLayer = Rect("Arrastre", _battleWorld, Vector2.zero, Vector2.zero);
             for (int i = 0; i < _units.Length; i++)
@@ -312,6 +323,10 @@ namespace CapyMergeDefense.Core
                 drop.EndGuide = EndDragGuide;
                 var feedback = Surface(Rect("Destino válido", slot, Vector2.zero, new Vector2(154, 124)), Color.clear);
                 feedback.gameObject.SetActive(false);
+                var contactShadow = GroundShadow(slot, 128f);
+                contactShadow.rectTransform.anchoredPosition = new Vector2(0, -34);
+                contactShadow.color = new Color(0.12f, 0.08f, 0.20f, 0.52f);
+                contactShadow.gameObject.SetActive(false);
                 var portrait = AddArt(Rect("Unidad", slot, new Vector2(0, 18), new Vector2(168, 168)), null, Color.clear);
                 drop.unitArt = portrait;
                 var rank = Label("Rango", slot, "", new Vector2(56, -42), new Vector2(54, 34), 22, Color.clear, true);
@@ -330,7 +345,7 @@ namespace CapyMergeDefense.Core
                 combat.OnChainBounce += SpawnChainLightning;
                 _units[i] = new UnitView
                 {
-                    Art = portrait, Rank = rank, Combat = combat, Tile = selection,
+                    Art = portrait, Shadow = contactShadow, Rank = rank, Combat = combat, Tile = selection,
                     DropHighlight = feedback, DropBadge = dropBadge
                 };
                 CreateDefenderLifeBar(_units[i], slot);
@@ -514,6 +529,7 @@ namespace CapyMergeDefense.Core
                 ? 4 + wave * 2
                 : _horde ? Mathf.Min(10 + (wave - 1) * 2, 46)
                 : _mode == DefenseMode.Campaign && _routeLevel == 1 ? 4 + wave * 2
+                : _mode == DefenseMode.Campaign && _routeLevel == 2 ? 6 + wave * 2
                 : FirstTowerDefense ? 6 + wave
                 : _mode == DefenseMode.Campaign && TwoTowers ? 7 + wave + JourneyRules.CampaignExtraEnemies(_routeLevel)
                 : TwoTowers ? 8 + wave
@@ -647,7 +663,14 @@ namespace CapyMergeDefense.Core
                 Vector2 next = (Vector2)view.Enemy.transform.localPosition * 100;
                 float step = next.x - view.Art.rectTransform.anchoredPosition.x;
                 if (Mathf.Abs(step) > .02f) view.Facing = step > 0 ? 1f : -1f;
-                view.Health.localScale = new Vector3(view.Enemy.currentHp / view.Enemy.maxHp, 1, 1);
+                float hpRatio = Mathf.Clamp01(view.Enemy.currentHp / view.Enemy.maxHp);
+                view.Health.localScale = new Vector3(hpRatio, 1, 1);
+                if (view.HealthImage != null)
+                    view.HealthImage.color = hpRatio > 0.55f ? Mint : hpRatio > 0.28f ? GoldStar : Clay;
+
+                float hitSquash = Mathf.Clamp01((view.HitFlashUntil - _matchClock) / 0.11f);
+                float sx = view.Facing * (1f + 0.12f * hitSquash);
+                float sy = 1f - 0.11f * hitSquash;
 
                 // TRUE FRAME-BY-FRAME ENEMY ANIMATION (no fake UV warping or image tilting!)
                 if (view.WalkStrip != null)
@@ -668,7 +691,7 @@ namespace CapyMergeDefense.Core
                         view.WalkTime += delta;
                         FrameStripLibrary.ApplyLoop(view.Art, view.WalkStrip, view.WalkTime, fps);
                     }
-                    view.Art.rectTransform.localScale = new Vector3(view.Facing, 1f, 1f);
+                    view.Art.rectTransform.localScale = new Vector3(sx, sy, 1f);
                     view.Art.rectTransform.localRotation = Quaternion.identity;
                 }
                 else if (view.Animation[0] != null)
@@ -676,7 +699,7 @@ namespace CapyMergeDefense.Core
                     int pose = (int)(_matchClock * (view.Enemy.isBoss ? 6 : 12) + i) % view.Animation.Length;
                     if (view.Enemy.stunTimer <= 0 && view.Art.texture != view.Animation[pose])
                         view.Art.texture = view.Animation[pose] ?? view.Animation[0];
-                    view.Art.rectTransform.localScale = new Vector3(view.Facing, 1f, 1f);
+                    view.Art.rectTransform.localScale = new Vector3(sx, sy, 1f);
                     view.Art.rectTransform.localRotation = Quaternion.identity;
                 }
 
@@ -689,11 +712,14 @@ namespace CapyMergeDefense.Core
                             ? new Color32(142, 238, 255, 255)
                             : view.Tint;
                 view.Art.rectTransform.anchoredPosition = next;
+                if (view.Shadow != null)
+                    view.Shadow.rectTransform.anchoredPosition = next + new Vector2(0, -view.Art.rectTransform.sizeDelta.y * 0.34f);
             }
 
             if (_remainingToSpawn == 0 && _enemies.Count == 0)
             {
                 _clearedWaves = _wave.currentWave;
+                _waveClearBounceUntil = _matchClock + 0.45f;
                 _earnedGold += Mathf.FloorToInt(25f * Mathf.Pow(1.15f, Mathf.Min(_wave.currentWave - 1, 38)));
                 _economy.AddMana(16 + 4 * _wave.currentWave);
                 if (_wave.currentWave % 3 == 0)
@@ -776,9 +802,18 @@ namespace CapyMergeDefense.Core
             view.Art.uvRect = WholeImage;
             FrameStripLibrary.ApplyFrame(view.Art, view.WalkStrip, 0);
             if (view.Art.texture == null) view.Art.color = boss ? Copper : new Color32(204, 142, 113, 255);
-            view.Art.rectTransform.sizeDelta = Vector2.one * (width * 1.06f);
-            view.Art.rectTransform.anchoredPosition = (Vector2)route[0] * 100;
+            float artWidth = width * 1.06f;
+            view.Art.rectTransform.sizeDelta = Vector2.one * artWidth;
+            Vector2 startAt = (Vector2)route[0] * 100;
+            view.Art.rectTransform.anchoredPosition = startAt;
             view.Art.gameObject.SetActive(true);
+            if (view.Shadow != null)
+            {
+                view.Shadow.rectTransform.sizeDelta = new Vector2(artWidth * 0.68f, artWidth * 0.22f);
+                view.Shadow.rectTransform.anchoredPosition = startAt + new Vector2(0, -artWidth * 0.34f);
+                view.Shadow.gameObject.SetActive(true);
+            }
+            if (view.HealthImage != null) view.HealthImage.color = Mint;
             _enemies.Add(view);
             _targets.Add(view.Enemy);
         }
@@ -791,11 +826,16 @@ namespace CapyMergeDefense.Core
             enemy.DrivenByMatch = true;
             enemy.OnDied += _wave.HandleEnemyKilled;
             enemy.OnReachedCrystal += EnemyReachedDefense;
+            var shadow = GroundShadow(_enemyShadowLayer, 108f);
+            shadow.color = new Color(0.11f, 0.07f, 0.19f, 0.56f);
+            shadow.gameObject.SetActive(false);
             var image = AddArt(Rect("Mapache", _enemyLayer, Vector2.zero, Vector2.one * 114), null, Cream);
-            var health = Rect("Salud", image.transform, new Vector2(-30, -45), new Vector2(60, 6));
+            var hpBack = Rect("Marco salud", image.transform, new Vector2(0, -48), new Vector2(68, 10));
+            AddArt(hpBack, null, new Color32(22, 14, 34, 232));
+            var health = Rect("Salud", hpBack, new Vector2(-31, 0), new Vector2(62, 6));
             health.pivot = new Vector2(0, 0.5f);
-            AddArt(health, null, Mint);
-            return new EnemyView { Enemy = enemy, Art = image, Health = health };
+            var healthImg = AddArt(health, null, Mint);
+            return new EnemyView { Enemy = enemy, Art = image, Shadow = shadow, Health = health, HealthImage = healthImg };
         }
 
         private void RecycleAt(int index)
@@ -804,6 +844,7 @@ namespace CapyMergeDefense.Core
             if (view.Enemy == _activeBoss) _activeBoss = null;
             view.Enemy.gameObject.SetActive(false);
             view.Art.gameObject.SetActive(false);
+            if (view.Shadow != null) view.Shadow.gameObject.SetActive(false);
             _enemies.RemoveAt(index);
             _targets.RemoveAt(index);
             _pool.Push(view);
@@ -886,6 +927,7 @@ namespace CapyMergeDefense.Core
             {
                 _economy.TrySpendManaForSummon();
                 StageBurst(SlotCenter(unit.slotIndex), Mint, 6);
+                _audioManager?.PlaySfx("sfx_summon", 0.78f, 0.06f);
                 if (summons == 0) _openingUnit = unit.unitId;
                 if (_battleLessonStep == LessonStep.Summon) SetBattleLessonStep(LessonStep.Merge);
                 if (summons == 1) _status.text = "Fusiona el par para subir de rango o cubre dos caminos.";
@@ -925,6 +967,7 @@ namespace CapyMergeDefense.Core
             if (unit == null)
             {
                 slot.Art.color = Color.clear;
+                if (slot.Shadow != null) slot.Shadow.gameObject.SetActive(false);
                 slot.Rank.text = "";
                 slot.AttackStrip = null;
                 slot.IdleStrip = null;
@@ -932,6 +975,7 @@ namespace CapyMergeDefense.Core
                 RefreshDefenderHealth(slot);
                 return;
             }
+            if (slot.Shadow != null) slot.Shadow.gameObject.SetActive(true);
             _catalog.TryGetValue(unit.unitId, out UnitCatalogEntry stats);
             if (_playing && unit.unitId == "fenec") _deployedFennec = true;
             int unitLv = PlayerProgression.Level(_profile, unit.unitId);
@@ -1022,16 +1066,24 @@ namespace CapyMergeDefense.Core
 
                 float attackElapsed = now - view.Combat.LastAttackTime;
                 const float actionDuration = 0.52f;
+                float cheer = _matchClock < _waveClearBounceUntil
+                    ? Mathf.Sin((_waveClearBounceUntil - _matchClock) / 0.45f * Mathf.PI) * 0.08f
+                    : 0f;
                 if (attackElapsed >= 0f && attackElapsed < actionDuration)
                 {
                     FrameStripLibrary.ApplyNormalized(view.Art, view.AttackStrip, attackElapsed / actionDuration);
+                    if (attackElapsed < 0.18f)
+                    {
+                        float punch = Mathf.Sin(attackElapsed / 0.18f * Mathf.PI);
+                        view.Art.rectTransform.localScale = new Vector3(1f + pop + punch * 0.07f, 1f + pop - punch * 0.05f + cheer, 1f);
+                    }
                 }
                 else
                 {
-                    // Calm ready pose with very subtle breathing scale
+                    // Calm ready pose with very subtle breathing scale + wave-clear cheer
                     FrameStripLibrary.ApplyFrame(view.Art, view.AttackStrip, 0);
                     float breath = Mathf.Sin(now * 2.8f + view.Unit.slotIndex * 0.7f) * 0.018f;
-                    view.Art.rectTransform.localScale = new Vector3(1f + pop - breath * 0.4f, 1f + pop + breath, 1f);
+                    view.Art.rectTransform.localScale = new Vector3(1f + pop - breath * 0.4f, 1f + pop + breath + cheer, 1f);
                 }
                 return;
             }

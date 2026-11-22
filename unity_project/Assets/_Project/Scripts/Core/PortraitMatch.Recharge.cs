@@ -339,7 +339,7 @@ namespace CapyMergeDefense.Core
                 var btn = frame.gameObject.AddComponent<Button>();
                 btn.targetGraphic = img;
                 frame.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(btn);
-                btn.onClick.AddListener(() => { PlayCue(0); close(); });
+                btn.onClick.AddListener(() => { _audioManager?.PlayUi("sfx_btn_back", 0.72f); close(); });
                 return;
             }
             MakeButton(name, panel, new Vector2(x, y), new Vector2(94, 94), Clay, close, out var mark);

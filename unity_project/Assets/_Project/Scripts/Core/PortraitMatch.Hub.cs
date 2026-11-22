@@ -62,18 +62,29 @@ namespace CapyMergeDefense.Core
             Color tint, UnityEngine.Events.UnityAction action, out Text label)
         {
             var key = Rect(name, parent, at, size);
-            var face = Surface(key, tint);
+            bool isLargeCard = size.x >= 320f && size.y >= 180f;
+            Image face = null;
+            if (isLargeCard)
+                face = IllustratedCardSurface(key, featured: false, indigoModal: false);
+            if (face == null)
+            {
+                Color surfaceColor = tint == ArcadeInk ? new Color32(31, 34, 68, 250) : tint;
+                Color borderColor = tint == Saffron ? new Color32(124, 74, 22, 255) : new Color32(198, 156, 72, 235);
+                face = StyleBeveledSurface(key, surfaceColor, borderColor, shadowY: -6);
+            }
             face.raycastTarget = true;
             var button = key.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
             var colors = button.colors;
-            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
-            colors.pressedColor = new Color(.76f, .87f, .78f, 1f);
-            colors.disabledColor = new Color(.54f, .64f, .59f, .77f);
+            colors.highlightedColor = new Color(1f, 1f, 0.96f, 1f);
+            colors.pressedColor = new Color(.84f, .86f, .94f, 1f);
+            colors.disabledColor = new Color(.56f, .58f, .66f, .78f);
             button.colors = colors;
-            if (action != null) button.onClick.AddListener(action);
+            key.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(button);
+            if (action != null) button.onClick.AddListener(() => { PlayCue(0); action(); });
             label = Label("Etiqueta", key, caption, Vector2.zero, size - new Vector2(24, 10), 37,
-                tint == Saffron ? ArcadeInk : Cream, true);
+                tint == Saffron ? PlumInk : Cream, true);
+            if (tint != Saffron) AddLabelOutline(label, PlumInk, 2);
             return button;
         }
 

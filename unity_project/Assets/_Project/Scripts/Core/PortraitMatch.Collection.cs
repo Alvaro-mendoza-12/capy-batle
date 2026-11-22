@@ -183,9 +183,7 @@ namespace CapyMergeDefense.Core
             ApplyPerformanceMode();
 
             _settingsPanel = HubDestination("Ajustes de Aguas de Junco", out var settings);
-            AddV2Icon(settings, "UI/IconSettings", new Vector2(-254, 526), new Vector2(83, 82));
-            var setTitle = Label("Título", settings, "Ajustes", new Vector2(22, 528), new Vector2(560, 92), 77, GoldStar, true);
-            AddLabelOutline(setTitle, PlumInk, 3);
+            AddHeaderRibbon(settings, "Ajustes", new Vector2(-34, 565), new Vector2(740, 114), 56);
             _audioSettingsTab = MakeButton("Ver ajustes de sonido", settings, new Vector2(-292, 404), new Vector2(276, 94),
                 Moss, () => SwitchSettingsTab(0), out var audioTabLabel);
             audioTabLabel.text = "Sonido";

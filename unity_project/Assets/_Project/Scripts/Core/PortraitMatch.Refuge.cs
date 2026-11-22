@@ -146,10 +146,11 @@ namespace CapyMergeDefense.Core
             _offline = MakeButton("Cofre", chestSeat, Vector2.zero, new Vector2(211, 98), DeepTeal, OpenChest, out _offlineLabel);
             AddV2Icon(_offline.transform, "Props/PropChest", new Vector2(-69, 0), new Vector2(52, 55));
             _offlineLabel.text = "Cofre";
-            _offlineLabel.rectTransform.anchoredPosition = new Vector2(25, 21);
-            _offlineLabel.rectTransform.sizeDelta = new Vector2(150, 45);
-            _offlineLabel.resizeTextMaxSize = 39;
-            _offlineAmount = Label("Recompensa del cofre", _offline.transform, "", new Vector2(25, -23), new Vector2(155, 32), 24, HubAmber, true);
+            _offlineLabel.rectTransform.anchoredPosition = new Vector2(25, 19);
+            _offlineLabel.rectTransform.sizeDelta = new Vector2(150, 44);
+            _offlineLabel.resizeTextMaxSize = 37;
+            _offlineAmount = Label("Recompensa del cofre", _offline.transform, "", new Vector2(25, -20), new Vector2(155, 34), 23, GoldStar, true);
+            AddLabelOutline(_offlineAmount, PlumInk, 2);
 
             CreateLobbyIdentityChip();
             _homeNotice = Label("Aviso del refugio", _home, "", new Vector2(0, -693), new Vector2(930, 68), 40, Cream, true);
@@ -532,7 +533,7 @@ namespace CapyMergeDefense.Core
             if (_audioManager == null) return;
             switch (index)
             {
-                case 0: _audioManager.PlaySfx("sfx_btn_click", 0.72f); break;
+                case 0: _audioManager.PlayUi("sfx_btn_click", 0.72f); break;
                 case 1: _audioManager.PlaySfx("sfx_pulse", 0.90f); break;
                 case 2: _audioManager.PlaySfx("sfx_chest_open", 0.88f); break;
                 case 3: _audioManager.PlaySfx("sfx_merge", 0.92f); break;

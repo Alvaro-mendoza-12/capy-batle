@@ -311,9 +311,84 @@ namespace CapyMergeDefense.Core
         private void AddLabelOutline(Text label, Color outlineColor, int dist = 2)
         {
             if (label == null) return;
-            var outline = label.gameObject.AddComponent<Outline>();
+            var outline = label.gameObject.GetComponent<Outline>() ?? label.gameObject.AddComponent<Outline>();
+            outline.enabled = true;
             outline.effectColor = outlineColor;
             outline.effectDistance = new Vector2(dist, -dist);
+        }
+
+        /// <summary>
+        /// Commercial 3-layer fantasy portrait medallion: dark PlumInk drop contour,
+        /// dynamic metallic/rarity/NOVVIN rim, deep indigo velvet well, portrait slot,
+        /// and optional corner level/evolution crest pill.
+        /// </summary>
+        private RectTransform CreateStudioMedallion(string name, Transform parent, Vector2 at, float size,
+            Color rimColor, out Image rimRing, out RectTransform portraitSlot, out Text crestBadge,
+            bool showCrest = false)
+        {
+            var outer = Rect(name, parent, at, Vector2.one * size);
+            var outerInk = Surface(outer, PlumInk);
+            outerInk.raycastTarget = false;
+            var drop = outer.gameObject.AddComponent<Shadow>();
+            drop.effectColor = new Color(0.04f, 0.02f, 0.10f, 0.68f);
+            drop.effectDistance = new Vector2(0, -Mathf.Clamp(size * 0.04f, 3f, 8f));
+
+            float rimThickness = Mathf.Clamp(size * 0.055f, 4f, 10f);
+            var rimRect = Rect("Aro medallón", outer, Vector2.zero, Vector2.one * (size - rimThickness));
+            rimRing = Surface(rimRect, rimColor);
+            rimRing.raycastTarget = false;
+
+            float wellSize = size - rimThickness * 2.35f;
+            var wellRect = Rect("Fondo medallón", outer, Vector2.zero, Vector2.one * wellSize);
+            var well = Surface(wellRect, new Color32(22, 19, 49, 255));
+            well.raycastTarget = false;
+
+            var innerGlow = Surface(Rect("Brillo superior medallón", wellRect,
+                new Vector2(0, wellSize * 0.36f), new Vector2(wellSize * 0.68f, Mathf.Max(3f, size * 0.025f))),
+                new Color(1f, 0.96f, 0.84f, 0.16f));
+            innerGlow.raycastTarget = false;
+
+            portraitSlot = Rect("Retrato medallón", wellRect, Vector2.zero, Vector2.one * (wellSize - Mathf.Clamp(size * 0.06f, 4f, 12f)));
+
+            crestBadge = null;
+            if (showCrest)
+            {
+                float bw = Mathf.Clamp(size * 0.44f, 52f, 102f);
+                float bh = Mathf.Clamp(size * 0.19f, 24f, 40f);
+                var badge = Rect("Insignia medallón", outer,
+                    new Vector2(size * 0.25f, -size * 0.39f), new Vector2(bw, bh));
+                var badgeBg = Surface(badge, new Color32(25, 22, 54, 248));
+                badgeBg.raycastTarget = false;
+                var badgeRim = badge.gameObject.AddComponent<Outline>();
+                badgeRim.effectColor = GoldStar;
+                badgeRim.effectDistance = new Vector2(2, -2);
+                crestBadge = Label("Texto insignia", badge, "", Vector2.zero, new Vector2(bw - 8f, bh - 2f),
+                    Mathf.RoundToInt(Mathf.Clamp(bh * 0.64f, 16f, 24f)), GoldStar, true);
+                crestBadge.resizeTextMinSize = 13;
+                crestBadge.verticalOverflow = VerticalWrapMode.Overflow;
+                AddLabelOutline(crestBadge, PlumInk, 1);
+            }
+            return outer;
+        }
+
+        private Image StyleBeveledSurface(RectTransform frame, Color fill, Color border, int shadowY = -6)
+        {
+            var face = Surface(frame, fill);
+            var outline = frame.gameObject.GetComponent<Outline>() ?? frame.gameObject.AddComponent<Outline>();
+            outline.effectColor = border;
+            outline.effectDistance = new Vector2(3, -3);
+            var shadow = frame.gameObject.GetComponent<Shadow>() ?? frame.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.05f, 0.03f, 0.12f, 0.60f);
+            shadow.effectDistance = new Vector2(0, shadowY);
+            Vector2 size = frame.sizeDelta;
+            if (size.x > 64f && size.y > 44f)
+            {
+                var sheen = Surface(Rect("Reflejo superior", frame,
+                    new Vector2(0, size.y * 0.40f), new Vector2(Mathf.Max(32f, size.x - 42f), 4f)),
+                    new Color(1f, 0.94f, 0.80f, 0.22f));
+                sheen.raycastTarget = false;
+            }
+            return face;
         }
 
         private void UpdateUnitRankVisual(UnitView slot, Grid.GridUnitInstance unit, Data.UnitCatalogEntry stats)

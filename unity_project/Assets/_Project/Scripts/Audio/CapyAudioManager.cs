@@ -8,8 +8,9 @@ namespace CapyMergeDefense.Audio
     public enum AmbienceTrack { None, ForestStream, Marsh, Fireplace, WinterWind, DesertWind, JungleNight }
 
     /// <summary>
-    /// Full multi-channel studio audio manager with Master/Music/SFX/Ambience buses,
-    /// smooth BGM crossfading, environmental ambience loops, and pooled event SFX.
+    /// Full multi-channel studio audio manager with Master/Music/SFX/Ambience/UI buses,
+    /// smooth BGM crossfading, environmental ambience loops, per-clip anti-spam throttling,
+    /// and pooled event SFX.
     /// </summary>
     public sealed class CapyAudioManager : MonoBehaviour
     {
@@ -21,13 +22,16 @@ namespace CapyMergeDefense.Audio
         private const string KeySfx = "CAPY_VOL_SFX";
         private const string KeyAmbience = "CAPY_VOL_AMBIENCE";
 
-        private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>(32);
+        private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>(48);
+        private readonly Dictionary<string, float> _lastPlayedAt = new Dictionary<string, float>(32);
         private AudioMixer _mixer;
         private AudioSource _musicA;
         private AudioSource _musicB;
         private AudioSource _ambience;
-        private readonly AudioSource[] _sfxPool = new AudioSource[8];
+        private readonly AudioSource[] _sfxPool = new AudioSource[10];
+        private readonly AudioSource[] _uiPool = new AudioSource[3];
         private int _sfxCursor;
+        private int _uiCursor;
         private bool _usingA = true;
         private float _crossfade = 1f;
         private MusicTrack _currentMusic = MusicTrack.None;
@@ -38,6 +42,8 @@ namespace CapyMergeDefense.Audio
         public float MusicVolume { get; private set; } = 0.52f;
         public float SfxVolume { get; private set; } = 0.82f;
         public float AmbienceVolume { get; private set; } = 0.44f;
+        public bool HasMixer => _mixer != null;
+        public int LoadedMixerBusCount { get; private set; }
 
         private void Awake()
         {
@@ -48,12 +54,25 @@ namespace CapyMergeDefense.Audio
             AmbienceVolume = PlayerPrefs.GetFloat(KeyAmbience, 0.44f);
 
             _mixer = Resources.Load<AudioMixer>(AudioRoot + "CapyMixer");
-            _musicA = MakeChannel("BGM_A", true, FindGroup("Music"));
-            _musicB = MakeChannel("BGM_B", true, FindGroup("Music"));
-            _ambience = MakeChannel("Ambience", true, FindGroup("Ambience"));
+            AudioMixerGroup musicGroup = FindGroup("Music");
+            AudioMixerGroup ambienceGroup = FindGroup("Ambience");
             AudioMixerGroup sfxGroup = FindGroup("SFX");
+            AudioMixerGroup uiGroup = FindGroup("UI") ?? sfxGroup;
+
+            int buses = 0;
+            if (musicGroup != null) buses++;
+            if (ambienceGroup != null) buses++;
+            if (sfxGroup != null) buses++;
+            if (FindGroup("UI") != null) buses++;
+            LoadedMixerBusCount = buses;
+
+            _musicA = MakeChannel("BGM_A", true, musicGroup);
+            _musicB = MakeChannel("BGM_B", true, musicGroup);
+            _ambience = MakeChannel("Ambience", true, ambienceGroup);
             for (int i = 0; i < _sfxPool.Length; i++)
                 _sfxPool[i] = MakeChannel("SFX_" + i, false, sfxGroup);
+            for (int i = 0; i < _uiPool.Length; i++)
+                _uiPool[i] = MakeChannel("UI_" + i, false, uiGroup);
             ApplyVolumes();
         }
 
@@ -78,6 +97,7 @@ namespace CapyMergeDefense.Audio
 
         private AudioClip Load(string id)
         {
+            if (string.IsNullOrEmpty(id)) return null;
             if (!_clips.TryGetValue(id, out AudioClip clip))
                 _clips[id] = clip = Resources.Load<AudioClip>(AudioRoot + id);
             return clip;
@@ -129,6 +149,8 @@ namespace CapyMergeDefense.Audio
             if (prev != null) prev.volume = musicTarget * (1f - _crossfade);
             if (_ambience != null) _ambience.volume = master * AmbienceVolume;
             foreach (AudioSource src in _sfxPool)
+                if (src != null) src.mute = Muted;
+            foreach (AudioSource src in _uiPool)
                 if (src != null) src.mute = Muted;
         }
 
@@ -190,9 +212,32 @@ namespace CapyMergeDefense.Audio
             ApplyVolumes();
         }
 
-        public void PlaySfx(string clipName, float volumeScale = 1f, float pitchJitter = 0.05f)
+        private bool PassCooldown(string clipName, float minCooldown)
+        {
+            if (minCooldown <= 0f) return true;
+            float now = Time.unscaledTime;
+            if (_lastPlayedAt.TryGetValue(clipName, out float prev) && now - prev < minCooldown)
+                return false;
+            _lastPlayedAt[clipName] = now;
+            return true;
+        }
+
+        public void PlayUi(string clipName, float volumeScale = 0.72f, float pitchJitter = 0.03f)
         {
             if (Muted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
+            if (!PassCooldown(clipName, 0.03f)) return;
+            AudioClip clip = Load(clipName);
+            if (clip == null) return;
+            AudioSource src = _uiPool[_uiCursor++ % _uiPool.Length];
+            src.pitch = pitchJitter > 0f ? 1f + (2f * (float)_pitchRandom.NextDouble() - 1f) * pitchJitter : 1f;
+            src.volume = MasterVolume * SfxVolume * Mathf.Clamp(volumeScale, 0.1f, 1.2f);
+            src.PlayOneShot(clip);
+        }
+
+        public void PlaySfx(string clipName, float volumeScale = 1f, float pitchJitter = 0.05f, float minCooldown = 0.025f)
+        {
+            if (Muted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
+            if (!PassCooldown(clipName, minCooldown)) return;
             AudioClip clip = Load(clipName);
             if (clip == null) return;
             AudioSource src = _sfxPool[_sfxCursor++ % _sfxPool.Length];
@@ -205,15 +250,17 @@ namespace CapyMergeDefense.Audio
         {
             string clip = unitId switch
             {
-                "capi_archer" => "sfx_bow_shoot",
-                "capi_pyro" => "sfx_fire_cast",
-                "capi_frost" => "sfx_frost_cast",
-                "capi_lightning" => "sfx_lightning",
-                "capi_seismic_golem" => "sfx_earth_slam",
-                "capi_solar_valkyrie" => "sfx_solar_strike",
+                "capi_archer" or "coati" => "sfx_bow_shoot",
+                "capi_pyro" or "fenec" or "iguana" or "erizo" => "sfx_fire_cast",
+                "capi_frost" or "nutria_marina" or "liebre_artica" or "buho_nival" or "ajolote" => "sfx_frost_cast",
+                "capi_wind_totem" or "panda_rojo" => "sfx_fruit_link",
+                "capi_alchemist" or "mapache" or "tortuga" => "sfx_firefly_catch",
+                "capi_lightning" or "colibri" or "tejon" => "sfx_lightning",
+                "capi_seismic_golem" or "armadillo" or "bisonte" or "panda_gigante" => "sfx_earth_slam",
+                "capi_solar_valkyrie" or "lince" => "sfx_solar_strike",
                 _ => "sfx_bow_shoot"
             };
-            PlaySfx(clip, 0.56f, 0.08f);
+            PlaySfx(clip, 0.54f, 0.08f, minCooldown: 0.055f);
         }
     }
 }
