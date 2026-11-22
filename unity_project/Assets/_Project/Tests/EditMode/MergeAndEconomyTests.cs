@@ -46,6 +46,63 @@ namespace CapyMergeDefense.Tests.EditMode
         }
 
         [Test]
+        public void DropPreviewMatchesMoveAndMergeWithoutMutatingBoard()
+        {
+            var grid = _root.AddComponent<MergeGridManager>();
+            Assert.IsTrue(grid.TrySpawnUnitAt(0, "capi_archer", 1, out var source));
+            Assert.IsTrue(grid.TrySpawnUnitAt(2, "capi_archer", 2, out _));
+            Assert.IsTrue(grid.TrySpawnUnitAt(3, "capi_frost", 1, out _));
+            Assert.IsTrue(grid.TrySpawnUnitAt(4, "capi_archer", 1, out var compatible));
+
+            Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(0, 0));
+            Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(0, -1));
+            Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(1, 0));
+            Assert.AreEqual(GridDropKind.Move, grid.GetDropKind(0, 1));
+            Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(0, 2));
+            Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(0, 3));
+            Assert.AreEqual(GridDropKind.Merge, grid.GetDropKind(0, 4));
+            Assert.AreSame(source, grid.GetUnitAt(0));
+            Assert.AreSame(compatible, grid.GetUnitAt(4));
+            Assert.IsNull(grid.GetUnitAt(1));
+
+            Assert.IsFalse(grid.TryMoveOrMerge(0, 2));
+            Assert.IsTrue(grid.TryMoveOrMerge(0, 1));
+            Assert.AreSame(source, grid.GetUnitAt(1));
+            Assert.IsTrue(grid.TryMoveOrMerge(1, 4));
+            Assert.AreEqual(2, grid.GetUnitAt(4).rank);
+        }
+
+        [Test]
+        public void DropPreviewRejectsFullBoardOfMaxRankUnits()
+        {
+            var grid = _root.AddComponent<MergeGridManager>();
+            for (int i = 0; i < MergeGridManager.TotalSlots; i++)
+                Assert.IsTrue(grid.TrySpawnUnitAt(i, "capi_archer", MergeGridManager.MaxRank, out _));
+
+            for (int i = 0; i < MergeGridManager.TotalSlots; i++)
+                Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(0, i));
+            Assert.IsFalse(grid.TryMoveOrMerge(0, 1));
+        }
+
+        [Test]
+        public void DropPreviewChecksWhetherAttackerMergeHasValidResult()
+        {
+            var grid = _root.AddComponent<MergeGridManager>();
+            grid.ConfigureSummons(new[] { "capi_wind_totem" }, id => id == "capi_archer");
+            Assert.IsTrue(grid.TrySpawnUnitAt(0, "capi_archer", 1, out _));
+            Assert.IsTrue(grid.TrySpawnUnitAt(1, "capi_archer", 1, out _));
+
+            Assert.IsTrue(grid.CanMerge(0, 1));
+            Assert.AreEqual(GridDropKind.Invalid, grid.GetDropKind(0, 1));
+            Assert.IsFalse(grid.TryMoveOrMerge(0, 1));
+
+            grid.ConfigureSummons(new[] { "capi_wind_totem", "capi_archer" }, id => id == "capi_archer");
+            Assert.AreEqual(GridDropKind.Merge, grid.GetDropKind(0, 1));
+            Assert.IsTrue(grid.TryMoveOrMerge(0, 1));
+            Assert.AreEqual("capi_archer", grid.GetUnitAt(1).unitId);
+        }
+
+        [Test]
         public void MergeGridCanSpawnAndMergeSameRank()
         {
             var grid = _root.AddComponent<MergeGridManager>();
