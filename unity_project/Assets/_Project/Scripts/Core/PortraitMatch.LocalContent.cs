@@ -390,7 +390,7 @@ namespace CapyMergeDefense.Core
                 hasChest ? Color.white : new Color32(182, 184, 210, 220), darkText: hasChest);
             _inventoryBody.text = _inventoryHistory
                 ? items.history.Count == 0 ? "Aún no hay movimientos." : string.Join("\n\n", items.history.Take(6))
-                : $"MONEDAS\n{_economy.permanentGold:N0} oro  ·  {_economy.gems:N0} gemas\n\nENTRENAMIENTO\n{_profile.journey.food} frutas  ·  {_profile.evolutionEssence} esencias\n{_profile.units.Sum(unit => (long)unit.fragments)} fragmentos en cartas\n\nPREMIOS\n{_profile.journey.tickets} semillas  ·  {items.pantryChests} cofres\n\nVESTIDOR\n{(items.ownsMoonArcher ? "Arquero de la luna disponible" : "Aspecto lunar por desbloquear")}";
+                : $"MONEDAS\n{_economy.permanentGold:N0} oro  ·  {_economy.gems:N0} gemas\n\nENTRENAMIENTO\n{_profile.journey.food} frutas  ·  {_profile.evolutionEssence} esencias\n{_profile.units.Sum(unit => (long)unit.fragments)} fragmentos en cartas\n\nPREMIOS\n{_profile.journey.tickets} semillas  ·  {items.pantryChests} cofres\n\nBOUTIQUE Y VESTIDOR\n{CosmeticCatalog.OwnedCount(_profile)}/{CosmeticCatalog.Items.Length} cosméticos · {(items.ownsMoonArcher ? "Arquero lunar activo" : "Explora la Boutique")}";
         }
 
         private void CreatePetPark()

@@ -126,5 +126,44 @@ namespace CapyMergeDefense.Tests
             // Tampering with commercial JSON must invalidate checksum
             Assert.IsNull(save.ImportSignedJson(v22Json.Replace("hat_yuzu_crown", "hat_lotus_leaf")));
         }
+
+        [Test]
+        public void BoutiqueCatalogHas18OriginalFunctionalCosmeticsAcross6CategoriesAndPreventsDuplicatePurchase()
+        {
+            Assert.AreEqual(18, CosmeticCatalog.Items.Length);
+            var ids = new HashSet<string>();
+            var categories = new HashSet<CosmeticCategory>();
+            int goldItems = 0, gemItems = 0;
+            foreach (var item in CosmeticCatalog.Items)
+            {
+                Assert.IsTrue(ids.Add(item.Id), $"Duplicate cosmetic ID: {item.Id}");
+                categories.Add(item.Category);
+                Assert.Greater(item.Price, 0);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(item.Name));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(item.Description));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(item.ArtResource));
+                if (item.UsesGems) gemItems++; else goldItems++;
+            }
+            Assert.AreEqual(6, categories.Count, "Boutique must cover all 6 cosmetic categories.");
+            Assert.GreaterOrEqual(goldItems, 6, "At least 6 cosmetics must be earnable with free Gold.");
+            Assert.GreaterOrEqual(gemItems, 8, "Boutique must include playable Gem cosmetics.");
+
+            var profile = new PlayerSavePayload { gold = 2000, gems = 400 };
+            // Buy free-gold Hat
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "hat_lotus_leaf"));
+            Assert.AreEqual(1350L, profile.gold);
+            Assert.IsTrue(CosmeticCatalog.Owns(profile, "hat_lotus_leaf"));
+            Assert.IsTrue(CosmeticCatalog.IsEquipped(profile, "hat_lotus_leaf"));
+            // Duplicate purchase must fail without debiting
+            Assert.IsFalse(CosmeticCatalog.TryPurchase(profile, "hat_lotus_leaf"));
+            Assert.AreEqual(1350L, profile.gold);
+            // Buy gem Skin + verify equip toggle
+            Assert.IsTrue(CosmeticCatalog.TryPurchase(profile, "skin_samurai"));
+            Assert.AreEqual(160, profile.gems);
+            Assert.IsTrue(CosmeticCatalog.ToggleEquip(profile, "skin_samurai"));
+            Assert.IsFalse(CosmeticCatalog.IsEquipped(profile, "skin_samurai"));
+            Assert.IsTrue(CosmeticCatalog.ToggleEquip(profile, "skin_samurai"));
+            Assert.IsTrue(CosmeticCatalog.IsEquipped(profile, "skin_samurai"));
+        }
     }
 }

@@ -605,8 +605,8 @@ namespace CapyMergeDefense.Core
             one.text = "1 tirada · 100";
             _drawTen = MakeButton("Diez tiradas", _altarPanel, new Vector2(226, 10), new Vector2(392, 102), Saffron, () => Draw(10), out var ten);
             ten.text = "10 tiradas · 900";
-            _drawStatus = Label("Recompensa", _altarPanel, "Recarga gemas en el mercado o canjea oro por un fragmento de Arquero.",
-                new Vector2(0, -105), new Vector2(910, 100), 32, Cream);
+            _drawStatus = Label("Recompensa", _altarPanel, "Canjea oro por fragmentos directos o visita la Boutique (cosméticos sin azar).",
+                new Vector2(0, -105), new Vector2(910, 100), 31, Cream);
             CreateGachaRevealRow(_altarPanel);
             CreateAltarFragment(_altarPanel);
             var fragment = HubCard("Retrato del Arquero", _altarPanel, new Vector2(0, -301), new Vector2(812, 257), HubSlate, HubAccent);

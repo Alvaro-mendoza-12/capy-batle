@@ -389,6 +389,7 @@ namespace CapyMergeDefense.Core
             CreateGemsRecharge();
             CreateCampPanels();
             CreateJourneyScreens();
+            CreateBoutique();
             CreateBattleControls();
             CreateAimControls();
             CreateBattleLesson();
@@ -585,6 +586,7 @@ namespace CapyMergeDefense.Core
             }
             float now = Time.time;
             AnimatePresentation(Time.unscaledDeltaTime);
+            AnimateBoutiqueAndCosmetics(Time.unscaledTime);
             TickJuncoJump(Time.unscaledDeltaTime);
             TickRiverCrossing(Time.unscaledDeltaTime);
             TickStealthManor(Time.unscaledDeltaTime);

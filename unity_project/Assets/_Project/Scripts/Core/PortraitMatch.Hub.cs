@@ -193,6 +193,8 @@ namespace CapyMergeDefense.Core
             if (_linkConflictPanel != null) _linkConflictPanel.gameObject.SetActive(false);
             if (_logoutConfirmPanel != null) _logoutConfirmPanel.gameObject.SetActive(false);
             _recharge.gameObject.SetActive(false);
+            if (_boutiquePreviewModal != null) _boutiquePreviewModal.gameObject.SetActive(false);
+            if (_boutiquePanel != null) _boutiquePanel.gameObject.SetActive(false);
             _memoryPanel.gameObject.SetActive(false);
             _roomStory.gameObject.SetActive(false);
         }
@@ -212,6 +214,16 @@ namespace CapyMergeDefense.Core
             if (_avatarGallery.gameObject.activeSelf)
             {
                 CloseAvatarGallery();
+                return true;
+            }
+            if (_boutiquePreviewModal != null && _boutiquePreviewModal.gameObject.activeSelf)
+            {
+                _boutiquePreviewModal.gameObject.SetActive(false);
+                return true;
+            }
+            if (_boutiquePanel != null && _boutiquePanel.gameObject.activeSelf)
+            {
+                _boutiquePanel.gameObject.SetActive(false);
                 return true;
             }
             if (BackFromLocalContent()) return true;

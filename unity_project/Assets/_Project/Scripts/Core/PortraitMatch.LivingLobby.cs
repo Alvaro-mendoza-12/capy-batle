@@ -27,6 +27,7 @@ namespace CapyMergeDefense.Core
             public FrameStripLibrary.Strip PlayStrip;
             public FrameStripLibrary.Strip IdleStrip;
             public Texture2D FallbackPortrait;
+            public Texture2D CustomSkinTexture;
             public Vector2 Position;
             public Vector2 Target;
             public Vector2[] Waypoints;
@@ -268,11 +269,15 @@ namespace CapyMergeDefense.Core
             camper.StateAge = 0f;
             camper.StateTimer = 2.6f;
             _audioManager?.PlaySfx("sfx_capy_happy", 0.9f, 0.12f);
+            if (camper.Id == "mascot")
+            {
+                TriggerLobbyEmote();
+                return;
+            }
             if (_homeNotice != null)
             {
                 ShowHomeNotice(camper.Id switch
                 {
-                    "mascot" => "¡Capi está feliz y listo para defender el manantial!",
                     "capi_frost" => "Mago de Hielo: «El agua termal recarga mi cristal».",
                     "capi_alchemist" => "Alquimista: «¡Poción de maná recién preparada!»",
                     _ => "¡Las capibaras disfrutan de Aguas de Junco!"
@@ -338,32 +343,56 @@ namespace CapyMergeDefense.Core
                         c.Position += step;
                         if (Mathf.Abs(step.x) > 0.05f) c.Facing = step.x > 0 ? 1f : -1f;
                     }
-                    if (c.WalkStrip != null)
+                    if (c.CustomSkinTexture != null)
+                    {
+                        c.Image.texture = c.CustomSkinTexture;
+                        c.Image.uvRect = WholeImage;
+                    }
+                    else if (c.WalkStrip != null)
                         FrameStripLibrary.ApplyLoop(c.Image, c.WalkStrip, c.StateAge, 6.5f);
                 }
                 else if (c.State == LobbyBehavior.Sleep)
                 {
-                    if (c.SleepStrip != null)
+                    if (c.CustomSkinTexture != null)
+                    {
+                        c.Image.texture = c.CustomSkinTexture;
+                        c.Image.uvRect = WholeImage;
+                    }
+                    else if (c.SleepStrip != null)
                         FrameStripLibrary.ApplyLoop(c.Image, c.SleepStrip, c.StateAge, 2.2f);
                     if (c.StateTimer <= 0f) PickNextLobbyState(c);
                 }
                 else if (c.State == LobbyBehavior.Play)
                 {
-                    if (c.PlayStrip != null)
+                    if (c.CustomSkinTexture != null)
+                    {
+                        c.Image.texture = c.CustomSkinTexture;
+                        c.Image.uvRect = WholeImage;
+                    }
+                    else if (c.PlayStrip != null)
                         FrameStripLibrary.ApplyLoop(c.Image, c.PlayStrip, c.StateAge, 5.2f);
                     if (c.StateTimer <= 0f) PickNextLobbyState(c);
                 }
                 else // Idle
                 {
-                    if (c.IdleStrip != null)
+                    if (c.CustomSkinTexture != null)
+                    {
+                        c.Image.texture = c.CustomSkinTexture;
+                        c.Image.uvRect = WholeImage;
+                    }
+                    else if (c.IdleStrip != null)
                         FrameStripLibrary.ApplyLoop(c.Image, c.IdleStrip, c.StateAge, 2.4f);
                     else if (c.WalkStrip != null)
                         FrameStripLibrary.ApplyFrame(c.Image, c.WalkStrip, 0);
                     if (c.StateTimer <= 0f) PickNextLobbyState(c);
                 }
 
-                c.Image.rectTransform.anchoredPosition = c.Position;
-                c.Image.rectTransform.localScale = new Vector3(c.Facing, 1f, 1f);
+                float hop = c.CustomSkinTexture != null && (c.State == LobbyBehavior.Walk || c.State == LobbyBehavior.Play)
+                    ? Mathf.Abs(Mathf.Sin(now * (c.State == LobbyBehavior.Play ? 9f : 6.5f))) * 10f
+                    : 0f;
+                c.Image.rectTransform.anchoredPosition = c.Position + Vector2.up * hop;
+                float breathe = c.CustomSkinTexture != null ? 1f + Mathf.Sin(now * 2.8f) * 0.025f : 1f;
+                c.Image.rectTransform.localScale = new Vector3(c.Facing * breathe, breathe, 1f);
                 if (c.Shadow != null)
                     c.Shadow.rectTransform.anchoredPosition = c.Position + Vector2.down * (c.BaseSize * 0.36f);
             }
