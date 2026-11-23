@@ -323,15 +323,19 @@ namespace CapyMergeDefense.Core
                 view.Enemy.SetShield(view.Enemy.maxHp * 0.28f);
                 view.Enemy.Element = BattleElement.Fire;
                 view.Enemy.stunResistance = 0.25f;
-                view.Tint = new Color32(255, 134, 92, 255);
-                Texture2D colossusTex = StoryImage("Enemies/ObsidianColossus");
-                if (colossusTex != null)
+                Texture2D magmaTex = StoryImage("Enemies/MagmaEmperor") ?? StoryImage("Enemies/ObsidianColossus");
+                if (magmaTex != null)
                 {
-                    view.Animation = new[] { colossusTex };
+                    view.Animation = new[] { magmaTex };
                     view.WalkStrip = null;
                     view.RoarStrip = null;
-                    view.Art.texture = colossusTex;
+                    view.Art.texture = magmaTex;
                     view.Art.uvRect = WholeImage;
+                    view.Tint = magmaTex.name == "MagmaEmperor" ? Color.white : new Color32(255, 134, 92, 255);
+                }
+                else
+                {
+                    view.Tint = new Color32(255, 134, 92, 255);
                 }
                 view.Art.color = view.Tint;
                 BattleCue(title, "Coraza de Magma (débil a Hielo/Agua) · Ola Piroclástica", view.Animation[0]);

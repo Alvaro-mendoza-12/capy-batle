@@ -78,25 +78,60 @@ namespace CapyMergeDefense.Data
     public interface IAnalyticsSink
     {
         bool IsExternalBackendConnected { get; }
+        bool IsRemoteTransmissionConsented { get; }
+        int QueuedRemoteBatchCount { get; }
+        void SetUserConsent(bool granted);
         void TrackEvent(string eventName, string payloadJson);
     }
 
-    public sealed class LocalPrivacySafeAnalyticsSink : IAnalyticsSink
+    /// <summary>
+    /// Privacy-first opt-in analytics sink:
+    /// - Defaults to OPT-OUT (local buffer only; zero network transmission without explicit user consent AND remote endpoint).
+    /// - Strips/forbids PII by schema design and queues anonymized event batches ready for Firebase/BigQuery/NOVVIN collector.
+    /// </summary>
+    public sealed class ConsentAwareRemoteAnalyticsSink : IAnalyticsSink
     {
-        public bool IsExternalBackendConnected => false;
+        public string ConfiguredCollectorEndpoint { get; set; } = "";
+        public bool IsRemoteTransmissionConsented { get; private set; }
+        public bool IsExternalBackendConnected => IsRemoteTransmissionConsented && !string.IsNullOrWhiteSpace(ConfiguredCollectorEndpoint);
+        public int QueuedRemoteBatchCount => PendingRemoteQueue.Count;
         public readonly List<string> RecentEvents = new List<string>(64);
+        public readonly List<string> PendingRemoteQueue = new List<string>(64);
+
+        public void SetUserConsent(bool granted)
+        {
+            IsRemoteTransmissionConsented = granted;
+            if (!granted) PendingRemoteQueue.Clear();
+        }
 
         public void TrackEvent(string eventName, string payloadJson)
         {
             if (string.IsNullOrEmpty(eventName)) return;
-            RecentEvents.Add($"{DateTime.UtcNow:O}|{eventName}|{payloadJson}");
+            string line = $"{DateTime.UtcNow:O}|{eventName}|{payloadJson}";
+            RecentEvents.Add(line);
             if (RecentEvents.Count > 128) RecentEvents.RemoveAt(0);
+            if (IsRemoteTransmissionConsented)
+            {
+                PendingRemoteQueue.Add(line);
+                if (PendingRemoteQueue.Count > 128) PendingRemoteQueue.RemoveAt(0);
+            }
         }
     }
 
     public static class AnalyticsAndRetentionTracker
     {
-        public static IAnalyticsSink ActiveSink { get; set; } = new LocalPrivacySafeAnalyticsSink();
+        public static IAnalyticsSink ActiveSink { get; set; } = new ConsentAwareRemoteAnalyticsSink();
+
+        public static void ApplyConsentPreference(PlayerSavePayload profile, bool granted)
+        {
+            if (profile != null)
+            {
+                profile.commercial ??= new CommercialProgress();
+                profile.commercial.analyticsConsentPrompted = true;
+                profile.commercial.analyticsConsentGranted = granted;
+            }
+            ActiveSink?.SetUserConsent(granted);
+        }
 
         private static RetentionAndAnalyticsData Ensure(PlayerSavePayload profile)
         {

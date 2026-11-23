@@ -105,7 +105,7 @@ namespace CapyMergeDefense.Core
                 EnemyKind.Slinger => "Slinger",
                 EnemyKind.Elite => "Guard",
                 EnemyKind.AshShaman => "AshShaman",
-                EnemyKind.VoidStalker => "Moth",
+                EnemyKind.VoidStalker => "VoidStalker",
                 EnemyKind.Queen => "Queen",
                 _ => "Bandit"
         };
@@ -221,7 +221,7 @@ namespace CapyMergeDefense.Core
                     {
                         view.ActionDelay = 0f;
                         view.Enemy.damageReduction = 0f;
-                        view.Tint = new Color32(204, 178, 255, 255);
+                        view.Tint = Color.white;
                     }
                 }
                 return;

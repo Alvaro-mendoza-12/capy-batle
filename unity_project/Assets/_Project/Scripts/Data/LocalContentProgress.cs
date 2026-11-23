@@ -87,6 +87,8 @@ namespace CapyMergeDefense.Data
         public int saveRevision;
         public int clockAnomalyCount;
         public int eclipseTowerBestFloor;
+        public bool analyticsConsentPrompted;
+        public bool analyticsConsentGranted;
         public RetentionAndAnalyticsData analytics = new RetentionAndAnalyticsData();
 
         public bool HasAnyData =>

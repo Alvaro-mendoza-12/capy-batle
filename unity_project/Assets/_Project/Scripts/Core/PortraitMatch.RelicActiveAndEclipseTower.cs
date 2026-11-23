@@ -37,7 +37,7 @@ namespace CapyMergeDefense.Core
 
         // Human QA Diagnostics Modal
         private RectTransform _qaDiagnosticsModal;
-        private Text _qaDiagnosticsBody, _qaCopyNotice;
+        private Text _qaDiagnosticsBody, _qaCopyNotice, _qaConsentBtnLabel;
 
         internal bool IsEclipseTowerMode => _mode == DefenseMode.EclipseTower;
         internal int EclipseTowerCurrentFloor => _eclipseTowerCurrentFloor;
@@ -316,28 +316,36 @@ namespace CapyMergeDefense.Core
 
         private void CreateQaDiagnosticsModal()
         {
-            _qaDiagnosticsModal = HubPanel("Diagnóstico QA y Retención", out var shell, 1220f);
-            var opaqueFill = Surface(Rect("FondoOpacoQa", shell, Vector2.zero, new Vector2(932, 1188)), new Color(0.07f, 0.06f, 0.16f, 0.97f));
+            _qaDiagnosticsModal = HubPanel("Diagnóstico QA y Retención", out var shell, 1280f);
+            var fullBackdrop = Surface(Rect("TelonOpacoQa", _qaDiagnosticsModal, Vector2.zero, new Vector2(1200, 2200)), new Color(0.03f, 0.03f, 0.08f, 0.96f));
+            fullBackdrop.transform.SetAsFirstSibling();
+            fullBackdrop.raycastTarget = true;
+
+            var opaqueFill = Surface(Rect("FondoOpacoQa", shell, Vector2.zero, new Vector2(932, 1248)), new Color(0.07f, 0.06f, 0.16f, 0.99f));
             opaqueFill.transform.SetAsFirstSibling();
             opaqueFill.raycastTarget = false;
-            AddClose("Cerrar diagnóstico QA", shell, 428, 538, () => _qaDiagnosticsModal.gameObject.SetActive(false));
+            AddClose("Cerrar diagnóstico QA", shell, 428, 568, () => _qaDiagnosticsModal.gameObject.SetActive(false));
 
-            var title = Label("TituloQaModal", shell, "Diagnóstico QA · Dispositivo Real", new Vector2(-42, 540), new Vector2(780, 60), 40, GoldStar, true);
+            var title = Label("TituloQaModal", shell, "Diagnóstico QA · Producción", new Vector2(-42, 570), new Vector2(780, 60), 40, GoldStar, true);
             title.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(title, PlumInk, 3);
 
-            var bodyCard = HubCard("CuerpoQaModal", shell, new Vector2(0, 68), new Vector2(884, 790), HubCoal, HubAccent);
-            _qaDiagnosticsBody = Label("TextoQaModal", bodyCard, "", Vector2.zero, new Vector2(828, 742), 23, Cream);
+            var bodyCard = HubCard("CuerpoQaModal", shell, new Vector2(0, 126), new Vector2(884, 756), HubCoal, HubAccent);
+            _qaDiagnosticsBody = Label("TextoQaModal", bodyCard, "", Vector2.zero, new Vector2(828, 708), 22, Cream);
             _qaDiagnosticsBody.alignment = TextAnchor.UpperLeft;
-            _qaDiagnosticsBody.resizeTextMinSize = 15;
+            _qaDiagnosticsBody.resizeTextMinSize = 14;
 
-            _qaCopyNotice = Label("AvisoCopiarQa", shell, "", new Vector2(0, -372), new Vector2(860, 44), 24, Mint, true);
+            _qaCopyNotice = Label("AvisoCopiarQa", shell, "", new Vector2(0, -296), new Vector2(860, 44), 23, Mint, true);
 
-            MakeButton("Copiar reporte QA", shell, new Vector2(-216, -456), new Vector2(408, 86), Moss, CopyQaDiagnosticsToClipboard, out var copyLbl);
+            MakeButton("Alternar consentimiento analítica", shell, new Vector2(0, -376), new Vector2(840, 74), Clay,
+                ToggleAnalyticsConsentPreference, out _qaConsentBtnLabel);
+            _qaConsentBtnLabel.resizeTextMaxSize = 25;
+
+            MakeButton("Copiar reporte QA", shell, new Vector2(-216, -480), new Vector2(408, 86), Moss, CopyQaDiagnosticsToClipboard, out var copyLbl);
             copyLbl.text = "Copiar reporte QA";
             copyLbl.resizeTextMaxSize = 27;
 
-            MakeButton("Refrescar métricas QA", shell, new Vector2(216, -456), new Vector2(408, 86), DeepTeal, RefreshQaDiagnosticsModal, out var refLbl);
+            MakeButton("Refrescar métricas QA", shell, new Vector2(216, -480), new Vector2(408, 86), DeepTeal, RefreshQaDiagnosticsModal, out var refLbl);
             refLbl.text = "Refrescar datos";
             refLbl.resizeTextMaxSize = 27;
 
@@ -354,9 +362,24 @@ namespace CapyMergeDefense.Core
         {
             if (_qaDiagnosticsModal == null) return;
             RefreshQaDiagnosticsModal();
-            if (_qaCopyNotice != null) _qaCopyNotice.text = "Datos de esta sesión local (sin enviar información personal).";
+            if (_qaCopyNotice != null) _qaCopyNotice.text = "Datos locales de sesión · Analítica remota solo bajo opt-in explícito.";
             _qaDiagnosticsModal.SetAsLastSibling();
             _qaDiagnosticsModal.gameObject.SetActive(true);
+        }
+
+        internal void ToggleAnalyticsConsentPreference()
+        {
+            if (_profile == null) return;
+            bool next = !(_profile.commercial?.analyticsConsentGranted == true);
+            AnalyticsAndRetentionTracker.ApplyConsentPreference(_profile, next);
+            SaveProfile();
+            RefreshQaDiagnosticsModal();
+            if (_qaCopyNotice != null)
+            {
+                _qaCopyNotice.text = next
+                    ? "Opt-in activado (cola anónima lista; sin servidor externo configurado aún)."
+                    : "Opt-in desactivado · Cola remota vaciada; modo 100% local.";
+            }
         }
 
         internal string BuildFullHumanQaDiagnosticsText()
@@ -369,14 +392,28 @@ namespace CapyMergeDefense.Core
             string billingLine = $"[Google Play Billing] Tienda={(_billing != null && _billing.IsStoreReady ? "CONECTADA" : "OFFLINE/PC")} · " +
                                  $"ValidaciónServidor={(serverBilling ? "ACTIVA" : "PROVISIONAL_SOLO_CLIENTE")} · " +
                                  $"EstadoNOVVIN={(string.IsNullOrEmpty(LastPurchaseVerificationStatus) ? "Sin compras en sesión" : LastPurchaseVerificationStatus)}";
+            var integrityReport = _playIntegrity.EvaluateReadiness();
+            string integrityLine = $"[Play Integrity] {integrityReport.Detail}";
+            string clockLine = _clockGuard.BuildClockStatusLine();
+            var sink = AnalyticsAndRetentionTracker.ActiveSink;
+            string consentLine = $"[Consentimiento Analítica] Opt-in={(sink != null && sink.IsRemoteTransmissionConsented ? "SÍ" : "NO")} · " +
+                                 $"ColaRemota={sink?.QueuedRemoteBatchCount ?? 0} · " +
+                                 $"Colector={(sink != null && sink.IsExternalBackendConnected ? "CONECTADO" : "PENDIENTE_ENDPOINT")}";
             string deviceLine = $"[Dispositivo] {SystemInfo.deviceModel} · OS={SystemInfo.operatingSystem} · RAM={SystemInfo.systemMemorySize}MB · GPU={SystemInfo.graphicsDeviceName} · Screen={Screen.width}x{Screen.height}";
-            return $"{deviceLine}\n\n{perf}\n\n{sec}\n\n{billingLine}\n\n{ret}\n\n{bal}";
+            return $"{deviceLine}\n{perf}\n{sec}\n{billingLine}\n{integrityLine}\n{clockLine}\n{consentLine}\n\n{ret}\n{bal}";
         }
 
         private void RefreshQaDiagnosticsModal()
         {
             if (_qaDiagnosticsBody != null)
                 _qaDiagnosticsBody.text = BuildFullHumanQaDiagnosticsText();
+            if (_qaConsentBtnLabel != null)
+            {
+                bool granted = _profile?.commercial?.analyticsConsentGranted == true;
+                _qaConsentBtnLabel.text = granted
+                    ? "Analítica anónima (Opt-in): ACTIVA · Toca para desactivar"
+                    : "Analítica anónima (Opt-in): DESACTIVADA · Toca para permitir";
+            }
         }
 
         private void CopyQaDiagnosticsToClipboard()

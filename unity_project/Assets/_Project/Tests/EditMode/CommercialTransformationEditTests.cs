@@ -456,5 +456,105 @@ namespace CapyMergeDefense.Tests
             Assert.IsFalse(AnalyticsAndRetentionTracker.HasRetentionDay(ap, 30));
             StringAssert.Contains("AUTOMATED_TEST_RUN", AnalyticsAndRetentionTracker.BuildRetentionSummaryReport(ap));
         }
+
+        [Test]
+        public void Phase5_ConsentAnalytics_PlayIntegrity_AuthoritativeClock_CloudSaveConflictMerge_And_DedicatedArt_AreVerified()
+        {
+            // 1. Dedicated illustrated art for ALL Cycle 10/Fase 5 bosses, enemies and biomes
+            foreach (string resPath in new[]
+            {
+                "CapyStory/Enemies/ObsidianColossus",
+                "CapyStory/Enemies/VenomHydra",
+                "CapyStory/Enemies/MagmaEmperor",
+                "CapyStory/Enemies/EclipseSovereign",
+                "CapyStory/Enemies/AshShaman",
+                "CapyStory/Enemies/VoidStalker",
+                "CapyStory/Lodge/ArenaVolcano",
+                "CapyStory/Lodge/ArenaEclipse"
+            })
+            {
+                var tex = Resources.Load<Texture2D>(resPath);
+                Assert.IsNotNull(tex, $"Dedicated art missing: {resPath}");
+                Assert.GreaterOrEqual(tex.width, 256, $"Dedicated art resolution too low: {resPath}");
+            }
+
+            // 2. Consent-aware remote analytics sink (opt-in default OFF, revoking clears remote queue)
+            var prevSink = AnalyticsAndRetentionTracker.ActiveSink;
+            var sink = new ConsentAwareRemoteAnalyticsSink();
+            AnalyticsAndRetentionTracker.ActiveSink = sink;
+            try
+            {
+                var prof = new PlayerSavePayload();
+                Assert.IsFalse(sink.IsRemoteTransmissionConsented);
+                Assert.IsFalse(sink.IsExternalBackendConnected);
+                AnalyticsAndRetentionTracker.RecordStageOutcome(prof, 1, startedOnly: true, won: false, abandoned: false);
+                Assert.AreEqual(0, sink.QueuedRemoteBatchCount, "No event may enter remote queue without explicit user consent.");
+
+                AnalyticsAndRetentionTracker.ApplyConsentPreference(prof, true);
+                Assert.IsTrue(prof.commercial.analyticsConsentPrompted);
+                Assert.IsTrue(prof.commercial.analyticsConsentGranted);
+                Assert.IsTrue(sink.IsRemoteTransmissionConsented);
+                Assert.IsFalse(sink.IsExternalBackendConnected, "Without a collector endpoint URL, backend must honestly report disconnected.");
+                AnalyticsAndRetentionTracker.RecordStageOutcome(prof, 1, startedOnly: false, won: true, abandoned: false);
+                Assert.GreaterOrEqual(sink.QueuedRemoteBatchCount, 1);
+
+                AnalyticsAndRetentionTracker.ApplyConsentPreference(prof, false);
+                Assert.IsFalse(sink.IsRemoteTransmissionConsented);
+                Assert.AreEqual(0, sink.QueuedRemoteBatchCount, "Revoking consent must clear pending remote queue.");
+            }
+            finally
+            {
+                AnalyticsAndRetentionTracker.ActiveSink = prevSink;
+            }
+
+            // 3. Google Play Integrity bridge honesty contract (never fakes production attestation)
+            var integrity = new PlayIntegrityClientBridge();
+            var report = integrity.EvaluateReadiness();
+            Assert.AreEqual(PlayIntegrityReadiness.NotConfiguredRequiresCloudProjectAndBackend, report.Readiness);
+            Assert.IsFalse(report.IsProductionAttested);
+
+            // 4. Authoritative Server UTC Clock Guard (skew & tamper detection)
+            var clock = new AuthoritativeClockGuard();
+            Assert.IsFalse(clock.HasAuthoritativeServerTime);
+            StringAssert.Contains("SOLO_LOCAL", clock.BuildClockStatusLine());
+            long skewedServerUtc = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1800L; // local device +30 min ahead
+            clock.SyncServerUtc(skewedServerUtc, 100f);
+            Assert.IsTrue(clock.HasAuthoritativeServerTime);
+            Assert.IsTrue(clock.IsClockTamperSuspected, "30-minute clock skew must trigger tamper suspicion.");
+            Assert.AreEqual(skewedServerUtc + 45L, clock.GetTrustedUnixUtc(145f));
+
+            // 5. Cloud Save Envelope & Conflict Resolution strictly preserves paid entitlements and receipts
+            var local = new PlayerSavePayload { playerId = "novvin_u1", chapter = 12, noAdsPassPurchased = true };
+            local.deliveredPlayReceipts.Add("GPA.LOCAL.111");
+            local.commercial = new CommercialProgress { saveRevision = 5, eclipseTowerBestFloor = 4 };
+
+            var cloud = new PlayerSavePayload { playerId = "novvin_u1", chapter = 18, welcomePackPurchased = true };
+            cloud.deliveredPlayReceipts.Add("GPA.CLOUD.222");
+            cloud.commercial = new CommercialProgress { saveRevision = 8, eclipseTowerBestFloor = 2 };
+
+            var merged = CloudSaveSyncCoordinator.ResolveConflictPreserveEntitlements(local, cloud);
+            Assert.AreEqual(18, merged.chapter, "Higher-progress cloud save must win campaign progress.");
+            Assert.IsTrue(merged.noAdsPassPurchased, "Local paid No Ads entitlement MUST survive cloud conflict merge.");
+            Assert.IsTrue(merged.welcomePackPurchased, "Cloud paid Welcome Pack entitlement MUST survive conflict merge.");
+            CollectionAssert.Contains(merged.deliveredPlayReceipts, "GPA.LOCAL.111");
+            CollectionAssert.Contains(merged.deliveredPlayReceipts, "GPA.CLOUD.222");
+            Assert.AreEqual(4, merged.commercial.eclipseTowerBestFloor, "Highest Eclipse Tower floor must be preserved.");
+            Assert.Greater(merged.commercial.saveRevision, 8);
+
+            var envGo = new GameObject("CloudEnvelopeTest");
+            var envSave = envGo.AddComponent<SaveAndBackendSyncService>();
+            try
+            {
+                var env = CloudSaveSyncCoordinator.BuildEnvelope(merged, envSave);
+                Assert.IsNotNull(env);
+                Assert.AreEqual("capy-cloud-v1", env.schemaVersion);
+                Assert.IsFalse(string.IsNullOrEmpty(env.hmacIntegrityTag));
+                Assert.IsFalse(string.IsNullOrEmpty(env.signedSaveJson));
+            }
+            finally
+            {
+                Object.DestroyImmediate(envGo);
+            }
+        }
     }
 }

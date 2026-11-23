@@ -358,7 +358,9 @@ namespace CapyMergeDefense.Core
             play.text = "Jugar";
         }
 
-        private static int UtcDay() => (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
+        private int UtcDay() => _clockGuard != null && _clockGuard.HasAuthoritativeServerTime
+            ? _clockGuard.GetTrustedUtcDay(Time.realtimeSinceStartup)
+            : (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
 
         private void RollFestivalDay()
         {

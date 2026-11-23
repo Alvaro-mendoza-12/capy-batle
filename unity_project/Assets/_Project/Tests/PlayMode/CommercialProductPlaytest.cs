@@ -651,10 +651,10 @@ namespace CapyMergeDefense.Tests
                 Assert.AreEqual("Soberano del Eclipse Eterno", Field<Text>("_bossName").text);
                 Snap(cam, rt, outDir, "16_campaign_eclipse_boss5.png");
                 Invoke("EndMatch", false, true);
-                FindButton("Volver al refugio")?.onClick.Invoke();
+                Field<RectTransform>("_resultPanel").gameObject.SetActive(false);
                 yield return null;
 
-                // 17: Etapa 32 (4-08 Trono del Emperador Magma) con ArenaVolcano dedicada + Chamán de Ceniza + Emperador Magma!
+                // 17: Etapa 32 (4-08 Trono del Emperador Magma) con ArenaVolcano dedicada + arte dedicado Emperador Magma!
                 Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 32);
                 yield return null;
                 grid.ClearGrid();
@@ -664,14 +664,16 @@ namespace CapyMergeDefense.Tests
                 Invoke("SpawnEnemy", true);
                 _game.AdvanceMatch(0.35f);
                 yield return null;
+                Assert.IsNotNull(Resources.Load<Texture2D>("CapyStory/Enemies/MagmaEmperor"), "Dedicated MagmaEmperor art must exist.");
+                Assert.IsNotNull(Resources.Load<Texture2D>("CapyStory/Enemies/VoidStalker"), "Dedicated VoidStalker art must exist.");
                 Snap(cam, rt, outDir, "17_volcano_arena_magma_emperor.png");
                 Invoke("EndMatch", false, true);
-                FindButton("Volver al refugio")?.onClick.Invoke();
+                Field<RectTransform>("_resultPanel").gameObject.SetActive(false);
                 yield return null;
 
-                // 18: Diagnóstico QA, Rendimiento y Retención en tiempo real (para testers humanos en Android)
+                // 18: Diagnóstico QA, Rendimiento, Play Integrity, Reloj UTC y Consentimiento Opt-in en tiempo real
                 _game.OpenQaDiagnosticsModal();
-                yield return null;
+                yield return new WaitForSecondsRealtime(0.30f);
                 Snap(cam, rt, outDir, "18_qa_diagnostics_modal.png");
                 Field<RectTransform>("_qaDiagnosticsModal").gameObject.SetActive(false);
             }
@@ -761,13 +763,24 @@ namespace CapyMergeDefense.Tests
             yield return null;
             Assert.AreEqual(1, profile.commercial.eclipseTowerBestFloor, "Clearing Floor 1 must advance eclipseTowerBestFloor.");
 
-            // 4. Human QA Diagnostics Modal content verification
+            // 4. Human QA Diagnostics Modal content + Fase 5 Consent Opt-in toggle verification
             string qaText = _game.BuildFullHumanQaDiagnosticsText();
             StringAssert.Contains("[Dispositivo]", qaText);
             StringAssert.Contains("[Perf QA]", qaText);
             StringAssert.Contains("[Seguridad Guardado]", qaText);
             StringAssert.Contains("[Google Play Billing]", qaText);
+            StringAssert.Contains("[Play Integrity]", qaText);
+            StringAssert.Contains("[Reloj UTC]", qaText);
+            StringAssert.Contains("[Consentimiento Analítica]", qaText);
             StringAssert.Contains("[Analítica CAPY-BATTLE", qaText);
+
+            Assert.IsFalse(profile.commercial.analyticsConsentGranted, "Opt-in analytics consent must default to OFF.");
+            _game.ToggleAnalyticsConsentPreference();
+            Assert.IsTrue(profile.commercial.analyticsConsentGranted);
+            Assert.IsTrue(AnalyticsAndRetentionTracker.ActiveSink.IsRemoteTransmissionConsented);
+            _game.ToggleAnalyticsConsentPreference();
+            Assert.IsFalse(profile.commercial.analyticsConsentGranted);
+            Assert.IsFalse(AnalyticsAndRetentionTracker.ActiveSink.IsRemoteTransmissionConsented);
         }
     }
 }

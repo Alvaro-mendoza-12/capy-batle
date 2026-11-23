@@ -102,7 +102,11 @@ namespace CapyMergeDefense.Core
         private GachaSystem _gacha;
         private SaveAndBackendSyncService _save;
         private RuntimePerformanceProfiler _perfProfiler;
+        private readonly PlayIntegrityClientBridge _playIntegrity = new PlayIntegrityClientBridge();
+        private readonly AuthoritativeClockGuard _clockGuard = new AuthoritativeClockGuard();
         private PlayerSavePayload _profile;
+        internal PlayIntegrityClientBridge PlayIntegrity => _playIntegrity;
+        internal AuthoritativeClockGuard ClockGuard => _clockGuard;
         private static readonly Vector2 ArenaCenter = new Vector2(0, -73);
         private RectTransform _stage, _battle, _battleWorld, _enemyShadowLayer, _enemyLayer, _progress, _portal, _crystal;
         private Font _hubHeadingFont;
@@ -233,6 +237,7 @@ namespace CapyMergeDefense.Core
         private void LoadProfile()
         {
             _profile = _save.LoadLocal();
+            AnalyticsAndRetentionTracker.ActiveSink?.SetUserConsent(_profile?.commercial?.analyticsConsentGranted == true);
             _economy.currentChapter = Mathf.Max(1, _profile.chapter);
             _economy.permanentGold = _profile.gold;
             _economy.gems = _profile.gems;
@@ -849,8 +854,6 @@ namespace CapyMergeDefense.Core
             view.Tint = kind switch
             {
                 EnemyKind.Elite => new Color32(233, 177, 252, 255),
-                EnemyKind.AshShaman => new Color32(255, 152, 112, 255),
-                EnemyKind.VoidStalker => new Color32(188, 158, 255, 255),
                 _ => Color.white
             };
             view.Art.color = view.Tint;
