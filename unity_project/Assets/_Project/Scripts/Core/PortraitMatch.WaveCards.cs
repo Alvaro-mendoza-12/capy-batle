@@ -313,6 +313,7 @@ namespace CapyMergeDefense.Core
             _status.text = merged ? $"Fusionaste {ShortHeroName(card.UnitId)}." : $"Desplegaste {ShortHeroName(card.UnitId)}.";
             _economy.AddMana(-card.ManaCost);
             _economy.summonsInMatch++;
+            RecordTelemetrySummon(card.ManaCost);
             _audioManager?.PlaySfx(merged ? "sfx_merge" : "sfx_card_deploy", 0.9f);
             Vector2 slotPos = SlotCenter(boardSlot);
             StageBurst(slotPos, merged ? GoldStar : NovvinAqua, merged ? 16 : 9);

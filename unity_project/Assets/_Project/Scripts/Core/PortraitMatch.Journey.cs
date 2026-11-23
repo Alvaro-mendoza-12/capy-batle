@@ -169,6 +169,12 @@ namespace CapyMergeDefense.Core
                 PlayerProgression.AddFragments(_profile, clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
                 _journeyResult += $" · +{clearedSpec.FirstClearShards} frag.";
             }
+            if (_routeLevel >= 2 && (_wave.crystalLives >= 6 || _matchElementalCombos >= 1))
+            {
+                progress.food += 2;
+                RecordTelemetryFruitsEarned(2);
+                _journeyResult += " · Obj. 2.º ✓ (+2 frutas)";
+            }
             if (clearedSpec.GrantsPantryChest)
             {
                 _profile.localContent.pantryChests++;

@@ -232,10 +232,14 @@ namespace CapyMergeDefense.Core
             _profile.gold = _economy.permanentGold;
             _catalog.TryGetValue(_collectionSelectedId, out var catEntry);
             string rarity = catEntry?.rarity ?? "Common";
+            int prevStage = PlayerProgression.EvolutionStage(_profile, _collectionSelectedId);
+            long goldSpent = PlayerProgression.EvolutionGoldCost(prevStage, rarity);
+            int fruitsSpent = PlayerProgression.EvolutionFruitCost(prevStage, rarity);
             if (!PlayerProgression.TryEvolve(_profile, _collectionSelectedId, rarity)) return;
             _economy.permanentGold = _profile.gold;
             GrantSeasonXp(60);
             RecordMissionUpgrade();
+            RecordTelemetryUpgrade(goldSpent, fruitsSpent, isEvolution: true);
             SaveProfile();
             _audioManager?.PlaySfx("sfx_victory", 0.90f, 0.04f);
             SelectCollectionHero(_collectionSelectedId);

@@ -503,5 +503,39 @@ namespace CapyMergeDefense.Tests
             File.WriteAllBytes(Path.Combine(dir, filename), tex.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(tex);
         }
+
+        [UnityTest]
+        public IEnumerator Cycle7_8_9_Store7PointPreview_SeasonPassFruits_And_LiveTelemetry_Pass()
+        {
+            yield return null;
+            var profile = Field<PlayerSavePayload>("_profile");
+            var econ = Field<EconomyAndOfflineManager>("_economy");
+            econ.permanentGold = 1500;
+            econ.gems = 200;
+            profile.gold = 1500;
+            profile.gems = 200;
+            profile.journey.food = 30;
+            PlayerProgression.AddFragments(profile, "capi_archer", 20);
+
+            // 1. Live telemetry tracks hero upgrades (level 1->2 and 2->3 with fruits)
+            Assert.IsTrue(_game.ExecuteDirectRosterUpgrade("capi_archer"));
+            Assert.IsTrue(_game.ExecuteDirectRosterUpgrade("capi_archer"));
+            Assert.GreaterOrEqual(profile.commercial.telemetry.upgradesPerformed, 2);
+            Assert.Greater(profile.commercial.telemetry.goldSpentTotal, 0);
+            Assert.Greater(profile.commercial.telemetry.fruitsSpentTotal, 0);
+
+            // 2. 7-Point Pre-Purchase Preview on Market Supply Bundle & Purchase Execution
+            Invoke("PromptPurchaseMarketSupplyBundle", 0);
+            yield return null;
+            Assert.GreaterOrEqual(profile.commercial.telemetry.storeViewsTotal, 1);
+
+            Assert.IsTrue(_game.ExecuteMarketSupplyBundlePurchase("supply_orchard_basket", "capi_archer"));
+            Assert.GreaterOrEqual(profile.commercial.telemetry.storePurchasesTotal, 1);
+            Assert.GreaterOrEqual(profile.commercial.totalFruitsCollected, 8);
+
+            // 3. Telemetry Diagnostic Report generator works cleanly
+            string report = _game.GenerateTelemetryBalanceDiagnosticReport();
+            StringAssert.Contains("[Telemetría Local CAPY-BATTLE]", report);
+        }
     }
 }

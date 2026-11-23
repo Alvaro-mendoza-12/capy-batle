@@ -222,7 +222,9 @@ namespace CapyMergeDefense.Data
             new AchievementSpec("ach_stars_12", "Estrellas del Junco", "Consigue 12 estrellas en campaña", 12, gems: 30, essences: 1),
             new AchievementSpec("ach_minigame_fan", "Alma del Huerto", "Logra 3 victorias en minijuegos", 3, gems: 20, fruits: 10),
             new AchievementSpec("ach_stylist", "Estilista del Refugio", "Adquiere 2 cosméticos en la Boutique", 2, gems: 20),
-            new AchievementSpec("ach_horde_8", "Muro Inquebrantable", "Alcanza la oleada 8 en modo Horda", 8, gems: 30, essences: 1)
+            new AchievementSpec("ach_horde_8", "Muro Inquebrantable", "Alcanza la oleada 8 en modo Horda", 8, gems: 30, essences: 1),
+            new AchievementSpec("ach_apple_harvester", "Maestro Agrícola", "Reúne o acumula 50 manzanas/frutas para tus mascotas", 50, gems: 25, essences: 1),
+            new AchievementSpec("ach_synergy_boss", "Estratega Elemental", "Derrota a un Jefe con 3+ elementos activos (Armonía)", 1, gems: 25, fruits: 8)
         };
 
         public static readonly RoadmapGoalSpec[] RoadmapGoals =
@@ -555,6 +557,8 @@ namespace CapyMergeDefense.Data
                 "ach_minigame_fan" => c.totalMinigameWins,
                 "ach_stylist" => CosmeticCatalog.OwnedCount(profile),
                 "ach_horde_8" => profile.hordeRecord,
+                "ach_apple_harvester" => Mathf.Max(c.totalFruitsCollected, profile.journey?.food ?? 0),
+                "ach_synergy_boss" => c.tacticalSynergyBossKills,
                 _ => 0
             };
         }

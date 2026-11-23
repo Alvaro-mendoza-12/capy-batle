@@ -123,6 +123,46 @@ namespace CapyMergeDefense.Core
                 StageBurst((Vector2)view.Enemy.transform.position * 100, Peach, 15);
                 PlayCue(1);
             }
+
+            // Specialized Enemy Behavior 1: Fast Scout Sprint Burst at <= 70% HP (cancelled by Frost slow!)
+            if (view.Kind == EnemyKind.Scout && !view.Raged && _routeLevel >= 3 &&
+                view.Enemy.currentHp <= view.Enemy.maxHp * 0.70f && view.Enemy.slowTimer <= 0f)
+            {
+                view.Raged = true;
+                view.Enemy.baseSpeed *= 1.18f;
+                Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                StageBurst(pos, GoldStar, 6);
+                SpawnFloatingText(pos + Vector2.up * 34f, "¡Esprint!", GoldStar, 22, 0.55f, 1.05f);
+            }
+
+            // Specialized Enemy Behavior 2: Elite Support Shaman Aura (heals & rallies nearby invaders every 4.8s!)
+            if (view.Kind == EnemyKind.Elite && view.Enemy.stunTimer <= 0f && (_mode != DefenseMode.Campaign || _routeLevel >= 4))
+            {
+                view.ActionDelay -= delta;
+                if (view.ActionDelay <= 0f)
+                {
+                    view.ActionDelay = 4.8f;
+                    int rallied = 0;
+                    Vector3 originPos = view.Enemy.transform.position;
+                    foreach (var other in _enemies)
+                    {
+                        if (other == null || other == view || !other.Enemy.gameObject.activeSelf || other.Enemy.isBoss) continue;
+                        if ((other.Enemy.transform.position - originPos).sqrMagnitude <= 2.2f * 2.2f)
+                        {
+                            other.Enemy.currentHp = Mathf.Min(other.Enemy.maxHp, other.Enemy.currentHp + other.Enemy.maxHp * 0.08f);
+                            rallied++;
+                        }
+                    }
+                    if (rallied > 0)
+                    {
+                        Vector2 uiPos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                        SpawnRingBurst(uiPos, Mint, 180f, 0.32f);
+                        SpawnFloatingText(uiPos + Vector2.up * 38f, $"¡Apoyo Élite +{rallied}!", Mint, 23, 0.65f, 1.12f);
+                    }
+                }
+                return;
+            }
+
             if (view.Kind != EnemyKind.Slinger || view.Enemy.stunTimer > 0) return;
             view.ActionDelay -= delta;
             if (view.ActionDelay > 0) return;

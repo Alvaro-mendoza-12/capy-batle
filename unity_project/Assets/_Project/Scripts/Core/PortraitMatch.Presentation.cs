@@ -650,9 +650,13 @@ namespace CapyMergeDefense.Core
             _catalog.TryGetValue(id, out var entry);
             string rarity = entry?.rarity ?? "Common";
             if (entry != null && !IsUnitUnlocked(entry)) return false;
+            int prevLv = PlayerProgression.Level(_profile, id);
+            long goldSpent = PlayerProgression.GoldCost(prevLv, rarity);
+            int fruitsSpent = PlayerProgression.FruitCost(prevLv, rarity);
             if (!PlayerProgression.TryUpgrade(_profile, id, rarity)) return false;
             _economy.permanentGold = _profile.gold;
             RecordMissionUpgrade();
+            RecordTelemetryUpgrade(goldSpent, fruitsSpent, isEvolution: false);
             _audioManager?.PlaySfx("sfx_upgrade", 0.88f);
             SaveProfile();
             RefreshCamp();

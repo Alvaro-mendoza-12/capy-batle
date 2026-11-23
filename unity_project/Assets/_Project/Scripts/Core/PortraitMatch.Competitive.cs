@@ -464,6 +464,8 @@ namespace CapyMergeDefense.Core
             int tier = _profile.seasonClaimedTier;
             _economy.AddPermanentGold(150 + tier * 40);
             _profile.evolutionEssence++;
+            _profile.journey.food += 6;
+            RecordTelemetryFruitsEarned(6);
             if (tier % 3 == 0) _economy.AddGems(15);
             CheckSkinUnlocks();
             SaveProfile();

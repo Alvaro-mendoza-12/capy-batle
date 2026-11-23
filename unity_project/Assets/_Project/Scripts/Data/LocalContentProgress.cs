@@ -63,7 +63,14 @@ namespace CapyMergeDefense.Data
         public int dailyOrchardBasketBuys;
         public int dailyShardChestBuys;
         public int dailyEvoKitBuys;
+        public int dailySeasonBoostBuys;
         public int roadmapClaimedMask;
+
+        // Cycle 8 & 9: Agricultural/Tactical Boss Challenges, Dual Season Pass & Phase 11 Live Telemetry
+        public bool premiumSeasonPassOwned;
+        public int totalFruitsCollected;
+        public int tacticalSynergyBossKills;
+        public GameplayTelemetrySnapshot telemetry = new GameplayTelemetrySnapshot();
 
         public bool HasAnyData =>
             (ownedCosmetics != null && ownedCosmetics.Count > 0) ||
@@ -78,9 +85,11 @@ namespace CapyMergeDefense.Data
             dailyMissionsClaimedMask > 0 ||
             weeklyMissionsClaimedMask > 0 ||
             roadmapClaimedMask > 0 ||
+            premiumSeasonPassOwned ||
             dailyOrchardBasketBuys > 0 ||
             dailyShardChestBuys > 0 ||
             dailyEvoKitBuys > 0 ||
+            dailySeasonBoostBuys > 0 ||
             harvestBestScore > 0 || orchardBestScore > 0 || memoryBestMoves > 0 ||
             fireflyBestSeconds > 0 || trailBestStars > 0 || stealthBestFloor > 0 || vikingBestWave > 0;
     }

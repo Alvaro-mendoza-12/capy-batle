@@ -300,5 +300,34 @@ namespace CapyMergeDefense.Tests
             }
             System.IO.File.WriteAllText(System.IO.Path.Combine(logDir, "mana_pacing_60_120_300.json"), JsonUtility.ToJson(manaReport, true));
         }
+
+        [Test]
+        public void Cycle7_8_9_SecondaryObjectives_Achievements10_And_TelemetryDiagnostics_AreVerified()
+        {
+            // 1. Every one of the 20 campaign stages has a non-empty SecondaryObjective
+            for (int s = 1; s <= 20; s++)
+            {
+                var spec = CampaignStageCatalog.Get(s);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(spec.SecondaryObjective), $"Stage {s} must define a tactical secondary objective.");
+            }
+
+            // 2. Achievements expanded to 10 permanent milestones including agricultural 50-apple goal & elemental synergy boss kill
+            Assert.AreEqual(10, MissionsAndAlbumCatalog.Achievements.Length);
+            var profile = new PlayerSavePayload();
+            profile.commercial = new CommercialProgress();
+            profile.commercial.totalFruitsCollected = 52;
+            profile.commercial.tacticalSynergyBossKills = 1;
+            var catalog = new List<UnitCatalogEntry> { new UnitCatalogEntry { unit_id = "capi_archer" } };
+
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimAchievement(profile, catalog, "ach_apple_harvester"));
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimAchievement(profile, catalog, "ach_synergy_boss"));
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryClaimAchievement(profile, catalog, "ach_apple_harvester"));
+
+            // 3. Untouched profile keeps CommercialProgress.HasAnyData == false even if passive telemetry struct exists
+            var cleanProfile = new PlayerSavePayload();
+            cleanProfile.commercial = new CommercialProgress();
+            cleanProfile.commercial.telemetry.levelsStarted = 3;
+            Assert.IsFalse(cleanProfile.commercial.HasAnyData, "Passive telemetry counters must not force older save formatVersion migration on untouched profiles.");
+        }
     }
 }

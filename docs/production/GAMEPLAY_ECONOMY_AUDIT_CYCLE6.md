@@ -93,3 +93,22 @@
 | **Dos Torres** | `60 s` | 5 | **5 / 9** | `114 s` | 190 | 56 | 7,110 | 2 |
 | **Dos Torres** | `120 s` | 7 | **7 / 9** | `114 s` | 360 | 76 | 21,240 | 4 |
 | **Dos Torres** | `300 s` | 11 | **9 / 9** | `114 s` | 860 | 156 | 82,200 | 10 |
+
+---
+
+## 5. Ciclos 7, 8 y 9: Comportamientos Enemigos, Objetivos Secundarios, Vista Previa de 7 Puntos y Telemetría Local (Fases 4.6, 5, 7, 8 y 11)
+
+1. **Comportamientos Enemigos Especializados y Reconocibles (`PortraitMatch.Encounter.cs` y `PortraitMatch.cs`):**
+   - **Explorador (`Scout`):** Activa un **Sprint de Evasión (`+18%` velocidad)** al caer al `<= 70%` de vida desde la etapa `1-03+`, salvo que esté ralentizado por Hielo (`capi_frost`).
+   - **Cangrejo Acorazado (`Tank`):** Entra con un **Escudo Frontal de Roca (`18%` de su vida máxima + `6%` reducción de daño)** desde la etapa `1-06+` y oleadas avanzadas de Horda, débil ante Rayo (`capi_lightning`, `1.85×`) y Tierra (`capi_seismic_golem`, `1.45×`).
+   - **Guardián Chamán (`Elite`):** Emite un **Pulso de Apoyo Élite (`+8%` curación a invasores cercanos cada `4,8 s`)** desde la etapa `1-04+`, premiando el uso de **`Prioridad: Fuerte / Jefe`**.
+   - **Polilla (`Flyer`) y Hondista (`Slinger`):** Mantienen `63%` resistencia al aturdimiento y lanzamiento de proyectiles de fango que retrasan la cadencia del defensor si no se mitigan con entrenamiento de Defensa.
+2. **Objetivos Secundarios en las 20 Etapas (`CampaignStageCatalog.cs` y `PortraitMatch.Journey.cs`):**
+   - Cada una de las 20 etapas define su propio `SecondaryObjective` táctico y otorga **`+2` frutas adicionales (`" · Obj. 2.º ✓ (+2 frutas)"`)** al superar la etapa conservando `>= 6` vidas del cristal o activando al menos una reacción elemental.
+3. **Vista Previa Comercial de 7 Puntos (`PortraitMatch.ProgressionAndEconomy.cs`):**
+   - Todo lote de suministros de `Mercado → Canjes` muestra antes de confirmar: **1. Producto y categoría**, **2. Contenido exacto**, **3. Utilidad real en la cuenta activa**, **4. Precio y saldo actual**, **5. Cupo diario UTC**, **6. Alternativa gratuita dentro del juego** y **7. Confirmación explícita**.
+4. **10 Logros Permanentes y Pase de Temporada Conectado (`MissionsAndAlbumCatalog.cs` y `PortraitMatch.Competitive.cs`):**
+   - Se amplió la pestaña `Logros (10)` con **`Cosecha Maestra` (`50` manzanas/frutas recolectadas)** y **`Maestro Elemental` (derrotar a un Jefe con `3+` elementos activos)**, y cada nivel del Pase de Temporada entrega **`+6` Frutas + `+1` Esencia + Oro**.
+5. **Telemetría Local y Diagnóstico de Equilibrio (`GameplayTelemetrySnapshot` + `GenerateTelemetryBalanceDiagnosticReport`):**
+   - Registra localmente (sin PII ni rastreo externo) partidas iniciadas/ganadas/perdidas, duración media, etapa con más derrotas, invocaciones, maná generado, oro/frutas ganados y gastados, mejoras, evoluciones y conversión de vistas previas de tienda.
+

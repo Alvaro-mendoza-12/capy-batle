@@ -27,11 +27,13 @@ namespace CapyMergeDefense.Data
         public readonly int RecommendedPower;
         public readonly string FeaturedShardUnitId;
         public readonly int FirstClearShards;
+        public readonly string SecondaryObjective;
 
         public CampaignStageSpec(int stage, string code, string title, string modifier, string tip,
             CampaignBossArchetype boss, float speedMult, float hpMult, float manaKillMult,
             float lightningSpeedBonus, int firstClearGems, bool grantsPantryChest,
-            int recommendedPower = 100, string featuredShardUnitId = "capi_archer", int firstClearShards = 0)
+            int recommendedPower = 100, string featuredShardUnitId = "capi_archer", int firstClearShards = 0,
+            string secondaryObjective = "")
         {
             Stage = stage;
             Code = code;
@@ -48,6 +50,20 @@ namespace CapyMergeDefense.Data
             RecommendedPower = recommendedPower;
             FeaturedShardUnitId = featuredShardUnitId;
             FirstClearShards = firstClearShards;
+            SecondaryObjective = string.IsNullOrEmpty(secondaryObjective)
+                ? ResolveDefaultSecondaryObjective(stage, boss)
+                : secondaryObjective;
+        }
+
+        private static string ResolveDefaultSecondaryObjective(int stage, CampaignBossArchetype boss)
+        {
+            if (boss == CampaignBossArchetype.ObsidianColossus)
+                return "Obj. 2.º: Rompe el Escudo Obsidiana y conserva 5+ vidas (+2 frutas)";
+            if (stage % 4 == 0)
+                return "Obj. 2.º: Vence al Jefe de fase conservando 6+ vidas (+2 frutas)";
+            if (stage % 3 == 0)
+                return "Obj. 2.º: Activa 1+ Combo Elemental o Sinergia (+2 frutas)";
+            return "Obj. 2.º: Despliega un defensor Rango 2+ y conserva 7+ vidas (+2 frutas)";
         }
     }
 

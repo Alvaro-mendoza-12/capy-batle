@@ -496,18 +496,24 @@ namespace CapyMergeDefense.Core
         private void PromptPurchaseMarketSupplyBundle(int index)
         {
             if (_playing || index < 0 || index >= MissionsAndAlbumCatalog.MarketSupplyBundles.Length) return;
+            RecordTelemetryStoreView();
             var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[index];
             int today = UtcDay();
             int left = MissionsAndAlbumCatalog.RemainingMarketSupplyStock(_profile, today, spec.Id);
             string targetUnit = ResolveTargetShardUnitId();
             string heroName = ShortHeroName(targetUnit);
+            int curLv = PlayerProgression.Level(_profile, targetUnit);
             bool canAfford = spec.UsesGems ? _economy.gems >= spec.Price : _economy.permanentGold >= spec.Price;
             string currency = spec.UsesGems ? $"{spec.Price} gemas (Saldo: {_economy.gems:N0})" : $"{spec.Price} oro (Saldo: {_economy.permanentGold:N0})";
-            string shardInfo = spec.GrantShards > 0 ? $"\nDestinatario de fragmentos: {heroName} (+{spec.GrantShards} frag.)" : "";
+            string shardInfo = spec.GrantShards > 0 ? $"\n• Destinatario: {heroName} Nv.{curLv} (+{spec.GrantShards} frag.)" : "";
+            string utilityInfo = spec.GrantEssences > 0
+                ? $"• Utilidad: Acelera Evolución Etapa {EvolutionStageRoman(PlayerProgression.EvolutionStage(_profile, targetUnit) + 1)} y Nv.{curLv + 1}"
+                : $"• Utilidad: Impulsa mejora Nv.{curLv} → Nv.{curLv + 1} y entrenamiento";
+            string freeAlt = "• Alternativa jugando: Cosecha del Huerto + Campaña + Misiones UTC";
 
             OpenConfirmation(
-                "Adquirir suministro",
-                $"{spec.Title} · {spec.ValueTag}\n{spec.ContentsSummary}{shardInfo}\nCoste: {currency} · Cupo diario: {left}/{spec.DailyLimit}",
+                "Confirmar adquisición",
+                $"{spec.Title} · [{spec.ValueTag}]\n{spec.ContentsSummary}{shardInfo}\n{utilityInfo}\n{freeAlt}\nPrecio: {currency} · Cupo hoy: {left}/{spec.DailyLimit}",
                 left > 0 && canAfford,
                 () => ExecuteMarketSupplyBundlePurchase(spec.Id, targetUnit));
         }
@@ -517,17 +523,127 @@ namespace CapyMergeDefense.Core
             if (_playing || _profile == null) return false;
             _profile.gold = _economy.permanentGold;
             _profile.gems = _economy.gems;
+            int foodBefore = _profile.journey?.food ?? 0;
+            long goldBefore = _profile.gold;
             string unitId = string.IsNullOrEmpty(targetUnitId) ? ResolveTargetShardUnitId() : targetUnitId;
             if (!MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(_profile, UtcDay(), bundleId, unitId))
                 return false;
             _economy.permanentGold = _profile.gold;
             _economy.gems = _profile.gems;
+            int foodDelta = Mathf.Max(0, (_profile.journey?.food ?? 0) - foodBefore);
+            if (foodDelta > 0) RecordTelemetryFruitsEarned(foodDelta);
+            if (_profile.gold < goldBefore) RecordTelemetryGoldSpent(goldBefore - _profile.gold);
+            RecordTelemetryStorePurchase();
             SaveProfile();
             _audioManager?.PlaySfx("sfx_chest_open", 0.90f, 0.04f);
             RefreshMarket();
             RefreshCamp();
             RefreshHud();
             return true;
+        }
+
+        // ============================================================
+        // PHASE 11: PRIVACY-SAFE LIVE TELEMETRY & BALANCE DIAGNOSTICS
+        // ============================================================
+
+        private GameplayTelemetrySnapshot Telemetry
+        {
+            get
+            {
+                if (_profile == null) return null;
+                _profile.commercial ??= new CommercialProgress();
+                _profile.commercial.telemetry ??= new GameplayTelemetrySnapshot();
+                return _profile.commercial.telemetry;
+            }
+        }
+
+        internal void RecordTelemetryMatchStart()
+        {
+            var t = Telemetry;
+            if (t != null) t.levelsStarted++;
+        }
+
+        internal void RecordTelemetryMatchEnd(bool won, float durationSeconds, long goldEarned, int fruitsEarned, int fragmentsEarned)
+        {
+            var t = Telemetry;
+            if (t == null) return;
+            t.totalMatchSeconds += Mathf.Max(0f, durationSeconds);
+            if (won) t.levelsCompleted++;
+            else t.defeats++;
+            if (goldEarned > 0) t.goldEarnedTotal += goldEarned;
+            if (fruitsEarned > 0)
+            {
+                t.fruitsEarnedTotal += fruitsEarned;
+                _profile.commercial.totalFruitsCollected += fruitsEarned;
+            }
+            if (fragmentsEarned > 0) t.fragmentsEarnedTotal += fragmentsEarned;
+        }
+
+        internal void RecordTelemetrySummon(int manaCost)
+        {
+            var t = Telemetry;
+            if (t == null) return;
+            t.unitsSummonedTotal++;
+            t.manaSpentTotal += Mathf.Max(0, manaCost);
+        }
+
+        internal void RecordTelemetryManaGenerated(int amount)
+        {
+            var t = Telemetry;
+            if (t != null && amount > 0) t.manaGeneratedTotal += amount;
+        }
+
+        internal void RecordTelemetryUpgrade(long goldSpent, int fruitsSpent, bool isEvolution)
+        {
+            var t = Telemetry;
+            if (t == null) return;
+            if (isEvolution) t.evolutionsPerformed++;
+            else t.upgradesPerformed++;
+            if (goldSpent > 0) t.goldSpentTotal += goldSpent;
+            if (fruitsSpent > 0) t.fruitsSpentTotal += fruitsSpent;
+        }
+
+        internal void RecordTelemetryFruitsEarned(int fruits)
+        {
+            var t = Telemetry;
+            if (t == null || fruits <= 0) return;
+            t.fruitsEarnedTotal += fruits;
+            _profile.commercial.totalFruitsCollected += fruits;
+        }
+
+        internal void RecordTelemetryGoldSpent(long gold)
+        {
+            var t = Telemetry;
+            if (t != null && gold > 0) t.goldSpentTotal += gold;
+        }
+
+        internal void RecordTelemetryStoreView()
+        {
+            var t = Telemetry;
+            if (t != null) t.storeViewsTotal++;
+        }
+
+        internal void RecordTelemetryStorePurchase()
+        {
+            var t = Telemetry;
+            if (t != null) t.storePurchasesTotal++;
+        }
+
+        internal string GenerateTelemetryBalanceDiagnosticReport()
+        {
+            var t = Telemetry;
+            if (t == null) return "Sin datos de telemetría.";
+            float winRate = t.levelsStarted > 0 ? (t.levelsCompleted / (float)t.levelsStarted) * 100f : 100f;
+            float goldAbsorption = t.goldEarnedTotal > 0 ? (t.goldSpentTotal / (float)t.goldEarnedTotal) * 100f : 0f;
+            float fruitAbsorption = t.fruitsEarnedTotal > 0 ? (t.fruitsSpentTotal / (float)t.fruitsEarnedTotal) * 100f : 0f;
+            string difficultyVerdict = winRate > 92f && t.levelsStarted >= 5
+                ? "ALERTA: Victoria >92% (considerar subir presión de oleada)"
+                : winRate < 40f && t.levelsStarted >= 5
+                    ? "ALERTA: Victoria <40% (revisar curva de poder recomendado)"
+                    : "EQUILIBRADO (curva de dificultad saludable)";
+            return $"[Telemetría Local CAPY-BATTLE] Partidas: {t.levelsCompleted}/{t.levelsStarted} ({winRate:0.0}% victorias · {difficultyVerdict}) | " +
+                   $"Tiempo jugado: {t.totalMatchSeconds:0.0}s | Invocaciones: {t.unitsSummonedTotal} (Maná +{t.manaGeneratedTotal}/-{t.manaSpentTotal}) | " +
+                   $"Mejoras: {t.upgradesPerformed} Nv / {t.evolutionsPerformed} Evo | Absorción Oro: {goldAbsorption:0.0}% | Absorción Frutas: {fruitAbsorption:0.0}%";
         }
     }
 }

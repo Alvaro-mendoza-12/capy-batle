@@ -483,6 +483,7 @@ namespace CapyMergeDefense.Core
             LastMatchWon = false;
             ClearSelection();
             _playing = true;
+            RecordTelemetryMatchStart();
             ResetCombatDepthMatchState();
             GiveFirstCampaignArcher(BeginBattleLesson());
             if (mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2)
@@ -783,6 +784,12 @@ namespace CapyMergeDefense.Core
             view.Enemy.Element = AssignEnemyElement(kind);
             view.Enemy.crystalDamage = boss ? 3 : kind == EnemyKind.Elite ? 2 : 1;
             view.Enemy.stunResistance = kind == EnemyKind.Flyer ? .63f : 0;
+            // Specialized Enemy Behavior 3: Armored Tanks in advanced stages enter with a frontal Rock Shield (weak to Lightning/Stone!)
+            if (!boss && kind == EnemyKind.Tank && ((_mode == DefenseMode.Campaign && _routeLevel >= 6) || (_horde && _wave.currentWave >= 4)))
+            {
+                view.Enemy.SetShield(hp * 0.18f);
+                view.Enemy.damageReduction = 0.06f;
+            }
             view.Kind = kind;
             view.NextCounterattack = _matchClock + 1.55f;
             view.ActionDelay = 3.2f;
@@ -871,8 +878,14 @@ namespace CapyMergeDefense.Core
             float modeManaMult = IsWaveCardsMode ? 0.62f : 1f;
             int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * stageManaMult * modeManaMult));
             _economy.AddMana(manaGain);
+            RecordTelemetryManaGenerated(manaGain);
             _matchDefeated++;
             RecordMissionKill(enemy.isBoss);
+            if (enemy.isBoss && _activeSynergySummary.Contains("Armonía"))
+            {
+                _profile.commercial ??= new CommercialProgress();
+                _profile.commercial.tacticalSynergyBossKills++;
+            }
             Vector2 pos = (Vector2)enemy.transform.position * 100;
             FlashDefeatLight(pos, enemy.isBoss);
             StageBurst(pos, enemy.isBoss ? Saffron : NovvinAqua, enemy.isBoss ? 18 : 6);
@@ -931,6 +944,8 @@ namespace CapyMergeDefense.Core
             ClearBattleVfx();
             ClearArcherArrows();
             _economy.AddPermanentGold(_earnedGold);
+            if (!abandoned)
+                RecordTelemetryMatchEnd(won, _matchClock, _earnedGold, fragments, !won && _mode == DefenseMode.Campaign ? _routeLevel : 0);
             SaveProfile();
             ShowHome();
             ShowResults(won, abandoned, fragments, record);
@@ -947,7 +962,9 @@ namespace CapyMergeDefense.Core
             if (_grid.TrySpawnUnit(rank, out GridUnitInstance unit,
                     requireAttacker: summons == 0, preferredId: preferred))
             {
+                int manaCost = Mathf.RoundToInt(_economy.GetNextSummonManaCost());
                 _economy.TrySpendManaForSummon();
+                RecordTelemetrySummon(manaCost);
                 StageBurst(SlotCenter(unit.slotIndex), Mint, 6);
                 _audioManager?.PlaySfx("sfx_summon", 0.78f, 0.06f);
                 if (summons == 0) _openingUnit = unit.unitId;
