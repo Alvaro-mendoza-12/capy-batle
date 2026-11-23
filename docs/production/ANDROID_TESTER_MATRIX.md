@@ -1,10 +1,10 @@
 # CAPY-BATTLE — Matriz de Pruebas en Hardware Android Físico y Estado Moto G04
 
 **Fecha:** 2026-11-22  
-**Versión Release Candidate:** `2.0.0-beta.10` (`AndroidBundleVersionCode: 33`)  
+**Versión Release Candidate:** `2.0.0-beta.11` (`AndroidBundleVersionCode: 34`)  
 **Paquete:** `com.novvin.capybattle`  
-**Rama:** `studio/commercial-transformation` (desde `main` `77ed038`)  
-**Artefacto `.aab` firmado:** `D:\Respaldo_CapyBattle_Seguro\CapyBattle_SubirPlayStore\00_CapyBattle-PlayStore-2.0.0-beta.10-v33.aab` (`76,42 MB`, `jar verified.`)
+**Rama:** `studio/cycle-6-gameplay-economy` (desde `studio/commercial-transformation` `7a0237c`, preservando `main` `77ed038`)  
+**Artefacto `.aab` firmado:** `D:\Respaldo_CapyBattle_Seguro\CapyBattle_SubirPlayStore\00_CapyBattle-PlayStore-2.0.0-beta.11-v34.aab` (`jar verified.`)
 
 ---
 

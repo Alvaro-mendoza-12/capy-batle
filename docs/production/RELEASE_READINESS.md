@@ -1,9 +1,9 @@
-# CAPY-BATTLE — Lista de Verificación de Preparación para Lanzamiento Beta (`2.0.0-beta.10` / `v33`)
+# CAPY-BATTLE — Lista de Verificación de Preparación para Lanzamiento Beta (`2.0.0-beta.11` / `v34`)
 
 **Fecha:** 2026-11-22  
 **Producto:** `Capy Battle` (`com.novvin.capybattle`)  
-**Versión Release Candidate:** **`2.0.0-beta.10`** (`AndroidBundleVersionCode: 33`)  
-**Rama Git:** `studio/commercial-transformation` (desde `origin/main` `77ed038`, lista para revisión/merge tras pruebas humanas)  
+**Versión Release Candidate:** **`2.0.0-beta.11`** (`AndroidBundleVersionCode: 34`)  
+**Rama Git:** `studio/cycle-6-gameplay-economy` (desde `studio/commercial-transformation` `7a0237c`, preservando `main` `77ed038`)  
 **Google Play Console App ID:** `4975611871161262626` · Developer ID: `5025597328346542588`
 
 ---
@@ -23,13 +23,13 @@
 
 ---
 
-## 2. Artefactos Listos para Evaluación Beta (`2.0.0-beta.10` / `v33`)
+## 2. Artefactos Listos para Evaluación Beta (`2.0.0-beta.11` / `v34`)
 
 - **Android `.aab` firmado (listo para subir manualmente a Prueba Cerrada en Play Console):**  
-  `D:\Respaldo_CapyBattle_Seguro\CapyBattle_SubirPlayStore\00_CapyBattle-PlayStore-2.0.0-beta.10-v33.aab` (`76,42 MB` / `80.133.758 bytes`).
+  `D:\Respaldo_CapyBattle_Seguro\CapyBattle_SubirPlayStore\00_CapyBattle-PlayStore-2.0.0-beta.11-v34.aab` (`jar verified.`, API 36, ARM64, Billing `8.3.0`).
 - **Windows x64 ejecutable (listo para pruebas en PC):**  
-  `D:\CapyBattle_Studio\playtest\CapyBattle-Windows-2.0.0-beta.10\CapyBattle.exe` (`241,42 MB`, humo 5 s PASS con `0` errores).
-- **Evidencia QA y visual:** **136/136 pruebas PASS** (`30` EditMode + `106` PlayMode) + `10` capturas GPU nuevas (`playtest/audit-commercial-after/`) + `15` capturas GPU de minijuegos/responsive (`playtest/audit-minigames-after/`).
+  `D:\CapyBattle_Studio\playtest\CapyBattle-Windows-2.0.0-beta.11\CapyBattle.exe` (humo 5 s PASS con `0` errores).
+- **Evidencia QA y visual:** **138/138 pruebas PASS** (`31` EditMode + `107` PlayMode) + `13` capturas GPU comerciales (`playtest/audit-commercial-after/01..13.png`) + simulación determinista `6×6` (`playtest/logs/economy_simulation_6x6.json`) + simulación de maná `60/120/300 s` (`playtest/logs/mana_pacing_60_120_300.json`).
 
 ---
 

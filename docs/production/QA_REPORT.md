@@ -1,9 +1,9 @@
-# CAPY-BATTLE — Reporte de Aseguramiento de Calidad (QA) — Transformación Comercial `2.0.0-beta.10` (`v33`)
+# CAPY-BATTLE — Reporte de Aseguramiento de Calidad (QA) — Ciclo 6 Gameplay, Economía y Progresión `2.0.0-beta.11` (`v34`)
 
 **Fecha:** 2026-11-22  
-**Versión certificada:** `2.0.0-beta.10` (`AndroidBundleVersionCode: 33`)  
-**Rama:** `studio/commercial-transformation` (creada desde `origin/main` `77ed038`)  
-**Evidencia verificada:** `playtest/logs/Final-v33-EditMode.xml`, `playtest/logs/Final-v33-PlayMode.xml`, `playtest/logs/Win64-v33-smoke.log`, `playtest/logs/v33-aab-manifest.xml`, `playtest/audit-commercial-after/` (10 capturas GPU comerciales), `playtest/audit-minigames-after/` (15 capturas GPU) y `playtest/audit-after/` (69 capturas GPU)
+**Versión certificada:** `2.0.0-beta.11` (`AndroidBundleVersionCode: 34`)  
+**Rama:** `studio/cycle-6-gameplay-economy` (creada desde `studio/commercial-transformation` `7a0237c`, preservando `main` `77ed038`)  
+**Evidencia verificada:** `playtest/logs/Final-v34-EditMode.xml`, `playtest/logs/Final-v34-PlayMode.xml`, `playtest/logs/economy_simulation_6x6.json`, `playtest/logs/mana_pacing_60_120_300.json`, `playtest/logs/Win64-v34-smoke.log`, `playtest/audit-commercial-after/` (13 capturas GPU comerciales)
 
 ---
 
@@ -11,9 +11,11 @@
 
 | Suite | Total | Aprobadas | Fallidas | Omitidas | Duración | Resultado |
 |---|---:|---:|---:|---:|---:|---|
-| **Unity EditMode** (`Final-v33-EditMode.xml`) | **30** | **30** | 0 | 0 | `0,36 s` | **100% PASS** |
-| **Unity PlayMode** (`Final-v33-PlayMode.xml`) | **106** | **106** | 0 | 0 | `86,17 s` | **100% PASS** |
-| **TOTAL UNITY** | **136** | **136** | **0** | **0** | **`86,53 s`** | **100% PASS** |
+| **Unity EditMode** (`Final-v34-EditMode.xml`) | **31** | **31** | 0 | 0 | `0,67 s` | **100% PASS** |
+| **Unity PlayMode** (`Final-v34-PlayMode.xml`) | **107** | **107** | 0 | 0 | `129,05 s` | **100% PASS** |
+| **TOTAL UNITY** | **138** | **138** | **0** | **0** | **`129,72 s`** | **100% PASS** |
+| **Simulación Determinista Economía `6×6`** (`economy_simulation_6x6.json`) | **36** | **36** | 0 | 0 | `< 0,1 s` | **100% PASS** |
+| **Simulación Ritmo de Maná `60/120/300 s`** (`mana_pacing_60_120_300.json`) | **12** | **12** | 0 | 0 | `< 0,1 s` | **100% PASS** |
 | **Contrato Backend NOVVIN SSO + Compras/Reembolsos** (`capy-battle-sso.test.js`) | Suite completa | **PASS** | 0 | 0 | `3,66 s` | **100% PASS** |
 | **Humo Runtime Windows x64** (`CapyBattle.exe` 5 s vivo) | Arranque + 5 s | **PASS** | 0 | 0 | `5,0 s` | **`alive=True`, 0 errores** |
 
