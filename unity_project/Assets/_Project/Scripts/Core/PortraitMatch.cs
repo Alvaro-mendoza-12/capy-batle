@@ -1005,7 +1005,7 @@ namespace CapyMergeDefense.Core
             if (unit.StaggerProtection < 0) unit.StaggerProtection = trained?.heartTraining ?? 0;
             float mergeMastery = unit.rank >= 2 ? 1f + MasteryMergeDamageBonus() : 1f;
             float totalDamageMult = PlayerProgression.TotalPowerMultiplier(unitLv, evoStage) * MasteryGlobalDamageMultiplier() * mergeMastery;
-            slot.Combat.Configure(unit, stats, totalDamageMult, evoStage, 1f + .05f * (trained?.attackTraining ?? 0));
+            slot.Combat.Configure(unit, stats, totalDamageMult, evoStage, 1f + .05f * (trained?.attackTraining ?? 0), unitLv);
             ApplySquadStats(slot, grantAdditionalHealth: false);
             if (stats != null && (IsUnitAttacker(stats) || stats.base_damage > 0f))
                 slot.Combat.attackRange = Mathf.Max(slot.Combat.attackRange, LaneReach(slot.Combat.transform.localPosition));
@@ -1038,8 +1038,11 @@ namespace CapyMergeDefense.Core
                 {
                     GridUnitInstance adjacent = _units[neighbor].Unit;
                     if (adjacent != null && _catalog.TryGetValue(adjacent.unitId, out var stats))
-                        bonus += stats.adjacent_attack_speed_bonus * (1f + .05f *
-                            (PlayerProgression.Find(_profile, adjacent.unitId)?.attackTraining ?? 0));
+                    {
+                        var adjProg = PlayerProgression.Find(_profile, adjacent.unitId);
+                        float auraMult = PlayerProgression.SupportAuraMultiplier(adjProg?.level ?? 1, adjProg?.evolutionStage ?? 0);
+                        bonus += stats.adjacent_attack_speed_bonus * auraMult * (1f + .05f * (adjProg?.attackTraining ?? 0));
+                    }
                 }
                 float newSpeed = bonus + MasteryGlobalSpeedBonus();
                 float gainedSpeed = newSpeed - _units[i].Combat.attackSpeedBonusFromSynergy;

@@ -77,6 +77,85 @@ namespace CapyMergeDefense.Data
         }
     }
 
+    public enum RoadmapHorizon
+    {
+        ShortTerm = 0,
+        MidTerm = 1,
+        LongTerm = 2
+    }
+
+    public readonly struct RoadmapGoalSpec
+    {
+        public readonly int BitIndex;
+        public readonly string Id;
+        public readonly RoadmapHorizon Horizon;
+        public readonly string Title;
+        public readonly string HowToAchieve;
+        public readonly string UnlockBenefit;
+        public readonly int Target;
+        public readonly int RewardGold;
+        public readonly int RewardGems;
+        public readonly int RewardFruits;
+        public readonly int RewardEssences;
+        public readonly string RewardShardUnitId;
+        public readonly int RewardShards;
+
+        public RoadmapGoalSpec(int bitIndex, string id, RoadmapHorizon horizon, string title,
+            string howToAchieve, string unlockBenefit, int target,
+            int gold = 0, int gems = 0, int fruits = 0, int essences = 0, string shardUnitId = "", int shards = 0)
+        {
+            BitIndex = bitIndex;
+            Id = id;
+            Horizon = horizon;
+            Title = title;
+            HowToAchieve = howToAchieve;
+            UnlockBenefit = unlockBenefit;
+            Target = target;
+            RewardGold = gold;
+            RewardGems = gems;
+            RewardFruits = fruits;
+            RewardEssences = essences;
+            RewardShardUnitId = shardUnitId;
+            RewardShards = shards;
+        }
+    }
+
+    public readonly struct MarketSupplyBundleSpec
+    {
+        public readonly string Id;
+        public readonly string Title;
+        public readonly string ValueTag;
+        public readonly string ContentsSummary;
+        public readonly bool UsesGems;
+        public readonly int Price;
+        public readonly int DailyLimit;
+        public readonly int GrantGold;
+        public readonly int GrantFruits;
+        public readonly int GrantTickets;
+        public readonly int GrantEssences;
+        public readonly int GrantShards;
+        public readonly string IconKey;
+
+        public MarketSupplyBundleSpec(string id, string title, string valueTag, string contentsSummary,
+            bool usesGems, int price, int dailyLimit, int grantGold, int grantFruits,
+            int grantTickets, int grantEssences, int grantShards, string iconKey)
+        {
+            Id = id;
+            Title = title;
+            ValueTag = valueTag;
+            ContentsSummary = contentsSummary;
+            UsesGems = usesGems;
+            Price = price;
+            DailyLimit = dailyLimit;
+            GrantGold = grantGold;
+            GrantFruits = grantFruits;
+            GrantTickets = grantTickets;
+            GrantEssences = grantEssences;
+            GrantShards = grantShards;
+            IconKey = iconKey;
+        }
+    }
+
     public readonly struct SeasonalEventSpec
     {
         public readonly string Title;
@@ -96,12 +175,13 @@ namespace CapyMergeDefense.Data
     }
 
     /// <summary>
-    /// Connected Retention & Progression Catalog:
+    /// Connected Retention, Progression Roadmap & Anti-Exploit Economy Catalog:
     /// - 5 Collectible Hero Album Sets
-    /// - 3 Real UTC Daily Missions
+    /// - 3 Real UTC Daily Missions (with monotonic Time-Travel clock guard)
     /// - 3 Real UTC Weekly Missions
     /// - 8 Permanent Milestone Achievements
-    /// - Real UTC-week rotating Seasonal Special Event
+    /// - 9 Short/Mid/Long-Term Progression Roadmap Goals
+    /// - 3 Transparent Commercial Supply Bundles with daily anti-abuse caps
     /// </summary>
     public static class MissionsAndAlbumCatalog
     {
@@ -145,6 +225,79 @@ namespace CapyMergeDefense.Data
             new AchievementSpec("ach_horde_8", "Muro Inquebrantable", "Alcanza la oleada 8 en modo Horda", 8, gems: 30, essences: 1)
         };
 
+        public static readonly RoadmapGoalSpec[] RoadmapGoals =
+        {
+            // Corto Plazo
+            new RoadmapGoalSpec(0, "rm_short_fruits", RoadmapHorizon.ShortTerm,
+                "Cosecha de Manzanas", "Reúne 15 frutas en Cosecha, Huerto o Campaña",
+                "Alimenta mascotas y sube de nivel Nv. 2→3+", 15,
+                gold: 180, shardUnitId: "capi_archer", shards: 3),
+            new RoadmapGoalSpec(1, "rm_short_upgrade", RoadmapHorizon.ShortTerm,
+                "Primer Ascenso de Nivel", "Mejora cualquier capibara a Nivel 2 o superior en Equipo",
+                "+8% daño, +1,5% cadencia y +6 vida en combate", 2,
+                gems: 15, fruits: 6),
+            new RoadmapGoalSpec(2, "rm_short_cosmetic", RoadmapHorizon.ShortTerm,
+                "Identidad del Refugio", "Desbloquea 1 accesorio o aspecto en la Boutique",
+                "Personaliza tu guardián y medallón de perfil", 1,
+                gold: 220, fruits: 5),
+
+            // Medio Plazo
+            new RoadmapGoalSpec(3, "rm_mid_evolve2", RoadmapHorizon.MidTerm,
+                "Despertar Etapa II", "Evoluciona 1 capibara a Etapa II (Nv. 3 + Frutas + Esencias)",
+                "Desbloquea Pasiva II (+10% daño a Élites/Jefes)", 1,
+                gems: 25, essences: 2),
+            new RoadmapGoalSpec(4, "rm_mid_queen", RoadmapHorizon.MidTerm,
+                "Vencedor de la Reina", "Supera la etapa 1-04 (Jefe Multifase Reina del Fango)",
+                "Abre la mitad superior del Capítulo 1 y Bardo del Viento", 5,
+                gold: 350, fruits: 10),
+            new RoadmapGoalSpec(5, "rm_mid_lineup6", RoadmapHorizon.MidTerm,
+                "Formación Sinérgica", "Desbloquea 6 capibaras distintos para tu escuadrón",
+                "Activa Armonía del Junco (+12% daño y +10% cadencia)", 6,
+                gems: 30, shardUnitId: "capi_frost", shards: 4),
+
+            // Largo Plazo
+            new RoadmapGoalSpec(6, "rm_long_colossus", RoadmapHorizon.LongTerm,
+                "Conquistador del Coloso", "Completa las 10 etapas del Capítulo 1 (hasta 2-02)",
+                "Domina al Coloso Obsidiana Glacial y Valle Nevado", 11,
+                gems: 60, essences: 3),
+            new RoadmapGoalSpec(7, "rm_long_master3", RoadmapHorizon.LongTerm,
+                "Maestro Coronado (Etapa III / Nv. 6)", "Alcanza Nivel 6+ o Etapa III con un capibara",
+                "Desbloquea Crítico Elemental cada 4.º golpe (+25%)", 6,
+                gold: 600, fruits: 15, essences: 2),
+            new RoadmapGoalSpec(8, "rm_long_collector", RoadmapHorizon.LongTerm,
+                "Leyenda de Aguas de Junco", "Desbloquea 12 capibaras en tu colección",
+                "Completa sets del Álbum y domina la Liga", 12,
+                gems: 75, essences: 3, shardUnitId: "capi_lightning", shards: 5)
+        };
+
+        public static readonly MarketSupplyBundleSpec[] MarketSupplyBundles =
+        {
+            new MarketSupplyBundleSpec(
+                "supply_orchard_basket",
+                "Cesta Agrícola del Huerto",
+                "SUMINISTRO DE ORO",
+                "+8 Manzanas/Frutas + 1 Semilla de Tómbola\nIdeal para subir de nivel Nv. 2+ y entrenar mascotas.",
+                usesGems: false, price: 320, dailyLimit: 2,
+                grantGold: 0, grantFruits: 8, grantTickets: 1, grantEssences: 0, grantShards: 0,
+                iconKey: "UI/IconHeart"),
+            new MarketSupplyBundleSpec(
+                "supply_guardian_shards",
+                "Cofre de Fragmentos del Escuadrón",
+                "+25% VALOR · SIN AZAR",
+                "+6 Fragmentos para tu héroe seleccionado + 250 Oro + 4 Frutas\nProgreso directo garantizado sin cajas sorpresa.",
+                usesGems: true, price: 45, dailyLimit: 3,
+                grantGold: 250, grantFruits: 4, grantTickets: 0, grantEssences: 0, grantShards: 6,
+                iconKey: "UI/IconCards"),
+            new MarketSupplyBundleSpec(
+                "supply_master_evolution",
+                "Kit de Evolución del Maestro",
+                "+35% VALOR · RECOMENDADO",
+                "+3 Esencias + 12 Frutas Especiales + 8 Fragmentos + 600 Oro\nTodo lo necesario para acelerar tu próxima Evolución.",
+                usesGems: true, price: 95, dailyLimit: 2,
+                grantGold: 600, grantFruits: 12, grantTickets: 0, grantEssences: 3, grantShards: 8,
+                iconKey: "UI/IconStar")
+        };
+
         public static SeasonalEventSpec ActiveSpecialEvent(int utcDay)
         {
             int weekIndex = Mathf.Abs(JourneyRules.Week(utcDay)) % 3;
@@ -168,21 +321,28 @@ namespace CapyMergeDefense.Data
             };
         }
 
+        /// <summary>
+        /// Monotonic UTC day/week rollover with anti-time-travel watermark (highWaterUtcDay).
+        /// Setting the device clock backward can never reset daily/weekly missions or daily caps.
+        /// </summary>
         public static void RollCounters(PlayerSavePayload profile, int utcDay)
         {
             if (profile == null) return;
             profile.commercial ??= new CommercialProgress();
             var c = profile.commercial;
-            if (c.dailyMissionDay != utcDay)
+            int effectiveDay = Mathf.Max(utcDay, c.highWaterUtcDay);
+            if (utcDay > c.highWaterUtcDay) c.highWaterUtcDay = utcDay;
+
+            if (c.dailyMissionDay == 0 || effectiveDay > c.dailyMissionDay)
             {
-                c.dailyMissionDay = utcDay;
+                c.dailyMissionDay = effectiveDay;
                 c.dailyMerges = 0;
                 c.dailyKills = 0;
                 c.dailyGames = 0;
                 c.dailyMissionsClaimedMask = 0;
             }
-            int week = JourneyRules.Week(utcDay);
-            if (c.weeklyMissionCycle != week)
+            int week = JourneyRules.Week(effectiveDay);
+            if (c.weeklyMissionCycle == 0 || week > c.weeklyMissionCycle)
             {
                 c.weeklyMissionCycle = week;
                 c.weeklyWins = 0;
@@ -190,6 +350,169 @@ namespace CapyMergeDefense.Data
                 c.weeklyMinigamesMask = 0;
                 c.weeklyMissionsClaimedMask = 0;
             }
+            if (c.repeatableRewardDay == 0 || effectiveDay > c.repeatableRewardDay)
+            {
+                c.repeatableRewardDay = effectiveDay;
+                c.dailyOrchardRewardRuns = 0;
+                c.dailyStealthRewardRuns = 0;
+                c.dailyVikingRewardRuns = 0;
+                c.dailyFireflyRewardRuns = 0;
+                c.dailyCampaignReplayRuns = 0;
+            }
+            if (c.marketSupplyDay == 0 || effectiveDay > c.marketSupplyDay)
+            {
+                c.marketSupplyDay = effectiveDay;
+                c.dailyOrchardBasketBuys = 0;
+                c.dailyShardChestBuys = 0;
+                c.dailyEvoKitBuys = 0;
+            }
+        }
+
+        /// <summary>
+        /// Anti-exploit repeatable reward guard: returns true if the player still has a full-reward run
+        /// available today (UTC) for the given activity, and increments its daily counter.
+        /// </summary>
+        public static bool TryConsumeDailyRepeatableAllowance(PlayerSavePayload profile, int utcDay, string activityKey, int maxFullRuns)
+        {
+            if (profile == null) return false;
+            RollCounters(profile, utcDay);
+            var c = profile.commercial;
+            switch (activityKey)
+            {
+                case "orchard":
+                    c.dailyOrchardRewardRuns++;
+                    return c.dailyOrchardRewardRuns <= maxFullRuns;
+                case "stealth":
+                    c.dailyStealthRewardRuns++;
+                    return c.dailyStealthRewardRuns <= maxFullRuns;
+                case "viking":
+                    c.dailyVikingRewardRuns++;
+                    return c.dailyVikingRewardRuns <= maxFullRuns;
+                case "firefly":
+                    c.dailyFireflyRewardRuns++;
+                    return c.dailyFireflyRewardRuns <= maxFullRuns;
+                case "campaign_replay":
+                    c.dailyCampaignReplayRuns++;
+                    return c.dailyCampaignReplayRuns <= maxFullRuns;
+                default:
+                    return true;
+            }
+        }
+
+        public static int RemainingMarketSupplyStock(PlayerSavePayload profile, int utcDay, string bundleId)
+        {
+            if (profile == null) return 0;
+            RollCounters(profile, utcDay);
+            var c = profile.commercial;
+            for (int i = 0; i < MarketSupplyBundles.Length; i++)
+            {
+                var b = MarketSupplyBundles[i];
+                if (b.Id != bundleId) continue;
+                int bought = bundleId switch
+                {
+                    "supply_orchard_basket" => c.dailyOrchardBasketBuys,
+                    "supply_guardian_shards" => c.dailyShardChestBuys,
+                    "supply_master_evolution" => c.dailyEvoKitBuys,
+                    _ => 0
+                };
+                return Mathf.Max(0, b.DailyLimit - bought);
+            }
+            return 0;
+        }
+
+        public static bool TryPurchaseMarketSupplyBundle(PlayerSavePayload profile, int utcDay, string bundleId, string targetUnitId)
+        {
+            if (profile == null) return false;
+            RollCounters(profile, utcDay);
+            if (RemainingMarketSupplyStock(profile, utcDay, bundleId) <= 0) return false;
+
+            for (int i = 0; i < MarketSupplyBundles.Length; i++)
+            {
+                var b = MarketSupplyBundles[i];
+                if (b.Id != bundleId) continue;
+                if (b.UsesGems)
+                {
+                    if (profile.gems < b.Price) return false;
+                    profile.gems -= b.Price;
+                }
+                else
+                {
+                    if (profile.gold < b.Price) return false;
+                    profile.gold -= b.Price;
+                }
+
+                var c = profile.commercial;
+                switch (bundleId)
+                {
+                    case "supply_orchard_basket": c.dailyOrchardBasketBuys++; break;
+                    case "supply_guardian_shards": c.dailyShardChestBuys++; break;
+                    case "supply_master_evolution": c.dailyEvoKitBuys++; break;
+                }
+
+                profile.gold += b.GrantGold;
+                profile.journey.food += b.GrantFruits;
+                profile.journey.tickets += b.GrantTickets;
+                profile.evolutionEssence += b.GrantEssences;
+                string shardUnit = string.IsNullOrEmpty(targetUnitId) ? "capi_archer" : targetUnitId;
+                if (b.GrantShards > 0)
+                    PlayerProgression.AddFragments(profile, shardUnit, b.GrantShards);
+
+                LocalContentRules.Record(profile.localContent, $"Suministro «{b.Title}» adquirido");
+                return true;
+            }
+            return false;
+        }
+
+        public static int RoadmapProgress(PlayerSavePayload profile, IList<UnitCatalogEntry> catalog, string goalId)
+        {
+            if (profile == null) return 0;
+            int maxLv = 1;
+            int maxEvo = 0;
+            if (profile.units != null)
+            {
+                for (int i = 0; i < profile.units.Count; i++)
+                {
+                    var u = profile.units[i];
+                    if (u == null) continue;
+                    if (u.level > maxLv) maxLv = u.level;
+                    if (u.evolutionStage > maxEvo) maxEvo = u.evolutionStage;
+                }
+            }
+            return goalId switch
+            {
+                "rm_short_fruits" => profile.journey?.food ?? 0,
+                "rm_short_upgrade" => maxLv,
+                "rm_short_cosmetic" => CosmeticCatalog.OwnedCount(profile) + (profile.localContent?.ownsMoonArcher == true ? 1 : 0),
+                "rm_mid_evolve2" => maxEvo,
+                "rm_mid_queen" => profile.chapter,
+                "rm_mid_lineup6" => CountOwnedUnits(profile, catalog),
+                "rm_long_colossus" => profile.chapter,
+                "rm_long_master3" => Mathf.Max(maxLv, maxEvo >= 2 ? 6 : 1),
+                "rm_long_collector" => CountOwnedUnits(profile, catalog),
+                _ => 0
+            };
+        }
+
+        public static bool IsRoadmapGoalClaimed(PlayerSavePayload profile, int bitIndex) =>
+            profile?.commercial != null && (profile.commercial.roadmapClaimedMask & (1 << bitIndex)) != 0;
+
+        public static bool TryClaimRoadmapGoal(PlayerSavePayload profile, IList<UnitCatalogEntry> catalog, int index)
+        {
+            if (profile == null || index < 0 || index >= RoadmapGoals.Length) return false;
+            profile.commercial ??= new CommercialProgress();
+            var goal = RoadmapGoals[index];
+            if (IsRoadmapGoalClaimed(profile, goal.BitIndex)) return false;
+            if (RoadmapProgress(profile, catalog, goal.Id) < goal.Target) return false;
+
+            profile.commercial.roadmapClaimedMask |= 1 << goal.BitIndex;
+            profile.gold += goal.RewardGold;
+            profile.gems += goal.RewardGems;
+            profile.journey.food += goal.RewardFruits;
+            profile.evolutionEssence += goal.RewardEssences;
+            if (goal.RewardShards > 0 && !string.IsNullOrEmpty(goal.RewardShardUnitId))
+                PlayerProgression.AddFragments(profile, goal.RewardShardUnitId, goal.RewardShards);
+            LocalContentRules.Record(profile.localContent, $"Meta alcanzada: {goal.Title}");
+            return true;
         }
 
         public static int DailyProgress(PlayerSavePayload profile, int index)
@@ -339,6 +662,8 @@ namespace CapyMergeDefense.Data
                 if ((c.weeklyMissionsClaimedMask & (1 << i)) == 0 && WeeklyProgress(profile, i) >= WeeklyMissions[i].Target) ready++;
             for (int i = 0; i < Achievements.Length; i++)
                 if (!c.claimedAchievements.Contains(Achievements[i].Id) && AchievementProgress(profile, catalog, Achievements[i].Id) >= Achievements[i].Target) ready++;
+            for (int i = 0; i < RoadmapGoals.Length; i++)
+                if (!IsRoadmapGoalClaimed(profile, RoadmapGoals[i].BitIndex) && RoadmapProgress(profile, catalog, RoadmapGoals[i].Id) >= RoadmapGoals[i].Target) ready++;
             return ready;
         }
 

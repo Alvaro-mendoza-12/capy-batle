@@ -94,11 +94,14 @@ namespace CapyMergeDefense.Core
                 return;
             }
             int bonus = Mathf.RoundToInt((PlayerProgression.EvolutionPowerMultiplier(stage + 1) - 1) * 100);
-            string requirements = $"{EvolutionStageTitle(id, stage + 1)}\n+{bonus}% de poder frente a la forma base\nNv. {PlayerProgression.EvolutionRequiredLevel(stage)} · {PlayerProgression.EvolutionGoldCost(stage):N0} oro · {PlayerProgression.EvolutionFragmentCost(stage)} frag. · {PlayerProgression.EvolutionEssenceCost(stage)} esencias";
+            string rarity = unit?.rarity ?? "Common";
+            _profile.gold = _economy.permanentGold;
+            string requirements = $"{EvolutionStageTitle(id, stage + 1)}\n+{bonus}% de poder · {PlayerProgression.EvolutionPassiveDescription(stage + 1)}\nNv. {PlayerProgression.EvolutionRequiredLevel(stage)} · {PlayerProgression.EvolutionGoldCost(stage, rarity):N0} oro · {PlayerProgression.EvolutionFragmentCost(stage, rarity)} frag. · {PlayerProgression.EvolutionFruitCost(stage, rarity)} frutas · {PlayerProgression.EvolutionEssenceCost(stage, rarity)} esencias";
             if (id == "fenec") requirements += $"\n{_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(stage)} victorias";
-            OpenConfirmation("Evolucionar", requirements, IsUnitUnlocked(unit) && PlayerProgression.CanEvolve(_profile, id), () =>
+            OpenConfirmation("Evolucionar", requirements, IsUnitUnlocked(unit) && PlayerProgression.CanEvolve(_profile, id, rarity), () =>
             {
-                if (!PlayerProgression.TryEvolve(_profile, id)) return;
+                _profile.gold = _economy.permanentGold;
+                if (!PlayerProgression.TryEvolve(_profile, id, rarity)) return;
                 _economy.permanentGold = _profile.gold;
                 GrantSeasonXp(60);
                 LocalContentRules.Record(_profile.localContent, $"{ShortHeroName(id)} evolucionó · Etapa {stage + 2}");

@@ -266,6 +266,56 @@ namespace CapyMergeDefense.Tests
         }
 
         [UnityTest]
+        public IEnumerator Cycle6UpgradePreviewInspectorProgressionRoadmapAndMarketSuppliesWorkEndToEnd()
+        {
+            var profile = Field<PlayerSavePayload>("_profile");
+            var economy = Field<EconomyAndOfflineManager>("_economy");
+            economy.AddPermanentGold(2500);
+            economy.AddGems(400);
+            profile.gold = economy.permanentGold;
+            profile.gems = economy.gems;
+            profile.journey.food = 20;
+            PlayerProgression.AddFragments(profile, "capi_archer", 12);
+
+            // 1. Open Hero Upgrade & Evolution Preview Inspector Modal and upgrade Lv 1 -> 2 -> 3 (spending Fruits on Lv 2 -> 3!)
+            _game.OpenHeroUpgradePreviewModal("capi_archer");
+            yield return null;
+            var inspector = Field<RectTransform>("_heroUpgradePreviewModal");
+            Assert.IsTrue(inspector.gameObject.activeInHierarchy);
+            Assert.That(Field<Text>("_inspStatsCompare").text, Does.Contain("Nv. 1  →  Nv. 2"));
+
+            var upgradeBtn = FindButton("Confirmar mejora de héroe");
+            Assert.IsTrue(upgradeBtn.interactable);
+            upgradeBtn.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(2, PlayerProgression.Level(profile, "capi_archer"));
+
+            int foodBeforeLv3 = profile.journey.food;
+            upgradeBtn.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(3, PlayerProgression.Level(profile, "capi_archer"));
+            Assert.Less(profile.journey.food, foodBeforeLv3, "Upgrading Lv 2 -> 3 from Inspector must consume Fruits/Apples.");
+            inspector.gameObject.SetActive(false);
+
+            // 2. Open Missions Tab 3 (Ruta de Progresión: Corto / Medio / Largo Plazo) and claim completed milestone
+            _game.OpenMissionsPanel(3);
+            yield return null;
+            var claimRoadmapBtn = FindButton("CobrarRuta_rm_short_upgrade");
+            Assert.IsNotNull(claimRoadmapBtn);
+            Assert.IsTrue(claimRoadmapBtn.interactable);
+            int gemsBefore = economy.gems;
+            claimRoadmapBtn.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(gemsBefore + 15, economy.gems);
+            Field<RectTransform>("_missionsPanel").gameObject.SetActive(false);
+
+            // 3. Purchase Transparent Market Supply Bundle (Cofre de Fragmentos del Escuadrón)
+            int shardsBefore = PlayerProgression.Find(profile, "capi_archer").fragments;
+            Assert.IsTrue(_game.ExecuteMarketSupplyBundlePurchase("supply_guardian_shards", "capi_archer"));
+            Assert.AreEqual(shardsBefore + 6, PlayerProgression.Find(profile, "capi_archer").fragments);
+        }
+
+        [UnityTest]
         public IEnumerator CaptureCommercialTransformationShowcaseWhenRequested()
         {
             if (Environment.GetEnvironmentVariable("CAPY_CAPTURE_COMMERCIAL") != "1")
@@ -376,6 +426,28 @@ namespace CapyMergeDefense.Tests
                 FindButton("Perfil").onClick.Invoke();
                 yield return null;
                 Snap(cam, rt, outDir, "09_profile_solar_frame.png");
+
+                // 11: Hero Upgrade & Evolution Preview Inspector Modal
+                PlayerProgression.AddFragments(profile, "capi_archer", 15);
+                profile.journey.food = 24;
+                profile.evolutionEssence = 3;
+                _game.OpenHeroUpgradePreviewModal("capi_archer");
+                yield return null;
+                Snap(cam, rt, outDir, "11_hero_upgrade_preview_inspector.png");
+                Field<RectTransform>("_heroUpgradePreviewModal").gameObject.SetActive(false);
+
+                // 12: Short / Mid / Long-Term Progression Roadmap Tab (Tab 3 in Missions)
+                _game.OpenMissionsPanel(3);
+                yield return null;
+                Snap(cam, rt, outDir, "12_progression_roadmap_tab.png");
+                Field<RectTransform>("_missionsPanel").gameObject.SetActive(false);
+
+                // 13: Mercado -> Canjes y Suministros Comerciales (3 Value Bundles + Gold Exchange)
+                FindButton("Mercado").onClick.Invoke();
+                yield return null;
+                FindButton("Canjes del mercado").onClick.Invoke();
+                yield return null;
+                Snap(cam, rt, outDir, "13_market_supply_bundles.png");
 
                 // 10: Stage 1-08 Trono de Obsidiana — Boss 2 Coloso Obsidiana + Obsidian Shield Bar + Target Priority Card
                 Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 8);

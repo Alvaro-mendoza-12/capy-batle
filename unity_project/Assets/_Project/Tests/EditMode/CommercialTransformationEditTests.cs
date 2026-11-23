@@ -216,5 +216,59 @@ namespace CapyMergeDefense.Tests
                 Assert.IsFalse(string.IsNullOrWhiteSpace(ev.Subtitle));
             }
         }
+
+        [Test]
+        public void Cycle6ProgressionRarityRequirementsFruitSinksAndAntiExploitGuardsWork()
+        {
+            // 1. Rarity-scaled upgrade costs & fruit requirements (Lv 1->2 accessible with 0 fruits; Lv 2->3+ requires fruits)
+            Assert.AreEqual(0, PlayerProgression.FruitCost(1, "Common"));
+            Assert.Greater(PlayerProgression.FruitCost(2, "Common"), 0);
+            Assert.Greater(PlayerProgression.GoldCost(3, "Legendary"), PlayerProgression.GoldCost(3, "Common"));
+            Assert.Greater(PlayerProgression.EvolutionGoldCost(0, "Legendary"), PlayerProgression.EvolutionGoldCost(0, "Common"));
+            Assert.Greater(PlayerProgression.EvolutionFruitCost(0, "Common"), 0);
+
+            var p = new PlayerSavePayload { gold = 500, chapter = 4 };
+            p.journey.food = 0;
+            PlayerProgression.AddFragments(p, "capi_archer", 10);
+
+            // Lv 1 -> 2 works with 0 fruits
+            Assert.IsTrue(PlayerProgression.TryUpgrade(p, "capi_archer", "Common"));
+            Assert.AreEqual(2, PlayerProgression.Level(p, "capi_archer"));
+
+            // Lv 2 -> 3 MUST fail when food == 0, and succeed once fruits are gathered!
+            Assert.IsFalse(PlayerProgression.TryUpgrade(p, "capi_archer", "Common"), "Lv 2->3 must require fruits.");
+            p.journey.food = 5;
+            Assert.IsTrue(PlayerProgression.TryUpgrade(p, "capi_archer", "Common"));
+            Assert.AreEqual(3, PlayerProgression.Level(p, "capi_archer"));
+            Assert.Less(p.journey.food, 5, "Lv 2->3 upgrade must consume fruits.");
+
+            // 2. Real perceptible combat stat scaling by Level & Evolution
+            Assert.Greater(PlayerProgression.LevelAttackSpeedBonus(5), 0f);
+            Assert.Greater(PlayerProgression.DefenderMaxHealthBonus(5, 2), PlayerProgression.DefenderMaxHealthBonus(1, 0));
+            Assert.Greater(PlayerProgression.SupportAuraMultiplier(5, 2), 1f);
+            Assert.Greater(PlayerProgression.ManaGenerationMultiplier(5, 2), 1f);
+
+            // 3. Anti-Time-Travel Clock Rollback Guard
+            int today = 20600;
+            MissionsAndAlbumCatalog.RollCounters(p, today);
+            p.commercial.dailyMerges = 6;
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryClaimDailyMission(p, today, 0));
+            // Attempt clock rollback exploit to yesterday (today - 1)
+            MissionsAndAlbumCatalog.RollCounters(p, today - 1);
+            Assert.AreEqual(1, p.commercial.dailyMissionsClaimedMask, "Clock rollback must NEVER reset claimed daily missions.");
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryClaimDailyMission(p, today - 1, 0));
+
+            // 4. Daily Repeatable Minigame Cap & Market Supply Bundle Daily Stock Cap
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, today, "viking", 1));
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, today, "viking", 1), "2nd Viking win same day must not grant full epic shard allowance.");
+
+            p.gold = 2000;
+            p.gems = 300;
+            Assert.AreEqual(2, MissionsAndAlbumCatalog.RemainingMarketSupplyStock(p, today, "supply_orchard_basket"));
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(p, today, "supply_orchard_basket", "capi_archer"));
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(p, today, "supply_orchard_basket", "capi_archer"));
+            Assert.AreEqual(0, MissionsAndAlbumCatalog.RemainingMarketSupplyStock(p, today, "supply_orchard_basket"));
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(p, today, "supply_orchard_basket", "capi_archer"), "Must enforce daily market supply cap.");
+        }
     }
 }

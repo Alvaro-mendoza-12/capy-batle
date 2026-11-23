@@ -196,6 +196,7 @@ namespace CapyMergeDefense.Core
             _recharge.gameObject.SetActive(false);
             if (_boutiquePreviewModal != null) _boutiquePreviewModal.gameObject.SetActive(false);
             if (_boutiquePanel != null) _boutiquePanel.gameObject.SetActive(false);
+            if (_heroUpgradePreviewModal != null) _heroUpgradePreviewModal.gameObject.SetActive(false);
             if (_missionsPanel != null) _missionsPanel.gameObject.SetActive(false);
             if (_albumPanel != null) _albumPanel.gameObject.SetActive(false);
             if (_comparePanel != null) _comparePanel.gameObject.SetActive(false);
@@ -223,6 +224,11 @@ namespace CapyMergeDefense.Core
             if (_boutiquePreviewModal != null && _boutiquePreviewModal.gameObject.activeSelf)
             {
                 _boutiquePreviewModal.gameObject.SetActive(false);
+                return true;
+            }
+            if (_heroUpgradePreviewModal != null && _heroUpgradePreviewModal.gameObject.activeSelf)
+            {
+                _heroUpgradePreviewModal.gameObject.SetActive(false);
                 return true;
             }
             if (_boutiquePanel != null && _boutiquePanel.gameObject.activeSelf)
@@ -385,8 +391,9 @@ namespace CapyMergeDefense.Core
 
         private void RefreshMarket()
         {
-            _marketBalance.text = $"Saldo  ·  {_economy.permanentGold:N0} oro     {_economy.gems:N0} gemas";
+            _marketBalance.text = $"Saldo  ·  {_economy.permanentGold:N0} oro     {_economy.gems:N0} gemas     {_profile.journey.food:N0} frutas";
             _exchangeButton.interactable = _economy.gems >= ExchangeGems;
+            RefreshMarketSupplyBundlesUi();
         }
 
         private void ExchangeForGold()

@@ -23,7 +23,7 @@ namespace CapyMergeDefense.Core
         private RectTransform _missionsPanel;
         private RectTransform _missionsListContent;
         private Text _missionsEventTitle, _missionsEventSub, _missionsClockLabel;
-        private readonly Button[] _missionsTabs = new Button[3];
+        private readonly Button[] _missionsTabs = new Button[4];
         private int _missionsTabIndex;
         private readonly List<GameObject> _missionsSpawnedRows = new List<GameObject>(12);
 
@@ -45,6 +45,7 @@ namespace CapyMergeDefense.Core
             SpawnDynamicFourthLobbyCamper();
             CreateMissionsAndAchievementsPanel();
             CreateCollectionAlbumAndComparator();
+            CreateProgressionAndEconomySystems();
             RefreshLobbyMissionsBadge();
         }
 
@@ -111,17 +112,17 @@ namespace CapyMergeDefense.Core
             _missionsEventSub = Label("Detalle evento", evCard, "", new Vector2(46, -24), new Vector2(780, 68), 24, Cream);
             _missionsEventSub.alignment = TextAnchor.MiddleLeft;
 
-            // 3 Tabs: Diarias | Semanales | Logros (8)
+            // 4 Tabs: Diarias | Semanales | Logros (8) | Ruta (9)
             var tabsBar = Rect("Pestañas misiones", _missionsPanel, new Vector2(0, 492), new Vector2(984, 78));
             PinPortraitEdge(tabsBar, upper: true);
-            string[] tabNames = { "Diarias (3)", "Semanales (3)", "Logros (8)" };
-            for (int i = 0; i < 3; i++)
+            string[] tabNames = { "Diarias (3)", "Semanales (3)", "Logros (8)", "Ruta (9)" };
+            for (int i = 0; i < 4; i++)
             {
                 int idx = i;
-                _missionsTabs[i] = MakeButton("TabMisiones_" + i, tabsBar, new Vector2((i - 1) * 326f, 0), new Vector2(308, 72),
+                _missionsTabs[i] = MakeButton("TabMisiones_" + i, tabsBar, new Vector2((i - 1.5f) * 244f, 0), new Vector2(232, 72),
                     DeepTeal, () => SelectMissionsTab(idx), out var lbl);
                 lbl.text = tabNames[i];
-                lbl.fontSize = lbl.resizeTextMaxSize = 27;
+                lbl.fontSize = lbl.resizeTextMaxSize = 25;
             }
 
             // Stretched Scrollable Content Band
@@ -156,7 +157,7 @@ namespace CapyMergeDefense.Core
 
         internal void SelectMissionsTab(int tabIndex)
         {
-            _missionsTabIndex = Mathf.Clamp(tabIndex, 0, 2);
+            _missionsTabIndex = Mathf.Clamp(tabIndex, 0, 3);
             for (int i = 0; i < _missionsTabs.Length; i++)
             {
                 if (_missionsTabs[i] == null) continue;
@@ -211,7 +212,7 @@ namespace CapyMergeDefense.Core
                         () => ClaimWeeklyMissionAction(idx), "CobrarSemanal_" + i);
                 }
             }
-            else
+            else if (_missionsTabIndex == 2)
             {
                 int count = MissionsAndAlbumCatalog.Achievements.Length;
                 _missionsListContent.sizeDelta = new Vector2(_missionsListContent.sizeDelta.x, count * 212f + 40f);
@@ -226,6 +227,10 @@ namespace CapyMergeDefense.Core
                     AddMissionRow(i, ach.Title, ach.Requirement, prog, ach.Target, rew, claimed,
                         () => ClaimAchievementAction(capturedId), "CobrarLogro_" + ach.Id);
                 }
+            }
+            else
+            {
+                RebuildRoadmapTabRows();
             }
         }
 
@@ -378,16 +383,21 @@ namespace CapyMergeDefense.Core
         {
             if (_collectionPanel != null)
             {
-                // Compact Album & Compare buttons inside Collection top bar (y=496, safely below _campTabs y=566, above Vitrina y=326!)
-                var albumBtn = MakeButton("Abrir álbum colección", _collectionPanel, new Vector2(-236, 492), new Vector2(448, 54),
+                // Compact Album, Compare & Upgrade Inspector buttons inside Collection top bar (y=492, below _campTabs y=566, above Vitrina y=310!)
+                var albumBtn = MakeButton("Abrir álbum colección", _collectionPanel, new Vector2(-312, 492), new Vector2(296, 54),
                     Saffron, OpenCollectionAlbum, out var albLbl);
-                albLbl.text = "Álbum de Sets (5) ★";
-                albLbl.fontSize = albLbl.resizeTextMaxSize = 25;
+                albLbl.text = "Álbum (5) ★";
+                albLbl.fontSize = albLbl.resizeTextMaxSize = 24;
 
-                var cmpBtn = MakeButton("Comparar héroes colección", _collectionPanel, new Vector2(236, 492), new Vector2(448, 54),
+                var cmpBtn = MakeButton("Comparar héroes colección", _collectionPanel, new Vector2(0, 492), new Vector2(296, 54),
                     DeepTeal, OpenHeroComparator, out var cmpLbl);
-                cmpLbl.text = "Comparar 2 Héroes";
-                cmpLbl.fontSize = cmpLbl.resizeTextMaxSize = 25;
+                cmpLbl.text = "Comparar Héroes";
+                cmpLbl.fontSize = cmpLbl.resizeTextMaxSize = 24;
+
+                var inspBtn = MakeButton("Inspector mejora colección", _collectionPanel, new Vector2(312, 492), new Vector2(296, 54),
+                    Moss, () => OpenHeroUpgradePreviewModal(_collectionSelectedId), out var inspLbl);
+                inspLbl.text = "Mejorar / Vista Previa";
+                inspLbl.fontSize = inspLbl.resizeTextMaxSize = 23;
             }
 
             // 1. Collection Album Panel

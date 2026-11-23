@@ -205,15 +205,20 @@ namespace CapyMergeDefense.Core
                 return;
             }
 
+            _catalog.TryGetValue(unitId, out var catEntry);
+            string rarity = catEntry?.rarity ?? "Common";
             int reqLv = PlayerProgression.EvolutionRequiredLevel(stage);
-            int reqFrag = PlayerProgression.EvolutionFragmentCost(stage);
-            long reqGold = PlayerProgression.EvolutionGoldCost(stage);
-            int reqEss = PlayerProgression.EvolutionEssenceCost(stage);
+            int reqFrag = PlayerProgression.EvolutionFragmentCost(stage, rarity);
+            long reqGold = PlayerProgression.EvolutionGoldCost(stage, rarity);
+            int reqEss = PlayerProgression.EvolutionEssenceCost(stage, rarity);
+            int reqFruit = PlayerProgression.EvolutionFruitCost(stage, rarity);
+            int food = _profile.journey?.food ?? 0;
             int nextBonus = Mathf.RoundToInt((PlayerProgression.EvolutionPowerMultiplier(stage + 1) - 1f) * 100);
-            _evoRequirement.text = $"Siguiente (+{nextBonus}%): Nv {level}/{reqLv} · {frags}/{reqFrag} frag · {reqGold:N0} oro · {reqEss} esenc.";
+            _evoRequirement.text = $"Siguiente (+{nextBonus}%): Nv {level}/{reqLv} · {frags}/{reqFrag} frag · {food}/{reqFruit} frut · {reqGold:N0} oro · {reqEss} esenc.";
             if (unitId == "fenec")
                 _evoRequirement.text += $" · {_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(stage)} victorias";
-            bool canEvolve = PlayerProgression.CanEvolve(_profile, unitId);
+            _profile.gold = _economy.permanentGold;
+            bool canEvolve = PlayerProgression.CanEvolve(_profile, unitId, rarity);
             _evolveButton.interactable = canEvolve;
             _evolveButton.transition = Selectable.Transition.None;
             ApplyButtonSkin(_evolveButton, canEvolve ? "BtnGold" : "TabInactive",
@@ -224,7 +229,10 @@ namespace CapyMergeDefense.Core
         internal void TryEvolveSelectedHero()
         {
             if (_playing || string.IsNullOrEmpty(_collectionSelectedId)) return;
-            if (!PlayerProgression.TryEvolve(_profile, _collectionSelectedId)) return;
+            _profile.gold = _economy.permanentGold;
+            _catalog.TryGetValue(_collectionSelectedId, out var catEntry);
+            string rarity = catEntry?.rarity ?? "Common";
+            if (!PlayerProgression.TryEvolve(_profile, _collectionSelectedId, rarity)) return;
             _economy.permanentGold = _profile.gold;
             GrantSeasonXp(60);
             RecordMissionUpgrade();

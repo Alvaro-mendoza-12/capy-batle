@@ -85,7 +85,8 @@ namespace CapyMergeDefense.Data
             _ => 480
         };
 
-        internal static int FirstClearGold(int number) => number == 1 ? 180 : 100;
+        internal static int FirstClearGold(int number) =>
+            number <= 1 ? 180 : 100 + Mathf.Min(number - 1, 25) * 25 + (LocalStage(number) == StagesPerRegion ? 90 : 0);
 
         internal static bool UsesTwoTowers(int number) => Region(number) > 1 && LocalStage(number) == 4;
 

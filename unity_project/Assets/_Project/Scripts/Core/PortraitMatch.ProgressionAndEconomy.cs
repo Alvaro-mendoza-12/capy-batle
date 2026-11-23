@@ -1,0 +1,533 @@
+using System;
+using System.Collections.Generic;
+using CapyMergeDefense.Combat;
+using CapyMergeDefense.Data;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CapyMergeDefense.Core
+{
+    /// <summary>
+    /// Cycle 6 Deep Gameplay, Progression, Economy & Commercial Monetization Engine:
+    /// 1) Hero Upgrade & Evolution Preview Inspector Modal (_heroUpgradePreviewModal):
+    ///    - Shows Current Level -> Next Level, Current Evolution -> Next Evolution, Unlock Requirements
+    ///    - Shows Current Combat Stats vs Next Combat Stats (ATQ/Aura/Mana, Combat HP, Speed, Range, PWR, Evolution Passive)
+    ///    - Shows Required vs Available vs Missing Resources (Gold, Hero Shards, Apples/Fruits, Evolution Essences)
+    ///    - Live Result Preview portrait + Direct Contextual Resource Shortcut ("Ir a conseguir recursos")
+    /// 2) Short / Mid / Long-Term Progression Roadmap (Tab 3 in Missions & Achievements + shortcut in Equipo)
+    /// 3) Transparent Commercial Supply Bundles in Mercado -> Canjes (Orchard Basket, Guardian Shard Chest, Master Evolution Kit)
+    /// </summary>
+    public sealed partial class PortraitMatch
+    {
+        // Hero Upgrade & Evolution Preview Inspector Modal
+        private RectTransform _heroUpgradePreviewModal;
+        private string _inspectedHeroId = "capi_archer";
+        private PortraitArtwork _inspCurrentArt, _inspNextArt, _inspNextAura;
+        private Text _inspHeaderTitle, _inspRarityRole, _inspUnlockState;
+        private Text _inspBeforeTitle, _inspAfterTitle;
+        private Text _inspStatsCompare, _inspPassivePreview;
+        private Text _inspResourceTable, _inspMissingHint;
+        private Button _inspUpgradeBtn, _inspEvolveBtn, _inspFarmShortcutBtn;
+        private Text _inspUpgradeBtnLbl, _inspEvolveBtnLbl, _inspFarmShortcutLbl;
+
+        // Commercial Supply Bundles UI in Mercado -> Canjes
+        private readonly Button[] _marketSupplyBtns = new Button[3];
+        private readonly Text[] _marketSupplyBtnLabels = new Text[3];
+        private readonly Text[] _marketSupplyStockLabels = new Text[3];
+
+        private void CreateProgressionAndEconomySystems()
+        {
+            CreateHeroUpgradePreviewModal();
+        }
+
+        private void CreateHeroUpgradePreviewModal()
+        {
+            _heroUpgradePreviewModal = HubPanel("Inspector de mejora y evolución", out var shell, 1340f);
+            AddClose("Cerrar inspector de mejora", shell, 428, 598, () => _heroUpgradePreviewModal.gameObject.SetActive(false));
+
+            _inspHeaderTitle = Label("Título inspector", shell, "", new Vector2(-42, 602), new Vector2(780, 64), 44, GoldStar, true);
+            _inspHeaderTitle.alignment = TextAnchor.MiddleLeft;
+            AddLabelOutline(_inspHeaderTitle, PlumInk, 3);
+
+            _inspRarityRole = Label("Rareza y rol inspector", shell, "", new Vector2(-42, 548), new Vector2(780, 38), 25, NovvinAqua, true);
+            _inspRarityRole.alignment = TextAnchor.MiddleLeft;
+
+            _inspUnlockState = Label("Estado desbloqueo inspector", shell, "", new Vector2(0, 504), new Vector2(884, 38), 24, Mint, true);
+
+            // Side-by-side Before -> After Visual Preview Cards
+            var beforeCard = HubCard("EstadoActualCard", shell, new Vector2(-232, 342), new Vector2(428, 254), HubSlate, HubAccent);
+            _inspBeforeTitle = Label("TituloActual", beforeCard, "", new Vector2(0, 92), new Vector2(396, 38), 24, Cream, true);
+            _inspCurrentArt = AddArt(Rect("ArteActual", beforeCard, new Vector2(0, -14), Vector2.one * 158f), null, Color.white);
+            _inspCurrentArt.preserveAspect = true;
+
+            var afterCard = HubCard("ResultadoPrevistoCard", shell, new Vector2(232, 342), new Vector2(428, 254), HubSlate, HubAmber);
+            _inspAfterTitle = Label("TituloResultado", afterCard, "", new Vector2(0, 92), new Vector2(396, 38), 24, GoldStar, true);
+            _inspNextAura = AddArt(Rect("AuraResultado", afterCard, new Vector2(0, -14), Vector2.one * 176f),
+                _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.82f, 0.28f, 0.42f));
+            _inspNextArt = AddArt(Rect("ArteResultado", afterCard, new Vector2(0, -14), Vector2.one * 164f), null, Color.white);
+            _inspNextArt.preserveAspect = true;
+
+            // Stats Comparison Card (Current Stats -> Next Level & Next Evolution Stats)
+            var statsCard = HubCard("ComparativaEstadisticasCard", shell, new Vector2(0, 74), new Vector2(892, 236), HubCoal, NovvinAqua);
+            var stHdr = Label("HeaderStats", statsCard, "ESTADÍSTICAS DE COMBATE (ACTUAL → SIGUIENTE NIVEL)", new Vector2(0, 86), new Vector2(844, 34), 23, GoldStar, true);
+            AddLabelOutline(stHdr, PlumInk, 1);
+            _inspStatsCompare = Label("TablaStats", statsCard, "", new Vector2(0, 6), new Vector2(848, 118), 23, Cream);
+            _inspPassivePreview = Label("PasivaEvolucion", statsCard, "", new Vector2(0, -82), new Vector2(848, 42), 22, NovvinAqua, true);
+
+            // Resource Requirements Table Card (Required / Available / Missing)
+            var reqCard = HubCard("RequisitosRecursosCard", shell, new Vector2(0, -196), new Vector2(892, 258), HubSlate, HubAmber);
+            var rqHdr = Label("HeaderRequisitos", reqCard, "RECURSOS NECESARIOS · DISPONIBLES · FALTANTES", new Vector2(0, 96), new Vector2(844, 34), 23, GoldStar, true);
+            AddLabelOutline(rqHdr, PlumInk, 1);
+            _inspResourceTable = Label("TablaRecursos", reqCard, "", new Vector2(0, 6), new Vector2(848, 134), 22, Cream);
+            _inspMissingHint = Label("AvisoFaltantes", reqCard, "", new Vector2(0, -92), new Vector2(848, 46), 22, Peach, true);
+
+            // Action Buttons inside Inspector
+            _inspUpgradeBtn = MakeButton("Confirmar mejora de héroe", shell, new Vector2(-228, -408), new Vector2(432, 92),
+                Moss, ConfirmUpgradeFromInspector, out _inspUpgradeBtnLbl);
+            _inspUpgradeBtnLbl.fontSize = _inspUpgradeBtnLbl.resizeTextMaxSize = 27;
+
+            _inspEvolveBtn = MakeButton("Evolucionar desde inspector", shell, new Vector2(228, -408), new Vector2(432, 92),
+                Saffron, ConfirmEvolutionFromInspector, out _inspEvolveBtnLbl);
+            _inspEvolveBtnLbl.fontSize = _inspEvolveBtnLbl.resizeTextMaxSize = 27;
+
+            _inspFarmShortcutBtn = MakeButton("Ir a conseguir recursos", shell, new Vector2(0, -528), new Vector2(888, 84),
+                DeepTeal, OpenMissingResourceActivityFromInspector, out _inspFarmShortcutLbl);
+            _inspFarmShortcutLbl.fontSize = _inspFarmShortcutLbl.resizeTextMaxSize = 26;
+        }
+
+        internal void OpenHeroUpgradePreviewModal(string unitId)
+        {
+            if (_playing || _heroUpgradePreviewModal == null) return;
+            if (string.IsNullOrEmpty(unitId) || !_catalog.ContainsKey(unitId))
+                unitId = _collectionSelectedId ?? "capi_archer";
+            _inspectedHeroId = unitId;
+            RefreshHeroUpgradePreviewModal();
+            _heroUpgradePreviewModal.SetAsLastSibling();
+            _heroUpgradePreviewModal.gameObject.SetActive(true);
+        }
+
+        private void RefreshHeroUpgradePreviewModal()
+        {
+            if (_heroUpgradePreviewModal == null || _profile == null || !_catalog.TryGetValue(_inspectedHeroId, out var u))
+                return;
+
+            _profile.gold = _economy.permanentGold;
+            _profile.gems = _economy.gems;
+
+            UnitProgress prog = PlayerProgression.Find(_profile, u.unit_id);
+            int lv = prog?.level ?? 1;
+            int nextLv = Mathf.Min(PlayerProgression.MaxLevel, lv + 1);
+            int evo = Mathf.Clamp(prog?.evolutionStage ?? 0, 0, PlayerProgression.MaxEvolutionStage);
+            int nextEvo = Mathf.Min(PlayerProgression.MaxEvolutionStage, evo + 1);
+            int frags = prog?.fragments ?? 0;
+            int food = _profile.journey?.food ?? 0;
+            int essences = _profile.evolutionEssence;
+            long gold = _profile.gold;
+            bool unlocked = IsUnitUnlocked(u);
+            bool cappedLv = lv >= PlayerProgression.MaxLevel;
+            bool cappedEvo = evo >= PlayerProgression.MaxEvolutionStage;
+
+            string elemName = BattleElements.DisplayName(BattleElements.ForAbility(u.CombatAbility));
+            string roleName = !IsUnitAttacker(u)
+                ? (u.adjacent_attack_speed_bonus > 0 ? "Apoyo Táctico" : "Economía Maná")
+                : u.aoe_radius > 0 ? "Artillería Área"
+                : u.slow_duration > 0 || u.stun_every_n_hits > 0 ? "Control"
+                : "Atacante";
+
+            int curPwr = PlayerProgression.CalculateUnitPower(u, prog);
+            var simNextProg = new UnitProgress
+            {
+                unitId = u.unit_id,
+                level = nextLv,
+                evolutionStage = evo,
+                attackTraining = prog?.attackTraining ?? 0,
+                guardTraining = prog?.guardTraining ?? 0,
+                heartTraining = prog?.heartTraining ?? 0
+            };
+            int nextPwr = PlayerProgression.CalculateUnitPower(u, simNextProg);
+
+            _inspHeaderTitle.text = $"{u.name}  ·  {RarityEs(u.rarity)}";
+            _inspHeaderTitle.color = RarityColor(u.rarity);
+            _inspRarityRole.text = $"Elemento: {elemName}   ·   Rol: {roleName}   ·   Poder: {curPwr} → {nextPwr} PWR (+{Mathf.Max(0, nextPwr - curPwr)})";
+
+            if (unlocked)
+            {
+                _inspUnlockState.text = $"Estado: Desbloqueado  ·  Etapa actual: {EvolutionStageTitle(u.unit_id, evo)}";
+                _inspUnlockState.color = Mint;
+            }
+            else
+            {
+                _inspUnlockState.text = $"Requisito de desbloqueo: {JourneyRules.DiscoveryHint(u.unit_id)} ({frags}/{JourneyRules.AdoptionFragments} frag. o adoptar)";
+                _inspUnlockState.color = GoldStar;
+            }
+
+            // Visual Before -> After cards
+            _inspBeforeTitle.text = $"Actual: Nv. {lv} · Etapa {EvolutionStageRoman(evo)}";
+            _inspAfterTitle.text = cappedLv
+                ? $"Máximo: Nv. {lv} · Etapa {EvolutionStageRoman(nextEvo)}"
+                : $"Vista previa: Nv. {nextLv} · Etapa {EvolutionStageRoman(evo < PlayerProgression.MaxEvolutionStage && nextLv >= PlayerProgression.EvolutionRequiredLevel(evo) ? nextEvo : evo)}";
+
+            Texture2D heroTex = HeroPortrait(u.unit_id);
+            _inspCurrentArt.texture = heroTex;
+            _inspNextArt.texture = heroTex;
+            int previewAuraStage = Mathf.Clamp(evo + 1, 1, PlayerProgression.MaxEvolutionStage);
+            if (_inspNextAura != null)
+                _inspNextAura.color = EvoAuraColors[previewAuraStage];
+
+            // Combat Stats Current -> Next Level calculation
+            float baseHp = BattleElements.ForAbility(u.CombatAbility) == BattleElement.Stone ? 148f
+                : u.unit_id is "capi_archer" or "capi_wind_totem" ? 76f : 99f;
+            float trainHp = (prog?.heartTraining ?? 0) * 5f;
+            float curHp = baseHp + trainHp + PlayerProgression.DefenderMaxHealthBonus(lv, evo);
+            float nxtHp = baseHp + trainHp + PlayerProgression.DefenderMaxHealthBonus(nextLv, evo);
+
+            float trainAtk = 1f + 0.05f * (prog?.attackTraining ?? 0);
+            float curDmg = u.base_damage * PlayerProgression.TotalPowerMultiplier(lv, evo) * trainAtk;
+            float nxtDmg = u.base_damage * PlayerProgression.TotalPowerMultiplier(nextLv, evo) * trainAtk;
+
+            float rawInt = u.attack_interval > 0f ? u.attack_interval : 1.0f;
+            float evoSpd = evo >= 2 ? 0.08f * (evo - 1) : 0f;
+            float curCadence = 1f / (rawInt / (1f + evoSpd + PlayerProgression.LevelAttackSpeedBonus(lv)));
+            float nxtCadence = 1f / (rawInt / (1f + evoSpd + PlayerProgression.LevelAttackSpeedBonus(nextLv)));
+
+            string primaryLine;
+            if (u.CombatAbility == "capi_wind_totem" && u.adjacent_attack_speed_bonus > 0f)
+            {
+                int curAura = Mathf.RoundToInt(u.adjacent_attack_speed_bonus * PlayerProgression.SupportAuraMultiplier(lv, evo) * 100f);
+                int nxtAura = Mathf.RoundToInt(u.adjacent_attack_speed_bonus * PlayerProgression.SupportAuraMultiplier(nextLv, evo) * 100f);
+                primaryLine = $"Aura Velocidad Vecinos: +{curAura}%  →  +{nxtAura}% (+{nxtAura - curAura}%)";
+            }
+            else if (u.CombatAbility == "capi_alchemist")
+            {
+                float baseMana = u.mana_generation_amount > 0f ? u.mana_generation_amount : 6f;
+                float curMana = baseMana * PlayerProgression.ManaGenerationMultiplier(lv, evo);
+                float nxtMana = baseMana * PlayerProgression.ManaGenerationMultiplier(nextLv, evo);
+                primaryLine = $"Generación de Maná: +{curMana:0.0}  →  +{nxtMana:0.0} maná/ciclo   ·   Daño: {curDmg:0.0} → {nxtDmg:0.0}";
+            }
+            else
+            {
+                float curDps = curDmg * curCadence;
+                float nxtDps = nxtDmg * nxtCadence;
+                primaryLine = $"Daño por golpe: {curDmg:0.0}  →  {nxtDmg:0.0} (+{nxtDmg - curDmg:0.0})   ·   DPS: {curDps:0.0}  →  {nxtDps:0.0}";
+            }
+
+            float curRange = (u.attack_range > 0f ? u.attack_range : 5.2f) + (evo >= 3 ? 0.45f : 0f);
+            _inspStatsCompare.text =
+                $"Nivel: Nv. {lv}  →  Nv. {nextLv}   ·   Vida en combate: {curHp:0}  →  {nxtHp:0} HP (+{nxtHp - curHp:0})\n" +
+                $"{primaryLine}\n" +
+                $"Cadencia: {curCadence:0.00}  →  {nxtCadence:0.00} disp/s (+1,5% vel.)   ·   Alcance: {curRange:0.1} m";
+
+            _inspPassivePreview.text = cappedEvo
+                ? $"Activa: {PlayerProgression.EvolutionPassiveDescription(evo)}"
+                : $"Próxima Evolución ({EvolutionStageRoman(evo + 1)}): {PlayerProgression.EvolutionPassiveDescription(evo + 1)}";
+
+            // Resource Requirements Table (Upgrade & Evolution)
+            long reqGold = PlayerProgression.GoldCost(lv, u.rarity);
+            int reqFrag = PlayerProgression.FragmentCost(lv, u.rarity);
+            int reqFruit = PlayerProgression.FruitCost(lv, u.rarity);
+
+            long missGold = Math.Max(0L, reqGold - gold);
+            int missFrag = Mathf.Max(0, reqFrag - frags);
+            int missFruit = Mathf.Max(0, reqFruit - food);
+
+            string goldLine = $"Oro: {gold:N0} / {reqGold:N0} " + (missGold == 0 ? "(✓ Listo)" : $"(Faltan {missGold:N0})");
+            string fragLine = $"Fragmentos: {frags} / {reqFrag} " + (missFrag == 0 ? "(✓ Listo)" : $"(Faltan {missFrag})");
+            string fruitLine = reqFruit > 0
+                ? $"Manzanas/Frutas: {food} / {reqFruit} " + (missFruit == 0 ? "(✓ Listo)" : $"(Faltan {missFruit})")
+                : $"Manzanas/Frutas: 0 requeridas en Nv. 1→2 (Tienes {food})";
+
+            string evoReqLine;
+            if (cappedEvo)
+            {
+                evoReqLine = "Evolución IV Ascendida alcanzada (Máxima etapa completada).";
+            }
+            else
+            {
+                int eLv = PlayerProgression.EvolutionRequiredLevel(evo);
+                long eGold = PlayerProgression.EvolutionGoldCost(evo, u.rarity);
+                int eFrag = PlayerProgression.EvolutionFragmentCost(evo, u.rarity);
+                int eFruit = PlayerProgression.EvolutionFruitCost(evo, u.rarity);
+                int eEss = PlayerProgression.EvolutionEssenceCost(evo, u.rarity);
+                evoReqLine = $"Requisitos Evo. {EvolutionStageRoman(evo + 1)}: Nv.{lv}/{eLv} · Oro {gold:N0}/{eGold:N0} · Frag {frags}/{eFrag} · Frutas {food}/{eFruit} · Esencias {essences}/{eEss}";
+            }
+
+            _inspResourceTable.text =
+                $"[Subir a Nv. {nextLv}]  {goldLine}   ·   {fragLine}\n" +
+                $"{fruitLine}\n" +
+                $"{evoReqLine}";
+
+            bool canUpgrade = unlocked && !cappedLv && PlayerProgression.CanUpgrade(_profile, u.unit_id, u.rarity);
+            bool canEvolve = unlocked && !cappedEvo && PlayerProgression.CanEvolve(_profile, u.unit_id, u.rarity);
+
+            if (!unlocked)
+            {
+                _inspMissingHint.text = $"Bloqueado: {JourneyRules.DiscoveryHint(u.unit_id)} o reúne {JourneyRules.AdoptionFragments} fragmentos.";
+                _inspMissingHint.color = GoldStar;
+                _inspFarmShortcutLbl.text = "Ir a Campaña / Huerto para desbloquear";
+            }
+            else if (canUpgrade)
+            {
+                _inspMissingHint.text = $"¡Todos los recursos listos para subir a Nivel {nextLv}!";
+                _inspMissingHint.color = Mint;
+                _inspFarmShortcutLbl.text = "Ver Hoja de Ruta (Corto / Medio / Largo Plazo)";
+            }
+            else if (missFruit > 0)
+            {
+                _inspMissingHint.text = $"Te faltan {missFruit} Manzanas/Frutas. Consíguelas en Cosecha, Huerto o Cesta del Mercado.";
+                _inspMissingHint.color = Peach;
+                _inspFarmShortcutLbl.text = $"Ir a Cosecha del Huerto (+Frutas)";
+            }
+            else if (missFrag > 0)
+            {
+                _inspMissingHint.text = $"Te faltan {missFrag} Fragmentos de {ShortHeroName(u.unit_id)}. Consíguelos en Campaña, Santuario o Mercado.";
+                _inspMissingHint.color = Peach;
+                _inspFarmShortcutLbl.text = "Ir a Suministros del Mercado (+Fragmentos)";
+            }
+            else if (missGold > 0)
+            {
+                _inspMissingHint.text = $"Te faltan {missGold:N0} de Oro. Gana batallas, abre el Cofre del Refugio o reclama Misiones.";
+                _inspMissingHint.color = Peach;
+                _inspFarmShortcutLbl.text = "Ir al Mapa de Campaña (+Oro)";
+            }
+            else
+            {
+                _inspMissingHint.text = "Nivel máximo alcanzado.";
+                _inspMissingHint.color = Mint;
+                _inspFarmShortcutLbl.text = "Ver Hoja de Ruta";
+            }
+
+            _inspUpgradeBtn.interactable = canUpgrade;
+            ApplyButtonSkin(_inspUpgradeBtn, cappedLv ? "BtnGold" : canUpgrade ? "BtnJade" : "TabInactive",
+                canUpgrade || cappedLv ? Color.white : new Color32(184, 188, 214, 220), darkText: cappedLv);
+            _inspUpgradeBtnLbl.text = !unlocked ? "Héroe bloqueado"
+                : cappedLv ? "Nivel Máximo"
+                : canUpgrade ? $"Confirmar Nv. {lv} → {nextLv}"
+                : $"Faltan recursos (Nv. {nextLv})";
+
+            _inspEvolveBtn.interactable = canEvolve;
+            ApplyButtonSkin(_inspEvolveBtn, cappedEvo ? "BtnGold" : canEvolve ? "BtnGold" : "TabInactive",
+                canEvolve || cappedEvo ? Color.white : new Color32(184, 188, 214, 220), darkText: canEvolve || cappedEvo);
+            _inspEvolveBtnLbl.text = cappedEvo ? "Etapa IV Ascendida"
+                : canEvolve ? $"Evolucionar a Etapa {EvolutionStageRoman(evo + 1)}"
+                : $"Evo. {EvolutionStageRoman(evo + 1)} (Nv.{PlayerProgression.EvolutionRequiredLevel(evo)}+)";
+        }
+
+        private void ConfirmUpgradeFromInspector()
+        {
+            if (!ExecuteDirectRosterUpgrade(_inspectedHeroId)) return;
+            if (_collectionPanel != null && _collectionPanel.gameObject.activeInHierarchy)
+                SelectCollectionHero(_inspectedHeroId);
+            RefreshHeroUpgradePreviewModal();
+        }
+
+        private void ConfirmEvolutionFromInspector()
+        {
+            if (_playing || string.IsNullOrEmpty(_inspectedHeroId)) return;
+            _profile.gold = _economy.permanentGold;
+            _catalog.TryGetValue(_inspectedHeroId, out var entry);
+            string rarity = entry?.rarity ?? "Common";
+            if (!PlayerProgression.TryEvolve(_profile, _inspectedHeroId, rarity)) return;
+            _economy.permanentGold = _profile.gold;
+            GrantSeasonXp(60);
+            RecordMissionUpgrade();
+            SaveProfile();
+            _audioManager?.PlaySfx("sfx_victory", 0.90f, 0.04f);
+            if (_collectionPanel != null && _collectionPanel.gameObject.activeInHierarchy)
+                SelectCollectionHero(_inspectedHeroId);
+            RefreshCamp();
+            RefreshHud();
+            RefreshHeroUpgradePreviewModal();
+        }
+
+        private void OpenMissingResourceActivityFromInspector()
+        {
+            if (_profile == null || !_catalog.TryGetValue(_inspectedHeroId, out var u)) return;
+            UnitProgress prog = PlayerProgression.Find(_profile, u.unit_id);
+            int lv = prog?.level ?? 1;
+            int frags = prog?.fragments ?? 0;
+            int food = _profile.journey?.food ?? 0;
+            long gold = _economy.permanentGold;
+
+            int missFruit = Mathf.Max(0, PlayerProgression.FruitCost(lv, u.rarity) - food);
+            int missFrag = Mathf.Max(0, PlayerProgression.FragmentCost(lv, u.rarity) - frags);
+            long missGold = Math.Max(0L, PlayerProgression.GoldCost(lv, u.rarity) - gold);
+
+            _heroUpgradePreviewModal.gameObject.SetActive(false);
+
+            if (!IsUnitUnlocked(u) || missGold > 0)
+            {
+                OpenCampaignMap();
+            }
+            else if (missFruit > 0)
+            {
+                OpenHarvest();
+            }
+            else if (missFrag > 0)
+            {
+                ShowHubPage(HubPage.Market);
+                SelectMarketTab(false);
+            }
+            else
+            {
+                OpenMissionsPanel(3);
+            }
+        }
+
+        // ============================================================
+        // SHORT / MID / LONG-TERM PROGRESSION ROADMAP (TAB 3 IN MISSIONS)
+        // ============================================================
+
+        private void RebuildRoadmapTabRows()
+        {
+            int count = MissionsAndAlbumCatalog.RoadmapGoals.Length;
+            _missionsListContent.sizeDelta = new Vector2(_missionsListContent.sizeDelta.x, count * 214f + 40f);
+            for (int i = 0; i < count; i++)
+            {
+                int idx = i;
+                var goal = MissionsAndAlbumCatalog.RoadmapGoals[i];
+                int prog = MissionsAndAlbumCatalog.RoadmapProgress(_profile, _catalogOrder, goal.Id);
+                bool claimed = MissionsAndAlbumCatalog.IsRoadmapGoalClaimed(_profile, goal.BitIndex);
+                string horizonTag = goal.Horizon switch
+                {
+                    RoadmapHorizon.ShortTerm => "[CORTO PLAZO]",
+                    RoadmapHorizon.MidTerm => "[MEDIO PLAZO]",
+                    _ => "[LARGO PLAZO]"
+                };
+                string detail = $"{goal.HowToAchieve} · {goal.UnlockBenefit}";
+                string rew = FormatRoadmapReward(goal);
+                AddMissionRow(i, $"{horizonTag} {goal.Title}", detail, prog, goal.Target, rew, claimed,
+                    () => ClaimRoadmapGoalAction(idx), "CobrarRuta_" + goal.Id);
+            }
+        }
+
+        private string FormatRoadmapReward(RoadmapGoalSpec g)
+        {
+            var parts = new List<string>(4);
+            if (g.RewardGold > 0) parts.Add($"+{g.RewardGold} oro");
+            if (g.RewardGems > 0) parts.Add($"+{g.RewardGems} gemas");
+            if (g.RewardFruits > 0) parts.Add($"+{g.RewardFruits} frutas");
+            if (g.RewardEssences > 0) parts.Add($"+{g.RewardEssences} esencias");
+            if (g.RewardShards > 0) parts.Add($"+{g.RewardShards} frag. {ShortHeroName(g.RewardShardUnitId)}");
+            return string.Join(" · ", parts);
+        }
+
+        private void ClaimRoadmapGoalAction(int idx)
+        {
+            _profile.gold = _economy.permanentGold;
+            _profile.gems = _economy.gems;
+            if (!MissionsAndAlbumCatalog.TryClaimRoadmapGoal(_profile, _catalogOrder, idx)) return;
+            _economy.permanentGold = _profile.gold;
+            _economy.gems = _profile.gems;
+            SaveProfile();
+            _audioManager?.PlaySfx("sfx_achievement_unlock", 0.95f, 0.04f);
+            RebuildMissionsList();
+            RefreshLobbyMissionsBadge();
+            RefreshCamp();
+            RefreshHud();
+        }
+
+        // ============================================================
+        // TRANSPARENT COMMERCIAL SUPPLY BUNDLES IN MERCADO -> CANJES
+        // ============================================================
+
+        private void BuildMarketSupplyBundleCards(RectTransform parent)
+        {
+            if (parent == null) return;
+            for (int i = 0; i < MissionsAndAlbumCatalog.MarketSupplyBundles.Length; i++)
+            {
+                int idx = i;
+                var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[i];
+                float y = 212f - i * 234f;
+                var card = HubCard("Suministro_" + spec.Id, parent, new Vector2(0, y), new Vector2(931, 212),
+                    HubSlate, spec.UsesGems ? HubAmber : HubAccent);
+                AddV2Icon(card, spec.IconKey, new Vector2(-372, 10), new Vector2(96, 96));
+
+                var tagLbl = Label("EtiquetaValor", card, spec.ValueTag, new Vector2(-82, 68), new Vector2(450, 30), 22,
+                    spec.UsesGems ? GoldStar : NovvinAqua, true);
+                tagLbl.alignment = TextAnchor.MiddleLeft;
+
+                var titleLbl = Label("TituloSuministro", card, spec.Title, new Vector2(-82, 30), new Vector2(450, 44), 33, Cream, true);
+                titleLbl.alignment = TextAnchor.MiddleLeft;
+                AddLabelOutline(titleLbl, PlumInk, 2);
+
+                var descLbl = Label("ContenidoSuministro", card, spec.ContentsSummary, new Vector2(-82, -34), new Vector2(465, 76), 21, Parchment);
+                descLbl.alignment = TextAnchor.MiddleLeft;
+
+                _marketSupplyStockLabels[i] = Label("CupoDiario", card, "", new Vector2(284, 58), new Vector2(310, 32), 22, Mint, true);
+
+                _marketSupplyBtns[i] = MakeButton("ComprarSuministro_" + spec.Id, card, new Vector2(284, -18), new Vector2(310, 82),
+                    spec.UsesGems ? Saffron : Moss, () => PromptPurchaseMarketSupplyBundle(idx), out _marketSupplyBtnLabels[i]);
+                _marketSupplyBtnLabels[i].fontSize = _marketSupplyBtnLabels[i].resizeTextMaxSize = 27;
+            }
+        }
+
+        private void RefreshMarketSupplyBundlesUi()
+        {
+            if (_profile == null) return;
+            int today = UtcDay();
+            for (int i = 0; i < MissionsAndAlbumCatalog.MarketSupplyBundles.Length; i++)
+            {
+                if (_marketSupplyBtns[i] == null) continue;
+                var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[i];
+                int left = MissionsAndAlbumCatalog.RemainingMarketSupplyStock(_profile, today, spec.Id);
+                bool canAfford = spec.UsesGems ? _economy.gems >= spec.Price : _economy.permanentGold >= spec.Price;
+                bool available = left > 0 && canAfford;
+
+                _marketSupplyStockLabels[i].text = left > 0 ? $"Disponible hoy: {left}/{spec.DailyLimit}" : "Agotado por hoy (UTC)";
+                _marketSupplyStockLabels[i].color = left > 0 ? Mint : Peach;
+                _marketSupplyBtns[i].interactable = left > 0;
+                ApplyButtonSkin(_marketSupplyBtns[i], left == 0 ? "TabInactive" : spec.UsesGems ? "BtnGold" : "BtnJade",
+                    left > 0 ? Color.white : new Color32(180, 184, 210, 220), darkText: spec.UsesGems && left > 0);
+                string currency = spec.UsesGems ? "gemas" : "oro";
+                _marketSupplyBtnLabels[i].text = left == 0 ? "Vuelve mañana" : $"{spec.Price} {currency}";
+            }
+        }
+
+        private string ResolveTargetShardUnitId()
+        {
+            if (!string.IsNullOrEmpty(_inspectedHeroId) && _catalog.ContainsKey(_inspectedHeroId))
+                return _inspectedHeroId;
+            if (!string.IsNullOrEmpty(_collectionSelectedId) && _catalog.ContainsKey(_collectionSelectedId))
+                return _collectionSelectedId;
+            var lineup = ActiveLineup();
+            return lineup != null && lineup.Count > 0 ? lineup[0].unit_id : "capi_archer";
+        }
+
+        private void PromptPurchaseMarketSupplyBundle(int index)
+        {
+            if (_playing || index < 0 || index >= MissionsAndAlbumCatalog.MarketSupplyBundles.Length) return;
+            var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[index];
+            int today = UtcDay();
+            int left = MissionsAndAlbumCatalog.RemainingMarketSupplyStock(_profile, today, spec.Id);
+            string targetUnit = ResolveTargetShardUnitId();
+            string heroName = ShortHeroName(targetUnit);
+            bool canAfford = spec.UsesGems ? _economy.gems >= spec.Price : _economy.permanentGold >= spec.Price;
+            string currency = spec.UsesGems ? $"{spec.Price} gemas (Saldo: {_economy.gems:N0})" : $"{spec.Price} oro (Saldo: {_economy.permanentGold:N0})";
+            string shardInfo = spec.GrantShards > 0 ? $"\nDestinatario de fragmentos: {heroName} (+{spec.GrantShards} frag.)" : "";
+
+            OpenConfirmation(
+                "Adquirir suministro",
+                $"{spec.Title} · {spec.ValueTag}\n{spec.ContentsSummary}{shardInfo}\nCoste: {currency} · Cupo diario: {left}/{spec.DailyLimit}",
+                left > 0 && canAfford,
+                () => ExecuteMarketSupplyBundlePurchase(spec.Id, targetUnit));
+        }
+
+        internal bool ExecuteMarketSupplyBundlePurchase(string bundleId, string targetUnitId = "")
+        {
+            if (_playing || _profile == null) return false;
+            _profile.gold = _economy.permanentGold;
+            _profile.gems = _economy.gems;
+            string unitId = string.IsNullOrEmpty(targetUnitId) ? ResolveTargetShardUnitId() : targetUnitId;
+            if (!MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(_profile, UtcDay(), bundleId, unitId))
+                return false;
+            _economy.permanentGold = _profile.gold;
+            _economy.gems = _profile.gems;
+            SaveProfile();
+            _audioManager?.PlaySfx("sfx_chest_open", 0.90f, 0.04f);
+            RefreshMarket();
+            RefreshCamp();
+            RefreshHud();
+            return true;
+        }
+    }
+}

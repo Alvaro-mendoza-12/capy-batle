@@ -51,6 +51,20 @@ namespace CapyMergeDefense.Data
         public int stealthBestFloor;
         public int vikingBestWave;
 
+        // Cycle 6: Anti-Exploit Monotonic Clock Watermark, Daily Diminishing Returns & Progression Roadmap
+        public int highWaterUtcDay;
+        public int repeatableRewardDay;
+        public int dailyOrchardRewardRuns;
+        public int dailyStealthRewardRuns;
+        public int dailyVikingRewardRuns;
+        public int dailyFireflyRewardRuns;
+        public int dailyCampaignReplayRuns;
+        public int marketSupplyDay;
+        public int dailyOrchardBasketBuys;
+        public int dailyShardChestBuys;
+        public int dailyEvoKitBuys;
+        public int roadmapClaimedMask;
+
         public bool HasAnyData =>
             (ownedCosmetics != null && ownedCosmetics.Count > 0) ||
             !string.IsNullOrEmpty(equippedBoutiqueSkinId) ||
@@ -63,6 +77,10 @@ namespace CapyMergeDefense.Data
             (claimedAchievements != null && claimedAchievements.Count > 0) ||
             dailyMissionsClaimedMask > 0 ||
             weeklyMissionsClaimedMask > 0 ||
+            roadmapClaimedMask > 0 ||
+            dailyOrchardBasketBuys > 0 ||
+            dailyShardChestBuys > 0 ||
+            dailyEvoKitBuys > 0 ||
             harvestBestScore > 0 || orchardBestScore > 0 || memoryBestMoves > 0 ||
             fireflyBestSeconds > 0 || trailBestStars > 0 || stealthBestFloor > 0 || vikingBestWave > 0;
     }

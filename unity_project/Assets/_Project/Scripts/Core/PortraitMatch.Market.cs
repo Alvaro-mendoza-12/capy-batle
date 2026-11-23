@@ -113,23 +113,24 @@ namespace CapyMergeDefense.Core
                 Saffron, OpenGemsRecharge, out var refillsLabel);
             refillsLabel.text = "Ver recargas";
 
-            var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 290), new Vector2(931, 470), HubSlate, HubAmber);
-            AddV2Icon(canje, "UI/IconCoin", new Vector2(0, 128), new Vector2(122, 120));
-            var canjeTitle = Label("Título", canje, "Canje de oro", new Vector2(0, 21), new Vector2(833, 70), 58, GoldStar, true);
+            var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 446), new Vector2(931, 204), HubSlate, HubAmber);
+            AddV2Icon(canje, "UI/IconCoin", new Vector2(-372, 10), new Vector2(96, 96));
+            var canjeTitle = Label("Título", canje, "Canje Rápido de Oro", new Vector2(-82, 48), new Vector2(450, 48), 38, GoldStar, true);
+            canjeTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(canjeTitle, PlumInk, 2);
-            Label("Saldo", canje, "Usa gemas para mejorar a tu equipo.", new Vector2(0, -59), new Vector2(819, 83), 36, Parchment);
-            _exchangeButton = MakeButton("Canjear gemas", canje, new Vector2(0, -151), new Vector2(745, 103), Moss,
+            var canjeSub = Label("Saldo", canje, "Convierte gemas en oro al instante para mejoras.", new Vector2(-82, -2), new Vector2(450, 44), 24, Parchment);
+            canjeSub.alignment = TextAnchor.MiddleLeft;
+            _exchangeButton = MakeButton("Canjear gemas", canje, new Vector2(284, 24), new Vector2(310, 74), Moss,
                 ExchangeForGold, out var buyGold);
             SetHubAction(buyGold, $"{ExchangeGems} gemas → {ExchangeGold} oro");
+            buyGold.fontSize = buyGold.resizeTextMaxSize = 27;
 
-            var earn = HubCard("Ganar recursos", _resourcesGroup, new Vector2(0, -230), new Vector2(931, 443), HubSlate, HubAccent);
-            AddV2Icon(earn, "UI/IconFestival", new Vector2(0, 123), new Vector2(110, 108));
-            var earnTitle = Label("Título", earn, "Premios de eventos", new Vector2(0, 31), new Vector2(830, 76), 55, Cream, true);
-            AddLabelOutline(earnTitle, PlumInk, 2);
-            Label("Descripción", earn, "Completa desafíos y gana oro jugando.", new Vector2(0, -49), new Vector2(813, 79), 35, Parchment);
-            MakeButton("Ver eventos del mercado", earn, new Vector2(0, -139), new Vector2(745, 95), DeepTeal,
+            MakeButton("Ver eventos del mercado", canje, new Vector2(284, -56), new Vector2(310, 56), DeepTeal,
                 () => ShowHubPage(HubPage.Events), out var eventLabel);
-            eventLabel.text = "Ver eventos";
+            eventLabel.text = "Premios de eventos";
+            eventLabel.fontSize = eventLabel.resizeTextMaxSize = 23;
+
+            BuildMarketSupplyBundleCards(_resourcesGroup);
             SelectMarketTab(true);
         }
 

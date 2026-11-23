@@ -137,11 +137,16 @@ namespace CapyMergeDefense.Core
                 progress.experience += (won ? 40 : 8) + Mathf.Min(_clearedWaves, 18) * 4;
             if (won)
             {
-                progress.food += 4;
+                bool isCampaignReplay = _mode == DefenseMode.Campaign && _routeLevel < _economy.currentChapter;
+                bool fullReplay = !isCampaignReplay || MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "campaign_replay", 3);
+                int fruitEarned = isCampaignReplay ? (fullReplay ? 3 : 1) : 4;
+                if (isCampaignReplay && !fullReplay)
+                    _earnedGold = (long)System.Math.Ceiling(_earnedGold * 0.35);
+                progress.food += fruitEarned;
                 RegisterExpeditionActivity();
                 if (_deployedFennec) progress.fennecWins++;
                 AddWeeklyPoint();
-                _journeyResult = "\n+4 frutas para alimentar";
+                _journeyResult = $"\n+{fruitEarned} frutas para alimentar";
             }
             if (_mode != DefenseMode.Campaign) return;
 
@@ -158,6 +163,11 @@ namespace CapyMergeDefense.Core
             {
                 _economy.AddGems(clearedSpec.FirstClearGems);
                 _journeyResult += $" · +{clearedSpec.FirstClearGems} gemas";
+            }
+            if (clearedSpec.FirstClearShards > 0 && !string.IsNullOrEmpty(clearedSpec.FeaturedShardUnitId))
+            {
+                PlayerProgression.AddFragments(_profile, clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
+                _journeyResult += $" · +{clearedSpec.FirstClearShards} frag.";
             }
             if (clearedSpec.GrantsPantryChest)
             {
@@ -297,7 +307,11 @@ namespace CapyMergeDefense.Core
             string bossTag = spec.Boss == CampaignBossArchetype.ObsidianColossus ? " · JEFE: Coloso Obsidiana" : "";
             string modText = JourneyRules.UsesTwoTowers(stage) ? "Dos rutas · Defiende ambas torres" : spec.Modifier;
             string gemReward = spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
-            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward}";
+            int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
+            string pwrHint = squadPwr >= spec.RecommendedPower
+                ? $"PWR {squadPwr}/{spec.RecommendedPower}"
+                : $"PWR {squadPwr}/{spec.RecommendedPower} (Mejora recomendada)";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
         }
 
         private static string CampaignEncounterHint(int stage)

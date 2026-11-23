@@ -327,9 +327,12 @@ namespace CapyMergeDefense.Core
                 if (_recipeStarBadges[r] != null) _recipeStarBadges[r].color = GoldStar;
             var progress = _profile.journey;
             progress.puzzleWins++;
-            progress.food += 9;
-            progress.experience += 25;
-            _economy.AddPermanentGold(60);
+            bool fullReward = MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "orchard", 2);
+            int fruitReward = fullReward ? 9 : 1;
+            int goldReward = fullReward ? 60 : 15;
+            progress.food += fruitReward;
+            progress.experience += fullReward ? 25 : 10;
+            _economy.AddPermanentGold(goldReward);
             AddWeeklyPoint();
             RegisterExpeditionActivity();
             int score = 100 + Mathf.Max(0, Mathf.CeilToInt(_recipeEnd - Time.unscaledTime)) * 10;
@@ -339,7 +342,8 @@ namespace CapyMergeDefense.Core
             SaveProfile();
             RefreshHud();
             _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
-            _puzzleStatus.text = $"¡Serviste las tres recetas! · {score} pts{(best ? " ¡Récord!" : "")}\n+9 frutas · +60 oro · +25 EXP";
+            string tag = fullReward ? $"+{fruitReward} frutas · +{goldReward} oro · +25 EXP" : $"Práctica diaria · +{fruitReward} fruta · +{goldReward} oro";
+            _puzzleStatus.text = $"¡Serviste las tres recetas! · {score} pts{(best ? " ¡Récord!" : "")}\n{tag}";
         }
 
         private void UpdateRecipeLabels(float now)

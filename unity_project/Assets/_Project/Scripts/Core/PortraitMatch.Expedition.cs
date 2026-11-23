@@ -251,8 +251,10 @@ namespace CapyMergeDefense.Core
             _fireflyStartText.text = "Jugar otra vez";
             if (won)
             {
-                _profile.journey.food += 6;
-                _profile.journey.experience += 20;
+                bool fullReward = MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "firefly", 2);
+                int fruitGain = fullReward ? 6 : 1;
+                _profile.journey.food += fruitGain;
+                _profile.journey.experience += fullReward ? 20 : 8;
                 _profile.localContent.rescueLevel = Mathf.Min(999, _profile.localContent.rescueLevel + 1);
                 RegisterExpeditionActivity();
                 AddWeeklyPoint();
@@ -261,7 +263,7 @@ namespace CapyMergeDefense.Core
                 if (best) _profile.commercial.fireflyBestSeconds = elapsedSec;
                 RecordMissionMinigameWin(3);
                 SaveProfile();
-                _fireflyInfo.text = $"{_rescueScore} luces en {elapsedSec}s{(best ? " ¡Récord!" : "")} · +6 frutas · Nv.{RescueLevel:00} abierto";
+                _fireflyInfo.text = $"{_rescueScore} luces en {elapsedSec}s{(best ? " ¡Récord!" : "")} · +{fruitGain} frutas · Nv.{RescueLevel:00} abierto";
                 _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
                 PlayCue(2);
                 return;

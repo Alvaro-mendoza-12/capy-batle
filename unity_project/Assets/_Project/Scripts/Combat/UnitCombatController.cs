@@ -19,6 +19,7 @@ namespace CapyMergeDefense.Combat
         public string unitId;
         public int rank = 1;
         public int slotIndex;
+        public int unitLevel = 1;
         public int evolutionStage;
         public float baseDamage = 20f;
         public float attackInterval = 0.8f;
@@ -76,18 +77,20 @@ namespace CapyMergeDefense.Combat
             return true;
         }
 
-        public void Configure(GridUnitInstance unit, UnitCatalogEntry stats, float damageMultiplier = 1f, int evoStage = 0, float trainingPower = 1f)
+        public void Configure(GridUnitInstance unit, UnitCatalogEntry stats, float damageMultiplier = 1f, int evoStage = 0, float trainingPower = 1f, int level = 1)
         {
             unitId = unit.unitId;
             rank = unit.rank;
             slotIndex = unit.slotIndex;
+            unitLevel = Mathf.Max(1, level);
             evolutionStage = Mathf.Clamp(evoStage, 0, PlayerProgression.MaxEvolutionStage);
             _stats = stats;
             _trainingPower = trainingPower;
             baseDamage = (stats?.base_damage ?? 20) * damageMultiplier * _trainingPower;
             float evoSpeedBonus = evolutionStage >= 2 ? 0.08f * (evolutionStage - 1) : 0f;
+            float levelSpeedBonus = PlayerProgression.LevelAttackSpeedBonus(unitLevel);
             float rawInterval = stats != null && stats.attack_interval > 0f ? stats.attack_interval : 1.0f;
-            attackInterval = rawInterval / (1f + evoSpeedBonus);
+            attackInterval = rawInterval / (1f + evoSpeedBonus + levelSpeedBonus);
             float rawRange = stats != null && stats.attack_range > 0f ? stats.attack_range : 5.2f;
             attackRange = rawRange + (evolutionStage >= 3 ? 0.45f : 0f);
             _unit = unit;
@@ -121,7 +124,8 @@ namespace CapyMergeDefense.Combat
                 if (_unit.ManaGenerationElapsed >= interval)
                 {
                     _unit.ManaGenerationElapsed -= interval;
-                    onGenerateMana?.Invoke(Stat(_stats?.mana_generation_amount, 6) * rank * _trainingPower);
+                    float manaMult = PlayerProgression.ManaGenerationMultiplier(unitLevel, evolutionStage);
+                    onGenerateMana?.Invoke(Stat(_stats?.mana_generation_amount, 6) * rank * _trainingPower * manaMult);
                 }
             }
             if (baseDamage <= 0f || attackRange <= 0f) return;
@@ -167,6 +171,21 @@ namespace CapyMergeDefense.Combat
             float damage = AttackPower * BattleElements.Multiplier(Element, target.Element);
             bool isCrit = false;
             bool bonusVsShield = Element is BattleElement.Lightning or BattleElement.Stone;
+            // Evolution Stage II+ Passive: +10% damage against Elites & Bosses
+            if (evolutionStage >= 1 && (target.isBoss || target.crystalDamage >= 2))
+                damage *= 1.10f;
+            // Evolution Stage III+ Passive: Every 4th strike triggers an Elemental Mastery Crit (+25%)
+            if (evolutionStage >= 2 && _unit.Hits % 4 == 0)
+            {
+                damage *= 1.25f;
+                isCrit = true;
+            }
+            // Evolution Stage IV Passive: Ascended Execution (+15% damage against enemies below 40% HP)
+            if (evolutionStage >= 3 && target.maxHp > 0f && target.currentHp <= target.maxHp * 0.40f)
+            {
+                damage *= 1.15f;
+                isCrit = true;
+            }
             if (Ability == "capi_archer" && target.isBoss)
             {
                 damage *= Stat(_stats?.boss_damage_multiplier, 1.35f);
