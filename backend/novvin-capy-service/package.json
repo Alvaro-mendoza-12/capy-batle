@@ -1,0 +1,14 @@
+{
+  "name": "novvin-capy-battle-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Drop-in NOVVIN backend extensions for CAPY-BATTLE: Google Play Billing v3 + RTDN, Google Play Integrity API, Full-State Cloud Save + Authoritative UTC Clock, and Opt-In Anonymized Analytics (zero external runtime dependencies).",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/production-e2e-and-security.test.js"
+  }
+}
