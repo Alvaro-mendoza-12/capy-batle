@@ -5,9 +5,9 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen }
+        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen, AshShaman, VoidStalker }
 
-        private readonly Texture2D[][] _enemyArt = new Texture2D[7][];
+        private readonly Texture2D[][] _enemyArt = new Texture2D[9][];
         private const float BossRoarWindup = 1.65f;
         private readonly SparkParticle[] _sparks = new SparkParticle[42];
         private RectTransform _cue;
@@ -31,6 +31,8 @@ namespace CapyMergeDefense.Core
         internal static EnemyKind SelectEnemy(int wave, int beat, bool boss)
         {
             if (boss) return EnemyKind.Queen;
+            if (wave >= 12 && beat % 11 == 5) return EnemyKind.VoidStalker;
+            if (wave >= 9 && beat % 11 == 8) return EnemyKind.AshShaman;
             if (wave >= 7 && beat % 13 == 9) return EnemyKind.Elite;
             if (wave >= 5 && beat % 9 == 6) return EnemyKind.Slinger;
             if (wave >= 4 && beat % 7 == 4) return EnemyKind.Flyer;
@@ -42,17 +44,20 @@ namespace CapyMergeDefense.Core
         internal static EnemyKind SelectCampaignEnemy(int stage, int wave, int threatWave, int beat, bool boss)
         {
             if (boss) return EnemyKind.Queen;
+            if (stage >= 33 && wave >= 2 && beat % 5 == 4) return EnemyKind.VoidStalker;
+            if (stage >= 25 && wave >= 2 && beat % 6 == 3) return EnemyKind.AshShaman;
             if (stage >= 2 && wave >= 2)
             {
                 if (stage >= 4 && wave >= 3 && beat % 6 == 4) return EnemyKind.Elite;
                 if (stage >= 3 && beat % 5 == 2) return EnemyKind.Tank;
                 if (beat % 4 == 3)
                 {
-                    return ((Data.JourneyRules.Region(stage) - 1) % 4) switch
+                    return ((Data.JourneyRules.Region(stage) - 1) % 5) switch
                     {
                         1 => EnemyKind.Flyer,
                         2 => EnemyKind.Slinger,
-                        3 => EnemyKind.Elite,
+                        3 => EnemyKind.AshShaman,
+                        4 => EnemyKind.VoidStalker,
                         _ => wave >= 3 ? EnemyKind.Flyer : EnemyKind.Scout
                     };
                 }
@@ -85,6 +90,8 @@ namespace CapyMergeDefense.Core
                 EnemyKind.Flyer => (.76f, 1.20f, 137),
                 EnemyKind.Slinger => (.91f, .96f, 145),
                 EnemyKind.Elite => (1.57f, .81f, 162),
+                EnemyKind.AshShaman => (1.28f, .88f, 156),
+                EnemyKind.VoidStalker => (1.06f, 1.32f, 148),
                 EnemyKind.Queen => (1, .65f, 247),
                 _ => (1, 1, 134)
             };
@@ -97,6 +104,8 @@ namespace CapyMergeDefense.Core
                 EnemyKind.Flyer => "Moth",
                 EnemyKind.Slinger => "Slinger",
                 EnemyKind.Elite => "Guard",
+                EnemyKind.AshShaman => "AshShaman",
+                EnemyKind.VoidStalker => "Moth",
                 EnemyKind.Queen => "Queen",
                 _ => "Bandit"
         };
@@ -123,6 +132,101 @@ namespace CapyMergeDefense.Core
                 StageBurst((Vector2)view.Enemy.transform.position * 100, Peach, 15);
                 PlayCue(1);
             }
+
+            // Specialized Enemy Behavior 1: Fast Scout Sprint Burst at <= 70% HP (cancelled by Frost slow!)
+            if (view.Kind == EnemyKind.Scout && !view.Raged && _routeLevel >= 3 &&
+                view.Enemy.currentHp <= view.Enemy.maxHp * 0.70f && view.Enemy.slowTimer <= 0f)
+            {
+                view.Raged = true;
+                view.Enemy.baseSpeed *= 1.18f;
+                Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                StageBurst(pos, GoldStar, 6);
+                SpawnFloatingText(pos + Vector2.up * 34f, "¡Esprint!", GoldStar, 22, 0.55f, 1.05f);
+            }
+
+            // Specialized Enemy Behavior 2: Elite Support Shaman Aura (heals & rallies nearby invaders every 4.8s!)
+            if (view.Kind == EnemyKind.Elite && view.Enemy.stunTimer <= 0f && (_mode != DefenseMode.Campaign || _routeLevel >= 4))
+            {
+                view.ActionDelay -= delta;
+                if (view.ActionDelay <= 0f)
+                {
+                    view.ActionDelay = 4.8f;
+                    int rallied = 0;
+                    Vector3 originPos = view.Enemy.transform.position;
+                    foreach (var other in _enemies)
+                    {
+                        if (other == null || other == view || !other.Enemy.gameObject.activeSelf || other.Enemy.isBoss) continue;
+                        if ((other.Enemy.transform.position - originPos).sqrMagnitude <= 2.2f * 2.2f)
+                        {
+                            other.Enemy.currentHp = Mathf.Min(other.Enemy.maxHp, other.Enemy.currentHp + other.Enemy.maxHp * 0.08f);
+                            rallied++;
+                        }
+                    }
+                    if (rallied > 0)
+                    {
+                        Vector2 uiPos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                        SpawnRingBurst(uiPos, Mint, 180f, 0.32f);
+                        SpawnFloatingText(uiPos + Vector2.up * 38f, $"¡Apoyo Élite +{rallied}!", Mint, 23, 0.65f, 1.12f);
+                    }
+                }
+                return;
+            }
+
+            // Specialized Enemy Behavior 4 (Cap. 4 Volcánico): AshShaman grants a temporary Magma Barrier Shield to allies!
+            if (view.Kind == EnemyKind.AshShaman && view.Enemy.stunTimer <= 0f)
+            {
+                view.ActionDelay -= delta;
+                if (view.ActionDelay <= 0f)
+                {
+                    view.ActionDelay = 5.2f;
+                    int shielded = 0;
+                    Vector3 originPos = view.Enemy.transform.position;
+                    foreach (var other in _enemies)
+                    {
+                        if (other == null || other == view || !other.Enemy.gameObject.activeSelf || other.Enemy.isBoss) continue;
+                        if ((other.Enemy.transform.position - originPos).sqrMagnitude <= 2.4f * 2.4f && other.Enemy.shieldHp <= 0f)
+                        {
+                            other.Enemy.SetShield(other.Enemy.maxHp * 0.14f);
+                            shielded++;
+                            if (shielded >= 2) break;
+                        }
+                    }
+                    if (shielded > 0)
+                    {
+                        Vector2 uiPos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                        SpawnRingBurst(uiPos, Clay, 200f, 0.36f);
+                        SpawnFloatingText(uiPos + Vector2.up * 38f, $"¡Escudo Ceniza ×{shielded}!", Peach, 23, 0.70f, 1.15f);
+                    }
+                }
+                return;
+            }
+
+            // Specialized Enemy Behavior 5 (Cap. 5 Eclipse): VoidStalker triggers Spectral Phase (45% dmg reduction for 2.4s) at <= 50% HP!
+            if (view.Kind == EnemyKind.VoidStalker)
+            {
+                if (!view.Raged && view.Enemy.currentHp <= view.Enemy.maxHp * 0.50f && view.Enemy.stunTimer <= 0f)
+                {
+                    view.Raged = true;
+                    view.ActionDelay = 2.4f;
+                    view.Enemy.damageReduction = 0.45f;
+                    view.Tint = new Color32(184, 138, 255, 195);
+                    Vector2 uiPos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                    SpawnRingBurst(uiPos, NovvinViolet, 190f, 0.34f);
+                    SpawnFloatingText(uiPos + Vector2.up * 36f, "¡Fase Espectral!", NovvinViolet, 23, 0.75f, 1.12f);
+                }
+                else if (view.Raged && view.ActionDelay > 0f)
+                {
+                    view.ActionDelay -= delta;
+                    if (view.ActionDelay <= 0f || view.Enemy.stunTimer > 0f)
+                    {
+                        view.ActionDelay = 0f;
+                        view.Enemy.damageReduction = 0f;
+                        view.Tint = new Color32(204, 178, 255, 255);
+                    }
+                }
+                return;
+            }
+
             if (view.Kind != EnemyKind.Slinger || view.Enemy.stunTimer > 0) return;
             view.ActionDelay -= delta;
             if (view.ActionDelay > 0) return;

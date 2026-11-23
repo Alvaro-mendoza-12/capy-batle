@@ -20,6 +20,8 @@ namespace CapyMergeDefense.Grid
         internal float BattleHealth;
         internal float BattleMaxHealth;
         internal float NextEnemyHit;
+        internal int TargetPriority;
+        internal float MudSlowUntil;
     }
 
     internal enum GridDropKind { Invalid, Move, Merge }

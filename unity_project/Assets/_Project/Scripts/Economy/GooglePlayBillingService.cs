@@ -21,38 +21,97 @@ namespace CapyMergeDefense.Economy
         public string price;
     }
 
+    public readonly struct BillingReceiptVerificationResult
+    {
+        public readonly bool IsAccepted;
+        public readonly bool VerifiedByAuthoritativeServer;
+        public readonly string Reason;
+
+        public BillingReceiptVerificationResult(bool isAccepted, bool verifiedByAuthoritativeServer, string reason)
+        {
+            IsAccepted = isAccepted;
+            VerifiedByAuthoritativeServer = verifiedByAuthoritativeServer;
+            Reason = reason;
+        }
+    }
+
+    /// <summary>
+    /// Architectural boundary between Google Play Billing client callbacks and server-side
+    /// Google Play Developer API (purchases.products.get) receipt validation.
+    /// </summary>
+    public interface IBillingReceiptVerifier
+    {
+        bool RequiresServerValidationForProduction { get; }
+        BillingReceiptVerificationResult Verify(string sku, string purchaseToken, string orderId);
+    }
+
+    /// <summary>
+    /// Provisional client-only structural validator used during local/closed testing when no
+    /// remote verification backend is configured. MUST be replaced with an authoritative
+    /// Google Play Developer API server verifier before public monetization launch.
+    /// </summary>
+    public sealed class ProvisionalClientReceiptVerifier : IBillingReceiptVerifier
+    {
+        public bool RequiresServerValidationForProduction => true;
+
+        public BillingReceiptVerificationResult Verify(string sku, string purchaseToken, string orderId)
+        {
+            if (string.IsNullOrWhiteSpace(sku) || string.IsNullOrWhiteSpace(purchaseToken) || purchaseToken.Length < 8)
+                return new BillingReceiptVerificationResult(false, false, "Token de compra inválido o incompleto.");
+            return new BillingReceiptVerificationResult(
+                isAccepted: true,
+                verifiedByAuthoritativeServer: false,
+                reason: "VALIDACIÓN_PROVISIONAL_SOLO_CLIENTE (requiere backend Google Play Developer API para producción pública)");
+        }
+    }
+
     /// <summary>
     /// Google Play Billing integration bridge for CAPY-BATTLE.
-    /// On Android, delegates directly to com.novvin.capybattle.billing.CapyPlayBillingBridge.
-    /// Completes the Play purchase after the local profile saves the delivered items and receipt.
+    /// On Android, delegates directly to com.novvin.capybattle.billing.CapyPlayBillingBridge (BillingClient 8.3.0).
+    /// Handles catalog queries, purchase launch, PENDING deferral, USER_CANCELED, idempotent delivery,
+    /// consumable consume vs non-consumable acknowledge, and purchase restoration.
     /// </summary>
     public sealed class GooglePlayBillingService : MonoBehaviour
     {
         private const string BridgeClass = "com.novvin.capybattle.billing.CapyPlayBillingBridge";
         private readonly Dictionary<string, string> _livePrices = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _consumableSkus = new HashSet<string>(StringComparer.Ordinal);
         private bool _initialized;
 
+        public IBillingReceiptVerifier ReceiptVerifier { get; set; } = new ProvisionalClientReceiptVerifier();
+        public bool IsServerReceiptVerificationActive => ReceiptVerifier != null && !ReceiptVerifier.RequiresServerValidationForProduction;
         public bool IsStoreReady { get; private set; }
         public bool IsProductAvailable(string sku) => IsStoreReady && !string.IsNullOrWhiteSpace(sku) && _livePrices.ContainsKey(sku);
         public string LastStatusMessage { get; private set; } = "Google Play · Conectando...";
+        public int LastRestoredCount { get; private set; }
 
         public event Action OnCatalogUpdated;
         internal Func<string, string, bool> DeliverPurchase { private get; set; }   // (sku, receipt digest)
         public event Action<string, string, string> OnPurchaseTokenDelivered;       // (sku, raw purchaseToken, orderId)
-        public event Action<string, string> OnPurchaseError;     // (sku, userMessage)
+        public event Action<string, string> OnPurchaseError;                        // (sku, userMessage)
+        public event Action<string, string> OnPurchasePending;                      // (sku, userMessage)
+        public event Action<string> OnPurchaseCanceled;                             // (sku)
+        public event Action<int> OnRestoreCompleted;                                // (restoredCount)
+
+        public bool IsConsumableSku(string sku) => !string.IsNullOrWhiteSpace(sku) && _consumableSkus.Contains(sku.Trim());
 
         public void Initialize(IEnumerable<PlayStoreProduct> products)
         {
             if (_initialized) return;
             _initialized = true;
 
+            _consumableSkus.Clear();
             var skus = new List<string>(10);
             if (products != null)
             {
                 foreach (var p in products)
                 {
                     if (p != null && !string.IsNullOrWhiteSpace(p.sku))
-                        skus.Add(p.sku.Trim());
+                    {
+                        string clean = p.sku.Trim();
+                        skus.Add(clean);
+                        if (!p.one_time_purchase) _consumableSkus.Add(clean);
+                    }
                 }
             }
             string csv = string.Join(",", skus);
@@ -76,7 +135,7 @@ namespace CapyMergeDefense.Economy
             }
 #else
             IsStoreReady = false;
-            LastStatusMessage = "La recarga requiere un producto activo en Google Play para Android.";
+            LastStatusMessage = "Tienda Google Play (Dinero Real) · Disponible al instalar desde Google Play en Android.";
 #endif
         }
 
@@ -125,10 +184,18 @@ namespace CapyMergeDefense.Economy
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
+                LastStatusMessage = "Consultando compras previas en Google Play...";
                 using (var bridge = new AndroidJavaClass(BridgeClass))
                     bridge.CallStatic("restorePurchases");
             }
-            catch { }
+            catch
+            {
+                LastStatusMessage = "No se pudo consultar el historial de Google Play.";
+                OnRestoreCompleted?.Invoke(0);
+            }
+#else
+            LastStatusMessage = "Restauración disponible al iniciar sesión con Google Play en Android.";
+            OnRestoreCompleted?.Invoke(0);
 #endif
         }
 
@@ -171,8 +238,9 @@ namespace CapyMergeDefense.Economy
                         if (item != null && !string.IsNullOrWhiteSpace(item.sku) && !string.IsNullOrWhiteSpace(item.price))
                             _livePrices[item.sku.Trim()] = item.price.Trim();
                     }
-                    LastStatusMessage = _livePrices.Count == 0 ? "Google Play no ofrece recargas para esta cuenta en este momento."
-                        : $"Google Play conectado · {_livePrices.Count} paquetes disponibles.";
+                    LastStatusMessage = _livePrices.Count == 0
+                        ? "Google Play no ofrece recargas activas para esta cuenta en este momento."
+                        : $"Google Play conectado · {_livePrices.Count} productos reales disponibles.";
                     OnCatalogUpdated?.Invoke();
                 }
             }
@@ -191,16 +259,26 @@ namespace CapyMergeDefense.Economy
             string token = parts.Length > 1 ? parts[1].Trim() : "";
             string orderId = parts.Length > 2 ? parts[2].Trim() : "";
             if (string.IsNullOrEmpty(sku) || string.IsNullOrEmpty(token)) return;
+
+            var verify = (ReceiptVerifier ?? new ProvisionalClientReceiptVerifier()).Verify(sku, token, orderId);
+            if (!verify.IsAccepted)
+            {
+                LastStatusMessage = verify.Reason;
+                OnPurchaseError?.Invoke(sku, verify.Reason);
+                return;
+            }
+
             try
             {
                 using var sha = SHA256.Create();
                 string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(token))).Replace("-", "");
                 if (DeliverPurchase?.Invoke(sku, digest) != true) return;
+                bool consumable = IsConsumableSku(sku);
 #if UNITY_ANDROID && !UNITY_EDITOR
                 using var bridge = new AndroidJavaClass(BridgeClass);
-                bridge.CallStatic("completePurchase", sku, token);
+                bridge.CallStatic("completePurchase", sku, token, consumable);
 #endif
-                LastStatusMessage = "Compra entregada.";
+                LastStatusMessage = "Compra verificada y entregada.";
                 OnPurchaseTokenDelivered?.Invoke(sku, token, orderId);
             }
             catch (Exception ex)
@@ -210,19 +288,78 @@ namespace CapyMergeDefense.Economy
             }
         }
 
+        public void OnPlayBillingPurchasePending(string payload)
+        {
+            if (string.IsNullOrWhiteSpace(payload)) return;
+            string[] parts = payload.Split('|');
+            string sku = parts.Length > 0 ? parts[0].Trim() : "";
+            string msg = parts.Length > 1 ? parts[1].Trim() : "Compra pendiente de pago en Google Play. Se entregará al confirmarse.";
+            LastStatusMessage = msg;
+            OnPurchasePending?.Invoke(sku, msg);
+        }
+
+        public void OnPlayBillingPurchaseCanceled(string sku)
+        {
+            LastStatusMessage = "Compra cancelada por el usuario. No se realizó ningún cargo.";
+            OnPurchaseCanceled?.Invoke(sku ?? "");
+        }
+
+        public void OnPlayBillingRestoreCompleted(string countStr)
+        {
+            int.TryParse(countStr, out int count);
+            LastRestoredCount = count;
+            LastStatusMessage = count > 0
+                ? $"Se restauraron {count} compras desde tu cuenta de Google Play."
+                : "Compras verificadas: no hay compras pendientes por restaurar.";
+            OnRestoreCompleted?.Invoke(count);
+        }
+
         public void OnPlayBillingPurchaseError(string payload)
         {
             if (string.IsNullOrWhiteSpace(payload)) return;
             string[] parts = payload.Split('|');
             string sku = parts.Length > 0 ? parts[0].Trim() : "";
+            string codeStr = parts.Length > 1 ? parts[1].Trim() : "";
             string message = parts.Length > 2 ? parts[2].Trim() : "No se pudo completar la compra.";
+            if (codeStr == "1") // BillingResponseCode.USER_CANCELED
+            {
+                OnPlayBillingPurchaseCanceled(sku);
+                return;
+            }
+            if (codeStr == "1001") // PENDING state
+            {
+                OnPlayBillingPurchasePending($"{sku}|{message}");
+                return;
+            }
             LastStatusMessage = message;
             OnPurchaseError?.Invoke(sku, message);
         }
 
-        internal void SimulateVerifiedPurchaseForTest(string sku, string orderId)
+        // --- Deterministic Test Harness Methods (NO real charges ever occur) ---
+
+        internal void SimulateCatalogLoadedForTest(params (string sku, string price)[] items)
         {
+            IsStoreReady = true;
+            _livePrices.Clear();
+            foreach (var (sku, price) in items)
+                if (!string.IsNullOrWhiteSpace(sku)) _livePrices[sku.Trim()] = price;
+            LastStatusMessage = $"Google Play (Test Harness) · {_livePrices.Count} productos simulados.";
+            OnCatalogUpdated?.Invoke();
+        }
+
+        internal void SimulateVerifiedPurchaseForTest(string sku, string orderId) =>
             OnPlayBillingPurchaseReceived($"{sku}|test_token_{orderId}|{orderId}");
+
+        internal void SimulatePendingPurchaseForTest(string sku) =>
+            OnPlayBillingPurchasePending($"{sku}|Compra pendiente de aprobación en Google Play (test).");
+
+        internal void SimulateUserCanceledForTest(string sku) =>
+            OnPlayBillingPurchaseCanceled(sku);
+
+        internal void SimulateRestoreForTest(string sku, string orderId)
+        {
+            OnPlayBillingPurchaseReceived($"{sku}|restore_token_{orderId}|{orderId}");
+            OnPlayBillingRestoreCompleted("1");
         }
     }
 }

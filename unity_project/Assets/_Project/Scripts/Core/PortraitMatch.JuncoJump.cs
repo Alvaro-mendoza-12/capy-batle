@@ -480,6 +480,7 @@ namespace CapyMergeDefense.Core
                 string reward = bonus > 0 ? $" · +{bonus} frutas" : " · Premio diario ya recogido";
                 _jumpInstructions.text = "¡Farol encendido!" + reward;
                 LocalContentRules.Record(_profile.localContent, $"Saltos del Junco · Nivel {_jumpLevel + 1}" + (bonus > 0 ? reward : ""));
+                RecordMissionMinigameWin(5);
                 SaveProfile();
                 _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
                 PlayCue(2);

@@ -18,7 +18,7 @@ namespace CapyMergeDefense.Core
         private int _previewEvolutionStage;
         private Button _evolveButton;
         private RawImage _collectionEvoAura;
-        private readonly Image[] _evoPips = new Image[4];
+        private readonly Image[] _evoPips = new Image[5];
         private readonly Dictionary<string, FrameStripLibrary.Strip> _evoStrips = new Dictionary<string, FrameStripLibrary.Strip>(16);
 
         private static readonly Color[] EvoAuraColors =
@@ -26,20 +26,38 @@ namespace CapyMergeDefense.Core
             new Color(0f, 0f, 0f, 0f),                      // Stage I: Básico
             new Color(0.22f, 0.88f, 0.86f, 0.42f),          // Stage II: Capa / Novvin Aqua
             new Color(0.68f, 0.36f, 1.00f, 0.52f),          // Stage III: Sombrero / Amatista
-            new Color(1.00f, 0.80f, 0.24f, 0.68f)           // Stage IV: Supercapibara Ascendido / Oro Solar
+            new Color(1.00f, 0.80f, 0.24f, 0.68f),          // Stage IV: Supercapibara Ascendido / Oro Solar
+            new Color(0.95f, 0.42f, 1.00f, 0.82f)           // Stage V: Guardián Ancestral / Astral Mítico
         };
 
         internal static string EvolutionStageRoman(int stage) => stage switch
         {
             1 => "II",
             2 => "III",
-            >= 3 => "IV",
+            3 => "IV",
+            >= 4 => "V",
             _ => "I"
         };
 
         internal static string EvolutionStageTitle(string unitId, int stage)
         {
             stage = Mathf.Clamp(stage, 0, PlayerProgression.MaxEvolutionStage);
+            if (stage >= 4)
+            {
+                return unitId switch
+                {
+                    "fenec" => "Etapa V · Espíritu Ancestral del Sol",
+                    "capi_frost" => "Etapa V · Guardián Ancestral del Glaciar",
+                    "capi_archer" => "Etapa V · Arquero Ancestral del Eclipse",
+                    "capi_pyro" => "Etapa V · Fénix Ancestral del Volcán",
+                    "capi_alchemist" => "Etapa V · Oráculo Ancestral del Manantial",
+                    "capi_wind_totem" => "Etapa V · Sinfonía Ancestral del Junco",
+                    "capi_lightning" => "Etapa V · Soberano Ancestral del Rayo",
+                    "capi_seismic_golem" => "Etapa V · Monolito Ancestral de Basalto",
+                    "capi_solar_valkyrie" => "Etapa V · Valquiria Ancestral del Eclipse",
+                    _ => "Etapa V · Guardián Ancestral Mítico"
+                };
+            }
             return unitId switch
             {
                 "fenec" => stage switch
@@ -148,10 +166,10 @@ namespace CapyMergeDefense.Core
             _evoEssenceText.alignment = TextAnchor.MiddleRight;
             AddLabelOutline(_evoEssenceText, PlumInk, 2);
 
-            // 4 visual stage progression pips (I -> II -> III -> IV)
-            for (int i = 0; i < 4; i++)
+            // 5 visual stage progression pips (I -> II -> III -> IV -> V)
+            for (int i = 0; i < 5; i++)
             {
-                var pip = Rect("EtapaPip_" + i, evoCard, new Vector2(-362 + i * 74, -2), new Vector2(66, 50));
+                var pip = Rect("EtapaPip_" + i, evoCard, new Vector2(-366 + i * 64, -2), new Vector2(58, 50));
                 int previewStage = i;
                 _evoPips[i] = Surface(pip, HubCoal);
                 var step = pip.gameObject.AddComponent<Button>();
@@ -161,7 +179,7 @@ namespace CapyMergeDefense.Core
                     _previewEvolutionStage = previewStage;
                     RefreshEvolutionPanel(_collectionSelectedId);
                 });
-                Label("Num", pip, EvolutionStageRoman(i), Vector2.zero, new Vector2(56, 30), 22, Cream, true);
+                Label("Num", pip, EvolutionStageRoman(i), Vector2.zero, new Vector2(50, 30), 21, Cream, true);
             }
 
             _evoRequirement = Label("RequisitosEvolucion", evoCard, "", new Vector2(-108, -52), new Vector2(572, 40), 22, Parchment);
@@ -205,15 +223,23 @@ namespace CapyMergeDefense.Core
                 return;
             }
 
+            _catalog.TryGetValue(unitId, out var catEntry);
+            string rarity = catEntry?.rarity ?? "Common";
             int reqLv = PlayerProgression.EvolutionRequiredLevel(stage);
-            int reqFrag = PlayerProgression.EvolutionFragmentCost(stage);
-            long reqGold = PlayerProgression.EvolutionGoldCost(stage);
-            int reqEss = PlayerProgression.EvolutionEssenceCost(stage);
+            int reqFrag = PlayerProgression.EvolutionFragmentCost(stage, rarity);
+            long reqGold = PlayerProgression.EvolutionGoldCost(stage, rarity);
+            int reqEss = PlayerProgression.EvolutionEssenceCost(stage, rarity);
+            int reqFruit = PlayerProgression.EvolutionFruitCost(stage, rarity);
+            int reqNectar = PlayerProgression.EvolutionNectarCost(stage, rarity);
+            int food = _profile.journey?.food ?? 0;
+            int nectar = _profile.commercial?.ascensionNectar ?? 0;
             int nextBonus = Mathf.RoundToInt((PlayerProgression.EvolutionPowerMultiplier(stage + 1) - 1f) * 100);
-            _evoRequirement.text = $"Siguiente (+{nextBonus}%): Nv {level}/{reqLv} · {frags}/{reqFrag} frag · {reqGold:N0} oro · {reqEss} esenc.";
+            string nectarPart = reqNectar > 0 ? $" · {nectar}/{reqNectar} néctar" : "";
+            _evoRequirement.text = $"Siguiente (+{nextBonus}%): Nv {level}/{reqLv} · {frags}/{reqFrag} frag · {food}/{reqFruit} frut{nectarPart} · {reqGold:N0} oro · {reqEss} esenc.";
             if (unitId == "fenec")
                 _evoRequirement.text += $" · {_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(stage)} victorias";
-            bool canEvolve = PlayerProgression.CanEvolve(_profile, unitId);
+            _profile.gold = _economy.permanentGold;
+            bool canEvolve = PlayerProgression.CanEvolve(_profile, unitId, rarity);
             _evolveButton.interactable = canEvolve;
             _evolveButton.transition = Selectable.Transition.None;
             ApplyButtonSkin(_evolveButton, canEvolve ? "BtnGold" : "TabInactive",
@@ -224,9 +250,17 @@ namespace CapyMergeDefense.Core
         internal void TryEvolveSelectedHero()
         {
             if (_playing || string.IsNullOrEmpty(_collectionSelectedId)) return;
-            if (!PlayerProgression.TryEvolve(_profile, _collectionSelectedId)) return;
+            _profile.gold = _economy.permanentGold;
+            _catalog.TryGetValue(_collectionSelectedId, out var catEntry);
+            string rarity = catEntry?.rarity ?? "Common";
+            int prevStage = PlayerProgression.EvolutionStage(_profile, _collectionSelectedId);
+            long goldSpent = PlayerProgression.EvolutionGoldCost(prevStage, rarity);
+            int fruitsSpent = PlayerProgression.EvolutionFruitCost(prevStage, rarity);
+            if (!PlayerProgression.TryEvolve(_profile, _collectionSelectedId, rarity)) return;
             _economy.permanentGold = _profile.gold;
             GrantSeasonXp(60);
+            RecordMissionUpgrade();
+            RecordTelemetryUpgrade(goldSpent, fruitsSpent, isEvolution: true);
             SaveProfile();
             _audioManager?.PlaySfx("sfx_victory", 0.90f, 0.04f);
             SelectCollectionHero(_collectionSelectedId);

@@ -12,7 +12,7 @@ namespace CapyMergeDefense.Core
     /// </summary>
     public sealed partial class PortraitMatch
     {
-        private enum BiomeWeatherKind { SpringMotes, Snow, DesertDust, JungleFireflies }
+        private enum BiomeWeatherKind { SpringMotes, Snow, DesertDust, JungleFireflies, VolcanicEmbers, EclipseStardust }
 
         private sealed class WeatherMote
         {
@@ -79,31 +79,39 @@ namespace CapyMergeDefense.Core
             EnsureBiomeWeatherLayer();
 
             bool isFrost = mode == DefenseMode.Frost;
-            bool isDesert = mode == DefenseMode.Desert;
+            bool isVolcano = _mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) == 4;
+            bool isEclipse = (_mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) >= 5) || _mode == DefenseMode.EclipseTower;
+            bool isDesert = mode == DefenseMode.Desert && !isVolcano && !isEclipse;
             bool isJungle = mode == DefenseMode.Jungle;
 
             // 1. Tint rune stone placement pads to harmonize with each biome's ground
-            Color stoneTint = isFrost
-                ? new Color(0.68f, 0.87f, 0.99f, 0.88f)
-                : isDesert
-                    ? new Color(0.96f, 0.77f, 0.54f, 0.88f)
-                    : isJungle
-                        ? new Color(0.76f, 0.93f, 0.78f, 0.90f)
-                        : new Color(1f, 1f, 1f, 0.92f);
+            Color stoneTint = isEclipse
+                ? new Color(0.70f, 0.56f, 0.96f, 0.92f)
+                : isVolcano
+                    ? new Color(0.95f, 0.58f, 0.42f, 0.92f)
+                    : isFrost
+                        ? new Color(0.68f, 0.87f, 0.99f, 0.88f)
+                        : isDesert
+                            ? new Color(0.96f, 0.77f, 0.54f, 0.88f)
+                            : isJungle
+                                ? new Color(0.76f, 0.93f, 0.78f, 0.90f)
+                                : new Color(1f, 1f, 1f, 0.92f);
 
             foreach (RawImage stone in _seatStones)
                 if (stone != null) stone.color = stoneTint;
 
             // 2. Match the animated border props to the terrain.
-            bool showWater = !isFrost && !isDesert && !isJungle;
-            bool showWillows = !isDesert;
-            bool showFlora = !isFrost && !isDesert;
+            bool showWater = !isFrost && !isDesert && !isJungle && !isVolcano && !isEclipse;
+            bool showWillows = !isDesert && !isVolcano;
+            bool showFlora = !isFrost && !isDesert && !isVolcano && !isEclipse;
 
-            Color willowTint = isFrost
-                ? new Color(0.74f, 0.92f, 1f, 0.86f)
-                : isJungle
-                    ? new Color(0.68f, 0.96f, 0.76f, 0.95f)
-                    : Color.white;
+            Color willowTint = isEclipse
+                ? new Color(0.68f, 0.52f, 0.96f, 0.86f)
+                : isFrost
+                    ? new Color(0.74f, 0.92f, 1f, 0.86f)
+                    : isJungle
+                        ? new Color(0.68f, 0.96f, 0.76f, 0.95f)
+                        : Color.white;
 
             Color floraTint = isJungle
                 ? new Color(0.74f, 0.94f, 0.80f, 0.95f)
@@ -127,7 +135,9 @@ namespace CapyMergeDefense.Core
             }
 
             // 3. Configure pooled biome weather particle style
-            _activeWeather = isFrost ? BiomeWeatherKind.Snow
+            _activeWeather = isEclipse ? BiomeWeatherKind.EclipseStardust
+                : isVolcano ? BiomeWeatherKind.VolcanicEmbers
+                : isFrost ? BiomeWeatherKind.Snow
                 : isDesert ? BiomeWeatherKind.DesertDust
                 : isJungle ? BiomeWeatherKind.JungleFireflies
                 : BiomeWeatherKind.SpringMotes;
@@ -179,6 +189,30 @@ namespace CapyMergeDefense.Core
                     m.Image.color = i % 3 == 0
                         ? new Color(0.24f, 0.96f, 0.86f, pulse)
                         : new Color(1f, 0.92f, 0.44f, pulse);
+                }
+                else if (_activeWeather == BiomeWeatherKind.VolcanicEmbers)
+                {
+                    m.Image.gameObject.SetActive(true);
+                    float cycle = Mathf.Repeat(now * (m.SpeedY * 1.45f) + m.Phase * 0.16f, 1f);
+                    float x = m.Anchor.x + Mathf.Sin(now * 2.2f + m.Phase) * (m.DriftX * 0.8f);
+                    float y = -440f + cycle * 980f;
+                    m.Image.rectTransform.anchoredPosition = new Vector2(x, y);
+                    m.Image.rectTransform.sizeDelta = Vector2.one * (m.BaseSize * 0.88f);
+                    m.Image.color = i % 2 == 0
+                        ? new Color(1f, 0.44f, 0.14f, Mathf.Sin(cycle * Mathf.PI) * 0.86f)
+                        : new Color(1f, 0.78f, 0.22f, Mathf.Sin(cycle * Mathf.PI) * 0.76f);
+                }
+                else if (_activeWeather == BiomeWeatherKind.EclipseStardust)
+                {
+                    m.Image.gameObject.SetActive(true);
+                    float x = m.Anchor.x + Mathf.Cos(now * 0.8f + m.Phase) * (m.DriftX * 0.95f);
+                    float y = m.Anchor.y + Mathf.Sin(now * 1.1f + m.Phase * 1.4f) * 52f;
+                    float twinkle = 0.25f + 0.72f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(now * 3.2f + m.Phase), 2f);
+                    m.Image.rectTransform.anchoredPosition = new Vector2(x, y);
+                    m.Image.rectTransform.sizeDelta = Vector2.one * (m.BaseSize * (0.75f + 0.4f * twinkle));
+                    m.Image.color = i % 3 == 0
+                        ? new Color(0.86f, 0.46f, 1f, twinkle)
+                        : new Color(0.45f, 0.92f, 1f, twinkle);
                 }
                 else // Subtle warm spring motes in Aguas de Junco
                 {

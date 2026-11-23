@@ -1,64 +1,53 @@
-# CAPY-BATTLE — Reporte de Aseguramiento de Calidad (QA) — Consolidación `main` y `2.0.0-beta.9`
+# CAPY-BATTLE — Reporte de Aseguramiento de Calidad (QA) — Ciclo 6 Gameplay, Economía y Progresión `2.0.0-beta.11` (`v34`)
 
 **Fecha:** 2026-11-22  
-**Versión auditada:** `2.0.0-beta.9` (`AndroidBundleVersionCode: 32`)  
-**Rama:** `main` (consolidada con las cuatro ramas: `main`, `capy-perfil-guia-tablero`, `capy-r2-perfil-y-modos`, `studio/beta-transformation`)  
-**Evidencia verificada:** `playtest/logs/Final-v32-EditMode.xml`, `playtest/logs/Final-v32-PlayMode.xml`, `playtest/logs/Win64-v32-smoke.log`, `playtest/logs/v32-aab-manifest.xml`, `playtest/audit-before/` (69 capturas GPU), `playtest/audit-after/` (69 capturas GPU), `playtest/audit-minigames-before/` (11 capturas GPU), `playtest/audit-minigames-after/` (15 capturas GPU)
+**Versión certificada:** `2.0.0-beta.11` (`AndroidBundleVersionCode: 34`)  
+**Rama:** `studio/cycle-6-gameplay-economy` (creada desde `studio/commercial-transformation` `7a0237c`, preservando `main` `77ed038`)  
+**Evidencia verificada:** `playtest/logs/Final-v34-EditMode.xml`, `playtest/logs/Final-v34-PlayMode.xml`, `playtest/logs/economy_simulation_6x6.json`, `playtest/logs/mana_pacing_60_120_300.json`, `playtest/logs/Win64-v34-smoke.log`, `playtest/audit-commercial-after/` (13 capturas GPU comerciales)
 
 ---
 
-## 1. Resumen de Ejecución de Pruebas Automatizadas (Unity `6000.3.29f1` + Backend Node)
+## 1. Resumen de Pruebas Ejecutadas (Unity `6000.3.29f1` + Backend Node + Runtime Windows)
 
 | Suite | Total | Aprobadas | Fallidas | Omitidas | Duración | Resultado |
 |---|---:|---:|---:|---:|---:|---|
-| **Unity EditMode** (`Final-v32-EditMode.xml`) | **25** | **25** | 0 | 0 | `0,44 s` | **100% PASS** |
-| **Unity PlayMode** (`Final-v32-PlayMode.xml`) | **101** | **101** | 0 | 0 | `79,25 s` | **100% PASS** |
-| **TOTAL UNITY** | **126** | **126** | **0** | **0** | **`79,69 s`** | **100% PASS** |
-| **Contrato Backend NOVVIN SSO + Compras** (`capy-battle-sso.test.js`) | Suite completa | **PASS** | 0 | 0 | Local Node | **100% PASS** |
-| **Humo Runtime Windows x64** (`CapyBattle.exe` 5 s vivo) | Arranque + 5 s | **PASS** | 0 | 0 | `5,0 s` | **0 errores / 0 excepciones** |
+| **Unity EditMode** (`Final-v34-EditMode.xml`) | **31** | **31** | 0 | 0 | `0,67 s` | **100% PASS** |
+| **Unity PlayMode** (`Final-v34-PlayMode.xml`) | **107** | **107** | 0 | 0 | `129,05 s` | **100% PASS** |
+| **TOTAL UNITY** | **138** | **138** | **0** | **0** | **`129,72 s`** | **100% PASS** |
+| **Simulación Determinista Economía `6×6`** (`economy_simulation_6x6.json`) | **36** | **36** | 0 | 0 | `< 0,1 s` | **100% PASS** |
+| **Simulación Ritmo de Maná `60/120/300 s`** (`mana_pacing_60_120_300.json`) | **12** | **12** | 0 | 0 | `< 0,1 s` | **100% PASS** |
+| **Contrato Backend NOVVIN SSO + Compras/Reembolsos** (`capy-battle-sso.test.js`) | Suite completa | **PASS** | 0 | 0 | `3,66 s` | **100% PASS** |
+| **Humo Runtime Windows x64** (`CapyBattle.exe` 5 s vivo) | Arranque + 5 s | **PASS** | 0 | 0 | `5,0 s` | **`alive=True`, 0 errores** |
 
 ---
 
-## 2. Cobertura Verificada por Subsistemas
+## 2. Cobertura Funcional Nueva Validada en `2.0.0-beta.10 (v33)`
 
-| Subsistema | Pruebas Clave Ejecutadas y Verificadas | Estado |
+| Bloque Comercial | Pruebas Automatizadas + Verificación Visual | Estado |
 |---|---|---|
-| **Consolidación de las 4 ramas en `main`** | `backup/main-before-consolidation` (`8f45734`), merges `--no-ff` `2775adb` (`capy-r2-perfil-y-modos`) y `4b676bd` (`studio/beta-transformation`); `git branch -r --merged main` incluye las 4 ramas, 0 conflictos, 0 sistemas duplicados | **PASS** |
-| **Rediseño Pantalla Completa de los 10 Minijuegos** | `MinigamesAndResponsiveAuditPlaytest.All10MinigamesFillPlayfieldSupportPauseAndConnectToProgression` — verifica que los 10 campos de juego ocupan pantalla completa (`>= 1000×1000 px`), cuentan con pausa funcional que detiene temporizadores, entregan recompensas conectadas al inventario sin duplicación y las mejoras/evoluciones/armas elevan estadísticas reales | **PASS** |
-| **Auditoría Responsive en 7 Resoluciones + Safe Area** | `MinigamesAndResponsiveAuditPlaytest.ResponsiveLayoutPassesAcrossAll7ResolutionsAndSafeAreas` — `720×1280`, `1080×1920`, `1080×2340 + notch`, `1080×2400 + punch-hole`, **Moto G04 `720×1612 + 79 px cutout`**, `1536×2048` Tablet y `1280×720` Windows: 0 solapamientos, 0 invasiones de zona segura y expansión vertical `> 150 px` en pantallas `20:9` | **PASS** |
-| **Auditoría Geométrica UI (27 pantallas principales)** | `UiLayoutAuditPlaytest.AllPrimaryScreensHaveZeroButtonOverlapsAndValidTouchBounds` (con verificación de capa hermana activa `SameActiveTopLayer` para overlays sobre `_hubNav`) | **PASS** |
-| **Combate, Fusión, Arrastre, Alquimista y Pausa** | `DragAndDropFusesIntoTheCellUnderThePointer`, `PausingDragClearsGuideAndIgnoresOldReleaseAfterResume`, `MovingAlchemistPreservesManaGenerationProgress`, `FiftyDefeatsAndRestartsReuseTheEnemyPool`, `ThermalPulseHitsNearbyEnemiesAndStopsDuringPause` | **PASS** |
-| **Balance de Campaña (`1-01` → `1-04` + `2-04`)** | `CampaignProgressionCurveStages1To4DeterministicSimulation` (`8/8` victorias, vidas `10 → 10 → 7 → 5`), `FullDefenseCanBeatTheBossAndPersistRewards` (5 semillas), `CampaignTwoTowersChangesTheRulesAndPersistsTheCampaignOutcome` | **PASS** |
-| **SSO NOVVIN, Identidad y Avatares** | `CapyBattleAuthAndIdentityTests`, `CapyBattleBetaScenariosPlaytest` (Escenarios A–I) y `capy-battle-sso.test.js` (PKCE, credenciales exclusivas `cba_`/`cbr_`, rotación, logout, conflicto 409 y ledger de compras/reembolsos en servidor) | **PASS** |
-| **Google Play Billing 8.3.0 y Empaquetado `.aab` v32** | `jarsigner -verify -certs` (`jar verified.`), `bundletool dump manifest` (`versionCode=32`, `versionName=2.0.0-beta.9`, `targetSdk=36`, `minSdk=25`, `arm64-v8a`, `billing_client=8.3.0`, `unity.render-outside-safearea=true`, solo 4 permisos) | **PASS** |
-| **AudioMixer, Canvas Split y Telemetría** | `StudioArchitectureAudioMixerAndDynamicCanvasVerified` + `LiveCombatPerformanceAndProfilerBenchmark` (180 frames: `14,47 ms` avg / `69,1 FPS`, `250,48 MB` asignados, 2 canvases, `CapyMixer` 4 buses) | **PASS** |
+| **Combate Táctico Merge Defense** | Prioridades de objetivo (`Cercano/Avanzado/Fuerte-Jefe/Débil`), estados elementales (*Quemadura*, *Escarcha Frágil*, *Grieta*), combos (**¡VAPOR TERMAL!**, **¡ELECTROCUCIÓN!**, **¡GRIETA!**), HUD de sinergias de tablero (**Armonía**, **Brasa**, **Corriente**, **Brote**) y **¡FUSIÓN SUPREMA!** en rango 3+ (`CommercialTransformationEditTests` + `CommercialProductPlaytest`) | **PASS** |
+| **Campaña 10 Etapas + 2 Jefes Multifase** | `CampaignStageCatalog` (`1-01` a `2-02` = 10 etapas con nombre, modificador táctico y recompensas), Jefe 1 (*Reina del Fango*: armadura barro → Charco de Barro → Furia) y Jefe 2 (*Coloso Obsidiana*: sprite propio pintado, barra de Escudo de Obsidiana vulnerable a Rayo/Roca, escolta + Terremoto en Fase 2 y ventana de críticos `×1,5` en Fase 3). Curva determinista `1-01..1-04`: `8/8` victorias | **PASS** |
+| **Boutique Comercial de 18 Cosméticos (0 P2W / 0 azar pago)** | 18 artículos originales en 6 categorías (4 Skins, 3 Sombreros, 3 Estelas VFX, 3 Emotes, 3 Marcos, 2 Decoraciones de Refugio), economía equilibrada en Oro gratuito + Gemas jugables, Modal de **Vista Previa en vivo antes de comprar**, protección anti-duplicado, persistencia SHA-256 `v22` retrocompatible con `v1..v21` | **PASS** |
+| **Refugio Vivo, Álbum, Comparador y Misiones UTC** | Sombreros, Skins Samurái/Astral/Pirata, Arco Torii/Linternas en los 3 paisajes, Marco Solar en Lobby y Perfil, burbuja de Emote interactivo, 4.º habitante dinámico, **Álbum de Colección (5 Sets)**, **Comparador de 2 Héroes** y **Tablero de Misiones Diarias (3) / Semanales (3) / Logros Permanentes (8) + Evento Especial Rotativo UTC** | **PASS** |
+| **Minijuegos Profundizados + 6 Pistas de Audio Nuevas** | Escalado progresivo, Yuzu Dorado (`+30 pts`), combos, estrellas de eficiencia, récords personales persistentes y conexión con misiones en los 10 minijuegos; 6 WAVs nuevos (`53` clips totales, `CapyMixer` 4 buses) | **PASS** |
+| **Estrés, Carga Prolongada y Responsive 7 Resoluciones** | `CombatLoadTest` (12 unidades × 300 enemigos / 10 min simulados), `FiftyDefeatsAndRestartsReuseTheEnemyPool`, `UiLayoutAuditPlaytest` (27 pantallas, 0 solapamientos) y `MinigamesAndResponsiveAuditPlaytest` (7 perfiles incl. Moto G04 `720×1612+79px` y tablet `1536×2048`) | **PASS** |
 
 ---
 
-## 3. Defectos Críticos Detectados y Resueltos en Ambos Ciclos
+## 3. Regresiones y Ajustes Visuales Detectados y Corregidos en el Ciclo de QA
 
-| ID | Severidad | Hallazgo Real | Causa Raíz | Resolución Verificada |
-|---|---|---|---|---|
-| **QA-001** | **P0 Bloqueante** | Error `CS1061` al compilar `origin/main` (`8f45734`) | `PortraitMatch.JourneyProfile.cs:51` asignaba `preserveAspect` sobre `RawImage` en lugar de `PortraitArtwork` | Asignación sobre `PortraitArtwork` antes de guardar en `_profileAvatar`. **Verificado 25/25 EditMode.** |
-| **QA-002** | **P0 Crítico UX** | Botón **`Invocar`** ocultaba texto y coste; `Perfil` ocultaba **8 etiquetas** | `resizeTextMinSize` rígido con `VerticalWrapMode.Truncate` | Ajustado `resizeTextMinSize` + `Overflow` + maquetación calibrada. **Verificado visualmente en `audit-after/`.** |
-| **QA-003** | **P0 Crítico UX** | Los 10 minijuegos (en especial *Cosecha de frutas* y *Memoria*) quedaban encerrados en recuadros pequeños con **35%–55% de vacío oscuro** inferior | `HubDestination` fijaba `AlignCloseToTop = true`, desplazando todo el bloque hacia arriba sin expandir la banda central | Nuevo sistema compartido `PortraitMatch.MinigameKit.cs` + `StretchPortraitBand` en `PortraitMatch.Presentation.cs` aplicado a los **10 minijuegos** + pausa modal + dock inferior de pulgar. **Verificado en 15 capturas GPU `audit-minigames-after/` y `101/101` PlayMode.** |
-| **QA-004** | **P1 Móvil** | Posibles bandas negras (letterboxing) en pantallas `20:9` y **Moto G04 (`20.15:9`)** | `ProjectSettings.asset` tenía `androidMaxAspectRatio: 2.1` | Elevado a **`androidMaxAspectRatio: 2.5`** y habilitado **`resizableWindow: 1`**. **Verificado en perfil `720×1612` y `1080×2400`.** |
-| **QA-005** | **P1 Visual** | *Sigilo en la Mansión* usaba rectángulos naranjas planos como conos de visión; *Memoria* usaba fichas pequeñas planas; *Cosecha* y *Paseo* no eran accesibles desde `Modos → Huerto` | Faltaban conos con gradiente suave, cartas ilustradas de formato completo y tarjetas en el listado de Huerto | Generado `GetSpotlightConeTexture()` con haz triangular difuminado (liberado en `ReleasePresentationAssets`), cartas doradas `224×386` en *Memoria* y añadidos los 10 juegos unificados en `Modos → Huerto`. **Verificado visualmente en `audit-minigames-after/00..14`.** |
-| **QA-006** | **P1 QA Test** | Al capturar resoluciones personalizadas en test aparecía aviso `Releasing render texture that is set as Camera.targetTexture` | `customRt.Release()` se llamaba antes de limpiar `cam.targetTexture = null` | Se restablece `cam.targetTexture = null` antes de liberar el `RenderTexture`. **Verificado: 0 errores de consola en 101/101 PlayMode.** |
-
----
-
-## 4. Comparativa Visual GPU Inspeccionada (`audit-minigames-before/` vs. `audit-minigames-after/`)
-
-Se capturaron e inspeccionaron visualmente las **11 capturas ANTES** y **15 capturas DESPUÉS** (`00_huerto_modos.png` a `14_sigilo_1080x2400_tall.png`):
-- **Cosecha de temporada (`01`, `11`, `12`, `13`):** pasó de una caja comprimida en la mitad superior con enorme vacío inferior a un huerto a pantalla completa (`1044×1344+`), pausa modal completa (`11`), expansión limpia en móvil `1080×2400` (`12`) y encuadre equilibrado en tablet `1536×2048` (`13`).
-- **Memoria del refugio (`07`):** pasó de 8 cuadritos turquesa a 8 naipes coleccionables dorados `224×386` sobre el interior ilustrado del refugio.
-- **Sigilo en la Mansión (`08`, `14`):** los haces de linterna son ahora conos triangulares suaves y translúcidos sobre arquitectura gótica a pantalla completa, con botón `Capa de sombra` en zona de pulgar.
-- **Taller, Tómbola, Luciérnagas, Saltos del Junco, Cruce de corrientes, Incursión Vikinga y Paseo de huellas (`02..06`, `09`, `10`):** todos lucen cabecera segura con título alineado a la izquierda, pausa + cerrar accesibles, área jugable estirada al centro y controles principales en el dock inferior de pulgar.
+1. **Inspección Visual GPU (`audit-commercial-after/01..10`):**
+   - Movido `_homeNotice` a `y = -514` sobre la barra rápida del Refugio para que nunca quede detrás de `Jardín / Niveles`.
+   - Reubicadas decoraciones `Torii` y `Linternas` sobre `_home` para que brillen en los **3 paisajes del Refugio** (Aguas de Junco, Aldea Nevada y Playa).
+   - Ajustada la altura de sombreros sobre Skins altas (*Samurái/Astral/Pirata*) y colocado el Marco de Perfil sobre el aro del Medallón (`SetAsLastSibling()`).
+   - Desplazado `_cue` (`Aviso de oleada`) a `y = -464` cuando `_fieldCard` está abierta para eliminar solapamiento en combate (`10_boss2_obsidian_colossus.png`).
+2. **Regresión de Compatibilidad `v17..v21` y Contratos de Campaña:**
+   - Ajustado `CommercialProgress.HasAnyData` para que cuentas nuevas sin cosméticos/reclamos conserven el formato legado (`17/18/20/21`), y migración limpia a `22` al adquirir/reclamar progreso comercial.
+   - Conservadas las etiquetas exactas `"oleadas"`, `"estrellas"` y `"Dos rutas"` en `_mapInfo` y `0` gemas directas en `1-01` (el jugador recibe `+15` gemas al cobrar el logro *Primer Guardián*).
 
 ---
 
-## 5. Limitaciones Honestas de QA
+## 4. Limitaciones Honestas de QA (Diferenciando Simulación de Pruebas Humanas)
 
-1. **Instalación en Moto G04 físico (`ZY22JSH8CF`) — `BLOQUEADO`:** `bundletool build-apks` generó los splits del dispositivo correctamente, pero `bundletool install-apks` devolvió `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (la versión instalada actualmente proviene de firma Play Store distinta a la Upload Keystore) y el dispositivo se encontraba con pantalla bloqueada (`mDreamingLockscreen=true`). Ver plan completo en [ANDROID_TESTER_MATRIX.md](file:///D:/CapyBattle_Studio/docs/production/ANDROID_TESTER_MATRIX.md).
-2. **Despliegue backend SSO NOVVIN en Mini-PC (`192.168.18.22`) — `PENDIENTE`:** La web de consentimiento `/app/capy-battle/authorize` está activa en producción en Vercel (`https://novvinapp.com`) y las pruebas locales del servidor aprueban (`PASS`), pero el despliegue por SSH a la Mini-PC requiere la clave `conectate_mini_ed25519` y las variables `CAPY_BATTLE_SSO_ENABLED=1` / `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+- Todas las pruebas automatizadas (`136/136`) y las simulaciones de estrés/balance se ejecutaron en **Unity `6000.3.29f1` (Windows)** + humo nativo **Windows x64 (`CapyBattle.exe`)** + contrato **Node NOVVIN SSO**.
+- **Pendiente de validación humana en hardware físico Android (Moto G04 y gama media):** sesión táctil continua de 15–30 minutos vía **Prueba Cerrada de Google Play** para evaluar comprensión intuitiva sin guías externas, termales físicos, compra real con cuenta de tester de licencia y SSO NOVVIN contra la Mini-PC una vez desplegada por SSH. Ver [ANDROID_TESTER_MATRIX.md](file:///D:/CapyBattle_Studio/docs/production/ANDROID_TESTER_MATRIX.md).

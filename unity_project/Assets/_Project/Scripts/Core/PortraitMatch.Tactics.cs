@@ -39,10 +39,14 @@ namespace CapyMergeDefense.Core
         private void ApplySquadStats(UnitView view, bool grantAdditionalHealth)
         {
             GridUnitInstance unit = view.Unit;
-            int training = PlayerProgression.Find(_profile, unit.unitId)?.heartTraining ?? 0;
+            UnitProgress prog = PlayerProgression.Find(_profile, unit.unitId);
+            int training = prog?.heartTraining ?? 0;
+            int unitLv = prog?.level ?? 1;
+            int evoStage = Mathf.Clamp(prog?.evolutionStage ?? 0, 0, PlayerProgression.MaxEvolutionStage);
             float life = view.Combat.Element == BattleElement.Stone ? 148f
                 : view.Combat.unitId is "capi_archer" or "capi_wind_totem" ? 76f : 99f;
-            float max = life + (unit.rank - 1) * 23f + training * 5f + SquadBoostSteps * 8f;
+            float max = life + (unit.rank - 1) * 23f + training * 5f + SquadBoostSteps * 8f
+                + PlayerProgression.DefenderMaxHealthBonus(unitLv, evoStage) + RelicDefenderMaxHpBonus();
             if (unit.BattleMaxHealth <= 0) unit.BattleHealth = max;
             else if (grantAdditionalHealth) unit.BattleHealth += max - unit.BattleMaxHealth;
             unit.BattleMaxHealth = max;
@@ -67,6 +71,7 @@ namespace CapyMergeDefense.Core
             if (slot?.Unit == null || !_playing || _matchPaused)
             {
                 _fieldCard.gameObject.SetActive(false);
+                if (_cue != null) _cue.anchoredPosition = new Vector2(0, -514);
                 return;
             }
 
@@ -81,17 +86,20 @@ namespace CapyMergeDefense.Core
 
             _catalog.TryGetValue(unit.unitId, out var stats);
             string name = stats?.name ?? unit.unitId;
-            _fieldName.text = $"{name} · R{unit.rank}";
+            int unitLv = PlayerProgression.Level(_profile, unit.unitId);
+            _fieldName.text = $"{name} · Nv.{unitLv} · R{unit.rank}";
             string power = stats?.CombatAbility switch
             {
-                "capi_wind_totem" => $"+{Mathf.RoundToInt(stats.adjacent_attack_speed_bonus * 100)}% ritmo a vecinos",
-                "capi_alchemist" => "Genera maná",
+                "capi_wind_totem" => $"+{Mathf.RoundToInt(stats.adjacent_attack_speed_bonus * PlayerProgression.SupportAuraMultiplier(unitLv, slot.Combat.evolutionStage) * 100)}% ritmo a vecinos",
+                "capi_alchemist" => $"+{Mathf.RoundToInt((stats.mana_generation_amount > 0 ? stats.mana_generation_amount : 6f) * unit.rank * PlayerProgression.ManaGenerationMultiplier(unitLv, slot.Combat.evolutionStage))} maná/ciclo",
                 _ => $"Ataque {Mathf.RoundToInt(slot.Combat.AttackPower)}"
             };
             _fieldStats.text = $"{currentLife}/{Mathf.RoundToInt(unit.BattleMaxHealth)} vida · {power} · {BattleElements.DisplayName(slot.Combat.Element)}";
             _fieldHealText.text = $"Curar · {HealManaCost(unit)}";
             _fieldHeal.interactable = unit.BattleHealth < unit.BattleMaxHealth && mana >= HealManaCost(unit);
+            RefreshFieldPriorityUi(slot);
             _fieldCard.gameObject.SetActive(true);
+            if (_cue != null) _cue.anchoredPosition = new Vector2(0, -464);
         }
 
         private static int HealManaCost(GridUnitInstance unit) => 16 + unit.rank * 2;

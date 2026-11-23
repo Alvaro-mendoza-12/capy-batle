@@ -31,12 +31,13 @@ namespace CapyMergeDefense.Core
             Label("Premio", page, "1 cofre del huerto · Una vez al día", new Vector2(0, -214), new Vector2(872, 76), 36, GoldStar, true);
             _dailyChallengeStart = MakeButton("Jugar desafío del puente", page, new Vector2(0, -377), new Vector2(792, 105), Saffron,
                 () => StartDefense(DefenseMode.DailyChallenge), out _dailyChallengeStartLabel);
-            MakeButton("Desafío diario desde modos", _regularBattles, new Vector2(0, -573), new Vector2(940, 108), Moss,
+            MakeButton("Desafío diario desde modos", _regularBattles, new Vector2(-238, -573), new Vector2(456, 108), Moss,
                 OpenDailyChallenge, out var modeLabel);
-            modeLabel.text = "Desafío del puente · Regla diaria";
-            MakeButton("Desafío diario desde eventos", _seasonEvents, new Vector2(0, -582), new Vector2(890, 88), Moss,
+            modeLabel.text = "Desafío diario";
+            modeLabel.resizeTextMaxSize = 31;
+            MakeButton("Desafío diario desde eventos", _seasonEvents, new Vector2(-233, -582), new Vector2(423, 88), Moss,
                 OpenDailyChallenge, out var eventLabel);
-            eventLabel.text = "Desafío diario · Regla del puente";
+            eventLabel.text = "Desafío diario";
         }
 
         private void OpenDailyChallenge()

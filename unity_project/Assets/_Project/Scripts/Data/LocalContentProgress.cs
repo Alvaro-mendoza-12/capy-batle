@@ -18,6 +18,103 @@ namespace CapyMergeDefense.Data
         public int firstRechargeMask;
     }
 
+    [Serializable]
+    public sealed class CommercialProgress
+    {
+        public List<string> ownedCosmetics = new List<string>();
+        public string equippedBoutiqueSkinId = "";
+        public string equippedHatId = "";
+        public string equippedVfxId = "";
+        public string equippedEmoteId = "";
+        public string equippedFrameId = "";
+        public string equippedRefugeDecorId = "";
+        public List<string> claimedAlbumSets = new List<string>();
+        public List<string> claimedAchievements = new List<string>();
+        public int dailyMissionDay;
+        public int dailyMerges;
+        public int dailyKills;
+        public int dailyGames;
+        public int dailyMissionsClaimedMask;
+        public int weeklyMissionCycle;
+        public int weeklyWins;
+        public int weeklyUpgrades;
+        public int weeklyMinigamesMask;
+        public int weeklyMissionsClaimedMask;
+        public int totalMerges;
+        public int totalBossKills;
+        public int totalMinigameWins;
+        public int harvestBestScore;
+        public int orchardBestScore;
+        public int memoryBestMoves;
+        public int fireflyBestSeconds;
+        public int trailBestStars;
+        public int stealthBestFloor;
+        public int vikingBestWave;
+
+        // Cycle 6: Anti-Exploit Monotonic Clock Watermark, Daily Diminishing Returns & Progression Roadmap
+        public int highWaterUtcDay;
+        public int repeatableRewardDay;
+        public int dailyOrchardRewardRuns;
+        public int dailyStealthRewardRuns;
+        public int dailyVikingRewardRuns;
+        public int dailyFireflyRewardRuns;
+        public int dailyCampaignReplayRuns;
+        public int marketSupplyDay;
+        public int dailyOrchardBasketBuys;
+        public int dailyShardChestBuys;
+        public int dailyEvoKitBuys;
+        public int dailySeasonBoostBuys;
+        public int roadmapClaimedMask;
+
+        // Cycle 8 & 9: Agricultural/Tactical Boss Challenges, Dual Season Pass & Phase 11 Live Telemetry
+        public bool premiumSeasonPassOwned;
+        public int totalFruitsCollected;
+        public int tacticalSynergyBossKills;
+        public GameplayTelemetrySnapshot telemetry = new GameplayTelemetrySnapshot();
+
+        // Cycle 10: Long-Term Orchard Forge (Nectar), Upgradeable Relics (Lv 1..10), Per-Mode Caps, Security & Retention Analytics
+        public int ascensionNectar;
+        public int[] relicLevels = new int[4];
+        public int nectarCraftedTotal;
+        public int relicUpgradesTotal;
+        public int dailyBossRushRewardRuns;
+        public int dailyTimeTrialRewardRuns;
+        public int dailyLaneSiegeRewardRuns;
+        public int dailyArenaDuelRewardRuns;
+        public int dailyJungleEventDay;
+        public int dailyDesertEventDay;
+        public long highWaterUnixUtc;
+        public int saveRevision;
+        public int clockAnomalyCount;
+        public int eclipseTowerBestFloor;
+        public RetentionAndAnalyticsData analytics = new RetentionAndAnalyticsData();
+
+        public bool HasAnyData =>
+            (ownedCosmetics != null && ownedCosmetics.Count > 0) ||
+            !string.IsNullOrEmpty(equippedBoutiqueSkinId) ||
+            !string.IsNullOrEmpty(equippedHatId) ||
+            !string.IsNullOrEmpty(equippedVfxId) ||
+            !string.IsNullOrEmpty(equippedEmoteId) ||
+            !string.IsNullOrEmpty(equippedFrameId) ||
+            !string.IsNullOrEmpty(equippedRefugeDecorId) ||
+            (claimedAlbumSets != null && claimedAlbumSets.Count > 0) ||
+            (claimedAchievements != null && claimedAchievements.Count > 0) ||
+            dailyMissionsClaimedMask > 0 ||
+            weeklyMissionsClaimedMask > 0 ||
+            roadmapClaimedMask > 0 ||
+            premiumSeasonPassOwned ||
+            ascensionNectar > 0 ||
+            nectarCraftedTotal > 0 ||
+            relicUpgradesTotal > 0 ||
+            eclipseTowerBestFloor > 0 ||
+            dailyOrchardBasketBuys > 0 ||
+            dailyShardChestBuys > 0 ||
+            dailyEvoKitBuys > 0 ||
+            dailySeasonBoostBuys > 0 ||
+            harvestBestScore > 0 || orchardBestScore > 0 || memoryBestMoves > 0 ||
+            fireflyBestSeconds > 0 || trailBestStars > 0 || stealthBestFloor > 0 || vikingBestWave > 0;
+    }
+
     public readonly struct SanctuaryWeaponSpec
     {
         public readonly int Index;

@@ -551,19 +551,28 @@ namespace CapyMergeDefense.Core
         {
             _vikingPlaying = false;
             _vikingFinished = true;
-            int gold = won ? 150 : Mathf.Min(110, 30 + _vikingKills * 5);
-            int xp = won ? 45 : 15 + _vikingKills;
+            bool fullDaily = won && MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "viking", 1);
+            int gold = won ? (fullDaily ? 150 : 35) : Mathf.Min(45, 15 + _vikingKills * 2);
+            int xp = won ? (fullDaily ? 45 : 15) : 10 + _vikingKills;
             _economy.AddPermanentGold(gold);
             _profile.journey.experience += xp;
             _profile.journey.orchardPlays++;
-            if (won) PlayerProgression.AddFragments(_profile, "capi_lightning", 2);
+            if (_profile?.commercial != null && _vikingKills > _profile.commercial.vikingBestWave)
+                _profile.commercial.vikingBestWave = _vikingKills;
+            if (won)
+            {
+                if (fullDaily)
+                    PlayerProgression.AddFragments(_profile, "capi_lightning", 2);
+                RecordMissionMinigameWin(8);
+            }
             LocalContentRules.Record(_profile.localContent,
-                won ? $"Incursión Vikinga ganada · +{gold} oro y 2 frag. Rayo" : $"Incursión Vikinga · {_vikingKills} bajas · +{gold} oro");
+                won ? (fullDaily ? $"Incursión Vikinga ganada · +{gold} oro y 2 frag. Rayo" : $"Incursión Vikinga (práctica) · +{gold} oro")
+                    : $"Incursión Vikinga · {_vikingKills} bajas · +{gold} oro");
             SaveProfile();
             RefreshHud();
             if (won) _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
             _vikingStatus.text = won
-                ? $"¡Fiordo defendido! +{gold} oro · +2 frag. Rayo · +{xp} EXP"
+                ? (fullDaily ? $"¡Fiordo defendido! +{gold} oro · +2 frag. Rayo · +{xp} EXP" : $"¡Fiordo defendido (práctica)! +{gold} oro · +{xp} EXP")
                 : $"Caíste tras {_vikingKills} invasores · +{gold} oro · +{xp} EXP";
             _vikingGuide.text = "Pulsa Luchar de nuevo o cierra para volver al Huerto.";
             _vikingRetryBtn.gameObject.SetActive(true);

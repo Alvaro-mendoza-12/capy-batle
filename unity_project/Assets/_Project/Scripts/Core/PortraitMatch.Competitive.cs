@@ -188,6 +188,7 @@ namespace CapyMergeDefense.Core
             _solarOrbRect.gameObject.SetActive(false);
             _solarOrbDespawnTimer = 0f;
             _economy.AddMana(18);
+            RecordTelemetryManaGenerated(18);
             StageBurst(pos, GoldStar, 14);
             SpawnFloatingText(pos + Vector2.up * 26, "+18 Maná Solar", GoldStar, 34, 0.85f, 1.3f);
             _audioManager?.PlaySfx("sfx_mana_orb", 0.9f, 0.08f);
@@ -199,7 +200,7 @@ namespace CapyMergeDefense.Core
         private void NotifyCompetitiveMerge(GridUnitInstance result)
         {
             if (!_playing || !IsArenaDuelMode || result == null) return;
-            float pressureDmg = result.rank >= 3 ? 22f : 12f;
+            float pressureDmg = result.rank >= 3 ? 18f : 10f;
             _rivalHp = Mathf.Max(0f, _rivalHp - pressureDmg);
             _duelScoreText.text = $"¡Presión enviada a {_currentRivalName}! (-{Mathf.RoundToInt(pressureDmg)}% defensa rival)";
             RefreshCompetitiveHud();
@@ -238,7 +239,7 @@ namespace CapyMergeDefense.Core
                     _solarOrbSpawnTimer -= delta;
                     if (_solarOrbSpawnTimer <= 0f)
                     {
-                        _solarOrbSpawnTimer = 6.5f;
+                        _solarOrbSpawnTimer = 12.5f;
                         _solarOrbDespawnTimer = 5.5f;
                         _solarOrbRect.anchoredPosition = new Vector2(VisualRange(-330f, 330f), VisualRange(-180f, 260f));
                         _solarOrbRect.SetAsLastSibling();
@@ -310,7 +311,8 @@ namespace CapyMergeDefense.Core
                 {
                     _duelTrophyDelta = 30;
                     _profile.arenaTrophies += 30;
-                    _earnedGold += 180;
+                    bool fullArenaGold = MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "arena_duel", 4);
+                    _earnedGold += fullArenaGold ? 180 : 50;
                     int today = UtcDay();
                     if (_profile.leagueDailyEssenceDay < today)
                     {
@@ -332,9 +334,13 @@ namespace CapyMergeDefense.Core
             }
             else if (IsLaneSiegeMode && won)
             {
-                _earnedGold += 160;
-                _profile.evolutionEssence++;
-                _duelEssenceEarned = 1;
+                bool fullSiege = MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "lane_siege", 2);
+                _earnedGold += fullSiege ? 160 : 40;
+                if (fullSiege)
+                {
+                    _profile.evolutionEssence++;
+                    _duelEssenceEarned = 1;
+                }
             }
             CheckSkinUnlocks();
         }
@@ -464,6 +470,8 @@ namespace CapyMergeDefense.Core
             int tier = _profile.seasonClaimedTier;
             _economy.AddPermanentGold(150 + tier * 40);
             _profile.evolutionEssence++;
+            _profile.journey.food += 6;
+            RecordTelemetryFruitsEarned(6);
             if (tier % 3 == 0) _economy.AddGems(15);
             CheckSkinUnlocks();
             SaveProfile();

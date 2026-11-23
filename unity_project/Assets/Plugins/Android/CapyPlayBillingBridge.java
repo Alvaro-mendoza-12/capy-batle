@@ -80,7 +80,11 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
     }
 
     public static synchronized void completePurchase(String sku, String token) {
-        if (sInstance != null) sInstance.completePurchaseInternal(sku, token);
+        completePurchase(sku, token, sku != null && sku.startsWith("gems_"));
+    }
+
+    public static synchronized void completePurchase(String sku, String token, boolean isConsumable) {
+        if (sInstance != null) sInstance.completePurchaseInternal(sku, token, isConsumable);
     }
 
     private void connectInternal(Activity activity) {
@@ -261,11 +265,14 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
                 .setProductType(BillingClient.ProductType.INAPP)
                 .build();
         billingClient.queryPurchasesAsync(params, (billingResult, purchases) -> {
+            int restored = 0;
             if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
                 for (Purchase purchase : purchases) {
+                    if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) restored++;
                     handlePurchase(purchase);
                 }
             }
+            sendMessage("OnPlayBillingRestoreCompleted", String.valueOf(restored));
         });
     }
 
@@ -277,7 +284,7 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
                 handlePurchase(purchase);
             }
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
-            sendError("", code, "Compra cancelada.");
+            sendMessage("OnPlayBillingPurchaseCanceled", pendingLaunchSku != null ? pendingLaunchSku : "");
         } else {
             sendError("", code, "No se completó la compra en Google Play (código " + code + ").");
         }
@@ -289,7 +296,7 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
         if (!isCatalogSku(sku)) return;
         int state = purchase.getPurchaseState();
         if (state == Purchase.PurchaseState.PENDING) {
-            sendError(sku, 1001, "Compra pendiente de confirmación en Google Play. Recibirás tus gemas al aprobarse.");
+            sendMessage("OnPlayBillingPurchasePending", sku + "|Compra pendiente de confirmación en Google Play. Recibirás tu paquete al aprobarse.");
             return;
         }
         if (state != Purchase.PurchaseState.PURCHASED) return;
@@ -311,18 +318,18 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
         return false;
     }
 
-    private void completePurchaseInternal(String sku, String token) {
+    private void completePurchaseInternal(String sku, String token, boolean isConsumable) {
         if (token == null || sku == null || billingClient == null || !billingClient.isReady()) return;
         synchronized (inFlightTokens) {
             Purchase pending = purchasesAwaitingDelivery.get(token);
             if (pending == null || !pending.getProducts().contains(sku) || !inFlightTokens.add(token)) return;
-            if (!sku.startsWith("gems_") && pending.isAcknowledged()) {
+            if (!isConsumable && pending.isAcknowledged()) {
                 purchasesAwaitingDelivery.remove(token);
                 inFlightTokens.remove(token);
                 return;
             }
         }
-        if (sku.startsWith("gems_")) {
+        if (isConsumable) {
             ConsumeParams consumeParams = ConsumeParams.newBuilder()
                     .setPurchaseToken(token)
                     .build();

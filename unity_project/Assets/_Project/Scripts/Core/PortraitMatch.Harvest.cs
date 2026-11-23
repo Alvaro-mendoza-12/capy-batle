@@ -26,10 +26,10 @@ namespace CapyMergeDefense.Core
         private Button _harvestAction;
         private readonly Button[] _harvestButtons = new Button[3];
         private readonly Image[] _harvestLanes = new Image[3];
-        private int _harvestDay, _harvestVariant, _harvestLane, _harvestDrop, _harvestCaught, _harvestTarget, _harvestStreak;
+        private int _harvestDay, _harvestVariant, _harvestLane, _harvestDrop, _harvestCaught, _harvestTarget, _harvestStreak, _harvestPoints;
         private float _harvestTime, _harvestCatchAnim, _harvestPopAnim, _harvestDropSpawnAge;
         private Vector2 _harvestPopOrigin;
-        private bool _harvestRunning, _harvestPaused;
+        private bool _harvestRunning, _harvestPaused, _harvestGoldenDrop;
 
         private static string HarvestArt(string name) => "CapyHarvest/PixelFrog/" + name;
         // 336px spacing fills the 1044px orchard cleanly while RoundToInt(x / 282) still yields -1, 0, +1!
@@ -244,7 +244,8 @@ namespace CapyMergeDefense.Core
             if (_harvestFruitShadow != null) _harvestFruitShadow.gameObject.SetActive(false);
             if (_harvestCatchBurst != null) _harvestCatchBurst.gameObject.SetActive(false);
             if (_harvestPopRect != null) _harvestPopRect.gameObject.SetActive(false);
-            _harvestCaught = _harvestDrop = _harvestStreak = 0;
+            _harvestCaught = _harvestDrop = _harvestStreak = _harvestPoints = 0;
+            _harvestGoldenDrop = false;
             _harvestCatchAnim = _harvestPopAnim = 0f;
             RefreshHarvestScore();
             _harvestTimer.text = "Cambia cada día";
@@ -289,7 +290,8 @@ namespace CapyMergeDefense.Core
             foreach (var button in _harvestButtons) button.interactable = true;
             _harvestRunning = true;
             _harvestPaused = false;
-            _harvestCaught = _harvestDrop = _harvestStreak = 0;
+            _harvestCaught = _harvestDrop = _harvestStreak = _harvestPoints = 0;
+            _harvestGoldenDrop = false;
             _harvestTime = -HarvestLeadSeconds;
             _harvestDropSpawnAge = 0f;
             Texture2D fruitTex = Resources.Load<Texture2D>(HarvestArt(HarvestFruitNames[_harvestVariant]));
@@ -311,10 +313,14 @@ namespace CapyMergeDefense.Core
             unsigned ^= unsigned >> 16;
             unsigned = unchecked(unsigned * 0x7FEB352Du);
             _harvestTarget = (int)((unsigned ^ (unsigned >> 15)) % 3);
+            _harvestGoldenDrop = (_harvestDrop > 0 && _harvestDrop % 4 == 3);
             _harvestDropSpawnAge = 0f;
+            if (_harvestFruit != null)
+                _harvestFruit.color = _harvestGoldenDrop ? new Color32(255, 224, 96, 255) : Color.white;
             for (int lane = 0; lane < _harvestLanes.Length; lane++)
                 _harvestLanes[lane].color = lane == _harvestTarget
-                    ? new Color32(64, 152, 92, 168) : new Color32(10, 42, 40, 118);
+                    ? (_harvestGoldenDrop ? new Color32(182, 148, 42, 185) : new Color32(64, 152, 92, 168))
+                    : new Color32(10, 42, 40, 118);
         }
 
         private void MoveHarvestCapi(int lane)
@@ -326,14 +332,16 @@ namespace CapyMergeDefense.Core
 
         private void RefreshHarvestScore()
         {
-            _harvestScore.text = $"Recogidas · {_harvestCaught}/{HarvestGoal}";
+            int best = _profile?.commercial?.harvestBestScore ?? 0;
+            string bestTag = best > 0 ? $" · Réc. {best}" : "";
+            _harvestScore.text = $"{_harvestCaught}/{HarvestGoal} · {_harvestPoints} pts{bestTag}";
             if (_harvestGoalFill != null)
             {
                 float ratio = Mathf.Clamp01(_harvestCaught / (float)HarvestGoal);
                 _harvestGoalFill.sizeDelta = new Vector2(820f * ratio, 0f);
             }
             if (_harvestStreakLabel != null)
-                _harvestStreakLabel.text = _harvestStreak >= 2 ? $"Racha ×{_harvestStreak}" : "";
+                _harvestStreakLabel.text = _harvestStreak >= 2 ? $"Combo ×{Mathf.Min(3, 1 + _harvestStreak / 3)} (Racha {_harvestStreak})" : "";
         }
 
         private void TriggerHarvestCatchFeedback(bool caught, Vector2 at)
@@ -351,8 +359,9 @@ namespace CapyMergeDefense.Core
                 }
                 if (_harvestPopRect != null)
                 {
-                    _harvestPopText.text = _harvestStreak >= 3 ? $"¡RACHA ×{_harvestStreak}!" : "+1 FRUTA!";
-                    _harvestPopText.color = _harvestStreak >= 3 ? GoldStar : Mint;
+                    _harvestPopText.text = _harvestGoldenDrop ? "¡YUZU DORADO! +30"
+                        : _harvestStreak >= 3 ? $"¡RACHA ×{_harvestStreak}!" : "+10 PTS!";
+                    _harvestPopText.color = _harvestGoldenDrop || _harvestStreak >= 3 ? GoldStar : Mint;
                     _harvestPopRect.anchoredPosition = _harvestPopOrigin;
                     _harvestPopRect.gameObject.SetActive(true);
                 }
@@ -381,7 +390,9 @@ namespace CapyMergeDefense.Core
                 return;
             }
 
-            float duration = HarvestBeatSeconds[_harvestVariant];
+            // Progressive speed escalation per tier (gets snappier every 4 drops!)
+            float tierMult = _harvestDrop >= 8 ? 0.88f : _harvestDrop >= 4 ? 0.94f : 1.0f;
+            float duration = HarvestBeatSeconds[_harvestVariant] * tierMult;
             while (_harvestTime >= duration && _harvestRunning)
             {
                 _harvestTime -= duration;
@@ -390,7 +401,9 @@ namespace CapyMergeDefense.Core
                 {
                     _harvestCaught++;
                     _harvestStreak++;
-                    _audioManager?.PlaySfx("sfx_fruit_link", 0.90f, 0.08f);
+                    int mult = Mathf.Min(3, 1 + _harvestStreak / 3);
+                    _harvestPoints += (_harvestGoldenDrop ? 30 : 10) * mult;
+                    _audioManager?.PlaySfx(_harvestGoldenDrop ? "sfx_achievement_unlock" : "sfx_fruit_link", 0.90f, 0.08f);
                     TriggerHarvestCatchFeedback(true, impactAt);
                 }
                 else
@@ -516,25 +529,30 @@ namespace CapyMergeDefense.Core
             _harvestActionText.text = "Volver a jugar";
             _harvestActionIcon.texture = Resources.Load<Texture2D>(HarvestArt("Restart"));
             bool won = _harvestCaught >= HarvestGoal;
+            bool newBest = _profile?.commercial != null && _harvestPoints > _profile.commercial.harvestBestScore;
+            if (newBest) _profile.commercial.harvestBestScore = _harvestPoints;
+            if (won) RecordMissionMinigameWin(0);
             bool newPrize = won && _harvestDay == UtcDay() && _profile.harvestRewardDay < _harvestDay;
             if (newPrize)
             {
                 int prize = HarvestPrizes[_harvestVariant];
                 _profile.harvestRewardDay = _harvestDay;
                 _profile.journey.food += prize;
-                LocalContentRules.Record(_profile.localContent, $"Cosecha de temporada · +{prize} frutas");
+                LocalContentRules.Record(_profile.localContent, $"Cosecha de temporada · +{prize} frutas ({_harvestPoints} pts)");
                 SaveProfile();
-                _harvestResult.text = $"¡Victoria! +{prize} frutas al inventario (Perfil → Mis mascotas).";
+                _harvestResult.text = $"¡Victoria! {_harvestPoints} pts{(newBest ? " · ¡NUEVO RÉCORD!" : "")} · +{prize} frutas al inventario.";
                 _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
                 PlayCue(3);
             }
             else
             {
+                if (newBest || won) SaveProfile();
                 _harvestResult.text = _harvestDay != UtcDay() ? "Cambió la cosecha del día. Empieza otra ronda."
-                    : won ? "¡Cosecha completada! Premio diario ya recogido · Sigue practicando."
-                    : $"Recogiste {_harvestCaught} de {HarvestDrops}. Necesitas {HarvestGoal} para ganar el premio.";
+                    : won ? $"¡Cosecha completada! {_harvestPoints} pts{(newBest ? " · ¡NUEVO RÉCORD!" : "")} · Premio diario ya recogido."
+                    : $"Recogiste {_harvestCaught}/{HarvestDrops} ({_harvestPoints} pts). Necesitas {HarvestGoal} para ganar.";
                 if (won) _audioManager?.PlaySfx("sfx_recipe_done", 0.88f, 0f);
             }
+            RefreshHarvestScore();
             _harvestTimer.text = won ? "¡Cosecha completa!" : "Fin de la ronda";
             RefreshHarvestEvent();
         }

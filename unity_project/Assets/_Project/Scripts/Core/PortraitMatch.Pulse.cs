@@ -71,6 +71,7 @@ namespace CapyMergeDefense.Core
             if (!_aiming || !_playing || _matchPaused || _pulseRemaining > 0) return false;
             CancelAim();
             _pulseRemaining = PulseCooldown;
+            ClearAllMudSlows();
             int hit = 0;
             foreach (var enemy in _targets)
             {

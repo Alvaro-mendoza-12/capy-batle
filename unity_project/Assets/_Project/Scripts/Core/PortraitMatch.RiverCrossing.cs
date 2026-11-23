@@ -265,8 +265,10 @@ namespace CapyMergeDefense.Core
                 _currentGuide.text = "La balsa se quedó sin vidas. Mira la fila superior para elegir el paso libre.";
                 return;
             }
+            RecordMissionMinigameWin(6);
             if (_profile.arcadeCurrentRewardDay >= UtcDay())
             {
+                SaveProfile();
                 _currentGuide.text = "¡Río cruzado! Ya recogiste el premio de hoy.";
                 return;
             }

@@ -94,11 +94,14 @@ namespace CapyMergeDefense.Core
                 return;
             }
             int bonus = Mathf.RoundToInt((PlayerProgression.EvolutionPowerMultiplier(stage + 1) - 1) * 100);
-            string requirements = $"{EvolutionStageTitle(id, stage + 1)}\n+{bonus}% de poder frente a la forma base\nNv. {PlayerProgression.EvolutionRequiredLevel(stage)} · {PlayerProgression.EvolutionGoldCost(stage):N0} oro · {PlayerProgression.EvolutionFragmentCost(stage)} frag. · {PlayerProgression.EvolutionEssenceCost(stage)} esencias";
+            string rarity = unit?.rarity ?? "Common";
+            _profile.gold = _economy.permanentGold;
+            string requirements = $"{EvolutionStageTitle(id, stage + 1)}\n+{bonus}% de poder · {PlayerProgression.EvolutionPassiveDescription(stage + 1)}\nNv. {PlayerProgression.EvolutionRequiredLevel(stage)} · {PlayerProgression.EvolutionGoldCost(stage, rarity):N0} oro · {PlayerProgression.EvolutionFragmentCost(stage, rarity)} frag. · {PlayerProgression.EvolutionFruitCost(stage, rarity)} frutas · {PlayerProgression.EvolutionEssenceCost(stage, rarity)} esencias";
             if (id == "fenec") requirements += $"\n{_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(stage)} victorias";
-            OpenConfirmation("Evolucionar", requirements, IsUnitUnlocked(unit) && PlayerProgression.CanEvolve(_profile, id), () =>
+            OpenConfirmation("Evolucionar", requirements, IsUnitUnlocked(unit) && PlayerProgression.CanEvolve(_profile, id, rarity), () =>
             {
-                if (!PlayerProgression.TryEvolve(_profile, id)) return;
+                _profile.gold = _economy.permanentGold;
+                if (!PlayerProgression.TryEvolve(_profile, id, rarity)) return;
                 _economy.permanentGold = _profile.gold;
                 GrantSeasonXp(60);
                 LocalContentRules.Record(_profile.localContent, $"{ShortHeroName(id)} evolucionó · Etapa {stage + 2}");
@@ -390,7 +393,7 @@ namespace CapyMergeDefense.Core
                 hasChest ? Color.white : new Color32(182, 184, 210, 220), darkText: hasChest);
             _inventoryBody.text = _inventoryHistory
                 ? items.history.Count == 0 ? "Aún no hay movimientos." : string.Join("\n\n", items.history.Take(6))
-                : $"MONEDAS\n{_economy.permanentGold:N0} oro  ·  {_economy.gems:N0} gemas\n\nENTRENAMIENTO\n{_profile.journey.food} frutas  ·  {_profile.evolutionEssence} esencias\n{_profile.units.Sum(unit => (long)unit.fragments)} fragmentos en cartas\n\nPREMIOS\n{_profile.journey.tickets} semillas  ·  {items.pantryChests} cofres\n\nVESTIDOR\n{(items.ownsMoonArcher ? "Arquero de la luna disponible" : "Aspecto lunar por desbloquear")}";
+                : $"MONEDAS\n{_economy.permanentGold:N0} oro  ·  {_economy.gems:N0} gemas\n\nENTRENAMIENTO\n{_profile.journey.food} frutas  ·  {_profile.evolutionEssence} esencias\n{_profile.units.Sum(unit => (long)unit.fragments)} fragmentos en cartas\n\nPREMIOS\n{_profile.journey.tickets} semillas  ·  {items.pantryChests} cofres\n\nBOUTIQUE Y VESTIDOR\n{CosmeticCatalog.OwnedCount(_profile)}/{CosmeticCatalog.Items.Length} cosméticos · {(items.ownsMoonArcher ? "Arquero lunar activo" : "Explora la Boutique")}";
         }
 
         private void CreatePetPark()

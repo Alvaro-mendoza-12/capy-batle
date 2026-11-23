@@ -60,6 +60,7 @@ namespace CapyMergeDefense.Data
         public string avatarUnitId;
         public int avatarStage;
         public PlayerIdentityProfile identity;
+        public CommercialProgress commercial = new CommercialProgress();
         public string checksum;
     }
 
@@ -70,6 +71,7 @@ namespace CapyMergeDefense.Data
         private const int ArcadeSaveVersion = 19;
         private const int ArcadeCoursesSaveVersion = 20;
         private const int PlayReceiptSaveVersion = 21;
+        private const int CommercialSaveVersion = 22;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
@@ -163,6 +165,8 @@ namespace CapyMergeDefense.Data
                 if (p.formatVersion >= PlayReceiptSaveVersion && p.deliveredPlayReceipts != null)
                     foreach (var receipt in p.deliveredPlayReceipts)
                         progress.Append('|').Append(receipt);
+                if (p.formatVersion >= CommercialSaveVersion && p.commercial != null)
+                    progress.Append('|').Append(JsonUtility.ToJson(p.commercial));
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -187,12 +191,54 @@ namespace CapyMergeDefense.Data
 
         public void SaveLocal(PlayerSavePayload payload)
         {
+            if (payload != null)
+            {
+                payload.commercial ??= new CommercialProgress();
+                long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (payload.commercial.highWaterUnixUtc > 0 && nowUnix + 300 < payload.commercial.highWaterUnixUtc)
+                    payload.commercial.clockAnomalyCount++;
+                if (nowUnix > payload.commercial.highWaterUnixUtc)
+                    payload.commercial.highWaterUnixUtc = nowUnix;
+                int shadowRev = PlayerPrefs.GetInt(StorageKey + "_rev", 0);
+                payload.commercial.saveRevision = Math.Max(payload.commercial.saveRevision, shadowRev) + 1;
+            }
             string json = ExportSignedJson(payload);
             string previous = PlayerPrefs.GetString(StorageKey, "");
             if (TryRead(previous) != null)
                 PlayerPrefs.SetString(StorageKey + "_backup", previous);
             PlayerPrefs.SetString(StorageKey, json);
+            if (payload?.commercial != null)
+                PlayerPrefs.SetInt(StorageKey + "_rev", payload.commercial.saveRevision);
             PlayerPrefs.Save();
+        }
+
+        public string ComputeHmacIntegrityTag(PlayerSavePayload p)
+        {
+            if (p == null) return string.Empty;
+            string canonical = $"{ComputeChecksum(p)}|{p.commercial?.saveRevision ?? 0}|{p.commercial?.highWaterUnixUtc ?? 0}|{p.deliveredPlayReceipts?.Count ?? 0}";
+            using (var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(Salt + "_HMAC_C10")))
+            {
+                byte[] mac = hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+                var sb = new StringBuilder(mac.Length * 2);
+                foreach (byte b in mac) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        public bool IsSaveRollbackSuspected(PlayerSavePayload payload)
+        {
+            if (payload?.commercial == null) return false;
+            int shadowRev = PlayerPrefs.GetInt(StorageKey + "_rev", 0);
+            return shadowRev > 0 && payload.commercial.saveRevision > 0 && payload.commercial.saveRevision < shadowRev;
+        }
+
+        public string AuditLocalSaveSecurity(PlayerSavePayload payload)
+        {
+            if (payload == null) return "SAVE_NULL";
+            bool checksumOk = string.Equals(payload.checksum, ComputeChecksum(payload), StringComparison.Ordinal);
+            bool rollback = IsSaveRollbackSuspected(payload);
+            int anomalies = payload.commercial?.clockAnomalyCount ?? 0;
+            return $"[Seguridad Guardado] ChecksumSHA256={(checksumOk ? "OK" : "INVALIDO")} · Rev={payload.commercial?.saveRevision ?? 0} · Rollback={(rollback ? "DETECTADO" : "No")} · AnomalíasReloj={anomalies} · RecibosIdempotentes={payload.deliveredPlayReceipts?.Count ?? 0}";
         }
 
         public string ExportSignedJson(PlayerSavePayload payload)
@@ -200,7 +246,8 @@ namespace CapyMergeDefense.Data
             NormalizeJourney(payload);
             CapyPlayerIdentity.Normalize(payload);
             NormalizeAccountIdentity(payload);
-            payload.formatVersion = payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
+            payload.formatVersion = payload.commercial != null && payload.commercial.HasAnyData ? CommercialSaveVersion
+                : payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
                 : payload.arcadeJumpBestLevel > 0 || payload.arcadeCurrentRewardDay > 0
                 ? ArcadeCoursesSaveVersion : payload.arcadeFruitRewardDay > 0 ? ArcadeSaveVersion
                 : payload.identity.IsNovvinLinked ? LinkedSaveVersion : GuestSaveVersion;
@@ -264,6 +311,10 @@ namespace CapyMergeDefense.Data
         {
             payload.battleLineup ??= new List<string>();
             payload.localContent ??= new LocalContentProgress();
+            payload.commercial ??= new CommercialProgress();
+            payload.commercial.ownedCosmetics ??= new List<string>();
+            payload.commercial.claimedAlbumSets ??= new List<string>();
+            payload.commercial.claimedAchievements ??= new List<string>();
             payload.localContent.history ??= new List<string>();
             payload.localContent.rescueLevel = Mathf.Clamp(payload.localContent.rescueLevel, 0, 999);
             payload.localContent.pantryChests = Mathf.Max(0, payload.localContent.pantryChests);
@@ -303,7 +354,7 @@ namespace CapyMergeDefense.Data
             try
             {
                 var payload = JsonUtility.FromJson<PlayerSavePayload>(json);
-                if (payload == null || payload.formatVersion > PlayReceiptSaveVersion) return null;
+                if (payload == null || payload.formatVersion > CommercialSaveVersion) return null;
                 bool matches = payload.checksum == ComputeChecksum(payload);
                 if (!matches && (payload.formatVersion is < 13 or > LinkedSaveVersion ||
                     json.Contains("\"ownedWeaponsMask\"") || json.Contains("\"equippedWeapon\"") ||

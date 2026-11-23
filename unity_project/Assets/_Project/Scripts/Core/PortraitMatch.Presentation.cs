@@ -426,6 +426,7 @@ namespace CapyMergeDefense.Core
             if (!placed) _status.text = "Elige una casilla libre o un capi idéntico del mismo rango.";
             else if (!merged)
             {
+                if (_units[to]?.Unit != null) _units[to].Unit.MudSlowUntil = 0f;
                 _audioManager?.PlaySfx("sfx_card_deploy", 0.65f);
                 _status.text = "Unidad reubicada.";
             }
@@ -442,12 +443,15 @@ namespace CapyMergeDefense.Core
                 SaveProfile();
             }
             Vector2 center = SlotCenter(to);
+            Color fxColor = EquippedMergeVfxColor(GoldStar);
             ShowPulseEffect(center);
-            StageBurst(center, GoldStar, 16);
-            SpawnRingBurst(center, GoldStar, 210f, 0.38f);
-            SpawnFloatingText(center + Vector2.up * 32, $"¡FUSIÓN ★{result.rank}!", GoldStar, 38, 0.85f, 1.35f);
+            StageBurst(center, fxColor, 16);
+            SpawnRingBurst(center, fxColor, 210f, 0.38f);
+            SpawnFloatingText(center + Vector2.up * 32, $"¡FUSIÓN ★{result.rank}!", fxColor, 38, 0.85f, 1.35f);
             PlayCue(3);
             NotifyCompetitiveMerge(result);
+            TriggerMergeOverdrive(result);
+            RecordMissionMerge();
             if (_battleLessonStep == LessonStep.Merge) SetBattleLessonStep(LessonStep.Watch);
             if (_catalog.TryGetValue(result.unitId, out UnitCatalogEntry unit))
                 _status.text = $"Fusión · {unit.name} de rango {result.rank}";
@@ -602,8 +606,8 @@ namespace CapyMergeDefense.Core
             one.text = "1 tirada · 100";
             _drawTen = MakeButton("Diez tiradas", _altarPanel, new Vector2(226, 10), new Vector2(392, 102), Saffron, () => Draw(10), out var ten);
             ten.text = "10 tiradas · 900";
-            _drawStatus = Label("Recompensa", _altarPanel, "Recarga gemas en el mercado o canjea oro por un fragmento de Arquero.",
-                new Vector2(0, -105), new Vector2(910, 100), 32, Cream);
+            _drawStatus = Label("Recompensa", _altarPanel, "Canjea oro por fragmentos directos o visita la Boutique (cosméticos sin azar).",
+                new Vector2(0, -105), new Vector2(910, 100), 31, Cream);
             CreateGachaRevealRow(_altarPanel);
             CreateAltarFragment(_altarPanel);
             var fragment = HubCard("Retrato del Arquero", _altarPanel, new Vector2(0, -301), new Vector2(812, 257), HubSlate, HubAccent);
@@ -636,12 +640,28 @@ namespace CapyMergeDefense.Core
 
         private void UpgradeRoster(string id)
         {
-            if (!PlayerProgression.TryUpgrade(_profile, id)) return;
+            OpenHeroUpgradePreviewModal(id);
+        }
+
+        internal bool ExecuteDirectRosterUpgrade(string id)
+        {
+            if (_playing || string.IsNullOrEmpty(id)) return false;
+            _profile.gold = _economy.permanentGold;
+            _catalog.TryGetValue(id, out var entry);
+            string rarity = entry?.rarity ?? "Common";
+            if (entry != null && !IsUnitUnlocked(entry)) return false;
+            int prevLv = PlayerProgression.Level(_profile, id);
+            long goldSpent = PlayerProgression.GoldCost(prevLv, rarity);
+            int fruitsSpent = PlayerProgression.FruitCost(prevLv, rarity);
+            if (!PlayerProgression.TryUpgrade(_profile, id, rarity)) return false;
             _economy.permanentGold = _profile.gold;
+            RecordMissionUpgrade();
+            RecordTelemetryUpgrade(goldSpent, fruitsSpent, isEvolution: false);
             _audioManager?.PlaySfx("sfx_upgrade", 0.88f);
             SaveProfile();
             RefreshCamp();
             RefreshHud();
+            return true;
         }
 
         private void Draw(int count)
@@ -665,8 +685,11 @@ namespace CapyMergeDefense.Core
 
         private void RefreshCamp()
         {
+            _profile.gold = _economy.permanentGold;
+            _profile.gems = _economy.gems;
             RefreshLineup();
-            _campBalance.text = $"Oro {_profile.gold:N0}   ·   Gemas {_profile.gems:N0}";
+            int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
+            _campBalance.text = $"Oro {_profile.gold:N0} · Gemas {_profile.gems:N0} · Frutas {_profile.journey.food:N0} · PWR {squadPwr}";
             _altarBalance.text = $"{_profile.gems:N0} gemas";
             _pity.text = $"Legendaria garantizada en {Gacha.GachaSystem.PityLimit - _gacha.pullsWithoutLegendary} tiradas o antes";
             _buyFragment.interactable = _economy.permanentGold >= FragmentGold;
@@ -677,17 +700,23 @@ namespace CapyMergeDefense.Core
                 UnitCatalogEntry item = _catalogOrder[i];
                 UnitProgress record = PlayerProgression.Find(_profile, item.unit_id);
                 int level = record?.level ?? 1, fragments = record?.fragments ?? 0;
-                _rosterLabels[i].text = $"Nivel {level} · {RarityEs(item.rarity)}\n{fragments} fragmentos";
+                int unitPwr = PlayerProgression.CalculateUnitPower(item, record);
+                _rosterLabels[i].text = $"Nv. {level} · {RarityEs(item.rarity)} · {unitPwr} PWR\n{fragments} fragmentos";
                 bool capped = level >= PlayerProgression.MaxLevel;
-                long gold = PlayerProgression.GoldCost(level);
-                int pieces = PlayerProgression.FragmentCost(level);
+                long gold = PlayerProgression.GoldCost(level, item.rarity);
+                int pieces = PlayerProgression.FragmentCost(level, item.rarity);
+                int fruits = PlayerProgression.FruitCost(level, item.rarity);
                 bool unlocked = IsUnitUnlocked(item);
-                bool canUpgrade = unlocked && !capped && _profile.gold >= gold && fragments >= pieces;
-                _rosterCosts[i].text = !unlocked ? JourneyRules.DiscoveryHint(item.unit_id) : capped ? "Nivel máximo" : $"Mejorar · {gold:N0} oro + {pieces} frag.";
-                _rosterButtons[i].interactable = canUpgrade;
+                bool canUpgrade = unlocked && !capped && PlayerProgression.CanUpgrade(_profile, item.unit_id, item.rarity);
+                string fruitPart = fruits > 0 ? $" + {fruits} frut." : "";
+                _rosterCosts[i].text = !unlocked ? $"Ver requisitos · {JourneyRules.DiscoveryHint(item.unit_id)}"
+                    : capped ? "Nivel máximo · Ver ficha"
+                    : canUpgrade ? $"Mejorar · {gold:N0} oro + {pieces} frag.{fruitPart}"
+                    : $"Requisitos · {gold:N0} oro + {pieces} frag.{fruitPart}";
+                _rosterButtons[i].interactable = true;
                 _rosterButtons[i].transition = Selectable.Transition.None;
                 ApplyButtonSkin(_rosterButtons[i], capped ? "BtnGold" : canUpgrade ? "BtnJade" : "TabInactive",
-                    canUpgrade || capped ? Color.white : new Color32(182, 184, 210, 220), darkText: capped);
+                    canUpgrade || capped ? Color.white : new Color32(214, 216, 236, 235), darkText: capped);
             }
         }
     }

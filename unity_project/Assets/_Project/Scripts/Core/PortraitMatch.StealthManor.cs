@@ -485,13 +485,18 @@ namespace CapyMergeDefense.Core
         {
             _stealthPlaying = false;
             _stealthFinished = true;
-            int gold = won ? 135 : 35 + _stealthFloor * 25;
-            int fruit = won ? 6 : 2;
-            int xp = won ? 40 : 15;
+            bool fullReward = won && MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "stealth", 2);
+            int gold = won ? (fullReward ? 135 : 30) : (15 + _stealthFloor * 10);
+            int fruit = won ? (fullReward ? 6 : 1) : 0;
+            int xp = won ? (fullReward ? 40 : 12) : 8;
             _economy.AddPermanentGold(gold);
             _profile.journey.food += fruit;
             _profile.journey.experience += xp;
             _profile.journey.orchardPlays++;
+            int reached = _stealthFloor + 1;
+            if (_profile?.commercial != null && reached > _profile.commercial.stealthBestFloor)
+                _profile.commercial.stealthBestFloor = reached;
+            if (won) RecordMissionMinigameWin(7);
             LocalContentRules.Record(_profile.localContent,
                 won ? $"Sigilo en la Mansión superado · +{gold} oro" : $"Sigilo en la Mansión · +{gold} oro");
             SaveProfile();

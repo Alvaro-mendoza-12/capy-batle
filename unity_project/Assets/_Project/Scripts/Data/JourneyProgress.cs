@@ -54,7 +54,7 @@ namespace CapyMergeDefense.Data
         internal const int StagesPerRegion = 8;
         internal const int AdoptionFragments = 5;
         internal const int WeeklyTarget = 5;
-        internal const int AttributeLimit = 12;
+        internal const int AttributeLimit = 16;
 
         internal static int GuardianLevel(int experience) => 1 + Mathf.FloorToInt(Mathf.Sqrt(Mathf.Max(0, experience) / 40f));
         internal static int Region(int number) => (Mathf.Max(1, number) - 1) / StagesPerRegion + 1;
@@ -85,15 +85,17 @@ namespace CapyMergeDefense.Data
             _ => 480
         };
 
-        internal static int FirstClearGold(int number) => number == 1 ? 180 : 100;
+        internal static int FirstClearGold(int number) =>
+            number <= 1 ? 180 : 100 + Mathf.Min(number - 1, 25) * 25 + (LocalStage(number) == StagesPerRegion ? 90 : 0);
 
         internal static bool UsesTwoTowers(int number) => Region(number) > 1 && LocalStage(number) == 4;
 
-        internal static string RegionName(int number) => ((Region(number) - 1) % 4) switch
+        internal static string RegionName(int number) => ((Region(number) - 1) % 5) switch
         {
             1 => "Valle nevado",
             2 => "Selva del manantial",
-            3 => "Cañón solar",
+            3 => "Cráter de Basalto",
+            4 => "Ciudadela del Eclipse",
             _ => "Aguas de Junco"
         };
         internal static int Stars(JourneyProgress journey)

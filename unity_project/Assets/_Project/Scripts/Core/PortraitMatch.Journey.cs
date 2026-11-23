@@ -18,20 +18,27 @@ namespace CapyMergeDefense.Core
         private RectTransform _orchardModes, _orchardList;
         private Button _orchardTab;
 
-        private DefenseMode CampaignClimate => ((JourneyRules.Region(_routeLevel) - 1) % 4) switch
+        private DefenseMode CampaignClimate => ((JourneyRules.Region(_routeLevel) - 1) % 5) switch
         {
             1 => DefenseMode.Frost,
             2 => DefenseMode.Jungle,
             3 => DefenseMode.Desert,
+            4 => DefenseMode.Frost,
             _ => DefenseMode.Campaign
         };
-        private static Color CampaignPalette(DefenseMode climate) => climate switch
+        private Color CampaignPalette(DefenseMode climate)
         {
-            DefenseMode.Frost => new Color(.78f, .89f, 1f),
-            DefenseMode.Jungle => new Color(.83f, .96f, .82f),
-            DefenseMode.Desert => new Color(1f, .88f, .71f),
-            _ => Color.white
-        };
+            int reg = ((JourneyRules.Region(_routeLevel) - 1) % 5);
+            if (reg == 3) return new Color(1.00f, 0.74f, 0.62f); // Cráter de Basalto (Volcánico)
+            if (reg == 4) return new Color(0.72f, 0.62f, 0.96f); // Ciudadela del Eclipse (Astral)
+            return climate switch
+            {
+                DefenseMode.Frost => new Color(.78f, .89f, 1f),
+                DefenseMode.Jungle => new Color(.83f, .96f, .82f),
+                DefenseMode.Desert => new Color(1f, .88f, .71f),
+                _ => Color.white
+            };
+        }
 
         private void CreateJourneyScreens()
         {
@@ -137,11 +144,16 @@ namespace CapyMergeDefense.Core
                 progress.experience += (won ? 40 : 8) + Mathf.Min(_clearedWaves, 18) * 4;
             if (won)
             {
-                progress.food += 4;
+                bool isCampaignReplay = _mode == DefenseMode.Campaign && _routeLevel < _economy.currentChapter;
+                bool fullReplay = !isCampaignReplay || MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "campaign_replay", 3);
+                int fruitEarned = isCampaignReplay ? (fullReplay ? 3 : 1) : 4;
+                if (isCampaignReplay && !fullReplay)
+                    _earnedGold = (long)System.Math.Ceiling(_earnedGold * 0.35);
+                progress.food += fruitEarned;
                 RegisterExpeditionActivity();
                 if (_deployedFennec) progress.fennecWins++;
                 AddWeeklyPoint();
-                _journeyResult = "\n+4 frutas para alimentar";
+                _journeyResult = $"\n+{fruitEarned} frutas para alimentar";
             }
             if (_mode != DefenseMode.Campaign) return;
 
@@ -153,6 +165,28 @@ namespace CapyMergeDefense.Core
 
             _economy.currentChapter++;
             _earnedGold += JourneyRules.FirstClearGold(_routeLevel);
+            var clearedSpec = CampaignStageCatalog.Get(_routeLevel);
+            if (clearedSpec.FirstClearGems > 0)
+            {
+                _economy.AddGems(clearedSpec.FirstClearGems);
+                _journeyResult += $" · +{clearedSpec.FirstClearGems} gemas";
+            }
+            if (clearedSpec.FirstClearShards > 0 && !string.IsNullOrEmpty(clearedSpec.FeaturedShardUnitId))
+            {
+                PlayerProgression.AddFragments(_profile, clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
+                _journeyResult += $" · +{clearedSpec.FirstClearShards} frag.";
+            }
+            if (_routeLevel >= 2 && (_wave.crystalLives >= 6 || _matchElementalCombos >= 1))
+            {
+                progress.food += 2;
+                RecordTelemetryFruitsEarned(2);
+                _journeyResult += " · Obj. 2.º ✓ (+2 frutas)";
+            }
+            if (clearedSpec.GrantsPantryChest)
+            {
+                _profile.localContent.pantryChests++;
+                _journeyResult += " · +1 cofre hito 10";
+            }
             if (_routeLevel == 1 && !_profile.journey.adopted.Contains("capi_pyro"))
             {
                 PlayerProgression.AddFragments(_profile, "capi_pyro", 2);
@@ -281,8 +315,16 @@ namespace CapyMergeDefense.Core
             int waves = JourneyRules.StageWaves(stage);
             int cleared = Mathf.Min(best?.waves ?? 0, waves);
             string timing = best?.bestSeconds > 0 && best.waves <= waves
-                ? $" · Récord {best.bestSeconds / 60}:{best.bestSeconds % 60:00}" : "";
-            _mapInfo.text = $"Nivel {JourneyRules.StageName(stage)}  ·  {cleared}/{waves} oleadas\n{best?.stars ?? 0}/3 estrellas{timing}\n{CampaignEncounterHint(stage)} · +{JourneyRules.FirstClearGold(stage)} oro en primera victoria";
+                ? $" · {best.bestSeconds / 60}:{best.bestSeconds % 60:00}" : "";
+            var spec = CampaignStageCatalog.Get(stage);
+            string bossTag = spec.Boss == CampaignBossArchetype.ObsidianColossus ? " · JEFE: Coloso Obsidiana" : "";
+            string modText = JourneyRules.UsesTwoTowers(stage) ? "Dos rutas · Defiende ambas torres" : spec.Modifier;
+            string gemReward = spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
+            int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
+            string pwrHint = squadPwr >= spec.RecommendedPower
+                ? $"PWR {squadPwr}/{spec.RecommendedPower}"
+                : $"PWR {squadPwr}/{spec.RecommendedPower} (Mejora recomendada)";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
         }
 
         private static string CampaignEncounterHint(int stage)

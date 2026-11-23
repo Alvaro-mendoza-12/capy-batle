@@ -157,9 +157,10 @@ namespace CapyMergeDefense.Core
             CloseHubOverlays();
             switch (page)
             {
+                case HubPage.Home: _audioManager?.SetMusic(Audio.MusicTrack.Refuge); break;
                 case HubPage.Battles: SwitchBattleList(false); RefreshBattleMenu(); break;
                 case HubPage.Team: SelectCampTabIndex(0); break;
-                case HubPage.Events: SelectEventTab(false); RollFestivalDay(); RefreshFestival(); break;
+                case HubPage.Events: SelectEventTab(false); RollFestivalDay(); RefreshFestival(); _audioManager?.SetMusic(Audio.MusicTrack.EventFestival); break;
                 case HubPage.Market: SelectMarketTab(true); RefreshMarket(); break;
                 case HubPage.Profile: ShowVisitorTab(false); RefreshJourneyProfile(); break;
             }
@@ -193,6 +194,12 @@ namespace CapyMergeDefense.Core
             if (_linkConflictPanel != null) _linkConflictPanel.gameObject.SetActive(false);
             if (_logoutConfirmPanel != null) _logoutConfirmPanel.gameObject.SetActive(false);
             _recharge.gameObject.SetActive(false);
+            if (_boutiquePreviewModal != null) _boutiquePreviewModal.gameObject.SetActive(false);
+            if (_boutiquePanel != null) _boutiquePanel.gameObject.SetActive(false);
+            if (_heroUpgradePreviewModal != null) _heroUpgradePreviewModal.gameObject.SetActive(false);
+            if (_missionsPanel != null) _missionsPanel.gameObject.SetActive(false);
+            if (_albumPanel != null) _albumPanel.gameObject.SetActive(false);
+            if (_comparePanel != null) _comparePanel.gameObject.SetActive(false);
             _memoryPanel.gameObject.SetActive(false);
             _roomStory.gameObject.SetActive(false);
         }
@@ -212,6 +219,46 @@ namespace CapyMergeDefense.Core
             if (_avatarGallery.gameObject.activeSelf)
             {
                 CloseAvatarGallery();
+                return true;
+            }
+            if (_boutiquePreviewModal != null && _boutiquePreviewModal.gameObject.activeSelf)
+            {
+                _boutiquePreviewModal.gameObject.SetActive(false);
+                return true;
+            }
+            if (_qaDiagnosticsModal != null && _qaDiagnosticsModal.gameObject.activeSelf)
+            {
+                _qaDiagnosticsModal.gameObject.SetActive(false);
+                return true;
+            }
+            if (_eclipseTowerPanel != null && _eclipseTowerPanel.gameObject.activeSelf)
+            {
+                _eclipseTowerPanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_heroUpgradePreviewModal != null && _heroUpgradePreviewModal.gameObject.activeSelf)
+            {
+                _heroUpgradePreviewModal.gameObject.SetActive(false);
+                return true;
+            }
+            if (_boutiquePanel != null && _boutiquePanel.gameObject.activeSelf)
+            {
+                _boutiquePanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_comparePanel != null && _comparePanel.gameObject.activeSelf)
+            {
+                _comparePanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_albumPanel != null && _albumPanel.gameObject.activeSelf)
+            {
+                _albumPanel.gameObject.SetActive(false);
+                return true;
+            }
+            if (_missionsPanel != null && _missionsPanel.gameObject.activeSelf)
+            {
+                _missionsPanel.gameObject.SetActive(false);
                 return true;
             }
             if (BackFromLocalContent()) return true;
@@ -354,8 +401,9 @@ namespace CapyMergeDefense.Core
 
         private void RefreshMarket()
         {
-            _marketBalance.text = $"Saldo  ·  {_economy.permanentGold:N0} oro     {_economy.gems:N0} gemas";
+            _marketBalance.text = $"Saldo  ·  {_economy.permanentGold:N0} oro     {_economy.gems:N0} gemas     {_profile.journey.food:N0} frutas";
             _exchangeButton.interactable = _economy.gems >= ExchangeGems;
+            RefreshMarketSupplyBundlesUi();
         }
 
         private void ExchangeForGold()

@@ -64,11 +64,36 @@ namespace CapyMergeDefense.Core
 
         private RectTransform _masteryPanel;
         private Text _masteryHeader;
+        private Text _nectarForgeStatus, _nectarForgeBtnLabel;
+        private Button _nectarForgeButton;
         private readonly Text[] _masteryStatus = new Text[MasteryCount];
         private readonly Button[] _masteryButtons = new Button[MasteryCount];
         private readonly Text[] _masteryBtnLabels = new Text[MasteryCount];
         private readonly Button[] _relicButtons = new Button[RelicCount];
         private readonly Text[] _relicBtnLabels = new Text[RelicCount];
+        private readonly Button[] _relicUpgradeButtons = new Button[RelicCount];
+        private readonly Text[] _relicUpgradeLabels = new Text[RelicCount];
+        private readonly Text[] _relicLevelLabels = new Text[RelicCount];
+
+        internal bool IsVolcanoForgeEventActive =>
+            Mathf.Abs(JourneyRules.Week(UtcDay())) % 5 == 3;
+
+        internal int EquippedRelicLevel =>
+            _profile != null && _profile.equippedRelic >= 0 ? PlayerProgression.RelicLevel(_profile, _profile.equippedRelic) : 1;
+
+        internal float RelicManaKillMultiplier()
+        {
+            if (_profile == null || _profile.equippedRelic != 0) return 1f;
+            int lv = PlayerProgression.RelicLevel(_profile, 0);
+            return 1.15f + (lv - 1) * 0.02f;
+        }
+
+        internal float RelicDefenderMaxHpBonus()
+        {
+            if (_profile == null || _profile.equippedRelic != 3) return 0f;
+            int lv = PlayerProgression.RelicLevel(_profile, 3);
+            return (lv - 1) * 4f;
+        }
 
         internal static long MasteryGoldCost(int talentIdx, int currentLevel)
         {
@@ -88,8 +113,10 @@ namespace CapyMergeDefense.Core
         internal float MasteryGlobalDamageMultiplier()
         {
             float m = 1f + MasteryLevel(0) * 0.04f;
-            if (_profile != null && _profile.equippedRelic == 3 && IsBossWave) m *= 1.20f;
-            else if (_profile != null && _profile.equippedRelic == 2 && IsBossWave) m *= 1.15f;
+            if (_profile != null && _profile.equippedRelic == 3 && IsBossWave)
+                m *= 1.20f + (PlayerProgression.RelicLevel(_profile, 3) - 1) * 0.03f;
+            else if (_profile != null && _profile.equippedRelic == 2 && IsBossWave)
+                m *= 1.15f + (PlayerProgression.RelicLevel(_profile, 2) - 1) * 0.025f;
             int w = _profile?.localContent?.equippedWeapon ?? -1;
             if (w >= 0 && w < LocalContentRules.Weapons.Length && LocalContentRules.OwnsWeapon(_profile.localContent, w))
             {
@@ -104,8 +131,8 @@ namespace CapyMergeDefense.Core
         {
             float bonus = MasteryLevel(1) * 0.025f;
             if (_profile != null && _profile.equippedRelic == 1 &&
-                (_mode == DefenseMode.Frost || _mode == DefenseMode.Jungle || _mode == DefenseMode.Desert || _mode == DefenseMode.Flood))
-                bonus += 0.12f;
+                (_mode == DefenseMode.Frost || _mode == DefenseMode.Jungle || _mode == DefenseMode.Desert || _mode == DefenseMode.Flood || _mode == DefenseMode.Campaign))
+                bonus += 0.12f + (PlayerProgression.RelicLevel(_profile, 1) - 1) * 0.015f;
             int w = _profile?.localContent?.equippedWeapon ?? -1;
             if (w >= 0 && w < LocalContentRules.Weapons.Length && LocalContentRules.OwnsWeapon(_profile.localContent, w))
                 bonus += LocalContentRules.Weapons[w].SpeedBonus;
@@ -127,40 +154,59 @@ namespace CapyMergeDefense.Core
         private void CreateMasteryTab(RectTransform campBody)
         {
             _masteryPanel = Rect("Maestría y Reliquias", campBody, Vector2.zero, Vector2.zero);
-            _masteryHeader = Label("ResumenMaestria", _masteryPanel, "", new Vector2(0, 476), new Vector2(910, 56), 31, GoldStar, true);
+            _masteryHeader = Label("ResumenMaestria", _masteryPanel, "", new Vector2(0, 476), new Vector2(910, 56), 29, GoldStar, true);
 
-            var list = VerticalHubList(_masteryPanel, "Lista Maestría", new Vector2(0, -138), new Vector2(952, 1140), 1780);
+            var list = VerticalHubList(_masteryPanel, "Lista Maestría", new Vector2(0, -138), new Vector2(952, 1140), 2060);
 
-            // 1. 4 Star-Unlocked Sanctuary Relics (2x2 grid at top of scroll list)
-            var relicSection = HubCard("Reliquias del Santuario", list, new Vector2(0, -252), new Vector2(924, 488), HubSlate, HubAmber);
+            // 0. Orchard Nectar Forge (Endgame Fruit + Gold -> Golden Nectar converter!)
+            var forgeCard = HubCard("Forja de Néctar", list, new Vector2(0, -104), new Vector2(924, 186), HubSlate, HubAccent);
+            forgeCard.anchorMin = forgeCard.anchorMax = new Vector2(0.5f, 1f);
+            forgeCard.anchoredPosition = new Vector2(0, -104);
+            AddV2Icon(forgeCard, "UI/IconHeart", new Vector2(-386, 0), new Vector2(84, 84));
+            var forgeTitle = Label("TituloForja", forgeCard, "Forja del Huerto · Néctar Dorado", new Vector2(-84, 46), new Vector2(500, 44), 29, GoldStar, true);
+            forgeTitle.alignment = TextAnchor.MiddleLeft;
+            AddLabelOutline(forgeTitle, PlumInk, 2);
+            _nectarForgeStatus = Label("EstadoForja", forgeCard, "", new Vector2(-84, -20), new Vector2(500, 74), 20, Parchment);
+            _nectarForgeStatus.alignment = TextAnchor.MiddleLeft;
+            _nectarForgeButton = MakeButton("Forjar Néctar Dorado", forgeCard, new Vector2(310, 0), new Vector2(246, 94),
+                Moss, () => CraftNectarFromOrchard(), out _nectarForgeBtnLabel);
+            _nectarForgeBtnLabel.resizeTextMaxSize = 24;
+
+            // 1. 4 Star-Unlocked & Upgradeable Sanctuary Relics (Lv 1 -> 10 using Fruits + Nectar + Gold!)
+            var relicSection = HubCard("Reliquias del Santuario", list, new Vector2(0, -490), new Vector2(924, 548), HubSlate, HubAmber);
             relicSection.anchorMin = relicSection.anchorMax = new Vector2(0.5f, 1f);
-            relicSection.anchoredPosition = new Vector2(0, -252);
-            Label("TituloReliquias", relicSection, "Reliquias del Santuario · Por estrellas", new Vector2(0, 196), new Vector2(850, 52), 36, Cream, true);
+            relicSection.anchoredPosition = new Vector2(0, -490);
+            Label("TituloReliquias", relicSection, "Reliquias del Santuario · Equipar y Forjar (Nv. 1–10)", new Vector2(0, 226), new Vector2(870, 50), 32, Cream, true);
 
             for (int i = 0; i < RelicCount; i++)
             {
                 int rIdx = i;
                 int col = i % 2;
                 int row = i / 2;
-                Vector2 pos = new Vector2(col == 0 ? -220 : 220, 66 - row * 194);
-                var cell = HubCard("Reliquia_" + i, relicSection, pos, new Vector2(416, 174), HubCoal, i == 3 ? HubAmber : HubAccent);
+                Vector2 pos = new Vector2(col == 0 ? -220 : 220, 78 - row * 224);
+                var cell = HubCard("Reliquia_" + i, relicSection, pos, new Vector2(416, 206), HubCoal, i == 3 ? HubAmber : HubAccent);
                 Texture2D iconTex = StoryImage("Lodge/Relic" + i) ?? V2Tex(RelicFallbackIcons[i]);
-                var icon = AddArt(Rect("IconoReliquia", cell, new Vector2(-146, 14), new Vector2(78, 78)), iconTex, Color.white);
+                var icon = AddArt(Rect("IconoReliquia", cell, new Vector2(-148, 36), new Vector2(74, 74)), iconTex, Color.white);
                 icon.preserveAspect = true;
-                var title = Label("NombreReliquia", cell, RelicTitles[i], new Vector2(48, 44), new Vector2(276, 40), 25, Cream, true);
+                var title = Label("NombreReliquia", cell, RelicTitles[i], new Vector2(46, 62), new Vector2(276, 36), 24, Cream, true);
                 title.alignment = TextAnchor.MiddleLeft;
-                var perk = Label("EfectoReliquia", cell, RelicPerks[i], new Vector2(48, 2), new Vector2(276, 38), 20, NovvinAqua);
-                perk.alignment = TextAnchor.MiddleLeft;
-                _relicButtons[i] = MakeButton("Equipar reliquia " + i, cell, new Vector2(0, -50), new Vector2(360, 56),
+                _relicLevelLabels[i] = Label("EfectoReliquia", cell, RelicPerks[i], new Vector2(46, 20), new Vector2(276, 44), 19, NovvinAqua);
+                _relicLevelLabels[i].alignment = TextAnchor.MiddleLeft;
+
+                _relicButtons[i] = MakeButton("Equipar reliquia " + i, cell, new Vector2(-94, -56), new Vector2(182, 58),
                     DeepTeal, () => EquipRelic(rIdx), out _relicBtnLabels[i]);
-                _relicBtnLabels[i].resizeTextMaxSize = 24;
+                _relicBtnLabels[i].resizeTextMaxSize = 22;
+
+                _relicUpgradeButtons[i] = MakeButton("Mejorar reliquia " + i, cell, new Vector2(96, -56), new Vector2(188, 58),
+                    Moss, () => UpgradeRelicAction(rIdx), out _relicUpgradeLabels[i]);
+                _relicUpgradeLabels[i].resizeTextMaxSize = 19;
             }
 
             // 2. 6 Permanent Mastery Talents (vertical list of rich cards)
             for (int i = 0; i < MasteryCount; i++)
             {
                 int tIdx = i;
-                float y = -614 - i * 192;
+                float y = -880 - i * 192;
                 var card = HubCard("Talento_" + i, list, new Vector2(0, y), new Vector2(924, 172), HubSlate, HubAccent);
                 card.anchorMin = card.anchorMax = new Vector2(0.5f, 1f);
                 card.anchoredPosition = new Vector2(0, y);
@@ -183,22 +229,59 @@ namespace CapyMergeDefense.Core
         private void RefreshMasteryTab()
         {
             if (_masteryPanel == null || _profile == null) return;
+            _profile.gold = _economy.permanentGold;
             int stars = JourneyRules.Stars(_profile.journey);
             int totalMastery = 0;
             for (int i = 0; i < MasteryCount; i++) totalMastery += MasteryLevel(i);
-            _masteryHeader.text = $"Maestría {totalMastery}/{MasteryCount * MasteryMaxLevel}  ·  {stars}★ Campaña  ·  Esencias: {_profile.evolutionEssence}";
+            int nectar = _profile.commercial?.ascensionNectar ?? 0;
+            int fruits = _profile.journey?.food ?? 0;
+            bool volcanoDiscount = IsVolcanoForgeEventActive;
+            _masteryHeader.text = $"Maestría {totalMastery}/{MasteryCount * MasteryMaxLevel} · {stars}★ · Frutas {fruits} · Néctar {nectar} · Esenc. {_profile.evolutionEssence}";
+
+            if (_nectarForgeStatus != null && _nectarForgeButton != null)
+            {
+                long nGold = PlayerProgression.NectarCraftGoldCost(volcanoDiscount);
+                bool canCraft = PlayerProgression.CanCraftNectar(_profile, volcanoDiscount);
+                string evtTag = volcanoDiscount ? " (-20% Forja Volcán)" : "";
+                _nectarForgeStatus.text = $"Convierte {PlayerProgression.NectarCraftFruitCost} Frutas + {nGold} Oro{evtTag} → +1 Néctar Dorado\nUsado para Reliquias Nv. 3–10 y Evolución Etapa V · Saldo: {nectar}";
+                _nectarForgeButton.interactable = canCraft;
+                _nectarForgeButton.transition = Selectable.Transition.None;
+                ApplyButtonSkin(_nectarForgeButton, canCraft ? "BtnGold" : "TabInactive",
+                    canCraft ? Color.white : new Color32(180, 184, 210, 220), darkText: canCraft);
+                _nectarForgeBtnLabel.text = canCraft ? "Forjar +1\nNéctar" : $"{PlayerProgression.NectarCraftFruitCost} frut.\n{nGold} oro";
+            }
 
             for (int i = 0; i < RelicCount; i++)
             {
                 bool unlocked = stars >= RelicStarReq[i];
                 bool equipped = _profile.equippedRelic == i;
+                int rLv = PlayerProgression.RelicLevel(_profile, i);
+                bool maxed = rLv >= PlayerProgression.RelicMaxLevel;
+
+                if (_relicLevelLabels[i] != null)
+                    _relicLevelLabels[i].text = $"Nv. {rLv}/{PlayerProgression.RelicMaxLevel} · {RelicPerkScaledLabel(i, rLv)}";
+
                 _relicButtons[i].interactable = unlocked && !equipped;
                 _relicButtons[i].transition = Selectable.Transition.None;
                 ApplyButtonSkin(_relicButtons[i], equipped ? "BtnGold" : unlocked ? "BtnJade" : "TabInactive",
                     unlocked || equipped ? Color.white : new Color32(178, 178, 200, 215), darkText: equipped);
                 _relicBtnLabels[i].text = equipped ? "Equipada"
                     : unlocked ? "Equipar"
-                    : $"Requiere {RelicStarReq[i]}★";
+                    : $"{RelicStarReq[i]}★";
+
+                if (_relicUpgradeButtons[i] != null)
+                {
+                    int fCost = PlayerProgression.RelicUpgradeFruitCost(rLv);
+                    int nCost = PlayerProgression.RelicUpgradeNectarCost(rLv);
+                    bool canUp = PlayerProgression.CanUpgradeRelic(_profile, i, stars, RelicStarReq[i], volcanoDiscount);
+                    _relicUpgradeButtons[i].interactable = canUp;
+                    _relicUpgradeButtons[i].transition = Selectable.Transition.None;
+                    ApplyButtonSkin(_relicUpgradeButtons[i], maxed ? "BtnGold" : canUp ? "BtnJade" : "TabInactive",
+                        canUp || maxed ? Color.white : new Color32(176, 180, 206, 215), darkText: maxed);
+                    _relicUpgradeLabels[i].text = !unlocked ? "Bloqueada"
+                        : maxed ? "Nv. MÁX"
+                        : nCost > 0 ? $"Forjar ({fCost}f+{nCost}n)" : $"Forjar ({fCost}f)";
+                }
             }
 
             for (int i = 0; i < MasteryCount; i++)
@@ -217,6 +300,45 @@ namespace CapyMergeDefense.Core
                     canAfford || maxed ? Color.white : new Color32(180, 180, 204, 215), darkText: maxed);
                 _masteryBtnLabels[i].text = maxed ? "Máximo" : $"Subir ({goldCost:N0})";
             }
+        }
+
+        private static string RelicPerkScaledLabel(int idx, int lv) => idx switch
+        {
+            0 => $"+{15 + (lv - 1) * 2}% maná por bajas",
+            1 => $"+{12 + (lv - 1) * 1.5f:0.#}% vel. ataque",
+            2 => $"+{15 + (lv - 1) * 2.5f:0.#}% daño a jefes",
+            _ => $"+{20 + (lv - 1) * 3}% jefes · +{(lv - 1) * 4} HP"
+        };
+
+        internal bool CraftNectarFromOrchard()
+        {
+            if (_playing || _profile == null) return false;
+            _profile.gold = _economy.permanentGold;
+            if (!PlayerProgression.TryCraftNectar(_profile, IsVolcanoForgeEventActive)) return false;
+            _economy.permanentGold = _profile.gold;
+            SaveProfile();
+            _audioManager?.PlaySfx("sfx_upgrade", 0.88f, 0.05f);
+            RefreshMasteryTab();
+            RefreshCamp();
+            RefreshHud();
+            return true;
+        }
+
+        internal bool UpgradeRelicAction(int idx)
+        {
+            if (_playing || _profile == null || (uint)idx >= RelicCount) return false;
+            _profile.gold = _economy.permanentGold;
+            int stars = JourneyRules.Stars(_profile.journey);
+            if (!PlayerProgression.TryUpgradeRelic(_profile, idx, stars, RelicStarReq[idx], IsVolcanoForgeEventActive))
+                return false;
+            _economy.permanentGold = _profile.gold;
+            GrantSeasonXp(35);
+            SaveProfile();
+            _audioManager?.PlaySfx("sfx_talent_up", 0.92f, 0.05f);
+            RefreshMasteryTab();
+            RefreshCamp();
+            RefreshHud();
+            return true;
         }
 
         internal void UpgradeMasteryTalent(int idx)

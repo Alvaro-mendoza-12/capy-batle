@@ -33,12 +33,12 @@ namespace CapyMergeDefense.Core
             _collectionPanel = Rect("Colección de capibaras", campBody, Vector2.zero, Vector2.zero);
 
             // Showcase box at top of Collection tab with LIVE frame-by-frame animation preview!
-            RectTransform stageBox = HubCard("Vitrina", _collectionPanel, new Vector2(0, 326), new Vector2(928, 304), HubSlate, HubAccent);
-            _collectionPreview = AddArt(Rect("PreviewAnimado", stageBox, new Vector2(-270, 0), new Vector2(228, 228)), null, Color.white);
-            _collectionTitle = Label("NombreHéroe", stageBox, "", new Vector2(138, 96), new Vector2(540, 52), 42, Cream, true);
-            _collectionRarity = Label("RarezaHéroe", stageBox, "", new Vector2(138, 44), new Vector2(540, 36), 27, GoldStar, true);
-            _collectionStats = Label("StatsHéroe", stageBox, "", new Vector2(138, -8), new Vector2(552, 48), 24, NovvinAqua, true);
-            _collectionBio = Label("BioHéroe", stageBox, "", new Vector2(138, -82), new Vector2(540, 86), 24, Parchment);
+            RectTransform stageBox = HubCard("Vitrina", _collectionPanel, new Vector2(0, 310), new Vector2(928, 282), HubSlate, HubAccent);
+            _collectionPreview = AddArt(Rect("PreviewAnimado", stageBox, new Vector2(-270, 0), new Vector2(214, 214)), null, Color.white);
+            _collectionTitle = Label("NombreHéroe", stageBox, "", new Vector2(138, 92), new Vector2(540, 48), 40, Cream, true);
+            _collectionRarity = Label("RarezaHéroe", stageBox, "", new Vector2(138, 42), new Vector2(540, 34), 26, GoldStar, true);
+            _collectionStats = Label("StatsHéroe", stageBox, "", new Vector2(138, -8), new Vector2(552, 46), 23, NovvinAqua, true);
+            _collectionBio = Label("BioHéroe", stageBox, "", new Vector2(138, -78), new Vector2(540, 82), 23, Parchment);
 
             // Long-term 4-Stage Card Evolution Panel cleanly positioned between Showcase & List
             CreateEvolutionBar(_collectionPanel, stageBox);
@@ -101,11 +101,12 @@ namespace CapyMergeDefense.Core
             _collectionTitle.text = u.name;
             _collectionRarity.text = $"{RarityEs(u.rarity)}   ·   Nivel {level}   ·   {frags} fragmentos";
             _collectionRarity.color = RarityColor(u.rarity);
+            string elemName = Combat.BattleElements.DisplayName(Combat.BattleElements.ForAbility(u.CombatAbility));
             _collectionStats.text = IsUnitAttacker(u)
-                ? $"Daño {u.base_damage:0}  ·  Cad. {u.attack_interval:0.00}s  ·  Alc. {u.attack_range:0.0}"
+                ? $"[{elemName}] Daño {u.base_damage:0} · {u.attack_interval:0.00}s · Alc. {u.attack_range:0.0}"
                 : u.adjacent_attack_speed_bonus > 0
-                    ? $"Aura adyacente: +{Mathf.RoundToInt(u.adjacent_attack_speed_bonus * 100)}% vel. ataque"
-                    : $"Genera +{u.mana_generation_amount:0} Maná cada {u.mana_generation_interval:0.0}s";
+                    ? $"[{elemName} · Apoyo] +{Mathf.RoundToInt(u.adjacent_attack_speed_bonus * 100)}% vel. vecinos"
+                    : $"[{elemName} · Economía] +{u.mana_generation_amount:0} Maná / {u.mana_generation_interval:0.0}s";
             if (unitId == "fenec" && IsUnitUnlocked(u))
             {
                 _collectionBio.text = FennecPowerDescription(PlayerProgression.EvolutionStage(_profile, unitId));

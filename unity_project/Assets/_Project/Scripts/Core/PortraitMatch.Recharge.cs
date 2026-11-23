@@ -29,10 +29,13 @@ namespace CapyMergeDefense.Core
             _billing.DeliverPurchase = HandlePlayBillingPurchaseGranted;
             _billing.OnPurchaseTokenDelivered += HandlePlayBillingPurchaseTokenDelivered;
             _billing.OnPurchaseError += HandlePlayBillingPurchaseError;
+            _billing.OnPurchasePending += HandlePlayBillingPurchasePending;
+            _billing.OnPurchaseCanceled += HandlePlayBillingPurchaseCanceled;
+            _billing.OnRestoreCompleted += HandlePlayBillingRestoreCompleted;
 
             _recharge = FullHubPage("Recarga de gemas");
             var panel = _recharge;
-            AddHeaderRibbon(panel, "Recarga de gemas", new Vector2(-34, 788), new Vector2(760, 124), 52);
+            AddHeaderRibbon(panel, "Tienda · Google Play", new Vector2(-34, 788), new Vector2(760, 124), 46);
             AddClose("Cerrar recarga", panel, 452, 788, () => _recharge.gameObject.SetActive(false));
             var balance = HubCard("Saldo", panel, new Vector2(0, 608), new Vector2(935, 163), HubSlate, HubAmber);
             AddV2Icon(balance, "UI/IconGem", new Vector2(-358, 0), new Vector2(93, 92));
@@ -101,12 +104,23 @@ namespace CapyMergeDefense.Core
                 _gemPackageActions.Add((product, action, button, bonus));
                 button.text = _billing.GetDisplayPrice(product);
             }
-            var checkout = HubCard("Estado de Google Play", panel, new Vector2(0, -589), new Vector2(935, 142), HubSlate, HubAccent);
-            _checkoutStatus = Label("Disponibilidad", checkout, _billing.LastStatusMessage, new Vector2(-126, 0), new Vector2(616, 104), 29, Parchment);
+            var checkout = HubCard("Estado de Google Play", panel, new Vector2(0, -589), new Vector2(935, 160), HubSlate, HubAccent);
+            _checkoutStatus = Label("Disponibilidad", checkout, _billing.LastStatusMessage, new Vector2(-190, 0), new Vector2(490, 118), 25, Parchment);
             _checkoutStatus.alignment = TextAnchor.MiddleLeft;
-            MakeButton("Política y reembolsos Google Play", checkout, new Vector2(326, 0), new Vector2(226, 82), DeepTeal,
+            MakeButton("Restaurar compras Google Play", checkout, new Vector2(180, 0), new Vector2(204, 82), Moss,
+                TriggerManualPlayRestore, out var restoreBtnLbl);
+            restoreBtnLbl.text = "Restaurar\ncompras";
+            restoreBtnLbl.resizeTextMaxSize = 23;
+            MakeButton("Política y reembolsos Google Play", checkout, new Vector2(364, 0), new Vector2(142, 82), DeepTeal,
                 OpenPlayRefundPolicyDialog, out var refundBtnLbl);
-            refundBtnLbl.text = "Reembolsos";
+            refundBtnLbl.text = "Ayuda";
+            refundBtnLbl.resizeTextMaxSize = 23;
+        }
+
+        internal void TriggerManualPlayRestore()
+        {
+            if (_checkoutStatus != null) _checkoutStatus.text = "Verificando compras previas en Google Play...";
+            _billing?.RestorePurchases();
         }
 
         private void OpenPlayRefundPolicyDialog()
@@ -140,6 +154,7 @@ namespace CapyMergeDefense.Core
         private void PurchaseGemPack(PlayStoreProduct product)
         {
             if (product == null || _billing?.IsProductAvailable(product.sku) != true) return;
+            AnalyticsAndRetentionTracker.RecordProductConsulted(_profile, product.sku);
             _selectedRechargeSku = product.sku;
             RefreshRechargeSelection();
             int tierIdx = _gemPackageActions.FindIndex(x => x.Product.sku == product.sku);
@@ -159,6 +174,7 @@ namespace CapyMergeDefense.Core
         private void ExecutePlayStorePurchase(PlayStoreProduct product)
         {
             if (product == null || _billing?.IsProductAvailable(product.sku) != true) return;
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, product.sku, "initiated");
             string price = _billing.GetDisplayPrice(product);
             string status = $"Abriendo Google Play · {product.name} ({price})...";
             if (_checkoutStatus != null) _checkoutStatus.text = status;
@@ -197,10 +213,12 @@ namespace CapyMergeDefense.Core
             _profile.deliveredPlayReceipts ??= new List<string>();
             if (_profile.deliveredPlayReceipts.Contains(receipt))
             {
+                AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "duplicate_blocked");
                 SaveProfile();
                 return true;
             }
             _profile.deliveredPlayReceipts.Add(receipt);
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "completed");
 
             if (product.one_time_purchase)
             {
@@ -257,8 +275,30 @@ namespace CapyMergeDefense.Core
 
         private void HandlePlayBillingPurchaseError(string sku, string message)
         {
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "failed");
             if (_checkoutStatus != null) _checkoutStatus.text = message;
             if (_productStatus != null) _productStatus.text = message;
+        }
+
+        private void HandlePlayBillingPurchasePending(string sku, string message)
+        {
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "pending");
+            if (_checkoutStatus != null) _checkoutStatus.text = message;
+            if (_productStatus != null) _productStatus.text = message;
+        }
+
+        private void HandlePlayBillingPurchaseCanceled(string sku)
+        {
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "canceled");
+            string msg = "Compra cancelada. No se realizó ningún cobro.";
+            if (_checkoutStatus != null) _checkoutStatus.text = msg;
+            if (_productStatus != null) _productStatus.text = msg;
+        }
+
+        private void HandlePlayBillingRestoreCompleted(int restoredCount)
+        {
+            if (restoredCount > 0) AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, "restore", "restored");
+            if (_checkoutStatus != null && _billing != null) _checkoutStatus.text = _billing.LastStatusMessage;
         }
 
         internal void ApplyServerPurchaseEntitlements(CapyMergeDefense.Auth.NovvinPurchaseEntitlementsDto entitlements)
