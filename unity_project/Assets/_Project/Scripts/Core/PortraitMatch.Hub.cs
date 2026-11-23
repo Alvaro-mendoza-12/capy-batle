@@ -226,6 +226,16 @@ namespace CapyMergeDefense.Core
                 _boutiquePreviewModal.gameObject.SetActive(false);
                 return true;
             }
+            if (_qaDiagnosticsModal != null && _qaDiagnosticsModal.gameObject.activeSelf)
+            {
+                _qaDiagnosticsModal.gameObject.SetActive(false);
+                return true;
+            }
+            if (_eclipseTowerPanel != null && _eclipseTowerPanel.gameObject.activeSelf)
+            {
+                _eclipseTowerPanel.gameObject.SetActive(false);
+                return true;
+            }
             if (_heroUpgradePreviewModal != null && _heroUpgradePreviewModal.gameObject.activeSelf)
             {
                 _heroUpgradePreviewModal.gameObject.SetActive(false);

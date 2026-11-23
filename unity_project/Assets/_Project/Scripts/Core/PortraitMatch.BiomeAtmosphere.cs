@@ -80,7 +80,7 @@ namespace CapyMergeDefense.Core
 
             bool isFrost = mode == DefenseMode.Frost;
             bool isVolcano = _mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) == 4;
-            bool isEclipse = _mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) >= 5;
+            bool isEclipse = (_mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) >= 5) || _mode == DefenseMode.EclipseTower;
             bool isDesert = mode == DefenseMode.Desert && !isVolcano && !isEclipse;
             bool isJungle = mode == DefenseMode.Jungle;
 

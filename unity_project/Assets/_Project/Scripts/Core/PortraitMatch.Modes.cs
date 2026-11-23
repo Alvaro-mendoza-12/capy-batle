@@ -7,7 +7,7 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        internal enum DefenseMode { Campaign, Horde, Towers, LocalCoop, Flood, WaveCards, BossRush, Frost, Jungle, Desert, TimeTrial, ArenaDuel, LaneSiege, DailyChallenge }
+        internal enum DefenseMode { Campaign, Horde, Towers, LocalCoop, Flood, WaveCards, BossRush, Frost, Jungle, Desert, TimeTrial, ArenaDuel, LaneSiege, DailyChallenge, EclipseTower }
         private const int TowerWaves = 6;
         private const int TowerHealth = 5;
         private const float AidInterval = 19f;
@@ -22,6 +22,7 @@ namespace CapyMergeDefense.Core
         private int WaveLimit => _mode switch
         {
             DefenseMode.Campaign => Data.JourneyRules.StageWaves(_routeLevel),
+            DefenseMode.EclipseTower => EclipseTowerWavesForFloor(_eclipseTowerCurrentFloor),
             DefenseMode.Flood or DefenseMode.DailyChallenge => 4,
             DefenseMode.Frost or DefenseMode.Jungle or DefenseMode.Desert => 5,
             DefenseMode.ArenaDuel => ArenaDuelWaves,
@@ -50,6 +51,7 @@ namespace CapyMergeDefense.Core
             DefenseMode.TimeTrial => "CONTRARRELOJ",
             DefenseMode.ArenaDuel => "DUELO VS. IA",
             DefenseMode.LaneSiege => "ASEDIO SOLAR",
+            DefenseMode.EclipseTower => $"TORRE ECLIPSE · P{_eclipseTowerCurrentFloor}",
             _ => "CAMPAÑA"
         };
         private readonly int[] _towerHealth = new int[2];
@@ -135,6 +137,8 @@ namespace CapyMergeDefense.Core
             DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
             Texture2D themed = mode switch
             {
+                DefenseMode.Campaign when _routeLevel >= 33 && !TwoTowers => StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
+                DefenseMode.Campaign when _routeLevel >= 29 && _routeLevel <= 32 && !TwoTowers => StoryImage("Lodge/ArenaVolcano") ?? StoryImage("Lodge/ArenaDesert"),
                 DefenseMode.Campaign => climate switch
                 {
                     DefenseMode.Frost => StoryImage(TwoTowers ? "Lodge/TowersFrost" : "Lodge/ArenaFrost"),
@@ -142,6 +146,7 @@ namespace CapyMergeDefense.Core
                     DefenseMode.Desert => StoryImage(TwoTowers ? "Lodge/Desert" : "Lodge/ArenaDesert"),
                     _ => null
                 },
+                DefenseMode.EclipseTower => StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
                 DefenseMode.Frost => StoryImage("Lodge/FrostArena"),
                 DefenseMode.Jungle => StoryImage("Lodge/Jungle"),
                 DefenseMode.Desert => StoryImage("Lodge/Desert"),
@@ -161,6 +166,7 @@ namespace CapyMergeDefense.Core
                 DefenseMode.ArenaDuel => "Arena de Liga",
                 DefenseMode.BossRush => "Trono de Amatista",
                 DefenseMode.TimeTrial => "Reloj del manantial",
+                DefenseMode.EclipseTower => $"Torre del Eclipse · Piso {_eclipseTowerCurrentFloor}/15",
                 _ => TwoTowers ? "Paso de los sauces" : "Aguas de Junco"
             };
 

@@ -104,7 +104,7 @@ namespace CapyMergeDefense.Core
                 EnemyKind.Flyer => "Moth",
                 EnemyKind.Slinger => "Slinger",
                 EnemyKind.Elite => "Guard",
-                EnemyKind.AshShaman => "Slinger",
+                EnemyKind.AshShaman => "AshShaman",
                 EnemyKind.VoidStalker => "Moth",
                 EnemyKind.Queen => "Queen",
                 _ => "Bandit"

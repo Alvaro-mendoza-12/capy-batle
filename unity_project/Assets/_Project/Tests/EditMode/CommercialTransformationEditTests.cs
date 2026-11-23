@@ -389,9 +389,9 @@ namespace CapyMergeDefense.Tests
             Assert.Greater(casual30d.nectarCrafted, 0);
             Assert.Greater(casual30d.relicUpgrades, 0);
 
-            // 3. Individual Audit of ALL 14 Combat Modes + Export JSON
+            // 3. Individual Audit of ALL 15 Combat Modes + Export JSON
             var modesReport = DeterministicEconomySimulator.RunAll14ModesAudit();
-            Assert.AreEqual(14, modesReport.modes.Count, "Every one of the 14 DefenseMode combat modes must be audited individually.");
+            Assert.AreEqual(15, modesReport.modes.Count, "Every one of the 15 DefenseMode combat modes must be audited individually.");
             foreach (var m in modesReport.modes)
             {
                 Assert.Greater(m.timeToFillBoardSec, 90, $"Mode {m.modeId} must never fill the 9-slot board in <60s.");

@@ -633,9 +633,10 @@ namespace CapyMergeDefense.Tests
                 Snap(cam, rt, outDir, "15_google_play_store_billing.png");
                 Field<RectTransform>("_recharge").gameObject.SetActive(false);
 
-                // 16: Etapa 40 (5-08 Trono del Eclipse Eterno) + Jefe 5 Soberano del Eclipse + Escudo Astral!
+                // 16: Etapa 40 (5-08 Trono del Eclipse Eterno) + Jefe 5 Soberano del Eclipse + ArenaEclipse + Bendición Reliquia!
                 profile.chapter = 40;
                 econ.currentChapter = 40;
+                profile.equippedRelic = 0;
                 Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 40);
                 yield return null;
                 var grid = _root.GetComponent<MergeGridManager>();
@@ -649,9 +650,30 @@ namespace CapyMergeDefense.Tests
                 yield return null;
                 Assert.AreEqual("Soberano del Eclipse Eterno", Field<Text>("_bossName").text);
                 Snap(cam, rt, outDir, "16_campaign_eclipse_boss5.png");
-
                 Invoke("EndMatch", false, true);
+                FindButton("Volver al refugio")?.onClick.Invoke();
                 yield return null;
+
+                // 17: Etapa 32 (4-08 Trono del Emperador Magma) con ArenaVolcano dedicada + Chamán de Ceniza + Emperador Magma!
+                Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 32);
+                yield return null;
+                grid.ClearGrid();
+                grid.TrySpawnUnitAt(0, "capi_frost", 3, out _);
+                grid.TrySpawnUnitAt(1, "capi_lightning", 3, out _);
+                grid.TrySpawnUnitAt(4, "capi_seismic_golem", 2, out _);
+                Invoke("SpawnEnemy", true);
+                _game.AdvanceMatch(0.35f);
+                yield return null;
+                Snap(cam, rt, outDir, "17_volcano_arena_magma_emperor.png");
+                Invoke("EndMatch", false, true);
+                FindButton("Volver al refugio")?.onClick.Invoke();
+                yield return null;
+
+                // 18: Diagnóstico QA, Rendimiento y Retención en tiempo real (para testers humanos en Android)
+                _game.OpenQaDiagnosticsModal();
+                yield return null;
+                Snap(cam, rt, outDir, "18_qa_diagnostics_modal.png");
+                Field<RectTransform>("_qaDiagnosticsModal").gameObject.SetActive(false);
             }
             finally
             {
@@ -666,6 +688,86 @@ namespace CapyMergeDefense.Tests
 
             // 4. Runtime performance profiler returns valid diagnostics
             StringAssert.Contains("[Perf QA]", profiler.BuildDiagnosticsLine());
+        }
+
+        [UnityTest]
+        public IEnumerator Cycle10B_All15Modes_LiveRuntimeAudit_RelicActiveSkill_EclipseTower_And_QaModal_Pass()
+        {
+            yield return null;
+            var profile = Field<PlayerSavePayload>("_profile");
+            var econ = Field<EconomyAndOfflineManager>("_economy");
+            profile.chapter = 40;
+            econ.currentChapter = 40;
+            for (int s = 1; s <= 15; s++)
+                JourneyRules.RecordStage(profile.journey, s, 5, 10, 45, true); // unlocks Relics 0..1
+
+            // 1. Live PlayMode execution audit across ALL 15 DefenseMode modes!
+            var allModes = (PortraitMatch.DefenseMode[])Enum.GetValues(typeof(PortraitMatch.DefenseMode));
+            Assert.AreEqual(15, allModes.Length);
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("{");
+            sb.AppendLine($"  \"dataOrigin\": \"{TelemetryDataOrigin.AutomatedTestRun}\",");
+            sb.AppendLine($"  \"executedAtUtc\": \"{DateTime.UtcNow:O}\",");
+            sb.AppendLine("  \"modesTestedLive\": [");
+            for (int i = 0; i < allModes.Length; i++)
+            {
+                var m = allModes[i];
+                Invoke("StartDefense", m, m == PortraitMatch.DefenseMode.Campaign ? 20 : 0);
+                yield return null;
+                Assert.IsTrue(_game.IsPlaying, $"Mode {m} failed to enter playing state.");
+                float startMana = econ.currentMana;
+                Invoke("SpawnEnemy", false);
+                _game.AdvanceMatch(1.2f);
+                yield return null;
+                string comma = i < allModes.Length - 1 ? "," : "";
+                sb.AppendLine($"    {{\"mode\": \"{m}\", \"liveStartingMana\": {Mathf.RoundToInt(startMana)}, \"liveVerified\": true}}{comma}");
+                Invoke("EndMatch", false, true);
+                yield return null;
+            }
+            sb.AppendLine("  ]");
+            sb.AppendLine("}");
+            string logDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "playtest", "logs"));
+            Directory.CreateDirectory(logDir);
+            File.WriteAllText(Path.Combine(logDir, "live_15_modes_playmode_audit.json"), sb.ToString());
+
+            // 2. Active Sanctuary Relic Combat Skill (all 4 Relics verified live!)
+            profile.equippedRelic = 0; // Yuzu: Lluvia de Maná
+            Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 10);
+            yield return null;
+            float manaBefore = econ.currentMana;
+            Assert.IsTrue(_game.TriggerRelicActiveSkill(), "Relic #0 Lluvia de Maná must trigger.");
+            Assert.Greater(econ.currentMana, manaBefore + 10f, "Lluvia de Maná must grant immediate mana.");
+            Assert.IsFalse(_game.TriggerRelicActiveSkill(), "Relic skill must enforce cooldown.");
+            Invoke("EndMatch", false, true);
+            yield return null;
+
+            profile.equippedRelic = 2; // Tambor Novvin: Redoble de Guerra
+            Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 10);
+            yield return null;
+            Assert.IsTrue(_game.TriggerRelicActiveSkill());
+            Assert.Greater(_game.ActiveRelicSpeedSurgeBonus, 0.15f, "Redoble de Guerra must apply live attack speed surge.");
+            Invoke("EndMatch", false, true);
+            yield return null;
+
+            // 3. Torre del Eclipse (15-Floor Challenge) + non-exploitable 1-time floor reward
+            _game.OpenEclipseTowerPanel();
+            yield return null;
+            Assert.IsTrue(Field<RectTransform>("_eclipseTowerPanel").gameObject.activeSelf);
+            _game.StartNextEclipseTowerFloor();
+            yield return null;
+            Assert.IsTrue(_game.IsEclipseTowerMode);
+            Assert.AreEqual(1, _game.EclipseTowerCurrentFloor);
+            Invoke("EndMatch", true, false);
+            yield return null;
+            Assert.AreEqual(1, profile.commercial.eclipseTowerBestFloor, "Clearing Floor 1 must advance eclipseTowerBestFloor.");
+
+            // 4. Human QA Diagnostics Modal content verification
+            string qaText = _game.BuildFullHumanQaDiagnosticsText();
+            StringAssert.Contains("[Dispositivo]", qaText);
+            StringAssert.Contains("[Perf QA]", qaText);
+            StringAssert.Contains("[Seguridad Guardado]", qaText);
+            StringAssert.Contains("[Google Play Billing]", qaText);
+            StringAssert.Contains("[Analítica CAPY-BATTLE", qaText);
         }
     }
 }

@@ -86,6 +86,7 @@ namespace CapyMergeDefense.Data
         public long highWaterUnixUtc;
         public int saveRevision;
         public int clockAnomalyCount;
+        public int eclipseTowerBestFloor;
         public RetentionAndAnalyticsData analytics = new RetentionAndAnalyticsData();
 
         public bool HasAnyData =>
@@ -105,6 +106,7 @@ namespace CapyMergeDefense.Data
             ascensionNectar > 0 ||
             nectarCraftedTotal > 0 ||
             relicUpgradesTotal > 0 ||
+            eclipseTowerBestFloor > 0 ||
             dailyOrchardBasketBuys > 0 ||
             dailyShardChestBuys > 0 ||
             dailyEvoKitBuys > 0 ||

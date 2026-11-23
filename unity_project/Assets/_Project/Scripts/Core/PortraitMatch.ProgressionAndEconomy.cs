@@ -38,6 +38,7 @@ namespace CapyMergeDefense.Core
         private void CreateProgressionAndEconomySystems()
         {
             CreateHeroUpgradePreviewModal();
+            CreateRelicActiveAndEclipseTowerSystems();
         }
 
         private void CreateHeroUpgradePreviewModal()

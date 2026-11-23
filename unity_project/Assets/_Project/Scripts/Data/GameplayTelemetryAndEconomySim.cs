@@ -258,6 +258,15 @@ namespace CapyMergeDefense.Data
                 dominantStrategyRisk = "Baja: 3 reglas diarias fuerzan adaptación (Sin Pulso / +18% vel / Maná limitado)",
                 exploitStatus = "EQUILIBRADO: tope 1 cofre/día protegido"
             });
+            r.modes.Add(new ModeAuditEntry
+            {
+                modeId = "EclipseTower", displayName = "Torre del Eclipse (15 pisos Endgame)",
+                startingMana = 50, killManaEffective = 10f, summonCostCurve = "10 + 10*n (Piso % 5 == 3: −15% maná)",
+                waveStructure = "2..5 oleadas por piso + 5 mutadores rotativos + Jefes Cap. 3-5", estimatedDurationSec = 160, timeToFillBoardSec = 124,
+                dailyRewardCap = "Premio de hito 1 sola vez por piso (Néctar/Esencias/Gemas); repeticiones +45 oro práctica",
+                dominantStrategyRisk = "Baja: 5 mutadores rotativos (Escudos/Velocidad/Maná/Chamanes/Eclipse) fuerzan adaptar reliquia y equipo",
+                exploitStatus = "SIN EXPLOIT: premios únicos por piso (eclipseTowerBestFloor)"
+            });
             return r;
         }
 

@@ -248,6 +248,14 @@ namespace CapyMergeDefense.Core
                 };
             if (_mode == DefenseMode.Campaign)
                 return CampaignStageCatalog.Get(_routeLevel).Boss;
+            if (_mode == DefenseMode.EclipseTower)
+            {
+                if (_eclipseTowerCurrentFloor >= 10 || _eclipseTowerCurrentFloor % 5 == 0)
+                    return CampaignBossArchetype.EclipseSovereign;
+                if (_eclipseTowerCurrentFloor >= 6)
+                    return CampaignBossArchetype.MagmaEmperor;
+                return CampaignBossArchetype.VenomHydra;
+            }
             if (_mode == DefenseMode.Horde)
             {
                 if (_wave.currentWave >= 25) return CampaignBossArchetype.EclipseSovereign;
@@ -291,7 +299,20 @@ namespace CapyMergeDefense.Core
                 _bossName.text = title;
                 view.Enemy.Element = BattleElement.Nature;
                 view.Enemy.stunResistance = 0.15f;
-                view.Tint = new Color32(146, 245, 168, 255);
+                Texture2D hydraTex = StoryImage("Enemies/VenomHydra");
+                if (hydraTex != null)
+                {
+                    view.Animation = new[] { hydraTex };
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
+                    view.Art.texture = hydraTex;
+                    view.Art.uvRect = WholeImage;
+                    view.Tint = Color.white;
+                }
+                else
+                {
+                    view.Tint = new Color32(146, 245, 168, 255);
+                }
                 view.Art.color = view.Tint;
                 BattleCue(title, "Regeneración del Manglar · Usa Fuego o Hielo para cortarla", view.Animation[0]);
             }
@@ -319,20 +340,26 @@ namespace CapyMergeDefense.Core
             {
                 string title = IsBossRushMode
                     ? $"Soberano del Eclipse · Fase {_wave.currentWave}"
-                    : CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
+                    : _mode == DefenseMode.EclipseTower
+                        ? $"Soberano · Piso {_eclipseTowerCurrentFloor}"
+                        : CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
                 _bossName.text = title;
                 view.Enemy.SetShield(view.Enemy.maxHp * 0.32f);
                 view.Enemy.Element = BattleElement.Lightning;
                 view.Enemy.stunResistance = 0.28f;
-                view.Tint = new Color32(198, 144, 255, 255);
-                Texture2D colossusTex = StoryImage("Enemies/ObsidianColossus");
-                if (colossusTex != null)
+                Texture2D eclipseTex = StoryImage("Enemies/EclipseSovereign") ?? StoryImage("Enemies/ObsidianColossus");
+                if (eclipseTex != null)
                 {
-                    view.Animation = new[] { colossusTex };
+                    view.Animation = new[] { eclipseTex };
                     view.WalkStrip = null;
                     view.RoarStrip = null;
-                    view.Art.texture = colossusTex;
+                    view.Art.texture = eclipseTex;
                     view.Art.uvRect = WholeImage;
+                    view.Tint = eclipseTex.name == "EclipseSovereign" ? Color.white : new Color32(198, 144, 255, 255);
+                }
+                else
+                {
+                    view.Tint = new Color32(198, 144, 255, 255);
                 }
                 view.Art.color = view.Tint;
                 BattleCue(title, "Escudo Astral · Interrumpe el Eclipse Drenador con Pulso", view.Animation[0]);
