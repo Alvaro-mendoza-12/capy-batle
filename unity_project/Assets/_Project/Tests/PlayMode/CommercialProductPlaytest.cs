@@ -537,5 +537,135 @@ namespace CapyMergeDefense.Tests
             string report = _game.GenerateTelemetryBalanceDiagnosticReport();
             StringAssert.Contains("[Telemetría Local CAPY-BATTLE]", report);
         }
+
+        [UnityTest]
+        public IEnumerator Cycle10_OrchardForge_Relics_FullGooglePlayBillingLifecycle_And_EclipseBoss5_Screenshots_Pass()
+        {
+            yield return null;
+            var profile = Field<PlayerSavePayload>("_profile");
+            var econ = Field<EconomyAndOfflineManager>("_economy");
+            var billing = Field<GooglePlayBillingService>("_billing");
+            var profiler = Field<RuntimePerformanceProfiler>("_perfProfiler");
+            Assert.IsNotNull(billing);
+            Assert.IsNotNull(profiler);
+            Assert.IsFalse(billing.IsServerReceiptVerificationActive, "Provisional client verifier must honestly report server validation is required before public launch.");
+
+            // 1. Orchard Nectar Forge & Relic Lv 1 -> 2 in live game UI
+            econ.permanentGold = 5000;
+            profile.gold = 5000;
+            profile.journey.food = 80;
+            for (int s = 1; s <= 5; s++)
+                JourneyRules.RecordStage(profile.journey, s, 5, 10, 45, true); // 15 stars unlocks Relic #0 (12★)
+            Assert.IsTrue(_game.CraftNectarFromOrchard());
+            Assert.AreEqual(1, profile.commercial.ascensionNectar);
+            Assert.IsTrue(_game.UpgradeRelicAction(0));
+            Assert.AreEqual(2, PlayerProgression.RelicLevel(profile, 0));
+
+            // 2. Full Google Play Billing Lifecycle Harness (NO real charges!)
+            billing.SimulateCatalogLoadedForTest(
+                ("gems_handful_099", "S/ 3.00"),
+                ("gems_bag_499", "S/ 10.00"),
+                ("pass_noads_299", "S/ 12.00"),
+                ("pack_welcome_099", "S/ 5.00"));
+            Assert.IsTrue(billing.IsStoreReady);
+            Assert.IsTrue(billing.IsProductAvailable("gems_handful_099"));
+            Assert.IsTrue(billing.IsConsumableSku("gems_handful_099"));
+            Assert.IsFalse(billing.IsConsumableSku("pass_noads_299"));
+
+            int gemsStart = econ.gems;
+            // 2a. PENDING must NEVER grant items!
+            billing.SimulatePendingPurchaseForTest("gems_handful_099");
+            Assert.AreEqual(gemsStart, econ.gems, "PENDING Google Play purchase must NOT grant gems.");
+            Assert.AreEqual(1, profile.commercial.analytics.iapPending);
+
+            // 2b. USER_CANCELED must NEVER grant items!
+            billing.SimulateUserCanceledForTest("gems_handful_099");
+            Assert.AreEqual(gemsStart, econ.gems, "CANCELED purchase must NOT grant gems.");
+            Assert.AreEqual(1, profile.commercial.analytics.iapCanceled);
+
+            // 2c. PURCHASED grants exactly once (60 base * 2.0 first purchase = 120 gems)
+            billing.SimulateVerifiedPurchaseForTest("gems_handful_099", "GPA.TEST.1001");
+            Assert.AreEqual(gemsStart + 120, econ.gems, "Verified first purchase must grant 120 gems.");
+            Assert.AreEqual(1, profile.commercial.analytics.iapCompleted);
+
+            // 2d. Duplicate retry of SAME token must be idempotent (0 extra gems!)
+            billing.SimulateVerifiedPurchaseForTest("gems_handful_099", "GPA.TEST.1001");
+            Assert.AreEqual(gemsStart + 120, econ.gems, "Duplicate token retry must NEVER double-grant gems.");
+            Assert.AreEqual(1, profile.commercial.analytics.iapDuplicateBlocked);
+
+            // 2e. Restore non-consumable pass_noads_299
+            Assert.IsFalse(profile.noAdsPassPurchased);
+            billing.SimulateRestoreForTest("pass_noads_299", "GPA.TEST.2002");
+            Assert.IsTrue(profile.noAdsPassPurchased, "Restoring pass_noads_299 must activate No Ads Pass.");
+            Assert.AreEqual(1, profile.commercial.analytics.iapRestored);
+
+            // 3. Capture 3 new Cycle 10 GPU 1080x1920 Audit Screenshots
+            string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "playtest", "audit-commercial-after"));
+            Directory.CreateDirectory(outDir);
+            var canvas = _root.GetComponentInChildren<Canvas>(true);
+            var camGo = new GameObject("Cycle10SnapCam");
+            var cam = camGo.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.aspect = 1080f / 1920f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.06f, 0.05f, 0.12f, 1f);
+            var rt = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            cam.targetTexture = rt;
+            var origRenderMode = canvas.renderMode;
+            try
+            {
+                _game.ApplyResponsiveLayoutForTest(new Vector2Int(1080, 1920), new Rect(0, 0, 1080, 1920));
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 10f;
+
+                // 14: Maestría y Reliquias (Forja de Néctar Dorado + Reliquias Mejorables Nv. 1-10)
+                FindButton("Equipo").onClick.Invoke();
+                yield return null;
+                Invoke("SelectCampTabIndex", 3);
+                yield return null;
+                Snap(cam, rt, outDir, "14_relic_forge_nectar.png");
+
+                // 15: Tienda Google Play (Dinero Real) con precios simulados + botón Restaurar compras
+                Invoke("OpenGemsRecharge");
+                yield return null;
+                Snap(cam, rt, outDir, "15_google_play_store_billing.png");
+                Field<RectTransform>("_recharge").gameObject.SetActive(false);
+
+                // 16: Etapa 40 (5-08 Trono del Eclipse Eterno) + Jefe 5 Soberano del Eclipse + Escudo Astral!
+                profile.chapter = 40;
+                econ.currentChapter = 40;
+                Invoke("StartDefense", PortraitMatch.DefenseMode.Campaign, 40);
+                yield return null;
+                var grid = _root.GetComponent<MergeGridManager>();
+                grid.ClearGrid();
+                grid.TrySpawnUnitAt(0, "capi_solar_valkyrie", 3, out _);
+                grid.TrySpawnUnitAt(1, "capi_lightning", 3, out _);
+                grid.TrySpawnUnitAt(4, "capi_frost", 2, out _);
+                grid.TrySpawnUnitAt(3, "capi_pyro", 2, out _);
+                Invoke("SpawnEnemy", true);
+                _game.AdvanceMatch(0.45f);
+                yield return null;
+                Assert.AreEqual("Soberano del Eclipse Eterno", Field<Text>("_bossName").text);
+                Snap(cam, rt, outDir, "16_campaign_eclipse_boss5.png");
+
+                Invoke("EndMatch", false, true);
+                yield return null;
+            }
+            finally
+            {
+                _game.ResetResponsiveLayoutForTest();
+                canvas.renderMode = origRenderMode;
+                canvas.worldCamera = null;
+                cam.targetTexture = null;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
+                UnityEngine.Object.DestroyImmediate(camGo);
+            }
+
+            // 4. Runtime performance profiler returns valid diagnostics
+            StringAssert.Contains("[Perf QA]", profiler.BuildDiagnosticsLine());
+        }
     }
 }

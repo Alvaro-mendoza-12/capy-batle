@@ -281,6 +281,7 @@ namespace CapyMergeDefense.Core
         internal void OpenBoutiquePreview(string itemId)
         {
             if (!CosmeticCatalog.TryGet(itemId, out var spec) || _boutiquePreviewModal == null) return;
+            AnalyticsAndRetentionTracker.RecordProductConsulted(_profile, itemId);
             _previewItemId = itemId;
             _previewTitle.text = spec.Name;
             _previewMeta.text = $"{CosmeticCatalog.CategoryTitle(spec.Category)}  ·  {RarityEs(spec.Rarity)}";
@@ -404,6 +405,7 @@ namespace CapyMergeDefense.Core
                     if (!CosmeticCatalog.TryPurchase(_profile, spec.Id)) return;
                     _economy.permanentGold = _profile.gold;
                     _economy.gems = _profile.gems;
+                    AnalyticsAndRetentionTracker.RecordVirtualPurchase(_profile, spec.Id, isCosmetic: true);
                     SaveProfile();
                     ApplyAllEquippedCosmetics();
                     RefreshBoutiqueUi();

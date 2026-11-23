@@ -269,7 +269,21 @@ namespace CapyMergeDefense.Data
             new RoadmapGoalSpec(8, "rm_long_collector", RoadmapHorizon.LongTerm,
                 "Leyenda de Aguas de Junco", "Desbloquea 12 capibaras en tu colección",
                 "Completa sets del Álbum y domina la Liga", 12,
-                gems: 75, essences: 3, shardUnitId: "capi_lightning", shards: 5)
+                gems: 75, essences: 3, shardUnitId: "capi_lightning", shards: 5),
+
+            // Endgame (Ciclo 10: Reliquias Forjadas, Evolución Etapa V y Campaña 40 Etapas)
+            new RoadmapGoalSpec(9, "rm_end_relic5", RoadmapHorizon.LongTerm,
+                "Forjador de Reliquias (Nv. 5)", "Forja cualquier Reliquia del Santuario hasta Nivel 5+",
+                "Convierte frutas excedentes en Néctar Dorado y poder permanente", 5,
+                gold: 1200, gems: 45, essences: 2),
+            new RoadmapGoalSpec(10, "rm_end_evo5", RoadmapHorizon.LongTerm,
+                "Guardián Ancestral (Etapa V)", "Despierta una Evolución Etapa V usando Néctar Dorado",
+                "Activa Pasiva V (Destello Astral: +30% a escudos y +1 maná)", 4,
+                gems: 90, essences: 4, shardUnitId: "capi_solar_valkyrie", shards: 6),
+            new RoadmapGoalSpec(11, "rm_end_eclipse", RoadmapHorizon.LongTerm,
+                "Soberano del Eclipse (40 Etapas)", "Supera los 5 Capítulos completos hasta 5-08",
+                "Conquista el Cráter de Basalto y la Ciudadela del Eclipse", 41,
+                gold: 2500, gems: 120, essences: 6)
         };
 
         public static readonly MarketSupplyBundleSpec[] MarketSupplyBundles =
@@ -302,7 +316,7 @@ namespace CapyMergeDefense.Data
 
         public static SeasonalEventSpec ActiveSpecialEvent(int utcDay)
         {
-            int weekIndex = Mathf.Abs(JourneyRules.Week(utcDay)) % 3;
+            int weekIndex = Mathf.Abs(JourneyRules.Week(utcDay)) % 5;
             return weekIndex switch
             {
                 0 => new SeasonalEventSpec(
@@ -315,16 +329,27 @@ namespace CapyMergeDefense.Data
                     "Evento semanal activo · Frutas y Boutique destacadas",
                     "Juega 3 minijuegos del Huerto para reclamar un Cofre semanal.",
                     new Color32(236, 110, 76, 255), "Refuge"),
-                _ => new SeasonalEventSpec(
+                2 => new SeasonalEventSpec(
                     "Marea de Escarcha Estelar",
                     "Evento semanal activo · Combos elementales",
                     "Combina Hielo + Rayo o Fuego para acelerar victorias contra jefes.",
-                    new Color32(82, 224, 255, 255), "Lodge/Winter")
+                    new Color32(82, 224, 255, 255), "Lodge/Winter"),
+                3 => new SeasonalEventSpec(
+                    "Forja del Volcán de Basalto",
+                    "Evento semanal activo · −20% oro al forjar Néctar y Reliquias",
+                    "Transforma tus manzanas en Néctar Dorado y mejora Reliquias a menor costo.",
+                    new Color32(255, 128, 72, 255), "Lodge/Desert"),
+                _ => new SeasonalEventSpec(
+                    "Eclipse del Santuario Astral",
+                    "Evento semanal activo · +1 Néctar Dorado en Asalto de Jefes",
+                    "Desafía a los jefes de 3 fases y prepara tu primera Evolución Etapa V.",
+                    new Color32(196, 130, 255, 255), "Lodge/FrostArena")
             };
         }
 
         /// <summary>
-        /// Monotonic UTC day/week rollover with anti-time-travel watermark (highWaterUtcDay).
+        /// Monotonic UTC day/week rollover with anti-time-travel watermark (highWaterUtcDay) and
+        /// clock-rollback / suspicious jump telemetry counter (clockAnomalyCount).
         /// Setting the device clock backward can never reset daily/weekly missions or daily caps.
         /// </summary>
         public static void RollCounters(PlayerSavePayload profile, int utcDay)
@@ -332,6 +357,8 @@ namespace CapyMergeDefense.Data
             if (profile == null) return;
             profile.commercial ??= new CommercialProgress();
             var c = profile.commercial;
+            if (c.highWaterUtcDay > 0 && utcDay < c.highWaterUtcDay)
+                c.clockAnomalyCount++;
             int effectiveDay = Mathf.Max(utcDay, c.highWaterUtcDay);
             if (utcDay > c.highWaterUtcDay) c.highWaterUtcDay = utcDay;
 
@@ -360,6 +387,10 @@ namespace CapyMergeDefense.Data
                 c.dailyVikingRewardRuns = 0;
                 c.dailyFireflyRewardRuns = 0;
                 c.dailyCampaignReplayRuns = 0;
+                c.dailyBossRushRewardRuns = 0;
+                c.dailyTimeTrialRewardRuns = 0;
+                c.dailyLaneSiegeRewardRuns = 0;
+                c.dailyArenaDuelRewardRuns = 0;
             }
             if (c.marketSupplyDay == 0 || effectiveDay > c.marketSupplyDay)
             {
@@ -396,6 +427,18 @@ namespace CapyMergeDefense.Data
                 case "campaign_replay":
                     c.dailyCampaignReplayRuns++;
                     return c.dailyCampaignReplayRuns <= maxFullRuns;
+                case "boss_rush":
+                    c.dailyBossRushRewardRuns++;
+                    return c.dailyBossRushRewardRuns <= maxFullRuns;
+                case "time_trial":
+                    c.dailyTimeTrialRewardRuns++;
+                    return c.dailyTimeTrialRewardRuns <= maxFullRuns;
+                case "lane_siege":
+                    c.dailyLaneSiegeRewardRuns++;
+                    return c.dailyLaneSiegeRewardRuns <= maxFullRuns;
+                case "arena_duel":
+                    c.dailyArenaDuelRewardRuns++;
+                    return c.dailyArenaDuelRewardRuns <= maxFullRuns;
                 default:
                     return true;
             }
@@ -480,6 +523,10 @@ namespace CapyMergeDefense.Data
                     if (u.evolutionStage > maxEvo) maxEvo = u.evolutionStage;
                 }
             }
+            int maxRelicLv = 1;
+            if (profile.commercial?.relicLevels != null)
+                for (int r = 0; r < profile.commercial.relicLevels.Length; r++)
+                    maxRelicLv = Mathf.Max(maxRelicLv, 1 + profile.commercial.relicLevels[r]);
             return goalId switch
             {
                 "rm_short_fruits" => profile.journey?.food ?? 0,
@@ -491,6 +538,9 @@ namespace CapyMergeDefense.Data
                 "rm_long_colossus" => profile.chapter,
                 "rm_long_master3" => Mathf.Max(maxLv, maxEvo >= 2 ? 6 : 1),
                 "rm_long_collector" => CountOwnedUnits(profile, catalog),
+                "rm_end_relic5" => maxRelicLv,
+                "rm_end_evo5" => maxEvo,
+                "rm_end_eclipse" => profile.chapter,
                 _ => 0
             };
         }

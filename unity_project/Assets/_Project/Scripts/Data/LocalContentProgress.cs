@@ -72,6 +72,22 @@ namespace CapyMergeDefense.Data
         public int tacticalSynergyBossKills;
         public GameplayTelemetrySnapshot telemetry = new GameplayTelemetrySnapshot();
 
+        // Cycle 10: Long-Term Orchard Forge (Nectar), Upgradeable Relics (Lv 1..10), Per-Mode Caps, Security & Retention Analytics
+        public int ascensionNectar;
+        public int[] relicLevels = new int[4];
+        public int nectarCraftedTotal;
+        public int relicUpgradesTotal;
+        public int dailyBossRushRewardRuns;
+        public int dailyTimeTrialRewardRuns;
+        public int dailyLaneSiegeRewardRuns;
+        public int dailyArenaDuelRewardRuns;
+        public int dailyJungleEventDay;
+        public int dailyDesertEventDay;
+        public long highWaterUnixUtc;
+        public int saveRevision;
+        public int clockAnomalyCount;
+        public RetentionAndAnalyticsData analytics = new RetentionAndAnalyticsData();
+
         public bool HasAnyData =>
             (ownedCosmetics != null && ownedCosmetics.Count > 0) ||
             !string.IsNullOrEmpty(equippedBoutiqueSkinId) ||
@@ -86,6 +102,9 @@ namespace CapyMergeDefense.Data
             weeklyMissionsClaimedMask > 0 ||
             roadmapClaimedMask > 0 ||
             premiumSeasonPassOwned ||
+            ascensionNectar > 0 ||
+            nectarCraftedTotal > 0 ||
+            relicUpgradesTotal > 0 ||
             dailyOrchardBasketBuys > 0 ||
             dailyShardChestBuys > 0 ||
             dailyEvoKitBuys > 0 ||

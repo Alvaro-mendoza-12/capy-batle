@@ -101,6 +101,7 @@ namespace CapyMergeDefense.Core
         private EconomyAndOfflineManager _economy;
         private GachaSystem _gacha;
         private SaveAndBackendSyncService _save;
+        private RuntimePerformanceProfiler _perfProfiler;
         private PlayerSavePayload _profile;
         private static readonly Vector2 ArenaCenter = new Vector2(0, -73);
         private RectTransform _stage, _battle, _battleWorld, _enemyShadowLayer, _enemyLayer, _progress, _portal, _crystal;
@@ -140,12 +141,14 @@ namespace CapyMergeDefense.Core
             _economy = GetComponent<EconomyAndOfflineManager>();
             _gacha = GetComponent<GachaSystem>();
             _save = GetComponent<SaveAndBackendSyncService>();
+            _perfProfiler = GetComponent<RuntimePerformanceProfiler>() ?? gameObject.AddComponent<RuntimePerformanceProfiler>();
             _wave.waypoints = new List<Vector3>(StoryImage("Arena") != null ? StoryTrail : Trail);
             _hubHeadingFont = Resources.Load<Font>(Art + "NunitoHeavy");
             _font = Resources.Load<Font>(Art + "Nunito") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _displayFont = Resources.Load<Font>(Story + "LilitaOne");
             LoadCatalog();
             LoadProfile();
+            AnalyticsAndRetentionTracker.RecordSessionStart(_profile, UtcDay());
             CreateInterface();
             _grid.OnSlotUpdated += SetUnit;
             _grid.OnGridChanged += RecalculateSupport;
@@ -176,7 +179,11 @@ namespace CapyMergeDefense.Core
             {
                 _billing.OnCatalogUpdated -= RefreshBillingPricesUi;
                 _billing.DeliverPurchase = null;
+                _billing.OnPurchaseTokenDelivered -= HandlePlayBillingPurchaseTokenDelivered;
                 _billing.OnPurchaseError -= HandlePlayBillingPurchaseError;
+                _billing.OnPurchasePending -= HandlePlayBillingPurchasePending;
+                _billing.OnPurchaseCanceled -= HandlePlayBillingPurchaseCanceled;
+                _billing.OnRestoreCompleted -= HandlePlayBillingRestoreCompleted;
             }
             DisposeNovvinAuth();
             ReleasePresentationAssets();
@@ -203,7 +210,12 @@ namespace CapyMergeDefense.Core
 
         private void OnApplicationQuit()
         {
-            if (_profile != null) SaveActivity();
+            if (_profile != null)
+            {
+                if (_perfProfiler != null)
+                    AnalyticsAndRetentionTracker.RecordSessionDuration(_profile, _perfProfiler.SessionSeconds);
+                SaveActivity();
+            }
         }
 
         private void LoadCatalog()
@@ -461,6 +473,7 @@ namespace CapyMergeDefense.Core
             _economy.ResetMatchEconomy();
             if (mode == DefenseMode.Flood) _economy.AddMana(20);
             if (mode == DefenseMode.Campaign && TwoTowers) _economy.AddMana(70);
+            else if (mode is DefenseMode.Towers or DefenseMode.Desert or DefenseMode.LocalCoop) _economy.AddMana(30); // 60 starting mana for 2 simultaneous lanes
             if (mode == DefenseMode.TimeTrial) _economy.AddMana(30);
             _trialKills = 0;
             _deployedFennec = false;
@@ -484,6 +497,8 @@ namespace CapyMergeDefense.Core
             ClearSelection();
             _playing = true;
             RecordTelemetryMatchStart();
+            if (mode == DefenseMode.Campaign)
+                AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: true, won: false, abandoned: false);
             ResetCombatDepthMatchState();
             GiveFirstCampaignArcher(BeginBattleLesson());
             if (mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2)
@@ -621,7 +636,11 @@ namespace CapyMergeDefense.Core
             if (_matchClock >= MatchTimeLimit)
             {
                 bool won = _mode == DefenseMode.TimeTrial && _trialKills >= TrialKillTarget;
-                if (won) _earnedGold += 120;
+                if (won)
+                {
+                    bool fullTrial = MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "time_trial", 2);
+                    _earnedGold += fullTrial ? 120 : 30;
+                }
                 _matchTimedOut = true;
                 EndMatch(won);
                 return;
@@ -815,7 +834,13 @@ namespace CapyMergeDefense.Core
                 ConfigureSpawnedBossDepth(view);
                 _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.03f);
             }
-            view.Tint = kind == EnemyKind.Elite ? new Color32(233, 177, 252, 255) : Color.white;
+            view.Tint = kind switch
+            {
+                EnemyKind.Elite => new Color32(233, 177, 252, 255),
+                EnemyKind.AshShaman => new Color32(255, 152, 112, 255),
+                EnemyKind.VoidStalker => new Color32(188, 158, 255, 255),
+                _ => Color.white
+            };
             view.Art.color = view.Tint;
             view.Facing = 1;
             view.Art.rectTransform.localScale = Vector3.one;
@@ -876,7 +901,7 @@ namespace CapyMergeDefense.Core
         {
             float stageManaMult = _mode == DefenseMode.Campaign ? CampaignStageCatalog.Get(_routeLevel).ManaKillMult : 1f;
             float modeManaMult = IsWaveCardsMode ? 0.62f : 1f;
-            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * stageManaMult * modeManaMult));
+            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * RelicManaKillMultiplier() * stageManaMult * modeManaMult));
             _economy.AddMana(manaGain);
             RecordTelemetryManaGenerated(manaGain);
             _matchDefeated++;
@@ -928,16 +953,40 @@ namespace CapyMergeDefense.Core
                 _profile.frostEventDay = UtcDay();
                 _earnedGold += FrostEventGold;
             }
+            if (won && _mode == DefenseMode.Jungle && (_profile.commercial?.dailyJungleEventDay ?? 0) < UtcDay())
+            {
+                _profile.commercial ??= new CommercialProgress();
+                _profile.commercial.dailyJungleEventDay = UtcDay();
+                _earnedGold += 150;
+                _profile.journey.food += 6;
+                RecordTelemetryFruitsEarned(6);
+            }
+            if (won && _mode == DefenseMode.Desert && (_profile.commercial?.dailyDesertEventDay ?? 0) < UtcDay())
+            {
+                _profile.commercial ??= new CommercialProgress();
+                _profile.commercial.dailyDesertEventDay = UtcDay();
+                _earnedGold += 180;
+                _profile.journey.food += 4;
+                RecordTelemetryFruitsEarned(4);
+            }
             RecordJourneyBattle(won, abandoned);
             AwardDailyChallenge(won);
             if (won && IsBossRushMode)
             {
                 _profile.bossRushClears++;
-                _earnedGold += BossRushGold;
+                bool fullBossRush = MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "boss_rush", 2);
+                _earnedGold += fullBossRush ? BossRushGold : Mathf.Max(40, BossRushGold / 4);
+                if (fullBossRush && Mathf.Abs(JourneyRules.Week(UtcDay())) % 5 == 4)
+                {
+                    _profile.commercial ??= new CommercialProgress();
+                    _profile.commercial.ascensionNectar++;
+                }
             }
             if (!abandoned) AwardCompetitiveRewards(won);
             if (!abandoned) RecordMissionBattleFinished(won);
-            if (won && _earnedGold > 0 && Mathf.Abs(JourneyRules.Week(UtcDay())) % 3 == 0)
+            if (_mode == DefenseMode.Campaign)
+                AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: false, won: won, abandoned: abandoned);
+            if (won && _earnedGold > 0 && Mathf.Abs(JourneyRules.Week(UtcDay())) % 5 == 0)
                 _earnedGold = (long)Math.Ceiling(_earnedGold * 1.20);
             if (won && _earnedGold > 0 && MasteryLevel(3) > 0)
                 _earnedGold = (long)Math.Ceiling(_earnedGold * MasteryGoldMultiplier());

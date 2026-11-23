@@ -18,20 +18,27 @@ namespace CapyMergeDefense.Core
         private RectTransform _orchardModes, _orchardList;
         private Button _orchardTab;
 
-        private DefenseMode CampaignClimate => ((JourneyRules.Region(_routeLevel) - 1) % 4) switch
+        private DefenseMode CampaignClimate => ((JourneyRules.Region(_routeLevel) - 1) % 5) switch
         {
             1 => DefenseMode.Frost,
             2 => DefenseMode.Jungle,
             3 => DefenseMode.Desert,
+            4 => DefenseMode.Frost,
             _ => DefenseMode.Campaign
         };
-        private static Color CampaignPalette(DefenseMode climate) => climate switch
+        private Color CampaignPalette(DefenseMode climate)
         {
-            DefenseMode.Frost => new Color(.78f, .89f, 1f),
-            DefenseMode.Jungle => new Color(.83f, .96f, .82f),
-            DefenseMode.Desert => new Color(1f, .88f, .71f),
-            _ => Color.white
-        };
+            int reg = ((JourneyRules.Region(_routeLevel) - 1) % 5);
+            if (reg == 3) return new Color(1.00f, 0.74f, 0.62f); // Cráter de Basalto (Volcánico)
+            if (reg == 4) return new Color(0.72f, 0.62f, 0.96f); // Ciudadela del Eclipse (Astral)
+            return climate switch
+            {
+                DefenseMode.Frost => new Color(.78f, .89f, 1f),
+                DefenseMode.Jungle => new Color(.83f, .96f, .82f),
+                DefenseMode.Desert => new Color(1f, .88f, .71f),
+                _ => Color.white
+            };
+        }
 
         private void CreateJourneyScreens()
         {

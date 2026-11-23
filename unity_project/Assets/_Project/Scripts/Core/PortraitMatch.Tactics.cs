@@ -46,7 +46,7 @@ namespace CapyMergeDefense.Core
             float life = view.Combat.Element == BattleElement.Stone ? 148f
                 : view.Combat.unitId is "capi_archer" or "capi_wind_totem" ? 76f : 99f;
             float max = life + (unit.rank - 1) * 23f + training * 5f + SquadBoostSteps * 8f
-                + PlayerProgression.DefenderMaxHealthBonus(unitLv, evoStage);
+                + PlayerProgression.DefenderMaxHealthBonus(unitLv, evoStage) + RelicDefenderMaxHpBonus();
             if (unit.BattleMaxHealth <= 0) unit.BattleHealth = max;
             else if (grantAdditionalHealth) unit.BattleHealth += max - unit.BattleMaxHealth;
             unit.BattleMaxHealth = max;

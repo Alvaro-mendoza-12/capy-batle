@@ -35,6 +35,7 @@ namespace CapyMergeDefense.Core
             if (_lessonShownThisSession || _profile.tutorialSeen || _playing) return false;
             _lessonShownThisSession = true;
             _starterCardShownAt = Time.unscaledTime;
+            Data.AnalyticsAndRetentionTracker.RecordTutorialStep(_profile, 1, completed: false);
             _lesson.SetAsLastSibling();
             _lesson.gameObject.SetActive(true);
             return true;
@@ -52,6 +53,7 @@ namespace CapyMergeDefense.Core
             if (_profile.tutorialSeen) return;
             _profile.tutorialSeen = true;
             _profile.starterPending = _economy.currentChapter == 1;
+            Data.AnalyticsAndRetentionTracker.RecordTutorialStep(_profile, 2, completed: true);
             SaveProfile();
         }
 

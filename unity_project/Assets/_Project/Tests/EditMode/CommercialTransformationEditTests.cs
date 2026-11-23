@@ -26,6 +26,9 @@ namespace CapyMergeDefense.Tests
             var titles = new HashSet<string>();
             bool hasMudQueen = false;
             bool hasColossus = false;
+            bool hasHydra = false;
+            bool hasMagma = false;
+            bool hasEclipse = false;
             int prevPower = 0;
             for (int stage = 1; stage <= CampaignStageCatalog.HandcraftedStageCount; stage++)
             {
@@ -39,14 +42,25 @@ namespace CapyMergeDefense.Tests
                 titles.Add(spec.Title);
                 if (spec.Boss == CampaignBossArchetype.MudQueen) hasMudQueen = true;
                 if (spec.Boss == CampaignBossArchetype.ObsidianColossus) hasColossus = true;
+                if (spec.Boss == CampaignBossArchetype.VenomHydra) hasHydra = true;
+                if (spec.Boss == CampaignBossArchetype.MagmaEmperor) hasMagma = true;
+                if (spec.Boss == CampaignBossArchetype.EclipseSovereign) hasEclipse = true;
             }
-            Assert.AreEqual(20, titles.Count, "All 20 handcrafted Campaign stages (Chapters 1-3) must have distinct titles.");
+            Assert.AreEqual(40, titles.Count, "All 40 handcrafted Campaign stages (Chapters 1-5) must have distinct titles.");
             Assert.IsTrue(hasMudQueen, "Campaign must include Boss 1 (Reina del Fango).");
             Assert.IsTrue(hasColossus, "Campaign must include Boss 2 (Coloso Obsidiana).");
+            Assert.IsTrue(hasHydra, "Campaign must include Boss 3 (Hidra del Manglar).");
+            Assert.IsTrue(hasMagma, "Campaign must include Boss 4 (Emperador Magma).");
+            Assert.IsTrue(hasEclipse, "Campaign must include Boss 5 (Soberano del Eclipse).");
             Assert.AreEqual(CampaignBossArchetype.ObsidianColossus, CampaignStageCatalog.Get(8).Boss);
+            Assert.AreEqual(CampaignBossArchetype.VenomHydra, CampaignStageCatalog.Get(20).Boss);
+            Assert.AreEqual(CampaignBossArchetype.MagmaEmperor, CampaignStageCatalog.Get(32).Boss);
+            Assert.AreEqual(CampaignBossArchetype.EclipseSovereign, CampaignStageCatalog.Get(40).Boss);
             Assert.IsTrue(CampaignStageCatalog.Get(10).GrantsPantryChest);
             Assert.IsTrue(CampaignStageCatalog.Get(16).GrantsPantryChest);
-            Assert.IsTrue(CampaignStageCatalog.Get(20).GrantsPantryChest);
+            Assert.IsTrue(CampaignStageCatalog.Get(24).GrantsPantryChest);
+            Assert.IsTrue(CampaignStageCatalog.Get(32).GrantsPantryChest);
+            Assert.IsTrue(CampaignStageCatalog.Get(40).GrantsPantryChest);
         }
 
         [Test]
@@ -328,6 +342,119 @@ namespace CapyMergeDefense.Tests
             cleanProfile.commercial = new CommercialProgress();
             cleanProfile.commercial.telemetry.levelsStarted = 3;
             Assert.IsFalse(cleanProfile.commercial.HasAnyData, "Passive telemetry counters must not force older save formatVersion migration on untouched profiles.");
+        }
+
+        [Test]
+        public void Cycle10_LongTermEconomy_OrchardForge_Relics_EvoV_All14Modes_Security_And_Retention_AreVerified()
+        {
+            // 1. Orchard Nectar Forge & Upgradeable Relics Lv 1..10 + Evolution Stage V (Guardián Ancestral)
+            var p = new PlayerSavePayload { gold = 25000, evolutionEssence = 40, chapter = 25 };
+            p.journey.food = 180;
+            p.commercial = new CommercialProgress();
+            Assert.IsTrue(PlayerProgression.TryCraftNectar(p, volcanoForgeEvent: true));
+            Assert.AreEqual(1, p.commercial.ascensionNectar);
+            Assert.AreEqual(165, p.journey.food);
+            Assert.AreEqual(25000 - 96, p.gold);
+
+            // Upgrade Relic #0 (Amuleto de Yuzu, req 12 stars) from Lv 1 -> Lv 4 (requiring Fruits + Nectar + Gold)
+            Assert.IsTrue(PlayerProgression.TryUpgradeRelic(p, 0, starsEarned: 20, requiredStars: 12));
+            Assert.AreEqual(2, PlayerProgression.RelicLevel(p, 0));
+            Assert.IsTrue(PlayerProgression.TryUpgradeRelic(p, 0, starsEarned: 20, requiredStars: 12));
+            Assert.AreEqual(3, PlayerProgression.RelicLevel(p, 0));
+            Assert.IsTrue(PlayerProgression.TryUpgradeRelic(p, 0, starsEarned: 20, requiredStars: 12));
+            Assert.AreEqual(4, PlayerProgression.RelicLevel(p, 0));
+            Assert.AreEqual(0, p.commercial.ascensionNectar, "Relic Lv 3->4 must consume 1 Golden Nectar.");
+
+            // Evolution Stage IV -> V (Guardián Ancestral) requires Level 14+, Fruits, Essences, Gold, Fragments AND Nectar!
+            p.units.Add(new UnitProgress { unitId = "capi_archer", level = 14, fragments = 150, evolutionStage = 3 });
+            Assert.IsFalse(PlayerProgression.CanEvolve(p, "capi_archer", "Common"), "Stage V must require Golden Nectar.");
+            p.commercial.ascensionNectar = 3;
+            Assert.IsTrue(PlayerProgression.TryEvolve(p, "capi_archer", "Common"));
+            Assert.AreEqual(4, PlayerProgression.EvolutionStage(p, "capi_archer"));
+            Assert.AreEqual(0, p.commercial.ascensionNectar);
+            Assert.Greater(PlayerProgression.EvolutionPowerMultiplier(4), PlayerProgression.EvolutionPowerMultiplier(3));
+
+            // 2. Verify Cycle 10 Fixed 6x6 Deterministic Economy Simulation (addresses all 3 user findings!)
+            var sim = DeterministicEconomySimulator.RunFull6x6Simulation();
+            Assert.AreEqual(36, sim.checkpoints.Count);
+            Assert.AreEqual(TelemetryDataOrigin.DeterministicSimulation, sim.dataOrigin);
+            var casual30m = sim.checkpoints.Find(c => c.profileName.Contains("Casual") && c.horizonLabel == "30 minutos");
+            var casual30d = sim.checkpoints.Find(c => c.profileName.Contains("Casual") && c.horizonLabel == "30 días");
+            Assert.IsNotNull(casual30m);
+            Assert.IsNotNull(casual30d);
+            Assert.LessOrEqual(casual30m.upgradesCompleted, 6, "Casual 30 min must not perform 13 upgrades.");
+            Assert.Less(casual30d.stagesCompleted, 36, "Casual 30 days must leave endgame Chapter 4-5 stages remaining.");
+            Assert.Less(casual30d.charactersUnlocked, 25, "Casual 30 days must not finish unlocking all 25 heroes.");
+            Assert.GreaterOrEqual(casual30d.fruitAbsorptionPercent, 75f, "Orchard Forge + Relic upgrades + Evo V must absorb >=75% of fruits by Day 30.");
+            Assert.Greater(casual30d.nectarCrafted, 0);
+            Assert.Greater(casual30d.relicUpgrades, 0);
+
+            // 3. Individual Audit of ALL 14 Combat Modes + Export JSON
+            var modesReport = DeterministicEconomySimulator.RunAll14ModesAudit();
+            Assert.AreEqual(14, modesReport.modes.Count, "Every one of the 14 DefenseMode combat modes must be audited individually.");
+            foreach (var m in modesReport.modes)
+            {
+                Assert.Greater(m.timeToFillBoardSec, 90, $"Mode {m.modeId} must never fill the 9-slot board in <60s.");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(m.exploitStatus));
+            }
+            string logDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "playtest", "logs"));
+            System.IO.Directory.CreateDirectory(logDir);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(logDir, "all_14_modes_audit.json"), JsonUtility.ToJson(modesReport, true));
+
+            // 4. Verify new Per-Mode Anti-Exploit Daily Caps (BossRush, TimeTrial, LaneSiege, ArenaDuel) & 5 Rotating Events & 12 Roadmap Goals
+            int day = 20700;
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, day, "lane_siege", 2));
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, day, "lane_siege", 2));
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, day, "lane_siege", 2), "3rd LaneSiege win same day must not grant full Essence.");
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, day, "boss_rush", 2));
+            Assert.IsTrue(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, day, "boss_rush", 2));
+            Assert.IsFalse(MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(p, day, "boss_rush", 2));
+            Assert.AreEqual(12, MissionsAndAlbumCatalog.RoadmapGoals.Length);
+            var eventTitles = new HashSet<string>();
+            for (int w = 0; w < 5; w++) eventTitles.Add(MissionsAndAlbumCatalog.ActiveSpecialEvent(day + w * 7).Title);
+            Assert.AreEqual(5, eventTitles.Count, "Must have 5 distinct rotating weekly UTC events.");
+
+            // 5. Save Security Hardening (HMAC tag, monotonic revision rollback detection, clock rollback anomaly)
+            var saveGo = new GameObject("SaveSecTest");
+            var saveSvc = saveGo.AddComponent<SaveAndBackendSyncService>();
+            saveSvc.StorageKey = "CAPY_TEST_SEC_C10";
+            try
+            {
+                PlayerPrefs.DeleteKey("CAPY_TEST_SEC_C10");
+                PlayerPrefs.DeleteKey("CAPY_TEST_SEC_C10_backup");
+                PlayerPrefs.DeleteKey("CAPY_TEST_SEC_C10_rev");
+                saveSvc.SaveLocal(p);
+                int rev1 = p.commercial.saveRevision;
+                string hmac1 = saveSvc.ComputeHmacIntegrityTag(p);
+                Assert.IsFalse(string.IsNullOrEmpty(hmac1));
+                saveSvc.SaveLocal(p);
+                Assert.Greater(p.commercial.saveRevision, rev1);
+                var olderClone = new PlayerSavePayload { commercial = new CommercialProgress { saveRevision = rev1 } };
+                Assert.IsTrue(saveSvc.IsSaveRollbackSuspected(olderClone), "Replaying an older save revision must be detected.");
+                MissionsAndAlbumCatalog.RollCounters(p, day - 3);
+                Assert.Greater(p.commercial.clockAnomalyCount, 0, "Backward clock jump must be recorded in clockAnomalyCount.");
+                StringAssert.Contains("[Seguridad Guardado]", saveSvc.AuditLocalSaveSecurity(p));
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey("CAPY_TEST_SEC_C10");
+                PlayerPrefs.DeleteKey("CAPY_TEST_SEC_C10_backup");
+                PlayerPrefs.DeleteKey("CAPY_TEST_SEC_C10_rev");
+                Object.DestroyImmediate(saveGo);
+            }
+
+            // 6. Retention D1/D7/D30 & Funnel Analytics (strictly tagged dataOrigin)
+            var ap = new PlayerSavePayload();
+            AnalyticsAndRetentionTracker.RecordSessionStart(ap, 20700, TelemetryDataOrigin.AutomatedTestRun);
+            AnalyticsAndRetentionTracker.RecordSessionStart(ap, 20701, TelemetryDataOrigin.AutomatedTestRun);
+            AnalyticsAndRetentionTracker.RecordSessionStart(ap, 20707, TelemetryDataOrigin.AutomatedTestRun);
+            AnalyticsAndRetentionTracker.RecordTutorialStep(ap, 2, completed: true);
+            AnalyticsAndRetentionTracker.RecordStageOutcome(ap, 4, startedOnly: true, won: false, abandoned: false);
+            AnalyticsAndRetentionTracker.RecordStageOutcome(ap, 4, startedOnly: false, won: false, abandoned: true);
+            Assert.IsTrue(AnalyticsAndRetentionTracker.HasRetentionDay(ap, 1));
+            Assert.IsTrue(AnalyticsAndRetentionTracker.HasRetentionDay(ap, 7));
+            Assert.IsFalse(AnalyticsAndRetentionTracker.HasRetentionDay(ap, 30));
+            StringAssert.Contains("AUTOMATED_TEST_RUN", AnalyticsAndRetentionTracker.BuildRetentionSummaryReport(ap));
         }
     }
 }

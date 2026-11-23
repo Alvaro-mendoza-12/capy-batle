@@ -112,10 +112,10 @@ namespace CapyMergeDefense.Core
             _missionsEventSub = Label("Detalle evento", evCard, "", new Vector2(46, -24), new Vector2(780, 68), 24, Cream);
             _missionsEventSub.alignment = TextAnchor.MiddleLeft;
 
-            // 4 Tabs: Diarias | Semanales | Logros (10) | Ruta (9)
+            // 4 Tabs: Diarias | Semanales | Logros (10) | Ruta (12)
             var tabsBar = Rect("Pestañas misiones", _missionsPanel, new Vector2(0, 492), new Vector2(984, 78));
             PinPortraitEdge(tabsBar, upper: true);
-            string[] tabNames = { "Diarias (3)", "Semanales (3)", "Logros (10)", "Ruta (9)" };
+            string[] tabNames = { "Diarias (3)", "Semanales (3)", "Logros (10)", "Ruta (12)" };
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;

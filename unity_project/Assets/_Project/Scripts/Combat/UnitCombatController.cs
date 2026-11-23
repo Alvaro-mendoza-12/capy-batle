@@ -52,6 +52,7 @@ namespace CapyMergeDefense.Combat
         internal bool DrawingBow => _drawRemaining > 0;
         internal float BowDrawFraction => _drawDuration > 0 ? Mathf.Clamp01(1 - _drawRemaining / _drawDuration) : 0;
         private readonly EnemyEntity[] _chain = new EnemyEntity[16];
+        private Action<float> _lastManaCallback;
 
         public float EffectiveAttackInterval
         {
@@ -117,6 +118,7 @@ namespace CapyMergeDefense.Combat
         public void TickCombat(float deltaTime, List<EnemyEntity> activeEnemies, Action<float> onGenerateMana)
         {
             if (_unit == null) return;
+            _lastManaCallback = onGenerateMana;
             if (Ability == "capi_alchemist")
             {
                 _unit.ManaGenerationElapsed += deltaTime;
@@ -185,6 +187,15 @@ namespace CapyMergeDefense.Combat
             {
                 damage *= 1.15f;
                 isCrit = true;
+            }
+            // Evolution Stage V Passive (Vínculo Ancestral): Every 5th hit triggers Destello Astral (+30% true shield breaker & +1 Mana)
+            if (evolutionStage >= 4 && _unit.Hits % 5 == 0)
+            {
+                damage *= 1.30f;
+                bonusVsShield = true;
+                isCrit = true;
+                _lastManaCallback?.Invoke(1f);
+                OnElementalCombo?.Invoke(target.transform.position, "¡DESTELLO ASTRAL! +1 Maná", new Color(0.95f, 0.72f, 1f, 1f));
             }
             if (Ability == "capi_archer" && target.isBoss)
             {

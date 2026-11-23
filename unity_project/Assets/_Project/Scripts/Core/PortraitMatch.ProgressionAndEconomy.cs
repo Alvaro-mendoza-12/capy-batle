@@ -239,7 +239,7 @@ namespace CapyMergeDefense.Core
             string evoReqLine;
             if (cappedEvo)
             {
-                evoReqLine = "Evolución IV Ascendida alcanzada (Máxima etapa completada).";
+                evoReqLine = "Evolución V (Guardián Ancestral) alcanzada (Máxima etapa completada).";
             }
             else
             {
@@ -248,7 +248,10 @@ namespace CapyMergeDefense.Core
                 int eFrag = PlayerProgression.EvolutionFragmentCost(evo, u.rarity);
                 int eFruit = PlayerProgression.EvolutionFruitCost(evo, u.rarity);
                 int eEss = PlayerProgression.EvolutionEssenceCost(evo, u.rarity);
-                evoReqLine = $"Requisitos Evo. {EvolutionStageRoman(evo + 1)}: Nv.{lv}/{eLv} · Oro {gold:N0}/{eGold:N0} · Frag {frags}/{eFrag} · Frutas {food}/{eFruit} · Esencias {essences}/{eEss}";
+                int eNectar = PlayerProgression.EvolutionNectarCost(evo, u.rarity);
+                int nectar = _profile.commercial?.ascensionNectar ?? 0;
+                string nectarTxt = eNectar > 0 ? $" · Néctar {nectar}/{eNectar}" : "";
+                evoReqLine = $"Requisitos Evo. {EvolutionStageRoman(evo + 1)}: Nv.{lv}/{eLv} · Oro {gold:N0}/{eGold:N0} · Frag {frags}/{eFrag} · Frutas {food}/{eFruit} · Esencias {essences}/{eEss}{nectarTxt}";
             }
 
             _inspResourceTable.text =
@@ -498,6 +501,7 @@ namespace CapyMergeDefense.Core
             if (_playing || index < 0 || index >= MissionsAndAlbumCatalog.MarketSupplyBundles.Length) return;
             RecordTelemetryStoreView();
             var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[index];
+            AnalyticsAndRetentionTracker.RecordProductConsulted(_profile, spec.Id);
             int today = UtcDay();
             int left = MissionsAndAlbumCatalog.RemainingMarketSupplyStock(_profile, today, spec.Id);
             string targetUnit = ResolveTargetShardUnitId();
@@ -534,6 +538,7 @@ namespace CapyMergeDefense.Core
             if (foodDelta > 0) RecordTelemetryFruitsEarned(foodDelta);
             if (_profile.gold < goldBefore) RecordTelemetryGoldSpent(goldBefore - _profile.gold);
             RecordTelemetryStorePurchase();
+            AnalyticsAndRetentionTracker.RecordVirtualPurchase(_profile, bundleId, isCosmetic: false);
             SaveProfile();
             _audioManager?.PlaySfx("sfx_chest_open", 0.90f, 0.04f);
             RefreshMarket();

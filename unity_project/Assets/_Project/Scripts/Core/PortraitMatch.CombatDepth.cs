@@ -240,19 +240,30 @@ namespace CapyMergeDefense.Core
         private CampaignBossArchetype ResolveBossArchetypeForMatch()
         {
             if (_mode == DefenseMode.BossRush)
-                return _wave.currentWave >= 2 ? CampaignBossArchetype.ObsidianColossus : CampaignBossArchetype.MudQueen;
+                return _wave.currentWave switch
+                {
+                    >= 3 => CampaignBossArchetype.EclipseSovereign,
+                    2 => CampaignBossArchetype.ObsidianColossus,
+                    _ => CampaignBossArchetype.MudQueen
+                };
             if (_mode == DefenseMode.Campaign)
                 return CampaignStageCatalog.Get(_routeLevel).Boss;
-            if (_mode == DefenseMode.Horde && _wave.currentWave >= 10)
-                return CampaignBossArchetype.ObsidianColossus;
+            if (_mode == DefenseMode.Horde)
+            {
+                if (_wave.currentWave >= 25) return CampaignBossArchetype.EclipseSovereign;
+                if (_wave.currentWave >= 20) return CampaignBossArchetype.MagmaEmperor;
+                if (_wave.currentWave >= 15) return CampaignBossArchetype.VenomHydra;
+                if (_wave.currentWave >= 10) return CampaignBossArchetype.ObsidianColossus;
+            }
             return CampaignBossArchetype.MudQueen;
         }
 
         private void ConfigureSpawnedBossDepth(EnemyView view)
         {
             var archetype = ResolveBossArchetypeForMatch();
-            view.Enemy.bossArchetype = archetype == CampaignBossArchetype.ObsidianColossus ? 1 : 0;
+            view.Enemy.bossArchetype = (int)archetype - 1; // 0=MudQueen, 1=ObsidianColossus, 2=VenomHydra, 3=MagmaEmperor, 4=EclipseSovereign
             view.Enemy.bossPhase = 0;
+            view.ActionDelay = 4.5f;
 
             if (archetype == CampaignBossArchetype.ObsidianColossus)
             {
@@ -260,8 +271,7 @@ namespace CapyMergeDefense.Core
                     ? $"Coloso Obsidiana · Fase {_wave.currentWave}"
                     : CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
                 _bossName.text = title;
-                float shield = view.Enemy.maxHp * 0.22f;
-                view.Enemy.SetShield(shield);
+                view.Enemy.SetShield(view.Enemy.maxHp * 0.22f);
                 view.Enemy.stunResistance = 0.20f;
                 view.Enemy.Element = BattleElement.Stone;
                 Texture2D colossusTex = StoryImage("Enemies/ObsidianColossus");
@@ -274,6 +284,58 @@ namespace CapyMergeDefense.Core
                     view.Art.uvRect = WholeImage;
                 }
                 BattleCue(title, "Escudo de Obsidiana (débil a Rayo/Roca) · 3 Fases", view.Animation[0]);
+            }
+            else if (archetype == CampaignBossArchetype.VenomHydra)
+            {
+                string title = CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
+                _bossName.text = title;
+                view.Enemy.Element = BattleElement.Nature;
+                view.Enemy.stunResistance = 0.15f;
+                view.Tint = new Color32(146, 245, 168, 255);
+                view.Art.color = view.Tint;
+                BattleCue(title, "Regeneración del Manglar · Usa Fuego o Hielo para cortarla", view.Animation[0]);
+            }
+            else if (archetype == CampaignBossArchetype.MagmaEmperor)
+            {
+                string title = CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
+                _bossName.text = title;
+                view.Enemy.SetShield(view.Enemy.maxHp * 0.28f);
+                view.Enemy.Element = BattleElement.Fire;
+                view.Enemy.stunResistance = 0.25f;
+                view.Tint = new Color32(255, 134, 92, 255);
+                Texture2D colossusTex = StoryImage("Enemies/ObsidianColossus");
+                if (colossusTex != null)
+                {
+                    view.Animation = new[] { colossusTex };
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
+                    view.Art.texture = colossusTex;
+                    view.Art.uvRect = WholeImage;
+                }
+                view.Art.color = view.Tint;
+                BattleCue(title, "Coraza de Magma (débil a Hielo/Agua) · Ola Piroclástica", view.Animation[0]);
+            }
+            else if (archetype == CampaignBossArchetype.EclipseSovereign)
+            {
+                string title = IsBossRushMode
+                    ? $"Soberano del Eclipse · Fase {_wave.currentWave}"
+                    : CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
+                _bossName.text = title;
+                view.Enemy.SetShield(view.Enemy.maxHp * 0.32f);
+                view.Enemy.Element = BattleElement.Lightning;
+                view.Enemy.stunResistance = 0.28f;
+                view.Tint = new Color32(198, 144, 255, 255);
+                Texture2D colossusTex = StoryImage("Enemies/ObsidianColossus");
+                if (colossusTex != null)
+                {
+                    view.Animation = new[] { colossusTex };
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
+                    view.Art.texture = colossusTex;
+                    view.Art.uvRect = WholeImage;
+                }
+                view.Art.color = view.Tint;
+                BattleCue(title, "Escudo Astral · Interrumpe el Eclipse Drenador con Pulso", view.Animation[0]);
             }
             else
             {
@@ -303,6 +365,94 @@ namespace CapyMergeDefense.Core
         {
             if (!view.Enemy.isBoss) return;
             float hpPct = view.Enemy.maxHp > 0f ? view.Enemy.currentHp / view.Enemy.maxHp : 0f;
+
+            if (view.Enemy.bossArchetype == 2)
+            {
+                // BOSS 3: Hidra del Manglar — regenerates 3.5% HP every 4.5s unless Burning or Frosted!
+                view.ActionDelay -= Time.deltaTime;
+                if (view.ActionDelay <= 0f)
+                {
+                    view.ActionDelay = 4.5f;
+                    if (!view.Enemy.IsBurning && !view.Enemy.IsWetOrFrosted && view.Enemy.stunTimer <= 0f)
+                    {
+                        float heal = view.Enemy.maxHp * 0.035f;
+                        view.Enemy.currentHp = Mathf.Min(view.Enemy.maxHp, view.Enemy.currentHp + heal);
+                        Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                        SpawnRingBurst(pos, Mint, 240f, 0.36f);
+                        SpawnFloatingText(pos + Vector2.up * 44f, "¡Regeneración!", Mint, 26, 0.80f, 1.2f);
+                    }
+                }
+                if (view.Enemy.bossPhase < 1 && hpPct <= 0.60f)
+                {
+                    view.Enemy.bossPhase = 1;
+                    SpawnBossEscortMinions(2);
+                    BattleCue("¡Hidra Fase II: Enjambre!", "Libera esporas veloces · Aplica Fuego/Hielo", view.Animation[0]);
+                    _audioManager?.PlaySfx("sfx_boss_roar", 0.9f, 0.04f);
+                }
+                else if (view.Enemy.bossPhase < 2 && hpPct <= 0.30f)
+                {
+                    view.Enemy.bossPhase = 2;
+                    view.Raged = true;
+                    view.Enemy.baseSpeed *= 1.18f;
+                    view.Enemy.critVulnerabilityMultiplier = 1.40f;
+                    BattleCue("¡Hidra Fase III: Frenesí!", "Vulnerable a críticos ×1,4", view.Animation[0]);
+                }
+                return;
+            }
+
+            if (view.Enemy.bossArchetype == 3)
+            {
+                // BOSS 4: Emperador Magma — Phase 2 (<= 65%): Refreshes 15% Magma Shell + Escorts
+                if (view.Enemy.bossPhase < 1 && hpPct <= 0.65f)
+                {
+                    view.Enemy.bossPhase = 1;
+                    view.Enemy.SetShield(view.Enemy.maxHp * 0.15f);
+                    SpawnBossEscortMinions(2);
+                    _bossSpecialTimer = Mathf.Min(_bossSpecialTimer, 1.5f);
+                    BattleCue("¡Emperador Fase II: Ola Piroclástica!", "Renueva Coraza de Magma · Usa Hielo/Pulso", view.Animation[0]);
+                    _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.04f);
+                }
+                else if (view.Enemy.bossPhase < 2 && hpPct <= 0.32f)
+                {
+                    view.Enemy.bossPhase = 2;
+                    view.Raged = true;
+                    view.Enemy.baseSpeed *= 1.24f;
+                    view.Enemy.critVulnerabilityMultiplier = 1.55f;
+                    BattleCue("¡Emperador Fase III: Erupción!", "Avance volcánico · ¡Críticos ×1,55!", view.Animation[0]);
+                }
+                return;
+            }
+
+            if (view.Enemy.bossArchetype == 4)
+            {
+                // BOSS 5: Soberano del Eclipse — Phase 2 (<= 65%): Astral Shield + Escorts; Phase 3 (<= 30%): Eclipse Mana Drain!
+                if (view.Enemy.bossPhase < 1 && hpPct <= 0.65f)
+                {
+                    view.Enemy.bossPhase = 1;
+                    view.Enemy.SetShield(view.Enemy.maxHp * 0.18f);
+                    SpawnBossEscortMinions(3);
+                    _bossSpecialTimer = Mathf.Min(_bossSpecialTimer, 1.4f);
+                    BattleCue("¡Soberano Fase II: Escudo Astral!", "Invoca escoltas del vacío · Rompe su barrera", view.Animation[0]);
+                    _audioManager?.PlaySfx("sfx_boss_roar", 0.94f, 0.03f);
+                }
+                else if (view.Enemy.bossPhase < 2 && hpPct <= 0.30f)
+                {
+                    view.Enemy.bossPhase = 2;
+                    view.Raged = true;
+                    view.Enemy.baseSpeed *= 1.22f;
+                    view.Enemy.critVulnerabilityMultiplier = 1.60f;
+                    if (view.Enemy.stunTimer <= 0f)
+                    {
+                        float drain = Mathf.Min(12f, _economy.currentMana);
+                        if (drain > 0f) _economy.AddMana(-drain);
+                    }
+                    Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
+                    SpawnRingBurst(pos, NovvinViolet, 380f, 0.52f);
+                    BattleCue("¡Fase III: Eclipse Total!", "Drena maná · ¡Críticos y Etapa V hacen ×1,6!", view.Animation[0]);
+                    TriggerScreenShake(0.22f, 11f);
+                }
+                return;
+            }
 
             if (view.Enemy.bossArchetype == 1)
             {

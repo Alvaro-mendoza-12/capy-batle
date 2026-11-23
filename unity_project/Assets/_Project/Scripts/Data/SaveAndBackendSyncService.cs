@@ -191,12 +191,54 @@ namespace CapyMergeDefense.Data
 
         public void SaveLocal(PlayerSavePayload payload)
         {
+            if (payload != null)
+            {
+                payload.commercial ??= new CommercialProgress();
+                long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (payload.commercial.highWaterUnixUtc > 0 && nowUnix + 300 < payload.commercial.highWaterUnixUtc)
+                    payload.commercial.clockAnomalyCount++;
+                if (nowUnix > payload.commercial.highWaterUnixUtc)
+                    payload.commercial.highWaterUnixUtc = nowUnix;
+                int shadowRev = PlayerPrefs.GetInt(StorageKey + "_rev", 0);
+                payload.commercial.saveRevision = Math.Max(payload.commercial.saveRevision, shadowRev) + 1;
+            }
             string json = ExportSignedJson(payload);
             string previous = PlayerPrefs.GetString(StorageKey, "");
             if (TryRead(previous) != null)
                 PlayerPrefs.SetString(StorageKey + "_backup", previous);
             PlayerPrefs.SetString(StorageKey, json);
+            if (payload?.commercial != null)
+                PlayerPrefs.SetInt(StorageKey + "_rev", payload.commercial.saveRevision);
             PlayerPrefs.Save();
+        }
+
+        public string ComputeHmacIntegrityTag(PlayerSavePayload p)
+        {
+            if (p == null) return string.Empty;
+            string canonical = $"{ComputeChecksum(p)}|{p.commercial?.saveRevision ?? 0}|{p.commercial?.highWaterUnixUtc ?? 0}|{p.deliveredPlayReceipts?.Count ?? 0}";
+            using (var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(Salt + "_HMAC_C10")))
+            {
+                byte[] mac = hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+                var sb = new StringBuilder(mac.Length * 2);
+                foreach (byte b in mac) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        public bool IsSaveRollbackSuspected(PlayerSavePayload payload)
+        {
+            if (payload?.commercial == null) return false;
+            int shadowRev = PlayerPrefs.GetInt(StorageKey + "_rev", 0);
+            return shadowRev > 0 && payload.commercial.saveRevision > 0 && payload.commercial.saveRevision < shadowRev;
+        }
+
+        public string AuditLocalSaveSecurity(PlayerSavePayload payload)
+        {
+            if (payload == null) return "SAVE_NULL";
+            bool checksumOk = string.Equals(payload.checksum, ComputeChecksum(payload), StringComparison.Ordinal);
+            bool rollback = IsSaveRollbackSuspected(payload);
+            int anomalies = payload.commercial?.clockAnomalyCount ?? 0;
+            return $"[Seguridad Guardado] ChecksumSHA256={(checksumOk ? "OK" : "INVALIDO")} · Rev={payload.commercial?.saveRevision ?? 0} · Rollback={(rollback ? "DETECTADO" : "No")} · AnomalíasReloj={anomalies} · RecibosIdempotentes={payload.deliveredPlayReceipts?.Count ?? 0}";
         }
 
         public string ExportSignedJson(PlayerSavePayload payload)
