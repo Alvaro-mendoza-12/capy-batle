@@ -1,59 +1,95 @@
-# CAPY-BATTLE — Auditoría Profunda de Gameplay, Progresión, Economía y Exploits (Ciclo 6)
+# CAPY-BATTLE — Estudio de Diseño de Producto, Progresión, Economía, Maná y Simulaciones (Ciclo 6 — `2.0.0-beta.11` / `v34`)
 
-**Rama de trabajo:** `studio/cycle-6-gameplay-economy` (creada desde `studio/commercial-transformation` `7a0237c`, preservando `main` `77ed038` y todas las ramas históricas).
+**Rama de trabajo:** `studio/cycle-6-gameplay-economy` (creada desde `studio/commercial-transformation` `7a0237c`, preservando `main` `77ed038` y todas las ramas históricas intactas).
+
+> [!IMPORTANT]
+> **Declaración de Integridad de Datos:** Todas las tablas de progresión temporal (`30 min` a `30 días`) y curvas de maná (`60 s`, `120 s`, `300 s`) contenidas en este documento y en `playtest/logs/economy_simulation_6x6.json` / `playtest/logs/mana_pacing_60_120_300.json` corresponden a **simulaciones matemáticas deterministas ejecutadas sobre las fórmulas reales del motor en Unity 6**, y se identifican explícitamente como simulaciones de estudio (nunca como telemetría de jugadores humanos reales).
 
 ---
 
-## 1. Diagnóstico Real de los 15 Puntos de Juego (Fase 1)
+## 1. Auditoría Profunda de los 15 Puntos de Juego (Fase 1)
 
-| # | Pregunta de Auditoría | Estado Pre-Ciclo 6 (Medición Real en Ejecución y Código) | Problema de Diseño Detectado |
+| # | Punto Auditado | Diagnóstico Pre-Ciclo 6 | Transformación Implementada en Ciclo 6 (`v34`) |
 | :-: | :--- | :--- | :--- |
-| **1** | **¿Qué puede hacer un jugador nuevo?** | Inicia en `1-01` con `0` oro, `0` gemas, `12` frutas (`journey.food`), `2` semillas (`journey.tickets`), y `capi_archer` + `mascot`. Sin embargo, todos los desafíos y minijuegos aparecen sin una hoja de ruta de objetivos de corto, medio y largo plazo. | Falta una guía clara de objetivos escalonados (*Corto / Medio / Largo plazo*) que oriente al jugador sobre qué desbloquear y qué recompensas obtendrá. |
-| **2** | **¿Qué puede desbloquear?** | 25 capibaras (8 de campaña + 17 descubribles por hitos/adopción), 4 etapas de evolución (`I..IV`), entrenamiento de 3 atributos (`0..12`), 6 talentos de Maestría (`0..25`), 4 Reliquias por estrellas, 4 Armas y 18 Cosméticos. | Los sistemas de mejora (`Equipo`), evolución (`Colección`) y alimentación (`Perfil → Mascota`) están dispersos en 3 pantallas distintas sin vista previa unificada. |
-| **3** | **¿Cuánto tarda en conseguir su primera mejora?** | En `1-01` (~55 s) gana `~255` oro (`75` por 3 oleadas + `180` primera victoria), suficiente para el costo de Nv 1→2 (`50` oro + `2` fragmentos), pero `1-01` solo entregaba fragmentos de `capi_pyro` y `2` fragmentos aleatorios. | Subir de nivel en `Equipo` (`TryUpgrade`) solo pedía Oro + Fragmentos, ignorando las Frutas/Manzanas y la Rareza del personaje. |
-| **4** | **¿Cuántas unidades puede invocar?** | Hasta `9` defensores simultáneos en la cuadrícula `3×3`, fusionables hasta Rango 5+. | Sin límite táctico de sinergia visible en la ficha de preparación antes de entrar a niveles avanzados. |
-| **5** | **¿Cuánto tarda en conseguir maná?** | Inicia con `30` maná; costo lineal `10 + 10 * invocaciones`; cada baja da `10` maná y cada fin de oleada `16 + 4 * wave`. | En oleadas largas (16–24 enemigos) el ingreso de maná supera ampliamente el costo lineal de invocación. |
-| **6** | **¿Qué recompensas obtiene?** | `25 * 1.15^(w-1)` oro/oleada + `+4` frutas por victoria + `2` fragmentos cada 3 oleadas + bono de primera victoria (`180` oro en `1-01`, `100` oro en `1-02+`). | El bono de primera victoria (`FirstClearGold`) era plano (`100` oro desde `1-02` hasta `2-02`) en vez de escalar con la dificultad del capítulo, mientras que repetir niveles ya superados daba el 100% del oro y frutas sin límite. |
-| **7** | **¿Qué recursos necesita para mejorar?** | `PlayerProgression.TryUpgrade` solo consumía `Oro + Fragmentos`; `JourneyRules.TryFeed` consumía `Frutas` por separado. | Las Frutas/Manzanas no participaban en la subida de nivel/evolución principal del personaje a partir de niveles intermedios, y los costos no escalaban por Rareza (`Common / Rare / Epic / Legendary`). |
-| **8** | **¿Cuánto cuesta evolucionar?** | Etapa II: `Nv 3, 600 oro, 12 frag, 2 esenc.`; Etapa III: `Nv 6, 1800 oro, 30 frag, 5 esenc.`; Etapa IV: `Nv 9, 4500 oro, 65 frag, 10 esenc.`. | Costo idéntico para un capibara Común y uno Legendario, y requería `0` Frutas Especiales/Manzanas en la evolución. |
-| **9** | **¿Qué actividades permiten obtener frutas?** | Batallas (`+4`), Cosecha (`12..16`/día), Paseo (`8`/día), Saltos (`6`/día), Cruce (`6`/día), Taller Frutal (`+9` ilimitado), Sigilo (`+4` ilimitado), Luciérnagas (`+6` ilimitado). | 3 minijuegos entregaban frutas ilimitadas sin control diario UTC. |
-| **10** | **¿Qué modos ofrecen recompensas repetibles?** | Campaña repetida, Horda, Modos de bioma, Taller Frutal, Sigilo en la Mansión, Incursión Vikinga y Rescate de Luciérnagas. | Varios modos permitían granjeo infinito del 100% de recursos (incluyendo fragmentos épicos de `capi_lightning` en *Incursión Vikinga*). |
-| **11** | **¿Cuánto tarda en completar los primeros niveles?** | `1-01`: ~55 s (3 oleadas); `1-02`: ~85 s (4 oleadas); `1-03`: ~110 s (5 oleadas); `1-04`: ~140 s (6 oleadas + Reina 3 fases). | Buen ritmo inicial, pero a partir de `1-05..2-02` faltaba un indicador de **Poder Recomendado del Escuadrón** que conecte la dificultad con el nivel/evolución del equipo. |
-| **12** | **¿Qué sistemas están desconectados?** | 1) Nivel de unidad desconectado de Frutas y Rareza. 2) Nivel de unidad desconectado de la Vida en combate (`ApplySquadStats`). 3) Nivel de Bardo/Alquimista desconectado de su aura/maná. 4) Campaña desconectada del Poder del Escuadrón. | El jugador subía de nivel pero varios atributos tácticos clave en combate no reflejaban esa inversión. |
-| **13** | **¿Qué mejoras no tienen un efecto perceptible?** | Subir de nivel a `capi_wind_totem` (Bardo) o `capi_alchemist` (Alquimista) solo escalaba `base_damage`, sin aumentar su aura de velocidad vecina ni su generación de maná ni su vida máxima. | Corregir en `UnitCombatController` y `PortraitMatch.Tactics` para que cada nivel y evolución escale Daño, Vida máxima, Cadencia, Aura de apoyo, Maná generado y Pasivas de Maestría por etapa de evolución. |
-| **14** | **¿Qué actividades resultan demasiado fáciles?** | Repetir etapas iniciales (`1-01`, `1-02`) con un escuadrón ya evolucionado para farmear frutas y fragmentos al 100%. | Aplicar rendimiento decreciente en repeticiones diarias de etapas ya superadas (`Replay Diminishing Returns`). |
-| **15** | **¿Qué actividades resultan demasiado repetitivas?** | Mejorar unidades a ciegas desde tarjetas pequeñas sin ver el desglose *Antes → Después*, recursos faltantes ni fuentes de obtención. | Crear el **Inspector de Mejora y Vista Previa de Progresión** con comparativa exacta de estadísticas, desglose de recursos disponibles/faltantes y guía de objetivos a Corto/Medio/Largo plazo. |
+| **1** | **¿Qué puede hacer un jugador nuevo?** | Inicia en `1-01` con `0` oro, `0` gemas, `12` frutas, `2` semillas y `capi_archer`, sin guía estructurada de objetivos por horizonte. | Se incorporó la **Hoja de Ruta de Progresión (`Ruta (9)` en Misiones)** dividida en **Corto, Medio y Largo Plazo**, mostrando qué desbloquear, cómo lograrlo y qué recompensa otorga cada hito. |
+| **2** | **¿Qué puede desbloquear?** | 25 capibaras, 4 etapas de evolución, entrenamiento de 3 atributos, 6 talentos de Maestría, 4 Reliquias, 4 Armas y 18 Cosméticos. | Todos los sistemas quedaron conectados en el **Inspector de Mejora y Vista Previa** (`Equipo` y `Colección`), mostrando requisitos de desbloqueo, nivel, evolución y pasivas. |
+| **3** | **¿Cuánto tarda en su primera mejora?** | `1-01` (~55 s) entrega `~255` oro; subir `Nv. 1 → 2` cuesta `50` oro + `2` fragmentos (`0` frutas para que la primera mejora sea inmediatamente accesible). | Se mantuvo `Nv. 1 → 2` accesible (`50` oro + `2` frag + `0` frutas) y desde `Nv. 2 → 3+` se exige **Oro + Fragmentos + Manzanas/Frutas** escalados por nivel y rareza (`Común / Raro / Épico / Legendario`). |
+| **4** | **¿Cuántas unidades puede invocar?** | Hasta `9` defensores en la cuadrícula `3×3`, fusionables hasta Rango 6. | Se conectó el **Poder del Escuadrón (`PWR`)** de los 6 titulares con el **Poder Recomendado (`100..1,860 PWR`)** de cada una de las 20 etapas de campaña. |
+| **5** | **¿Cuánto tarda en conseguir maná?** | En modos de cartas (`WaveCards / Frost / Jungle / LaneSiege`) el costo de carta era fijo (`10..30`) mientras cada baja daba `10` maná, llenando el tablero en `< 35 s`. | Se corrigió la causa raíz: cada carta desplegada incrementa `summonsInMatch` y escala el costo de las cartas en mano (`+4` maná por despliegue), calibrando el maná por baja en modos de cartas a `0.62×` y el bono de oleada a `8 + 2 * oleada`. |
+| **6** | **¿Qué recompensas obtiene?** | `FirstClearGold` era plano (`100` oro desde `1-02` en adelante) y no entregaba fragmentos garantizados por etapa en `1-02..2-02`. | `FirstClearGold` ahora escala progresivamente (`180` en `1-01`, `125..440` según etapa y jefe de región) y cada una de las **20 etapas** entrega **Fragmentos Garantizados de Primera Victoria (`3..8` fragmentos)** del héroe destacado. |
+| **7** | **¿Qué recursos necesita para mejorar?** | `TryUpgrade` solo pedía Oro y Fragmentos (ignoraba Frutas y Rareza). | `PlayerProgression.TryUpgrade` ahora exige **Oro + Fragmentos + Manzanas/Frutas** (desde `Nv. 2+`) multiplicados por `RarityResourceScale(rarity)` (`Común 1.0×`, `Raro 1.15×`, `Épico 1.35×`, `Legendario 1.60×`). |
+| **8** | **¿Cuánto cuesta evolucionar?** | Costo plano (`600 / 1800 / 4500` oro, `12 / 30 / 65` frag, `2 / 5 / 10` esencias, `0` frutas) sin importar la rareza. | `PlayerProgression.TryEvolve` ahora exige **Nivel mínimo (`3 / 6 / 9`) + Oro + Fragmentos + Manzanas/Frutas (`4 / 12 / 25` base) + Esencias (`2 / 5 / 10` base)** escalados por rareza (`Épico +25%`, `Legendario +50%`). |
+| **9** | **¿Qué actividades dan frutas?** | Batallas, Cosecha, Paseo, Saltos, Cruce, Taller Frutal, Sigilo y Luciérnagas. | Se cerraron los grifos infinitos de frutas en Taller, Sigilo, Luciérnagas y repetición de `1-01` mediante **cupos diarios UTC de recompensa completa** seguidos de modo práctica. |
+| **10** | **¿Qué modos dan recompensas repetibles?** | Taller Frutal, Sigilo, Incursión Vikinga (`+2` frag. épicos por partida sin límite) y repetición de campaña. | `TryConsumeDailyRepeatableAllowance` limita las partidas diarias de recompensa completa (`1/día` para fragmentos épicos en Vikingos, `2/día` en Taller/Sigilo/Luciérnagas, `3/día` en repeticiones de campaña). |
+| **11** | **¿Cuánto tarda en los primeros niveles?** | `1-01`: ~55 s; `1-02`: ~85 s; `1-03`: ~110 s; `1-04`: ~140 s. | Curva inicial fluida que enseña mecánicas en `1-01..1-03` y exige mejoras reales de equipo desde `1-04` (Reina 3 Fases, `230 PWR`) hasta `3-04` (`1,860 PWR`). |
+| **12** | **¿Qué sistemas estaban desconectados?** | Frutas desconectadas del nivel principal; nivel desconectado de la vida en combate; nivel de Bardo/Alquimista desconectado de su aura/maná. | Conectados al 100%: el nivel y la evolución ahora aumentan **Daño, Vida máxima en combate (`+6 HP/nv, +18 HP/evo`), Cadencia (`+1,5%/nv`), Aura del Bardo (`+4%/nv, +10%/evo`), Maná del Alquimista (`+5%/nv, +12%/evo`) y Pasivas de Evolución II–IV**. |
+| **13** | **¿Qué mejoras no tenían efecto perceptible?** | Subir de nivel a `capi_wind_totem` o `capi_alchemist` no mejoraba su habilidad de apoyo/maná, y las evoluciones solo multiplicaban daño base. | Ahora Etapa II otorga **`+10%` daño a Élites/Jefes**, Etapa III activa **Crítico Elemental cada 4.º golpe (`+25%`)**, y Etapa IV activa **`+0,45` alcance y Ejecución Ascendida (`+15%` a enemigos con `<40%` HP)**. |
+| **14** | **¿Qué actividades eran demasiado fáciles?** | Farmear `1-01` o llenar el tablero en 30 s en `WaveCards`. | Ambos corregidos con rendimiento decreciente en repeticiones y escalado dinámico de maná en cartas. |
+| **15** | **¿Qué actividades eran repetitivas?** | Mejorar cartas sin ver el impacto ni qué recursos faltaban. | El nuevo **Inspector de Mejora y Vista Previa** muestra comparativa *Antes → Después*, tabla de recursos *Necesarios / Disponibles / Faltantes* y botón contextual **`Ir a conseguir recursos`**. |
 
 ---
 
-## 2. Exploits Económicos Reales Detectados y Solución de Raíz
+## 2. Matriz de Fuentes y Gastos por Recurso (Fases 3.1, 3.2 y 3.3)
 
-### Exploit E1 — Time-Travel / Retroceso de Reloj en Misiones Diarias y Semanales (`MissionsAndAlbumCatalog.RollCounters`)
-- **Causa raíz:** `RollCounters` verificaba `if (c.dailyMissionDay != utcDay)` y `if (c.weeklyMissionCycle != week)`. Si un jugador retrocedía el reloj del dispositivo 1 día y luego lo adelantaba, `!=` evaluaba `true` en ambos sentidos y **reiniciaba infinitamente las misiones diarias y semanales**, permitiendo reclamar Gemas, Oro y Esencias ilimitadas.
-- **Solución:**
-  1. Cambiar la condición a avance estrictamente monótono (`utcDay > c.dailyMissionDay` y `week > c.weeklyMissionCycle`).
-  2. Registrar `highWaterUtcDay` en `CommercialProgress`: nunca permitir reinicios diarios/semanales si `utcDay < c.highWaterUtcDay`.
+| Recurso | Propósito Claro | Fuentes Reales (Entradas) | Sumideros Reales (Salidas) | Control de Equilibrio / Anti-Exploit |
+| :--- | :--- | :--- | :--- | :--- |
+| **ORO (`Gold`)** | Moneda principal de progresión y fabricación. | • Oleadas de batalla (`25 * 1.15^w`)<br>• 1.ª victoria campaña (`180..440` oro)<br>• Cofre de ausencia (`90..675/h`, máx. 8 h)<br>• Regalo diario (`120..400`)<br>• Misiones Diarias (`530/día`) y Semanales (`1,200/sem`)<br>• Minijuegos (`60..150` en rondas completas, `15..35` en práctica) | • Subir nivel de 25 héroes (`50 * 1.13^(L-1) * rareza`)<br>• Evoluciones Etapas II–IV (`600..6,750` oro)<br>• 6 Talentos de Maestría (`150` niveles totales)<br>• 7 Cosméticos de Oro en Boutique (`450..1,200` oro)<br>• Fragmento diario del Altar (`250` oro)<br>• **Cesta Agrícola del Huerto** (`320` oro, máx. `2/día`) | Repeticiones de campaña tras 3 victorias diarias bajan al `35%` de oro; minijuegos tras 2 victorias diarias bajan a oro de práctica (`15..35`). |
+| **FRUTAS Y MANZANAS (`Fruits`)** | Crecimiento biológico, mejoras `Nv. 2+` y evoluciones. | • Cosecha de temporada (`12..16/día`)<br>• Paseo de Huellas (`8/día`)<br>• Saltos del Junco (`6/día`) y Cruce (`6/día`)<br>• Taller Frutal (`9 × 2/día`, luego `+1`)<br>• Sigilo (`6 × 2/día`) y Luciérnagas (`6 × 2/día`)<br>• Victorias de campaña (`+4` en avance, `+3` en 3 repeticiones/día)<br>• Cesta Agrícola (`+8` por `320` oro) | • **Subir de nivel cualquier capibara `Nv. 2 → 100`** (`2..45+` frutas por nivel según rareza)<br>• **Evolucionar Etapas II, III y IV** (`4..40` frutas según etapa y rareza)<br>• Entrenamiento de atributos `Ataque / Defensa / Vida` (`3..25` frutas por rango `0..12`) | Tasa de absorción en simulación `6×6`: **72%–98%** durante los primeros 7 días. |
+| **FRAGMENTOS (`Shards`)** | Desbloqueo, ascenso de nivel y evolución de cada héroe. | • 1.ª victoria en las 20 etapas de campaña (`3..8` frag. garantizados)<br>• Cada 3 oleadas superadas (`+2` frag.)<br>• Incursión Vikinga (`+2` frag. Rayo en la 1.ª victoria diaria UTC)<br>• Cofres de despensa, Tómbola, Altar y **Cofre de Fragmentos del Escuadrón** | • Descubrir mascotas (`5` frag.)<br>• Subir nivel (`2..30+` frag. por nivel y rareza)<br>• Evolucionar Etapas II–IV (`12..95` frag. por etapa y rareza) | Bloqueado el granjeo infinito de fragmentos épicos en *Incursión Vikinga* (`1/día UTC`). |
+| **ESENCIAS (`Essences`)** | Catalizador de evolución avanzada y maestría superior. | • Completar región de campaña (`+2`)<br>• Liga vs. IA (`1..2/día`)<br>• Misión semanal (`+2/sem`), Logros, Álbum y **Kit de Evolución del Maestro** | • Evoluciones Etapas II, III y IV (`2..15` esencias según etapa y rareza)<br>• Talentos de Maestría `Nv. 10+` | Recurso de medio/largo plazo que impide evolucionar todo el plantel en el Día 1. |
+| **GEMAS (`Gems`)** | Cosméticos prémium, conveniencia ética y lotes de valor sin azar. | • 1.ª victoria etapas `1-02..3-04` (`10..55` gemas por etapa, 1 sola vez)<br>• Misiones (`10/día`, `35/sem`), Logros (`185` total), Álbum (`200` total), Ruta (`205` total)<br>• Google Play Billing (`8` productos reales verificados) | • 11 Cosméticos Prémium de Boutique (`80..320` gemas)<br>• Skins y Armas del Vestidor (`120..550` gemas)<br>• **Cofre de Fragmentos (`45` gemas, `3/día`)** y **Kit de Evolución (`95` gemas, `2/día`)** | Cero loot boxes pagadas, cero ventajas competitivas exclusivas; todo lote de gemas muestra su contenido fijo antes de confirmar. |
+| **MANÁ (`Mana`)** | Recurso táctico exclusivo dentro de cada partida. | • Maná inicial (`30` clásico, `40` cartas, `70` dos torres)<br>• Bajas de enemigos (`10` clásico, `~6` en cartas)<br>• Fin de oleada (`16+4w` clásico, `8+2w` en cartas)<br>• Alquimista (`+5%/nv, +12%/evo`) y Fusión Suprema (`+6+rango`) | • Invocar defensor (`10 + 10*n` clásico; `base + 4*n` en cartas)<br>• Mejorar Nivel de Escuadrón en partida (`40 / 80 / 140` maná)<br>• Curar defensor herido (`16 + 2*rango` maná)<br>• Barajar mano en Cartas (`5` maná) | Ningún modo permite llenar las 9 casillas en menos de 60 s (`114..138 s` en simulación). |
 
-### Exploit E2 — Granjeo Infinito en Minijuegos sin Control Diario (`Orchard`, `StealthManor`, `VikingRaid`, `FireflyRescue`)
-- **Causa raíz:**
-  - *Incursión Vikinga* (`PortraitMatch.VikingRaid.cs` L563) otorgaba `+2 fragmentos de Caballero Rayo (Épico)` y `+110 oro` en **cada victoria sin límite diario**.
-  - *Taller Frutal* (`PortraitMatch.Orchard.cs` L330) otorgaba `+9 frutas` y `+60 oro` sin límite diario.
-  - *Sigilo en la Mansión* (`PortraitMatch.StealthManor.cs` L491) otorgaba `+4 frutas` y `+105 oro` sin límite diario.
-- **Solución:**
-  - Implementar en `CommercialProgress` el sistema de **Suministros Diarios de Minijuegos (`TryGrantRepeatableMinigameReward`)**:
-    - Las primeras partidas diarias otorgan el **100% de recompensa principal** (incluidos los fragmentos épicos de primera victoria diaria en *Incursión Vikinga* y la cosecha completa de frutas).
-    - Las partidas adicionales del mismo día UTC siguen registrando récords y misiones, pero aplican **Rendimiento Decreciente de Entrenamiento** (`25%` de oro de práctica, `0` fragmentos épicos repetidos y fruta limitada a `+1` en las primeras 3 rondas extra), eliminando el granjeo infinito.
+---
 
-### Exploit E3 — Granjeo Infinito Repitiendo el Nivel `1-01` de Campaña
-- **Causa raíz:** `RecordJourneyBattle` otorgaba siempre `+4 frutas` en cualquier victoria repetida de campaña sin límite diario, permitiendo repetir `1-01` (3 oleadas) indefinidamente para acumular frutas infinitas.
-- **Solución:**
-  - La **primera victoria** de cada etapa de campaña (`_routeLevel == _economy.currentChapter`) otorga el **100% de recompensas + Bono de Primera Victoria escalado por etapa (`180..420` oro) + `+4` frutas + fragmentos garantizados del capítulo**.
-  - Las **repeticiones de etapas ya superadas (`_routeLevel < _economy.currentChapter`)** otorgan frutas completas durante las primeras 3 victorias de entrenamiento del día UTC y luego pasan a recompensa de práctica (`+1` fruta y `50%` de oro de repetición), anunciado claramente en la pantalla de resultados.
+## 3. Simulación Determinista de Economía — 6 Perfiles × 6 Horizontes (Fase 3.4)
 
-### Exploit E4 — Desincronización `_profile.gold` vs `_economy.permanentGold` antes de Mejorar (`UpgradeRoster`)
-- **Causa raíz:** `PortraitMatch.Presentation.cs` L643 llamaba a `PlayerProgression.TryUpgrade(_profile, id)` sin sincronizar previamente `_profile.gold = _economy.permanentGold`.
-- **Solución:** Sincronizar siempre `_profile.gold = _economy.permanentGold` y `_profile.gems = _economy.gems` antes de cualquier operación de `PlayerProgression.TryUpgrade`, `PlayerProgression.TryEvolve` o compra de suministro, y persistir inmediatamente tras el gasto.
+*Fuente verificada:* `D:\CapyBattle_Studio\playtest\logs\economy_simulation_6x6.json` (generada automáticamente por `DeterministicEconomySimulator.RunFull6x6Simulation()` en `CommercialTransformationEditTests`).
 
-### Exploit E5 — Idempotencia de Compras y Suministros de Tienda
-- **Causa raíz:** Los recibos de Google Play ya se verifican en `deliveredPlayReceipts`, pero faltaba extender la protección de límites diarios y validación atómica a los nuevos **Lotes de Suministros y Progresión del Mercado**.
-- **Solución:** Persistir contadores diarios UTC firmados con SHA-256 en `CommercialProgress` para cada lote de suministros del Mercado, bloqueando compras duplicadas por encima del cupo diario.
+| Perfil Simulado | Horizonte | Oro Obtenido | Oro Gastado | Frutas Obtenidas | Frutas Gastadas | Frag. Obtenidos | Mejoras Totales | Héroes Desbloq. | Evoluciones | Etapas Superadas | Poder (`PWR`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1. Casual (F2P)** | `30 min` | 965 | 919 | 26 | 26 | 21 | 13 | 3 / 25 | 0 | 3 / 20 | 386 |
+| **1. Casual (F2P)** | `2 horas` | 1,865 | 1,862 | 64 | 62 | 37 | 22 | 4 / 25 | 0 | 4 / 20 | 482 |
+| **1. Casual (F2P)** | `1 día` | 2,355 | 2,242 | 75 | 71 | 47 | 23 | 4 / 25 | 1 | 5 / 20 | 519 |
+| **1. Casual (F2P)** | `3 días` | 4,824 | 4,694 | 162 | 158 | 82 | 42 | 6 / 25 | 2 | 7 / 20 | 738 |
+| **1. Casual (F2P)** | `7 días` | 10,412 | 9,876 | 341 | 341 | 156 | 79 | 10 / 25 | 4 | 11 / 20 | 1,148 |
+| **1. Casual (F2P)** | `30 días` | 36,302 | 36,264 | 1,218 | 497 | 454 | 90 | 25 / 25 | 9 | 20 / 20 | 2,495 |
+| **2. Habitual (F2P)** | `30 min` | 1,370 | 1,204 | 36 | 33 | 25 | 15 | 3 / 25 | 0 | 3 / 20 | 412 |
+| **2. Habitual (F2P)** | `2 horas` | 3,141 | 2,674 | 84 | 80 | 57 | 26 | 5 / 25 | 1 | 6 / 20 | 581 |
+| **2. Habitual (F2P)** | `1 día` | 3,297 | 2,674 | 89 | 85 | 57 | 27 | 5 / 25 | 1 | 6 / 20 | 581 |
+| **2. Habitual (F2P)** | `3 días` | 7,809 | 5,958 | 204 | 202 | 117 | 51 | 8 / 25 | 3 | 10 / 20 | 881 |
+| **2. Habitual (F2P)** | `7 días` | 15,843 | 11,298 | 432 | 403 | 198 | 90 | 12 / 25 | 5 | 14 / 20 | 1,301 |
+| **2. Habitual (F2P)** | `30 días` | 52,006 | 39,177 | 1,612 | 536 | 514 | 90 | 25 / 25 | 9 | 20 / 20 | 2,699 |
+| **3. Intensivo (F2P)** | `30 min` | 1,980 | 1,862 | 54 | 52 | 37 | 20 | 4 / 25 | 0 | 4 / 20 | 482 |
+| **3. Intensivo (F2P)** | `2 horas` | 4,514 | 3,448 | 107 | 107 | 76 | 31 | 6 / 25 | 2 | 8 / 20 | 662 |
+| **3. Intensivo (F2P)** | `1 día` | 4,774 | 3,448 | 115 | 112 | 76 | 32 | 6 / 25 | 2 | 8 / 20 | 662 |
+| **3. Intensivo (F2P)** | `3 días` | 10,929 | 6,939 | 264 | 263 | 144 | 63 | 9 / 25 | 4 | 13 / 20 | 998 |
+| **3. Intensivo (F2P)** | `7 días` | 22,902 | 12,942 | 566 | 415 | 249 | 90 | 14 / 25 | 6 | 19 / 20 | 1,472 |
+| **3. Intensivo (F2P)** | `30 días` | 66,930 | 39,177 | 1,994 | 536 | 514 | 90 | 25 / 25 | 9 | 20 / 20 | 2,699 |
+| **4. Estratégico (F2P)** | `1 día` | 4,217 | 3,448 | 114 | 108 | 69 | 31 | 5 / 25 | 2 | 7 / 20 | 662 |
+| **4. Estratégico (F2P)** | `7 días` | 19,205 | 11,834 | 512 | 412 | 223 | 90 | 13 / 25 | 5 | 16 / 20 | 1,355 |
+| **5. Sin Compras (F2P)** | `1 día` | 3,297 | 2,674 | 89 | 85 | 57 | 27 | 5 / 25 | 1 | 6 / 20 | 581 |
+| **5. Sin Compras (F2P)** | `7 días` | 15,843 | 11,298 | 432 | 403 | 198 | 90 | 12 / 25 | 5 | 14 / 20 | 1,301 |
+| **6. Compras Opcionales** | `1 día` | 6,093 | 4,573 | 118 | 115 | 87 | 35 | 8 / 25 | 2 | 9 / 20 | 739 |
+| **6. Compras Opcionales** | `7 días` | 23,609 | 16,612 | 534 | 461 | 280 | 90 | 16 / 25 | 7 | 18 / 20 | 1,636 |
+
+---
+
+## 4. Simulación de Maná y Ritmo de Tablero a 60 s, 120 s y 300 s (Fase 4.3)
+
+*Fuente verificada:* `D:\CapyBattle_Studio\playtest\logs\mana_pacing_60_120_300.json` (generada por `DeterministicEconomySimulator.RunManaPacingSimulation60_120_300()`).
+
+| Modo de Combate | Ventana | Invocaciones | Unidades en Tablero (de 9) | Tiempo hasta Llenar Tablero | Maná Consumido | Maná Acumulado | Daño Producido | Oleadas Superadas |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Campaña (Fusión Clásica)** | `60 s` | 5 | **5 / 9** | `138 s` | 150 | 56 | 5,790 | 2 |
+| **Campaña (Fusión Clásica)** | `120 s` | 7 | **6 / 9** | `138 s` | 320 | 76 | 18,240 | 4 |
+| **Campaña (Fusión Clásica)** | `300 s` | 11 | **8 / 9** | `138 s` | 780 | 196 | 71,700 | 10 |
+| **Oleada de Cartas (3 Carriles)** | `60 s` | 5 | **5 / 9** | `132 s` | 110 | 25 | 5,790 | 2 |
+| **Oleada de Cartas (3 Carriles)** | `120 s` | 8 | **6 / 9** | `132 s` | 264 | 6 | 19,380 | 4 |
+| **Oleada de Cartas (3 Carriles)** | `300 s` | 13 | **9 / 9** | `132 s` | 634 | 13 | 83,100 | 10 |
+| **Horda Infinita** | `60 s` | 5 | **5 / 9** | `138 s` | 150 | 56 | 5,790 | 2 |
+| **Horda Infinita** | `120 s` | 7 | **6 / 9** | `138 s` | 320 | 76 | 18,240 | 4 |
+| **Horda Infinita** | `300 s` | 11 | **8 / 9** | `138 s` | 780 | 196 | 71,700 | 10 |
+| **Dos Torres** | `60 s` | 5 | **5 / 9** | `114 s` | 190 | 56 | 7,110 | 2 |
+| **Dos Torres** | `120 s` | 7 | **7 / 9** | `114 s` | 360 | 76 | 21,240 | 4 |
+| **Dos Torres** | `300 s` | 11 | **9 / 9** | `114 s` | 860 | 156 | 82,200 | 10 |

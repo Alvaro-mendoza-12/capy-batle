@@ -728,7 +728,7 @@ namespace CapyMergeDefense.Core
                 _clearedWaves = _wave.currentWave;
                 _waveClearBounceUntil = _matchClock + 0.45f;
                 _earnedGold += Mathf.FloorToInt(25f * Mathf.Pow(1.15f, Mathf.Min(_wave.currentWave - 1, 38)));
-                _economy.AddMana(16 + 4 * _wave.currentWave);
+                _economy.AddMana(IsWaveCardsMode ? (8 + 2 * _wave.currentWave) : (16 + 4 * _wave.currentWave));
                 if (_wave.currentWave % 3 == 0)
                 {
                     var available = _catalogOrder.FindAll(IsUnitUnlocked);
@@ -868,7 +868,8 @@ namespace CapyMergeDefense.Core
         private void AwardMana(EnemyEntity enemy)
         {
             float stageManaMult = _mode == DefenseMode.Campaign ? CampaignStageCatalog.Get(_routeLevel).ManaKillMult : 1f;
-            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * stageManaMult));
+            float modeManaMult = IsWaveCardsMode ? 0.62f : 1f;
+            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * stageManaMult * modeManaMult));
             _economy.AddMana(manaGain);
             _matchDefeated++;
             RecordMissionKill(enemy.isBoss);

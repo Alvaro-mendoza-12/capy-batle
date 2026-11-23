@@ -313,6 +313,17 @@ namespace CapyMergeDefense.Tests
             int shardsBefore = PlayerProgression.Find(profile, "capi_archer").fragments;
             Assert.IsTrue(_game.ExecuteMarketSupplyBundlePurchase("supply_guardian_shards", "capi_archer"));
             Assert.AreEqual(shardsBefore + 6, PlayerProgression.Find(profile, "capi_archer").fragments);
+
+            // 4. Phase 4 Mana Pacing & Card Deployment Escalation Verification in WaveCards
+            Invoke("StartDefense", PortraitMatch.DefenseMode.WaveCards, 1);
+            yield return null;
+            Assert.IsTrue(_game.IsWaveCardsMode);
+            Assert.AreEqual(0, economy.summonsInMatch);
+            _game.SelectHandCard(0);
+            Assert.IsTrue(_game.TryDeploySelectedCardAt(4));
+            Assert.AreEqual(1, economy.summonsInMatch, "Deploying a card in WaveCards must increment summonsInMatch and escalate future card mana costs.");
+            Invoke("EndMatch", false, true);
+            yield return null;
         }
 
         [UnityTest]

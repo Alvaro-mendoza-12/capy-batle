@@ -215,7 +215,7 @@ namespace CapyMergeDefense.Core
             _inspStatsCompare.text =
                 $"Nivel: Nv. {lv}  →  Nv. {nextLv}   ·   Vida en combate: {curHp:0}  →  {nxtHp:0} HP (+{nxtHp - curHp:0})\n" +
                 $"{primaryLine}\n" +
-                $"Cadencia: {curCadence:0.00}  →  {nxtCadence:0.00} disp/s (+1,5% vel.)   ·   Alcance: {curRange:0.1} m";
+                $"Cadencia: {curCadence:0.00}  →  {nxtCadence:0.00} disp/s (+1,5% vel.)   ·   Alcance: {curRange:0.0} m";
 
             _inspPassivePreview.text = cappedEvo
                 ? $"Activa: {PlayerProgression.EvolutionPassiveDescription(evo)}"
@@ -440,24 +440,24 @@ namespace CapyMergeDefense.Core
                 float y = 212f - i * 234f;
                 var card = HubCard("Suministro_" + spec.Id, parent, new Vector2(0, y), new Vector2(931, 212),
                     HubSlate, spec.UsesGems ? HubAmber : HubAccent);
-                AddV2Icon(card, spec.IconKey, new Vector2(-372, 10), new Vector2(96, 96));
+                AddV2Icon(card, spec.IconKey, new Vector2(-378, 10), new Vector2(92, 92));
 
-                var tagLbl = Label("EtiquetaValor", card, spec.ValueTag, new Vector2(-82, 68), new Vector2(450, 30), 22,
+                var tagLbl = Label("EtiquetaValor", card, spec.ValueTag, new Vector2(-106, 68), new Vector2(416, 30), 21,
                     spec.UsesGems ? GoldStar : NovvinAqua, true);
                 tagLbl.alignment = TextAnchor.MiddleLeft;
 
-                var titleLbl = Label("TituloSuministro", card, spec.Title, new Vector2(-82, 30), new Vector2(450, 44), 33, Cream, true);
+                var titleLbl = Label("TituloSuministro", card, spec.Title, new Vector2(-106, 30), new Vector2(416, 44), 31, Cream, true);
                 titleLbl.alignment = TextAnchor.MiddleLeft;
                 AddLabelOutline(titleLbl, PlumInk, 2);
 
-                var descLbl = Label("ContenidoSuministro", card, spec.ContentsSummary, new Vector2(-82, -34), new Vector2(465, 76), 21, Parchment);
+                var descLbl = Label("ContenidoSuministro", card, spec.ContentsSummary, new Vector2(-106, -34), new Vector2(416, 76), 20, Parchment);
                 descLbl.alignment = TextAnchor.MiddleLeft;
 
-                _marketSupplyStockLabels[i] = Label("CupoDiario", card, "", new Vector2(284, 58), new Vector2(310, 32), 22, Mint, true);
+                _marketSupplyStockLabels[i] = Label("CupoDiario", card, "", new Vector2(292, 58), new Vector2(284, 32), 21, Mint, true);
 
-                _marketSupplyBtns[i] = MakeButton("ComprarSuministro_" + spec.Id, card, new Vector2(284, -18), new Vector2(310, 82),
+                _marketSupplyBtns[i] = MakeButton("ComprarSuministro_" + spec.Id, card, new Vector2(292, -18), new Vector2(284, 82),
                     spec.UsesGems ? Saffron : Moss, () => PromptPurchaseMarketSupplyBundle(idx), out _marketSupplyBtnLabels[i]);
-                _marketSupplyBtnLabels[i].fontSize = _marketSupplyBtnLabels[i].resizeTextMaxSize = 27;
+                _marketSupplyBtnLabels[i].fontSize = _marketSupplyBtnLabels[i].resizeTextMaxSize = 26;
             }
         }
 

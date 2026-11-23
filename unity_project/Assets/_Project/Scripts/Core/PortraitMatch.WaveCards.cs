@@ -138,14 +138,27 @@ namespace CapyMergeDefense.Core
 
         private int CardCostFor(UnitCatalogEntry entry)
         {
-            if (entry == null) return 12;
-            return entry.rarity switch
+            int baseCost = (entry?.rarity) switch
             {
                 "Rare" => 15,
                 "Epic" => 22,
                 "Legendary" => 30,
                 _ => 10
             };
+            int deployEscalation = _economy != null ? Mathf.Max(0, _economy.summonsInMatch) * 4 : 0;
+            return baseCost + deployEscalation;
+        }
+
+        private void RefreshAllHandCardCosts()
+        {
+            for (int i = 0; i < HandSize; i++)
+            {
+                CardSlotView card = _hand[i];
+                if (card == null || string.IsNullOrEmpty(card.UnitId)) continue;
+                _catalog.TryGetValue(card.UnitId, out UnitCatalogEntry entry);
+                card.ManaCost = CardCostFor(entry) + (_mode == DefenseMode.Frost ? 2 : 0);
+                if (card.CostLabel != null) card.CostLabel.text = card.ManaCost.ToString();
+            }
         }
 
         private string ShortHeroName(string unitId) => unitId switch
@@ -299,14 +312,16 @@ namespace CapyMergeDefense.Core
 
             _status.text = merged ? $"Fusionaste {ShortHeroName(card.UnitId)}." : $"Desplegaste {ShortHeroName(card.UnitId)}.";
             _economy.AddMana(-card.ManaCost);
+            _economy.summonsInMatch++;
             _audioManager?.PlaySfx(merged ? "sfx_merge" : "sfx_card_deploy", 0.9f);
             Vector2 slotPos = SlotCenter(boardSlot);
             StageBurst(slotPos, merged ? GoldStar : NovvinAqua, merged ? 16 : 9);
             if (!merged)
                 SpawnFloatingText(slotPos + Vector2.up * 36, ShortHeroName(card.UnitId), NovvinAqua, 30);
 
-            // Cycle the used card from Next preview
+            // Cycle the used card from Next preview & update escalating mana costs across hand
             AssignCardSlot(cardIndex, _nextCardUnitId);
+            RefreshAllHandCardCosts();
             _nextCardUnitId = DrawRandomCardUnitId(false);
             _selectedCard = -1;
             ClearCardSlotHighlights();

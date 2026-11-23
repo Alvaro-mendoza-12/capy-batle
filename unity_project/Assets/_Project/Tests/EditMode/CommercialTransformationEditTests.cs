@@ -26,6 +26,7 @@ namespace CapyMergeDefense.Tests
             var titles = new HashSet<string>();
             bool hasMudQueen = false;
             bool hasColossus = false;
+            int prevPower = 0;
             for (int stage = 1; stage <= CampaignStageCatalog.HandcraftedStageCount; stage++)
             {
                 var spec = CampaignStageCatalog.Get(stage);
@@ -33,15 +34,19 @@ namespace CapyMergeDefense.Tests
                 Assert.IsFalse(string.IsNullOrWhiteSpace(spec.Title));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(spec.Modifier));
                 if (stage >= 2) Assert.Greater(spec.FirstClearGems, 0);
+                Assert.GreaterOrEqual(spec.RecommendedPower, prevPower);
+                prevPower = spec.RecommendedPower;
                 titles.Add(spec.Title);
                 if (spec.Boss == CampaignBossArchetype.MudQueen) hasMudQueen = true;
                 if (spec.Boss == CampaignBossArchetype.ObsidianColossus) hasColossus = true;
             }
-            Assert.AreEqual(10, titles.Count, "All 10 Chapter 1 stages must have distinct titles.");
-            Assert.IsTrue(hasMudQueen, "Chapter 1 must include Boss 1 (Reina del Fango).");
-            Assert.IsTrue(hasColossus, "Chapter 1 must include Boss 2 (Coloso Obsidiana).");
+            Assert.AreEqual(20, titles.Count, "All 20 handcrafted Campaign stages (Chapters 1-3) must have distinct titles.");
+            Assert.IsTrue(hasMudQueen, "Campaign must include Boss 1 (Reina del Fango).");
+            Assert.IsTrue(hasColossus, "Campaign must include Boss 2 (Coloso Obsidiana).");
             Assert.AreEqual(CampaignBossArchetype.ObsidianColossus, CampaignStageCatalog.Get(8).Boss);
             Assert.IsTrue(CampaignStageCatalog.Get(10).GrantsPantryChest);
+            Assert.IsTrue(CampaignStageCatalog.Get(16).GrantsPantryChest);
+            Assert.IsTrue(CampaignStageCatalog.Get(20).GrantsPantryChest);
         }
 
         [Test]
@@ -269,6 +274,31 @@ namespace CapyMergeDefense.Tests
             Assert.IsTrue(MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(p, today, "supply_orchard_basket", "capi_archer"));
             Assert.AreEqual(0, MissionsAndAlbumCatalog.RemainingMarketSupplyStock(p, today, "supply_orchard_basket"));
             Assert.IsFalse(MissionsAndAlbumCatalog.TryPurchaseMarketSupplyBundle(p, today, "supply_orchard_basket", "capi_archer"), "Must enforce daily market supply cap.");
+
+            // 5. Phase 3.4 Deterministic 6-Profile x 6-Horizon Economy Simulation (36 Checkpoints)
+            var simReport = DeterministicEconomySimulator.RunFull6x6Simulation();
+            Assert.AreEqual(36, simReport.checkpoints.Count);
+            foreach (var cp in simReport.checkpoints)
+            {
+                Assert.Greater(cp.goldObtained, 0L);
+                Assert.Greater(cp.fruitsObtained, 0);
+                if (cp.simulatedHours <= 24f)
+                    Assert.Less(cp.stagesCompleted, 20, $"Profile {cp.profileName} at {cp.horizonLabel} must not exhaust all 20 stages in a single day.");
+            }
+            string logDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "playtest", "logs"));
+            System.IO.Directory.CreateDirectory(logDir);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(logDir, "economy_simulation_6x6.json"), JsonUtility.ToJson(simReport, true));
+
+            // 6. Phase 4.3 Deterministic Mana & Board Pacing Simulation at 60s, 120s, and 300s across 4 modes
+            var manaReport = DeterministicEconomySimulator.RunManaPacingSimulation60_120_300();
+            Assert.AreEqual(12, manaReport.checkpoints.Count);
+            foreach (var mp in manaReport.checkpoints)
+            {
+                Assert.Greater(mp.timeToFillBoardSeconds, 90, $"Mode {mp.modeName} must never allow filling all 9 board slots in under 60 seconds.");
+                if (mp.secondsElapsed == 60)
+                    Assert.Less(mp.unitsOnBoard, 9, $"At 60s in {mp.modeName}, board must not be completely full (9/9).");
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(logDir, "mana_pacing_60_120_300.json"), JsonUtility.ToJson(manaReport, true));
         }
     }
 }

@@ -114,21 +114,21 @@ namespace CapyMergeDefense.Core
             refillsLabel.text = "Ver recargas";
 
             var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 446), new Vector2(931, 204), HubSlate, HubAmber);
-            AddV2Icon(canje, "UI/IconCoin", new Vector2(-372, 10), new Vector2(96, 96));
-            var canjeTitle = Label("Título", canje, "Canje Rápido de Oro", new Vector2(-82, 48), new Vector2(450, 48), 38, GoldStar, true);
+            AddV2Icon(canje, "UI/IconCoin", new Vector2(-378, 10), new Vector2(92, 92));
+            var canjeTitle = Label("Título", canje, "Canje Rápido de Oro", new Vector2(-106, 48), new Vector2(416, 48), 36, GoldStar, true);
             canjeTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(canjeTitle, PlumInk, 2);
-            var canjeSub = Label("Saldo", canje, "Convierte gemas en oro al instante para mejoras.", new Vector2(-82, -2), new Vector2(450, 44), 24, Parchment);
+            var canjeSub = Label("Saldo", canje, "Convierte gemas en oro al instante para mejoras.", new Vector2(-106, -4), new Vector2(416, 46), 22, Parchment);
             canjeSub.alignment = TextAnchor.MiddleLeft;
-            _exchangeButton = MakeButton("Canjear gemas", canje, new Vector2(284, 24), new Vector2(310, 74), Moss,
+            _exchangeButton = MakeButton("Canjear gemas", canje, new Vector2(292, 24), new Vector2(284, 74), Moss,
                 ExchangeForGold, out var buyGold);
             SetHubAction(buyGold, $"{ExchangeGems} gemas → {ExchangeGold} oro");
-            buyGold.fontSize = buyGold.resizeTextMaxSize = 27;
+            buyGold.fontSize = buyGold.resizeTextMaxSize = 26;
 
-            MakeButton("Ver eventos del mercado", canje, new Vector2(284, -56), new Vector2(310, 56), DeepTeal,
+            MakeButton("Ver eventos del mercado", canje, new Vector2(292, -56), new Vector2(284, 56), DeepTeal,
                 () => ShowHubPage(HubPage.Events), out var eventLabel);
             eventLabel.text = "Premios de eventos";
-            eventLabel.fontSize = eventLabel.resizeTextMaxSize = 23;
+            eventLabel.fontSize = eventLabel.resizeTextMaxSize = 22;
 
             BuildMarketSupplyBundleCards(_resourcesGroup);
             SelectMarketTab(true);
