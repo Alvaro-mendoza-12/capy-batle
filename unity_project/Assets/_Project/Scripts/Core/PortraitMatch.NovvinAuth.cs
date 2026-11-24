@@ -73,6 +73,8 @@ namespace CapyMergeDefense.Core
         {
             _novvinClient?.Dispose();
             _novvinClient = new NovvinAuthClient(baseUrl);
+            if (AnalyticsAndRetentionTracker.ActiveSink != null)
+                AnalyticsAndRetentionTracker.ActiveSink.ConfiguredCollectorEndpoint = _novvinClient.BaseUrl + "/v1/games/capy-battle/analytics/events";
             _novvinEndpointOverridden = true;
             _externalUrlOpener = externalUrlOpener;
             _isNovvinAppInstalledOverride = isNovvinAppInstalledOverride;
@@ -102,6 +104,8 @@ namespace CapyMergeDefense.Core
             string envUrl = Environment.GetEnvironmentVariable("CAPY_NOVVIN_API_URL");
             if (!string.IsNullOrWhiteSpace(envUrl)) _novvinEndpointOverridden = true;
             _novvinClient = new NovvinAuthClient();
+            if (AnalyticsAndRetentionTracker.ActiveSink != null)
+                AnalyticsAndRetentionTracker.ActiveSink.ConfiguredCollectorEndpoint = _novvinClient.BaseUrl + "/v1/games/capy-battle/analytics/events";
             Application.deepLinkActivated += OnApplicationDeepLinkActivated;
 
             CreateNovvinAuthModals();
@@ -1045,6 +1049,12 @@ namespace CapyMergeDefense.Core
 
             var syncRes = await _novvinClient.SyncProfileAsync(access, pid, name, src, sel, summary, CancellationToken.None);
             var cloudPush = await _cloudSync.PushWithConflictRecoveryAsync(_novvinClient, access, _profile, _save, Time.realtimeSinceStartup, CancellationToken.None);
+            var analyticsSink = AnalyticsAndRetentionTracker.ActiveSink;
+            if (analyticsSink != null && analyticsSink.IsExternalBackendConnected && analyticsSink.QueuedRemoteBatchCount > 0)
+            {
+                string installHash = ConsentAwareRemoteAnalyticsSink.ComputeAnonymousInstallHash(pid);
+                await analyticsSink.FlushBatchAsync(_novvinClient.SharedHttpClient, installHash, TelemetryDataOrigin.RealHumanSession, CancellationToken.None);
+            }
             byte[] avatarBytes = null;
             if (!string.IsNullOrWhiteSpace(avatarUrl))
             {

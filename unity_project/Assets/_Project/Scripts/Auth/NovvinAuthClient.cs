@@ -268,7 +268,7 @@ namespace CapyMergeDefense.Auth
     /// </summary>
     public sealed class NovvinAuthClient : IDisposable
     {
-        public const string DefaultProductionBaseUrl = "https://novvinapp.com";
+        public const string DefaultProductionBaseUrl = "https://conectate.tail9b267c.ts.net";
         public const string ClientId = "capy-battle";
         public const string AndroidCallbackUri = "capybattle://auth/callback";
 
