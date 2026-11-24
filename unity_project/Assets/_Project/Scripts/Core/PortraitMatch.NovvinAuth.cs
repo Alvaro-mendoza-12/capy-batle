@@ -104,6 +104,9 @@ namespace CapyMergeDefense.Core
             string envUrl = Environment.GetEnvironmentVariable("CAPY_NOVVIN_API_URL");
             if (!string.IsNullOrWhiteSpace(envUrl)) _novvinEndpointOverridden = true;
             _novvinClient = new NovvinAuthClient();
+            _playIntegrity.ConfiguredCloudProjectNumber = 524338870666L;
+            _playIntegrity.BackendAttestationEndpointReady = true;
+            _cachedIntegrityReceiverGoName = gameObject != null ? gameObject.name : "";
             if (AnalyticsAndRetentionTracker.ActiveSink != null)
                 AnalyticsAndRetentionTracker.ActiveSink.ConfiguredCollectorEndpoint = _novvinClient.BaseUrl + "/v1/games/capy-battle/analytics/events";
             Application.deepLinkActivated += OnApplicationDeepLinkActivated;
@@ -114,6 +117,24 @@ namespace CapyMergeDefense.Core
 
             if (!string.IsNullOrWhiteSpace(Application.absoluteURL))
                 OnApplicationDeepLinkActivated(Application.absoluteURL);
+
+            if (!Application.isBatchMode)
+                _ = SyncAuthoritativeServerClockOnBootAsync();
+        }
+
+        private async Task SyncAuthoritativeServerClockOnBootAsync()
+        {
+            try
+            {
+                if (_novvinClient == null) return;
+                var timeRes = await _novvinClient.FetchServerTimeAsync(CancellationToken.None);
+                if (timeRes.Ok && timeRes.Data != null && timeRes.Data.serverUnixUtc > 0)
+                {
+                    long serverUtc = timeRes.Data.serverUnixUtc;
+                    EnqueueMainThread(() => _clockGuard.SyncServerUtc(serverUtc, Time.realtimeSinceStartup));
+                }
+            }
+            catch { }
         }
 
         private void DisposeNovvinAuth()
@@ -772,6 +793,12 @@ namespace CapyMergeDefense.Core
 
             var purchasesRes = await _novvinClient.FetchVerifiedPurchasesAsync(tokenDto.accessToken, ct);
 
+            string attestedPlayerId = linkedProfile != null && CapyPlayerIdentity.IsPlayerId(linkedProfile.playerId)
+                ? linkedProfile.playerId
+                : (_profile?.playerId ?? "");
+            if (!Application.isBatchMode && !string.IsNullOrWhiteSpace(attestedPlayerId))
+                _ = AttestAndroidDeviceIntegrityAsync(tokenDto.accessToken, attestedPlayerId, "session");
+
             var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             EnqueueMainThread(() =>
             {
@@ -936,6 +963,8 @@ namespace CapyMergeDefense.Core
 
             var profRes = await _novvinClient.FetchGameProfileAsync(rotated.accessToken, CancellationToken.None);
             var purchasesRes = await _novvinClient.FetchVerifiedPurchasesAsync(rotated.accessToken, CancellationToken.None);
+            if (!Application.isBatchMode && !string.IsNullOrWhiteSpace(_profile?.playerId))
+                _ = AttestAndroidDeviceIntegrityAsync(rotated.accessToken, _profile.playerId, "session");
 
             EnqueueMainThread(() =>
             {
@@ -1190,6 +1219,42 @@ namespace CapyMergeDefense.Core
         }
 
         private TaskCompletionSource<string> _pendingIntegrityTokenTcs;
+        private string _cachedIntegrityReceiverGoName = "";
+
+        private async Task AttestAndroidDeviceIntegrityAsync(string accessToken, string playerId, string purpose = "session")
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                if (_novvinClient == null || string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(playerId))
+                    return;
+                string goName = _cachedIntegrityReceiverGoName;
+                if (string.IsNullOrWhiteSpace(goName)) return;
+
+                await _playIntegrity.AttestWithBackendAsync(
+                    _novvinClient,
+                    accessToken,
+                    playerId,
+                    purpose,
+                    async serverNonce =>
+                    {
+                        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _pendingIntegrityTokenTcs = tcs;
+                        EnqueueMainThread(() =>
+                        {
+                            try { _playIntegrity.RequestNativeAndroidToken(goName, serverNonce); }
+                            catch { tcs.TrySetResult(""); }
+                        });
+                        var completed = await Task.WhenAny(tcs.Task, Task.Delay(12000));
+                        return completed == tcs.Task ? await tcs.Task : "";
+                    },
+                    CancellationToken.None);
+            }
+            catch { }
+#else
+            await Task.CompletedTask;
+#endif
+        }
 
         [UnityEngine.Scripting.Preserve]
         public void OnPlayIntegrityTokenReceived(string token)
