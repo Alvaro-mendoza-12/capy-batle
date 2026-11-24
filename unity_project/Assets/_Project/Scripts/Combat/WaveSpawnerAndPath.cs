@@ -30,9 +30,13 @@ namespace CapyMergeDefense.Combat
         public int Lane { get; set; } = -1;
         internal BattleElement Element { get; set; }
         internal int LifeVersion { get; private set; }
-        public int manaReward = 4;
+        public int manaReward = 3;
         public bool DrivenByMatch { get; set; }
         public int goldReward = 10;
+        public float SpawnAge { get; private set; }
+        public const float PortalGraceSeconds = 0.65f;
+        public const float PortalGraceProgress = 0.08f;
+        public bool IsTargetable => gameObject.activeSelf && (!DrivenByMatch || SpawnAge >= PortalGraceSeconds || PathProgress >= PortalGraceProgress);
 
         public bool IsWetOrFrosted => slowTimer > 0f || brittleTimer > 0f;
         public bool IsBurning => burnTimer > 0f && burnDps > 0f;
@@ -60,6 +64,7 @@ namespace CapyMergeDefense.Combat
         public void Initialize(List<Vector3> waypoints, float hp, float speed, bool boss)
         {
             LifeVersion++;
+            SpawnAge = 0f;
             _waypoints = waypoints;
             _waypointIndex = 0;
             maxHp = hp;
@@ -174,6 +179,7 @@ namespace CapyMergeDefense.Combat
         public void Advance(float delta)
         {
             if (!gameObject.activeSelf || _waypoints == null || _waypointIndex >= _waypoints.Count) return;
+            SpawnAge += delta;
 
             if (brittleTimer > 0f)
             {
@@ -242,7 +248,7 @@ namespace CapyMergeDefense.Combat
         public float ComputeEnemyHp(int wave, bool isBoss)
         {
             int w = Mathf.Max(0, wave - 1);
-            float baseHp = 55f * Mathf.Pow(1.16f, w);
+            float baseHp = 65f * Mathf.Pow(1.18f, w);
             int c = Mathf.Max(1, chapter);
             // 4-segment commercial curve (320+ levels): Onboarding -> Mid-Game -> Veteran (150+) -> Mythic
             float mult = 1f + 0.13f * Mathf.Min(c - 1, 15);

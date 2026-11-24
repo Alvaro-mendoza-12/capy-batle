@@ -118,7 +118,10 @@ namespace CapyMergeDefense.Core
                 _dragGuideCaption.transform.parent.gameObject.SetActive(false);
         }
         private RectTransform _pausePanel, _resultPanel, _campPanel, _rosterPanel, _altarPanel, _effectLayer;
-        private Text _resultTitle, _resultSummary, _resultGold, _resultPieces, _campBalance, _altarBalance, _pity, _drawStatus;
+        private Text _resultTitle, _resultSummary, _resultBreakdown, _resultGold, _resultPieces, _campBalance, _altarBalance, _pity, _drawStatus;
+        private Button _resultNextActionBtn;
+        private Text _resultNextActionLabel;
+        private bool _resultNextIsCampaignAdvance;
         private PortraitArtwork _resultHero;
 
         private void FitSafeArea()
@@ -323,16 +326,37 @@ namespace CapyMergeDefense.Core
             Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -225), new Vector2(730, 62), 26, Mint);
             _pausePanel.gameObject.SetActive(false);
 
-            _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 980));
-            _resultHero = AddArt(Rect("Guardián", result, new Vector2(0, 305), Vector2.one * 240), null, Color.white);
+            _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 1120));
+            _resultHero = AddArt(Rect("Guardián", result, new Vector2(0, 384), Vector2.one * 224), null, Color.white);
             _resultHero.preserveAspect = true;
-            _resultTitle = Label("Título", result, "", new Vector2(0, 134), new Vector2(825, 98), 72, GoldStar, true);
-            _resultSummary = Label("Progreso", result, "", new Vector2(0, 14), new Vector2(826, 98), 36, Mint);
-            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-220, -118), 354, Sigil.Coin, Saffron);
-            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(220, -118), 355, Sigil.Shield, Mint);
-            // Honest optional Rewarded Ad info slot (zero fake ads!)
+            _resultTitle = Label("Título", result, "", new Vector2(0, 214), new Vector2(840, 88), 66, GoldStar, true);
+            AddLabelOutline(_resultTitle, PlumInk, 3);
+            _resultSummary = Label("Progreso", result, "", new Vector2(0, 108), new Vector2(840, 112), 32, Mint);
+            var breakdownCard = HubCard("Resumen táctico", result, new Vector2(0, -14), new Vector2(844, 108), new Color32(20, 32, 48, 245), NovvinAqua);
+            _resultBreakdown = Label("Métricas partida", breakdownCard, "", Vector2.zero, new Vector2(804, 92), 25, Cream);
+            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-220, -146), 354, Sigil.Coin, Saffron);
+            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(220, -146), 355, Sigil.Shield, Mint);
 
-            MakeButton("Cerrar resultado", result, new Vector2(0, -342), new Vector2(654, 105), Clay, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
+            MakeButton("Reintentar defensa", result, new Vector2(-216, -286), new Vector2(408, 92), Moss, () =>
+            {
+                _resultPanel.gameObject.SetActive(false);
+                StartDefense(_mode, _mode == DefenseMode.Campaign ? _routeLevel : 0);
+            }, out var retryLbl);
+            retryLbl.text = "Reintentar";
+            retryLbl.resizeTextMaxSize = 32;
+
+            _resultNextActionBtn = MakeButton("Acción táctica resultado", result, new Vector2(216, -286), new Vector2(408, 92), Saffron, () =>
+            {
+                _resultPanel.gameObject.SetActive(false);
+                if (_resultNextIsCampaignAdvance && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter)
+                    StartDefense(DefenseMode.Campaign, _routeLevel + 1);
+                else
+                    ShowHubPage(HubPage.Team);
+            }, out _resultNextActionLabel);
+            _resultNextActionLabel.text = "Mejorar equipo";
+            _resultNextActionLabel.resizeTextMaxSize = 30;
+
+            MakeButton("Cerrar resultado", result, new Vector2(0, -414), new Vector2(654, 90), Clay, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
             resultBack.text = "Volver al refugio";
             _resultPanel.gameObject.SetActive(false);
         }
@@ -370,6 +394,7 @@ namespace CapyMergeDefense.Core
         private void HandleBack()
         {
             if (_guestAccess.gameObject.activeSelf) return;
+            if (IsPurchaseCelebrationVisible) { ClosePurchaseCelebration(); return; }
             if (_resultPanel.gameObject.activeSelf) _resultPanel.gameObject.SetActive(false);
             else if (_lesson.gameObject.activeSelf) EndFirstPlayTutorial();
             else if (BackFromHubOverlay()) return;
@@ -487,6 +512,22 @@ namespace CapyMergeDefense.Core
                 _resultSummary.text += $"  ·  +{_duelEssenceEarned} Esencia de evolución";
             _resultGold.text = $"+{_earnedGold:N0}";
             _resultPieces.text = $"+{fragments}";
+            if (_resultBreakdown != null)
+            {
+                int secs = Mathf.Max(0, Mathf.RoundToInt(_matchClock));
+                string metrics = $"Invasores: {_matchDefeated}  ·  Combos: {_matchElementalCombos}  ·  Fusiones R3+: {_matchSupremeMerges}  ·  {secs / 60}:{secs % 60:00}";
+                string tip = won || record
+                    ? "¡Buena estrategia! Aprovecha tus recompensas para evolucionar al equipo."
+                    : _economy.summonsInMatch < 2
+                        ? "Consejo: invoca dos capis al inicio y fusiónalos antes de la oleada 2."
+                        : "Consejo: combina Hielo + Rayo/Fuego y guarda el Pulso termal para el jefe.";
+                _resultBreakdown.text = metrics + "\n" + tip;
+            }
+            _resultNextIsCampaignAdvance = won && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter;
+            if (_resultNextActionLabel != null)
+                _resultNextActionLabel.text = _resultNextIsCampaignAdvance
+                    ? $"Nivel {JourneyRules.StageName(_routeLevel + 1)}"
+                    : "Mejorar equipo";
             _resultHero.texture = HeroPortrait(won || record ? "mascot" : "capi_frost");
             _resultHero.color = _resultHero.texture != null ? Color.white : Color.clear;
             _audioManager?.PlaySfx(won || record ? "sfx_victory" : "sfx_defeat", 0.92f, 0f);

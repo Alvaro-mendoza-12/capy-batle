@@ -545,6 +545,23 @@ namespace CapyMergeDefense.Core
             RefreshMarket();
             RefreshCamp();
             RefreshHud();
+            for (int i = 0; i < MissionsAndAlbumCatalog.MarketSupplyBundles.Length; i++)
+            {
+                if (MissionsAndAlbumCatalog.MarketSupplyBundles[i].Id != bundleId) continue;
+                var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[i];
+                ShowPurchaseCelebration(
+                    subtitle: "¡Suministros acreditados en tu cuenta!",
+                    itemTitle: spec.Title,
+                    itemDetail: spec.ContentsSummary,
+                    artwork: V2Tex(spec.IconKey) ?? V2Tex("Props/PropChest"),
+                    badgeText: spec.ValueTag,
+                    accentColor: spec.UsesGems ? GoldStar : Mint,
+                    primaryLabel: "¡Genial!",
+                    primaryAction: null,
+                    secondaryLabel: "Ver inventario",
+                    secondaryAction: OpenInventory);
+                break;
+            }
             return true;
         }
 

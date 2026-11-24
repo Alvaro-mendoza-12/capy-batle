@@ -59,8 +59,9 @@ namespace CapyMergeDefense.Tests.PlayMode
             {
                 Press("Eventos");
                 Press("Jugar crecida");
-                Assert.AreEqual(50, _economy.currentMana);
-                for (int step = 0; step < 3200 && _game.IsPlaying; step++)
+                Assert.AreEqual(45, _economy.currentMana);
+                Assert.AreEqual(0, _grid.OccupiedCount, "Flood must start with zero auto-deployed units.");
+                for (int step = 0; step < 3600 && _game.IsPlaying; step++)
                 {
                     if (step % 8 == 0) PlayTurn();
                     _game.AdvanceMatch(.05f);
@@ -71,7 +72,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                 var profile = _save.LoadLocal();
                 Assert.Greater(profile.floodRewardDay, 0);
                 Assert.AreEqual(1, profile.chapter);
-                long waveGold = Enumerable.Range(0, 4).Sum(w => Mathf.FloorToInt(25f * Mathf.Pow(1.15f, w)));
+                long waveGold = Enumerable.Range(0, 4).Sum(w => Mathf.FloorToInt(14f * Mathf.Pow(1.11f, w)));
                 Assert.AreEqual(waveGold * (run + 1) + 220, profile.gold);
                 Press("Cerrar resultado");
             }
@@ -90,11 +91,11 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(_game.RequestCoopAid());
             Assert.IsFalse(_game.RequestCoopAid());
             Assert.AreEqual(mana + 13, _economy.currentMana);
-            for (int step = 0; step < 100; step++) _game.AdvanceMatch(.05f);
+            for (int step = 0; step < 140; step++) _game.AdvanceMatch(.05f);
             var enemies = _root.GetComponentsInChildren<EnemyEntity>();
             Assert.IsTrue(enemies.Any(enemy => enemy.Lane == 0 && enemy.transform.position.x < 0));
             Assert.IsTrue(enemies.Any(enemy => enemy.Lane == 1 && enemy.transform.position.x > 0));
-            for (int step = 0; step < 100 && _game.TowerLife(0) == 5; step++) _game.AdvanceMatch(.05f);
+            for (int step = 0; step < 160 && _game.TowerLife(0) == 5; step++) _game.AdvanceMatch(.05f);
             Assert.AreEqual(4, _game.TowerLife(0));
             Assert.AreEqual(5, _game.TowerLife(1));
         }
@@ -217,8 +218,8 @@ namespace CapyMergeDefense.Tests.PlayMode
         public void ThermalPulseHitsNearbyEnemiesAndStopsDuringPause()
         {
             StartCampaign();
-            for (int step = 0; step < 80; step++) _game.AdvanceMatch(.05f);
-            var enemy = _root.GetComponentsInChildren<EnemyEntity>().Single();
+            for (int step = 0; step < 100 && _root.GetComponentsInChildren<EnemyEntity>().Length == 0; step++) _game.AdvanceMatch(.05f);
+            var enemy = _root.GetComponentsInChildren<EnemyEntity>().First();
             float health = enemy.currentHp;
             Vector2 position = enemy.transform.localPosition;
             Press("Pulso termal");
@@ -534,7 +535,8 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(1, _game.SpawnLane(1, 1));
             Assert.AreEqual(5, _game.TowerLife(0));
             Assert.AreEqual(5, _game.TowerLife(1));
-            Assert.AreEqual(100f, _economy.currentMana);
+            Assert.AreEqual(45f, _economy.currentMana);
+            Assert.AreEqual(0, _grid.OccupiedCount);
             if (defend)
             {
                 Press("Invocar");
@@ -606,21 +608,24 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(_game.StartFirstPlayTutorial());
             Press("Jugar primera defensa");
             Press("Invocar");
-            Tap(0);
-            Tap(4);
-            for (int i = 0; i < 74; i++) _game.AdvanceMatch(.05f);
-            var enemy = _root.GetComponentsInChildren<EnemyEntity>().Single();
-            Press("Pulso termal");
-            Assert.IsTrue(_game.CastPulse(enemy.transform.localPosition));
             Press("Invocar");
             Tap(0);
-            Tap(2);
+            Tap(1);
+            for (int i = 0; i < 120 && _root.GetComponentsInChildren<EnemyEntity>().Length == 0; i++) _game.AdvanceMatch(.05f);
+            var enemy = _root.GetComponentsInChildren<EnemyEntity>().First();
+            Press("Pulso termal");
+            Assert.IsTrue(_game.CastPulse(enemy.transform.localPosition));
             int step = 0;
-            for (; step < 2950 && _game.IsPlaying; step++) _game.AdvanceMatch(.05f);
+            for (; step < 3600 && _game.IsPlaying; step++)
+            {
+                if (step % 8 == 0 && _grid.OccupiedCount < 3 && SceneButton("Invocar").interactable)
+                    Press("Invocar");
+                _game.AdvanceMatch(.05f);
+            }
             Assert.IsFalse(_game.IsPlaying);
             Assert.IsTrue(_game.LastMatchWon, $"Oleada {_wave.currentWave}, cristal {_wave.crystalLives}.");
             Assert.AreEqual(2, _save.LoadLocal().chapter);
-            Assert.Less(step * .05f, 95f);
+            Assert.Less(step * .05f, 110f);
         }
 
         [Test]
@@ -750,13 +755,13 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Cofre");
             Assert.IsTrue(SceneButton("Recoger regalo diario").interactable);
             Press("Recoger regalo diario");
-            Assert.AreEqual(120, _economy.permanentGold);
+            Assert.AreEqual(75, _economy.permanentGold);
             Assert.Greater(_save.LoadLocal().lodgeChestDay, 0);
             Press("Cerrar cofre");
             Press("Cofre");
             Assert.IsFalse(SceneButton("Recoger regalo diario").interactable);
             Press("Recoger regalo diario");
-            Assert.AreEqual(120, _save.LoadLocal().gold);
+            Assert.AreEqual(75, _save.LoadLocal().gold);
         }
 
         [Test]
@@ -984,14 +989,14 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
-        public void TheTutorialCanBeSkippedAndCampaignStartsWithAnArcherOnce()
+        public void TheTutorialCanBeSkippedAndCampaignStartsWithEmptyBoard()
         {
             Assert.IsTrue(_game.StartFirstPlayTutorial());
             Press("Saltar guía");
             Assert.IsTrue(_save.LoadLocal().tutorialSeen);
             Assert.IsFalse(_game.StartFirstPlayTutorial());
             StartCampaign();
-            Assert.AreEqual("capi_archer", _grid.GetUnitAt(4)?.unitId);
+            Assert.AreEqual(0, _grid.OccupiedCount, "Campaign must NEVER auto-deploy units at match start.");
             Assert.AreEqual(30, _economy.currentMana);
             Assert.IsFalse(_save.LoadLocal().starterPending);
         }
@@ -1003,22 +1008,26 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Jugar primera defensa");
             Text step = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Paso de combate");
             Assert.That(step.text, Does.Contain("Invoca"));
-            Assert.AreEqual("capi_archer", _grid.GetUnitAt(4)?.unitId);
+            Assert.AreEqual(0, _grid.OccupiedCount, "Interactive lesson must start with an empty board.");
             Assert.IsFalse(SceneButton("Pulso termal").interactable);
             _game.AdvanceMatch(12f);
             Assert.IsEmpty(_root.GetComponentsInChildren<EnemyEntity>());
 
             Press("Invocar");
+            Assert.AreEqual(1, _grid.OccupiedCount);
+            Assert.That(step.text, Does.Contain("Invoca"), "Step 1 should wait until 2 units are summoned.");
+            Press("Invocar");
+            Assert.AreEqual(2, _grid.OccupiedCount);
             Assert.That(step.text, Does.Contain("Fusiona"));
-            Assert.IsTrue(_grid.CanMerge(0, 4));
+            Assert.IsTrue(_grid.CanMerge(0, 1));
             _game.AdvanceMatch(12f);
             Assert.IsEmpty(_root.GetComponentsInChildren<EnemyEntity>());
             Tap(0);
-            Tap(4);
-            Assert.AreEqual(2, _grid.GetUnitAt(4)?.rank);
+            Tap(1);
+            Assert.AreEqual(2, _grid.GetUnitAt(1)?.rank);
 
-            for (int i = 0; i < 74; i++) _game.AdvanceMatch(.05f);
-            var enemy = _root.GetComponentsInChildren<EnemyEntity>().Single();
+            for (int i = 0; i < 120 && _root.GetComponentsInChildren<EnemyEntity>().Length == 0; i++) _game.AdvanceMatch(.05f);
+            var enemy = _root.GetComponentsInChildren<EnemyEntity>().First();
             Assert.IsTrue(SceneButton("Pulso termal").interactable);
             Press("Pulso termal");
             Assert.IsTrue(_game.CastPulse(enemy.transform.localPosition));
@@ -1042,7 +1051,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Cerrar pausa");
             Assert.IsTrue(SceneButton("Salir de la guía de combate").gameObject.activeInHierarchy);
             Press("Salir de la guía de combate");
-            for (int i = 0; i < 74; i++) _game.AdvanceMatch(.05f);
+            for (int i = 0; i < 100 && _root.GetComponentsInChildren<EnemyEntity>().Length == 0; i++) _game.AdvanceMatch(.05f);
             Assert.IsNotEmpty(_root.GetComponentsInChildren<EnemyEntity>());
         }
 
@@ -1889,6 +1898,107 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(27, _economy.currentMana);
             Assert.Greater(defender.BattleHealth, injured);
             Assert.LessOrEqual(defender.BattleHealth, defender.BattleMaxHealth);
+        }
+
+        [Test]
+        public void Cycle13_ZeroAutoDeployedUnits_PortalWalkInProtection_ManaCap_AndEarlyWaveCall()
+        {
+            StartCampaign();
+            // 1. Zero auto-deployed units at match start & Preparation Phase active
+            Assert.AreEqual(0, _grid.OccupiedCount);
+            Assert.AreEqual(30f, _economy.currentMana, 0.01f);
+            Assert.IsTrue(_game.CanCallWaveEarly, "Preparation Phase should allow calling Wave 1 early.");
+
+            // 2. Accelerated summon cost & hard mana cap 180
+            _economy.AddMana(500f);
+            Assert.AreEqual(EconomyAndOfflineManager.MaxMatchMana, _economy.currentMana, 0.01f);
+            Assert.AreEqual(10f, _economy.GetNextSummonManaCost(), 0.01f);
+            for (int n = 0; n < 5; n++) Press("Invocar");
+            Assert.AreEqual(5, _grid.OccupiedCount);
+            // Summon 6 (summonsInMatch==5) costs 10 + 50 + (5-3)*5 = 70 mana!
+            Assert.AreEqual(70f, _economy.GetNextSummonManaCost(), 0.01f);
+
+            // 3. Call wave early gives +5 tactical mana and spawns first enemy
+            _economy.currentMana = 20f;
+            Assert.IsTrue(_game.CallNextWaveEarly());
+            Assert.AreEqual(25f, _economy.currentMana, 0.01f);
+            _game.AdvanceMatch(0.10f);
+            var firstEnemy = _root.GetComponentsInChildren<EnemyEntity>().FirstOrDefault();
+            Assert.IsNotNull(firstEnemy, "Calling wave early should spawn the first enemy promptly.");
+            // Portal walk-in grace protects enemy while emerging onto the lane
+            Assert.IsFalse(firstEnemy.IsTargetable, "Freshly spawned enemy inside portal must NOT be sniped immediately.");
+            float initialHp = firstEnemy.currentHp;
+            _game.AdvanceMatch(0.15f);
+            Assert.AreEqual(initialHp, firstEnemy.currentHp, 0.01f, "Units must not damage enemies still emerging from the portal.");
+
+            // Once past portal grace & distance, enemy becomes fully targetable
+            for (int step = 0; step < 30 && firstEnemy.gameObject.activeSelf && !firstEnemy.IsTargetable; step++)
+                _game.AdvanceMatch(0.05f);
+            Assert.IsTrue(firstEnemy.IsTargetable || !firstEnemy.gameObject.activeSelf, "Enemy must become targetable after walking out of the portal.");
+        }
+
+        [Test]
+        public void Cycle13_PurchaseCelebrationModal_FiresOnGemAndSkinPurchases_AndEquipsCosmetic()
+        {
+            // 1. Gem recharge triggers ¡FELICIDADES! Celebration Modal & updates balance
+            bool delivered = _game.HandlePlayBillingPurchaseGranted("gems_handful_099", "cycle13_test_receipt_gems_60");
+            Assert.IsTrue(delivered);
+            Assert.IsTrue(_game.IsPurchaseCelebrationVisible, "Gem purchase MUST trigger the celebration modal!");
+            Assert.AreEqual("¡FELICIDADES!", _game.PurchaseCelebrationHeadline);
+            Assert.That(_game.PurchaseCelebrationItemTitle, Does.Contain("120")); // First purchase x2 bonus (60 -> 120)
+            Assert.AreEqual(120, _economy.gems);
+            _game.ClosePurchaseCelebration();
+            Assert.IsFalse(_game.IsPurchaseCelebrationVisible);
+
+            // Duplicate receipt must NEVER re-trigger celebration or grant extra gems
+            Assert.IsTrue(_game.HandlePlayBillingPurchaseGranted("gems_handful_099", "cycle13_test_receipt_gems_60"));
+            Assert.IsFalse(_game.IsPurchaseCelebrationVisible, "Duplicate receipt must NOT re-open celebration modal.");
+            Assert.AreEqual(120, _economy.gems);
+
+            // 2. Buying a Boutique skin triggers ¡FELICIDADES! Celebration Modal, equips & persists!
+            _economy.AddGems(500);
+            _game.OpenBoutique();
+            _game.OpenBoutiquePreview("skin_samurai");
+            Press("Acción cosmético previa");
+            Press("Confirmar acción del refugio");
+            Assert.IsTrue(_game.IsPurchaseCelebrationVisible, "Buying a Boutique skin MUST trigger the celebration modal!");
+            Assert.That(_game.PurchaseCelebrationItemTitle, Does.Contain("Samurái"));
+            Assert.IsTrue(CosmeticCatalog.Owns(_save.LoadLocal(), "skin_samurai"));
+            Assert.IsTrue(CosmeticCatalog.IsEquipped(_save.LoadLocal(), "skin_samurai"));
+            _game.TriggerPurchaseCelebrationPrimaryAction();
+            Assert.IsFalse(_game.IsPurchaseCelebrationVisible);
+        }
+
+        [Test]
+        public void Cycle13_RedesignedLobbyProfileShop_AndNativeDiagnosticsParser_AreConsistent()
+        {
+            // Lobby: Cabaña button is relocated cleanly to right utility rail (y > 50, NOT overlapping campers at y < -100!)
+            var cabinBtn = SceneButton("Entrar a la casa");
+            var cabinRt = (RectTransform)cabinBtn.transform;
+            Assert.Greater(cabinRt.anchoredPosition.y, 50f, "Cabaña button must NOT overlap lobby campers in the meadow.");
+
+            // Profile: empty feedback bar is hidden by default and 4th Torre KPI exists
+            Press("Perfil");
+            var feedbackBar = _root.GetComponentsInChildren<RectTransform>(true).Single(r => r.name == "Fondo de confirmación");
+            Assert.IsFalse(feedbackBar.gameObject.activeSelf, "Empty profile feedback bar must be hidden until an action occurs.");
+            Assert.IsTrue(_root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "Estadística Torre"));
+
+            // Unified Shop: both Boutique and Skins/Armas live inside the unified showcase card
+            Press("Mercado");
+            Assert.IsTrue(SceneButton("Abrir boutique comercial").gameObject.activeInHierarchy);
+            Assert.IsTrue(SceneButton("Abrir vestidor del mercado").gameObject.activeInHierarchy);
+
+            // Native Android diagnostics payload parser
+            var parsed = RuntimePerformanceProfiler.ParseNativeTelemetryPayload("82|true|34.5|LIGHT|2450|6144|34|arm64-v8a", true);
+            Assert.IsTrue(parsed.IsNativeAndroid);
+            Assert.AreEqual(82, parsed.BatteryPercent);
+            Assert.IsTrue(parsed.IsCharging);
+            Assert.AreEqual(34.5f, parsed.BatteryTempCelsius, 0.01f);
+            Assert.AreEqual("LIGHT", parsed.ThermalStatus);
+            Assert.AreEqual(2450L, parsed.AvailableRamMb);
+            Assert.AreEqual(6144L, parsed.TotalRamMb);
+            Assert.AreEqual(34, parsed.AndroidSdkInt);
+            Assert.AreEqual("arm64-v8a", parsed.PrimaryAbi);
         }
 
         private Button SceneButton(string name) =>

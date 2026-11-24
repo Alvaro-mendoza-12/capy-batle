@@ -82,9 +82,7 @@ namespace CapyMergeDefense.Core
             _juncoScenery.gameObject.SetActive(junco);
             if (!junco) _seasonalLandscape.texture = StoryImage(RefugeArt[_refugeDestination]);
             _lodgeDoor.gameObject.SetActive(junco);
-            _enterHouse.GetComponent<RectTransform>().anchoredPosition = junco ? new Vector2(-100, -153)
-                : beach ? new Vector2(-280, -390)
-                : new Vector2(-320, -295);
+            _enterHouse.GetComponent<RectTransform>().anchoredPosition = new Vector2(376, 116);
             _refugeTitle.text = RefugeNames[_refugeDestination].ToUpperInvariant();
             _destinationCaption.text = $"Paisaje actual · {RefugeNames[_refugeDestination]}";
             _beachPlayer.gameObject.SetActive(beach);

@@ -182,10 +182,6 @@ namespace CapyMergeDefense.Core
             MakeButton("Recargar gemas vestidor", page, new Vector2(0, -594), new Vector2(820, 82), DeepTeal,
                 () => { _wardrobe.gameObject.SetActive(false); OpenGemsRecharge(); }, out var topupLbl);
             topupLbl.text = "Recargar gemas (desde S/ 3.00)";
-
-            MakeButton("Abrir vestidor del mercado", _offersGroup, new Vector2(0, -448), new Vector2(904, 102), Moss,
-                OpenWardrobe, out var shop);
-            shop.text = "Skins y Armas · Comprar con gemas";
         }
 
         private void SwitchWardrobeTab(bool weapons)
@@ -277,6 +273,23 @@ namespace CapyMergeDefense.Core
                     RefreshMarket();
                     RefreshHud();
                     PlayCue(2);
+                    int capturedSkin = skinIndex;
+                    ShowPurchaseCelebration(
+                        subtitle: "¡Has conseguido una nueva skin!",
+                        itemTitle: skinName,
+                        itemDetail: "Aspecto permanente para tu guardián en el Refugio y el Perfil.",
+                        artwork: HeroPortrait("mascot"),
+                        badgeText: "SKIN DESBLOQUEADA",
+                        accentColor: GoldStar,
+                        primaryLabel: "Equipar y ver en el Refugio",
+                        primaryAction: () =>
+                        {
+                            EquipCapySkin(capturedSkin);
+                            if (_wardrobe != null) _wardrobe.gameObject.SetActive(false);
+                            ShowHubPage(HubPage.Home);
+                        },
+                        secondaryLabel: "Ver inventario",
+                        secondaryAction: OpenInventory);
                 });
         }
 
@@ -303,6 +316,25 @@ namespace CapyMergeDefense.Core
                     RefreshMarket();
                     RefreshHud();
                     PlayCue(2);
+                    int capturedWeapon = weaponIndex;
+                    ShowPurchaseCelebration(
+                        subtitle: "¡Nueva arma añadida a tu armería!",
+                        itemTitle: spec.Name,
+                        itemDetail: spec.Description,
+                        artwork: V2Tex(spec.IconKey) ?? V2Tex("UI/IconShop"),
+                        badgeText: "ARMERÍA DESBLOQUEADA",
+                        accentColor: NovvinAqua,
+                        primaryLabel: "Equipar ahora",
+                        primaryAction: () =>
+                        {
+                            if (_profile.localContent.equippedWeapon != capturedWeapon)
+                                LocalContentRules.EquipWeapon(_profile.localContent, capturedWeapon);
+                            SaveProfile();
+                            RefreshWardrobe();
+                            _audioManager?.PlaySfx("sfx_cosmetic_equip", 0.90f, 0.04f);
+                        },
+                        secondaryLabel: "Ver inventario",
+                        secondaryAction: OpenInventory);
                 });
         }
 
@@ -327,6 +359,25 @@ namespace CapyMergeDefense.Core
                     RefreshMarket();
                     RefreshHud();
                     PlayCue(2);
+                    ShowPurchaseCelebration(
+                        subtitle: "¡Has conseguido una nueva skin!",
+                        itemTitle: "Arquero de la luna",
+                        itemDetail: "Capa lunar con animación de ataque exclusiva para el Arquero de Bambú.",
+                        artwork: CosmeticTex("CapyV2/Cosmetics/skin_moon_archer") ?? HeroPortrait("capi_archer"),
+                        badgeText: "SKIN ÉPICA",
+                        accentColor: NovvinViolet,
+                        primaryLabel: "Equipar ahora",
+                        primaryAction: () =>
+                        {
+                            if (!_profile.localContent.equipsMoonArcher)
+                                LocalContentRules.EquipMoonArcher(_profile.localContent);
+                            SaveProfile();
+                            RefreshWardrobe();
+                            _audioManager?.PlaySfx("sfx_cosmetic_equip", 0.90f, 0.04f);
+                        },
+                        secondaryLabel: "Ver inventario",
+                        secondaryAction: OpenInventory,
+                        sliceSingleFrameStrip: true);
                 });
         }
 

@@ -157,22 +157,30 @@ namespace CapyMergeDefense.Core
         private void CreateMarketBoutiqueEntryCard()
         {
             if (_offersGroup == null) return;
-            var card = HubCard("Boutique comercial destacada", _offersGroup, new Vector2(0, -616), new Vector2(925, 198), HubSlate, HubAmber);
-            AddArt(Rect("Mini Samurái", card, new Vector2(-374, 16), Vector2.one * 116),
+            var card = HubCard("Boutique comercial destacada", _offersGroup, new Vector2(0, -462), new Vector2(925, 372), HubSlate, HubAmber);
+            AddArt(Rect("Mini Samurái", card, new Vector2(-362, 54), Vector2.one * 134),
                 CosmeticTex("CapyV2/Cosmetics/skin_samurai") ?? HeroPortrait("mascot"), Color.white).preserveAspect = true;
-            AddArt(Rect("Mini Corona", card, new Vector2(-264, 16), Vector2.one * 92),
+            AddArt(Rect("Mini Corona", card, new Vector2(-240, 54), Vector2.one * 102),
                 CosmeticTex("CapyV2/Cosmetics/hat_yuzu_crown") ?? V2Tex("UI/IconShop"), Color.white).preserveAspect = true;
-            var t = Label("Título boutique card", card, "Boutique del Santuario · 18 Cosméticos",
-                new Vector2(118, 48), new Vector2(620, 50), 33, GoldStar, true);
+            var badge = Label("Etiqueta personalizacion", card, "PERSONALIZACIÓN Y ARMERÍA",
+                new Vector2(124, 120), new Vector2(600, 34), 21, NovvinAqua, true);
+            badge.alignment = TextAnchor.MiddleLeft;
+            AddLabelOutline(badge, PlumInk, 2);
+            var t = Label("Título boutique card", card, "Boutique y Vestidor del Santuario",
+                new Vector2(124, 72), new Vector2(600, 56), 34, GoldStar, true);
             t.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(t, PlumInk, 2);
-            var sub = Label("Sub boutique card", card, "Skins, sombreros, estelas VFX, emotes, marcos y refugio · Con vista previa",
-                new Vector2(118, 4), new Vector2(620, 46), 23, Parchment);
+            var sub = Label("Sub boutique card", card, "18 cosméticos con vista previa en vivo + Skins del Santuario y 4 Armas de combate.",
+                new Vector2(124, 2), new Vector2(600, 72), 24, Parchment);
             sub.alignment = TextAnchor.MiddleLeft;
-            MakeButton("Abrir boutique comercial", card, new Vector2(118, -56), new Vector2(590, 68),
+            MakeButton("Abrir boutique comercial", card, new Vector2(-214, -108), new Vector2(408, 86),
                 Saffron, OpenBoutique, out var btnLbl);
-            btnLbl.text = "Explorar Boutique (Oro y Gemas)";
-            btnLbl.fontSize = btnLbl.resizeTextMaxSize = 29;
+            btnLbl.text = "Boutique · 18";
+            btnLbl.fontSize = btnLbl.resizeTextMaxSize = 30;
+            MakeButton("Abrir vestidor del mercado", card, new Vector2(214, -108), new Vector2(408, 86),
+                Moss, OpenWardrobe, out var wardLbl);
+            wardLbl.text = "Skins y Armas";
+            wardLbl.fontSize = wardLbl.resizeTextMaxSize = 30;
         }
 
         internal void OpenBoutique()
@@ -414,6 +422,27 @@ namespace CapyMergeDefense.Core
                     RefreshMarket();
                     RefreshHud();
                     _audioManager?.PlaySfx("sfx_cosmetic_equip", 0.95f, 0.04f);
+                    if (_boutiquePreviewModal != null) _boutiquePreviewModal.gameObject.SetActive(false);
+                    string celebSub = spec.Category == CosmeticCategory.Skin
+                        ? "¡Has conseguido una nueva skin!"
+                        : $"¡Nuevo cosmético de {CosmeticCatalog.CategoryTitle(spec.Category)} desbloqueado!";
+                    ShowPurchaseCelebration(
+                        subtitle: celebSub,
+                        itemTitle: spec.Name,
+                        itemDetail: spec.Description,
+                        artwork: CosmeticTex(spec.ArtResource) ?? HeroPortrait("mascot"),
+                        badgeText: RarityEs(spec.Rarity) + " · EQUIPADO",
+                        accentColor: RarityColor(spec.Rarity),
+                        primaryLabel: "Ver equipado en el Refugio",
+                        primaryAction: () =>
+                        {
+                            if (_boutiquePanel != null) _boutiquePanel.gameObject.SetActive(false);
+                            ShowHubPage(HubPage.Home);
+                            ApplyAllEquippedCosmetics();
+                        },
+                        secondaryLabel: "Seguir en la Boutique",
+                        secondaryAction: null,
+                        sliceSingleFrameStrip: spec.Id == "skin_moon_archer");
                 });
         }
 

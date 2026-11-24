@@ -33,10 +33,10 @@ namespace CapyMergeDefense.Core
             hit.targetGraphic = area;
             hit.transition = Selectable.Transition.None;
             hit.onClick.AddListener(BeginLodgeVisit);
-            _enterHouse = MakeButton("Entrar a la casa", _home, new Vector2(-100, -138), new Vector2(211, 75), Moss,
+            _enterHouse = MakeButton("Entrar a la casa", _home, new Vector2(376, 116), new Vector2(225, 76), Moss,
                 BeginLodgeVisit, out var label);
-            label.text = "Entrar";
-            label.resizeTextMaxSize = 31;
+            label.text = "Cabaña";
+            label.resizeTextMaxSize = 30;
         }
 
         private void CreateLodge()

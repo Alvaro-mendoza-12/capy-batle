@@ -67,8 +67,9 @@ namespace CapyMergeDefense.Core
 
         private void GiveFirstCampaignArcher(bool guided)
         {
-            if (_mode != DefenseMode.Campaign || _routeLevel != 1 || (!guided && !_profile.starterPending)) return;
-            if (!_grid.TrySpawnUnitAt(4, "capi_archer", 1, out _)) return;
+            // Studio GDD Rule (Fase 3): The battlefield ALWAYS starts completely empty (0 auto-deployed units).
+            // The player consciously summons and places every defender using their starting mana.
+            if (!_profile.starterPending) return;
             _profile.starterPending = false;
             SaveProfile();
         }

@@ -11,7 +11,8 @@ namespace CapyMergeDefense.Core
         private InputField _nickname, _visitCode;
         private Text _profileSummary, _profileSetting, _visitSummary, _petTitle, _petDetails;
         private Text _profileLevel, _profileAccountStatus, _profileXpLabel, _profileFeedback;
-        private Text _profileRoute, _profileStars, _profileTrophies, _ownTabLabel, _visitTabLabel;
+        private RectTransform _profileFeedbackBar;
+        private Text _profileRoute, _profileStars, _profileTrophies, _profileTower, _ownTabLabel, _visitTabLabel;
         private Image _profileAvatarRim;
         private Text _profileAvatarCrest;
         private static readonly Color ProfileIndigo = new Color32(28, 26, 62, 248);
@@ -77,9 +78,10 @@ namespace CapyMergeDefense.Core
             _profileSummary = ProfileText("Recursos e identificador", banner, "", new Vector2(115, -116),
                 new Vector2(610, 52), 20, Parchment);
 
-            _profileRoute = ProfileStat("Ruta", -317, paper, GoldStar);
-            _profileStars = ProfileStat("Estrellas", 0, paper, GoldStar);
-            _profileTrophies = ProfileStat("Trofeos", 317, paper, GoldStar);
+            _profileRoute = ProfileStat("Ruta", -348, 222, paper, GoldStar);
+            _profileStars = ProfileStat("Estrellas", -116, 222, paper, GoldStar);
+            _profileTrophies = ProfileStat("Trofeos", 116, 222, paper, GoldStar);
+            _profileTower = ProfileStat("Torre", 348, 222, NovvinAqua, NovvinAqua);
             MakeProfileAction("Copiar mi perfil", "Copiar código", _ownerProfile, new Vector2(-310, 40), new Vector2(292, 88),
                 true, CopyJourneyProfile, out _);
             var homeAction = MakeProfileAction("Cambiar destino de Inicio", "Cambiar Inicio", _ownerProfile,
@@ -93,10 +95,11 @@ namespace CapyMergeDefense.Core
             MakeProfileAction("Cuenta NOVVIN perfil", "Vincular NOVVIN", _ownerProfile,
                 new Vector2(310, 40), new Vector2(292, 88), false, OpenAccountSettingsFromProfile, out _profileAccountBtnLabel);
 
-            var feedbackBar = Rect("Fondo de confirmación", _ownerProfile, new Vector2(0, -38), new Vector2(932, 48));
-            StyleBeveledSurface(feedbackBar, ProfileIndigo, new Color32(150, 128, 194, 180), shadowY: -3);
-            _profileFeedback = ProfileText("Confirmación del perfil", _ownerProfile, "", new Vector2(0, -38),
-                new Vector2(912, 44), 25, paper);
+            _profileFeedbackBar = Rect("Fondo de confirmación", _ownerProfile, new Vector2(0, -34), new Vector2(932, 46));
+            StyleBeveledSurface(_profileFeedbackBar, ProfileIndigo, new Color32(110, 218, 198, 215), shadowY: -3);
+            _profileFeedback = ProfileText("Confirmación del perfil", _profileFeedbackBar, "", Vector2.zero,
+                new Vector2(900, 40), 24, Mint, true);
+            _profileFeedbackBar.gameObject.SetActive(false);
             var petsHdr = Label("Mascotas", _ownerProfile, "Mis mascotas", new Vector2(-225, -110), new Vector2(455, 76), 44, GoldStar, true);
             AddLabelOutline(petsHdr, PlumInk, 2);
             var feedHint = Label("Comida de entrenamiento", _ownerProfile, "Toca para entrenar", new Vector2(289, -110),
@@ -164,16 +167,23 @@ namespace CapyMergeDefense.Core
             return text;
         }
 
-        private Text ProfileStat(string caption, float x, Color valueColor, Color headerColor)
+        private Text ProfileStat(string caption, float x, float width, Color valueColor, Color headerColor)
         {
-            var tile = HubCard("Estadística " + caption, _ownerProfile, new Vector2(x, 160), new Vector2(298, 102), HubSlate, HubAccent);
-            var hdr = ProfileText("Categoría", tile, caption.ToUpperInvariant(), new Vector2(0, 25), new Vector2(268, 34), 21, headerColor, true);
+            var tile = HubCard("Estadística " + caption, _ownerProfile, new Vector2(x, 160), new Vector2(width, 102), HubSlate, HubAccent);
+            var hdr = ProfileText("Categoría", tile, caption.ToUpperInvariant(), new Vector2(0, 25), new Vector2(width - 24f, 34), 20, headerColor, true);
             AddLabelOutline(hdr, PlumInk, 1);
-            var value = Label("Valor", tile, "", new Vector2(0, -16), new Vector2(268, 52), 36, valueColor, true);
-            value.resizeTextMinSize = 20;
+            var value = Label("Valor", tile, "", new Vector2(0, -16), new Vector2(width - 24f, 52), 34, valueColor, true);
+            value.resizeTextMinSize = 18;
             value.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(value, PlumInk, 2);
             return value;
+        }
+
+        private void SetProfileFeedback(string message)
+        {
+            bool visible = !string.IsNullOrWhiteSpace(message);
+            if (_profileFeedback != null) _profileFeedback.text = visible ? message : "";
+            if (_profileFeedbackBar != null) _profileFeedbackBar.gameObject.SetActive(visible);
         }
 
         private InputField ProfileInput(Transform parent, string name, string hint, Vector2 center, Vector2 size, int max)
@@ -202,8 +212,7 @@ namespace CapyMergeDefense.Core
             _nickname.SetTextWithoutNotify(_profile.journey.displayName);
             SaveProfile();
             RefreshLobbyIdentityChip();
-            if (_profileFeedback != null)
-                _profileFeedback.text = value.Length >= 2 ? "Nombre guardado" : "Nombre predeterminado · Escribe al menos 2 caracteres";
+            SetProfileFeedback(value.Length >= 2 ? "Nombre guardado" : "Nombre predeterminado · Escribe al menos 2 caracteres");
         }
 
         private void ShowVisitorTab(bool visitor)
@@ -241,11 +250,15 @@ namespace CapyMergeDefense.Core
             string shortId = !string.IsNullOrEmpty(_profile.playerId) && _profile.playerId.Length > 11
                 ? _profile.playerId.Substring(0, 11) + "…"
                 : _profile.playerId;
-            _profileSummary.text = $"{journey.food:N0} frutas · {journey.tickets:N0} semillas\nID {shortId}";
+            int achCount = _profile.commercial?.claimedAchievements?.Count ?? 0;
+            int totalAch = MissionsAndAlbumCatalog.Achievements.Length;
+            _profileSummary.text = $"{_economy.permanentGold:N0} oro · {_economy.gems:N0} gemas · {journey.food:N0} frutas · {achCount}/{totalAch} logros\nID {shortId}";
             _profileRoute.text = JourneyRules.StageName(_economy.currentChapter);
             _profileStars.text = JourneyRules.Stars(journey).ToString("N0");
             _profileTrophies.text = _profile.arenaTrophies.ToString("N0");
-            _profileFeedback.text = "";
+            int towerBest = Mathf.Clamp(_profile.commercial?.eclipseTowerBestFloor ?? 0, 0, EclipseTowerMaxFloors);
+            if (_profileTower != null) _profileTower.text = $"P{towerBest}/{EclipseTowerMaxFloors}";
+            SetProfileFeedback("");
             _profileSetting.text = journey.openCabin ? "Cabaña" : RefugeNames[_refugeDestination];
             RefreshLobbyIdentityChip();
 
@@ -324,7 +337,7 @@ namespace CapyMergeDefense.Core
                 trophies = _profile.arenaTrophies,
                 setting = journey.openCabin ? 3 : _refugeDestination
             });
-            _profileFeedback.text = "Código copiado · Comparte tu tarjeta de progreso";
+            SetProfileFeedback("Código copiado · Comparte tu tarjeta de progreso");
         }
 
         private void SetVisitorArtwork(bool visible)

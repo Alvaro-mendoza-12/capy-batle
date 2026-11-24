@@ -289,7 +289,7 @@ namespace CapyMergeDefense.Combat
             float closest = 2.3f * 2.3f;
             foreach (EnemyEntity candidate in enemies)
             {
-                if (candidate == null || candidate == first || !candidate.isActiveAndEnabled) continue;
+                if (candidate == null || candidate == first || !candidate.IsTargetable) continue;
                 float distance = (candidate.transform.position - impact).sqrMagnitude;
                 if (distance >= closest) continue;
                 closest = distance;
@@ -309,7 +309,7 @@ namespace CapyMergeDefense.Combat
             float radiusSquared = radius * radius;
             foreach (EnemyEntity enemy in enemies)
             {
-                if (enemy == null || !enemy.isActiveAndEnabled || enemy == excluded ||
+                if (enemy == null || !enemy.IsTargetable || enemy == excluded ||
                     (enemy.transform.position - center).sqrMagnitude > radiusSquared) continue;
                 if (stun > 0) enemy.ApplyStun(stun);
                 if (damage > 0) enemy.TakeDamage(damage);
@@ -342,7 +342,7 @@ namespace CapyMergeDefense.Combat
             float bestScore = float.NegativeInfinity;
             foreach (EnemyEntity enemy in enemies)
             {
-                if (enemy == null || !enemy.isActiveAndEnabled) continue;
+                if (enemy == null || !enemy.IsTargetable) continue;
                 float distSq = (enemy.transform.position - origin).sqrMagnitude;
                 if (distSq > maxDistSq) continue;
                 float score = targetPriority switch
@@ -365,7 +365,7 @@ namespace CapyMergeDefense.Combat
             float best = radius * radius;
             foreach (EnemyEntity enemy in enemies)
             {
-                if (enemy == null || !enemy.isActiveAndEnabled ||
+                if (enemy == null || !enemy.IsTargetable ||
                     (visited > 0 && Array.IndexOf(_chain, enemy, 0, visited) >= 0)) continue;
                 float distance = (enemy.transform.position - origin).sqrMagnitude;
                 if (distance >= best) continue;

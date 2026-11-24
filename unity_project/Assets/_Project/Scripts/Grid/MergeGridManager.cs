@@ -65,6 +65,17 @@ namespace CapyMergeDefense.Grid
             OnGridChanged?.Invoke();
         }
 
+        public int OccupiedCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < TotalSlots; i++)
+                    if (_slots[i] != null) count++;
+                return count;
+            }
+        }
+
         public int FindFirstEmptySlot()
         {
             for (int i = 0; i < TotalSlots; i++)

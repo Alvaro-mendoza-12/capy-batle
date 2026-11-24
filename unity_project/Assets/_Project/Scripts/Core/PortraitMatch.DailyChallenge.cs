@@ -17,7 +17,7 @@ namespace CapyMergeDefense.Core
         {
             "Sin Pulso termal · Depende de tus fusiones.",
             "Enemigos rápidos · Avanzan un 18% más deprisa.",
-            "Invocación limitada · Empieza con un Arquero y 18 de maná."
+            "Maná restringido · Empiezas con 20 de maná para planear tu defensa."
         };
 
         private void CreateDailyChallenge()
@@ -58,7 +58,7 @@ namespace CapyMergeDefense.Core
             if (_mode != DefenseMode.DailyChallenge) return;
             _challengeStartedDay = UtcDay();
             _dailyChallengeRule = _challengeStartedDay % DailyChallengeRules.Length;
-            if (_dailyChallengeRule == 2) _economy.AddMana(18 - _economy.currentMana);
+            if (_dailyChallengeRule == 2) _economy.AddMana(20 - _economy.currentMana);
         }
 
         private void AwardDailyChallenge(bool won)

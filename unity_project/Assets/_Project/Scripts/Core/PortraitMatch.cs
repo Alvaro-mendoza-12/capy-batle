@@ -104,16 +104,24 @@ namespace CapyMergeDefense.Core
         private RuntimePerformanceProfiler _perfProfiler;
         private readonly PlayIntegrityClientBridge _playIntegrity = new PlayIntegrityClientBridge();
         private readonly AuthoritativeClockGuard _clockGuard = new AuthoritativeClockGuard();
+        private readonly CloudSaveRetryCoordinator _cloudSync = new CloudSaveRetryCoordinator();
         private PlayerSavePayload _profile;
         internal PlayIntegrityClientBridge PlayIntegrity => _playIntegrity;
         internal AuthoritativeClockGuard ClockGuard => _clockGuard;
+        internal CloudSaveRetryCoordinator CloudSync => _cloudSync;
         private static readonly Vector2 ArenaCenter = new Vector2(0, -73);
         private RectTransform _stage, _battle, _battleWorld, _enemyShadowLayer, _enemyLayer, _progress, _portal, _crystal;
         private Font _hubHeadingFont;
         private Font _font;
         private Font _displayFont;
         private Text _waveLabel, _lifeLabel, _manaLabel, _summonLabel, _upgradeLabel, _goldLabel, _status;
-        private Button _summon, _upgrade;
+        private Button _summon, _upgrade, _earlyWaveBtn;
+        private Text _earlyWaveLabel;
+        private RectTransform _manaBarFill;
+        private RawImage _manaBarImage;
+        private int _lessonSummonCount;
+        internal bool CanCallWaveEarly => _playing && !_matchPaused && !BattleLessonHoldsWaves
+            && _remainingToSpawn == _plannedEnemies && _enemies.Count == 0 && _spawnDelay > 0.35f;
         private Button _offline;
         private Text _offlineLabel, _offlineAmount;
         private RectTransform _storePanel;
@@ -266,8 +274,10 @@ namespace CapyMergeDefense.Core
                     _profile.journey.adopted.Add(unit.unit_id);
             _profile.pityCounter = _gacha.pullsWithoutLegendary;
             _profile.pendingOfflineGold = _offlineClaimable;
-            _profile.lastLogoutUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            _profile.lastLogoutUnixUtc = _clockGuard.GetTrustedUnixUtc(Time.realtimeSinceStartup);
             _save.SaveLocal(_profile);
+            if (_profile.identity?.IsNovvinLinked == true)
+                _cloudSync.MarkDirty();
         }
 
         private void CreateInterface()
@@ -393,9 +403,22 @@ namespace CapyMergeDefense.Core
             _progress.pivot = new Vector2(0, 0.5f);
             AddArt(_progress, null, NovvinAqua);
             _manaLabel = ResourceChip("Maná", _battle, new Vector2(-264, -645), 372, Sigil.Spark, NovvinAqua);
+            var manaTrack = Rect("Barra de maná", _manaLabel.transform.parent, new Vector2(8, -26), new Vector2(316, 8));
+            AddArt(manaTrack, null, new Color32(16, 14, 34, 240));
+            _manaBarFill = Rect("Progreso de maná", manaTrack, new Vector2(-158, 0), new Vector2(316, 6));
+            _manaBarFill.pivot = new Vector2(0f, 0.5f);
+            _manaBarImage = AddArt(_manaBarFill, null, NovvinAqua);
             _classicControlsRoot = Rect("Controles clásicos", _battle, Vector2.zero, Vector2.zero);
             _summon = MakeClassicSummonButton(_classicControlsRoot);
             _upgrade = MakeCombatButton("Mejorar", _classicControlsRoot, new Vector2(0, -762), new Vector2(270, 126), DeepTeal, Upgrade, out _upgradeLabel);
+            _earlyWaveBtn = MakeCombatButton("Llamar oleada ya", _battle, new Vector2(0, -882), new Vector2(460, 70), Saffron, () => CallNextWaveEarly(), out _earlyWaveLabel);
+            _earlyWaveLabel.fontSize = _earlyWaveLabel.resizeTextMaxSize = 27;
+            _earlyWaveLabel.resizeTextMinSize = 16;
+            _earlyWaveLabel.color = SummonReadyInk;
+            var earlyOutline = _earlyWaveLabel.GetComponent<Outline>();
+            if (earlyOutline != null) earlyOutline.enabled = false;
+            _earlyWaveBtn.targetGraphic.color = SummonReadyFill;
+            _earlyWaveBtn.gameObject.SetActive(false);
             _status = Label("Estado", _battle, "", new Vector2(0, -878), new Vector2(929, 56), 31, Cream);
             CreateDragGuideCaption();
             CreateHome();
@@ -417,6 +440,7 @@ namespace CapyMergeDefense.Core
             CreateCombatDepthHud();
             CreateTowerHud();
             CreatePortalCels();
+            CreatePurchaseCelebrationModal();
             ShowHome();
             CreateFirstPlayTutorial();
             CreateStudioIntro();
@@ -476,18 +500,18 @@ namespace CapyMergeDefense.Core
             ResetPulse();
             _grid.ClearGrid();
             _economy.ResetMatchEconomy();
-            if (mode == DefenseMode.Flood) _economy.AddMana(20);
-            if (mode == DefenseMode.Campaign && TwoTowers) _economy.AddMana(70);
-            else if (mode is DefenseMode.Towers or DefenseMode.Desert or DefenseMode.LocalCoop) _economy.AddMana(30); // 60 starting mana for 2 simultaneous lanes
-            if (mode == DefenseMode.TimeTrial) _economy.AddMana(30);
+            if (IsWaveCardsMode)
+                _economy.AddMana(10); // 40 starting mana for opening 4-card hand
+            else if (mode is DefenseMode.Flood or DefenseMode.Towers or DefenseMode.Desert
+                or DefenseMode.LocalCoop or DefenseMode.TimeTrial or DefenseMode.BossRush or DefenseMode.EclipseTower
+                || (mode == DefenseMode.Campaign && TwoTowers))
+                _economy.AddMana(15); // 45 starting mana for multi-lane/high-pressure openings (down from 100!)
             _trialKills = 0;
             _deployedFennec = false;
             _matchDefeated = 0;
+            _lessonSummonCount = 0;
             ResetDefeatLights();
             _matchTimedOut = false;
-            if (IsWaveCardsMode) _economy.AddMana(10); // 40 starting mana for opening card strategy!
-            if (mode == DefenseMode.BossRush) _economy.AddMana(30);  // 60 starting mana to prep against immediate Boss Rush!
-            if (mode == DefenseMode.EclipseTower) _economy.AddMana(20); // 50 starting mana for Eclipse Tower mutators!
             int masteryMana = MasteryStartingManaBonus();
             if (masteryMana > 0) _economy.AddMana(masteryMana);
             SetDailyChallengeRules();
@@ -507,9 +531,7 @@ namespace CapyMergeDefense.Core
             if (mode == DefenseMode.Campaign)
                 AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: true, won: false, abandoned: false);
             ResetCombatDepthMatchState();
-            GiveFirstCampaignArcher(BeginBattleLesson());
-            if (mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2)
-                _grid.TrySpawnUnitAt(4, "capi_archer", 1, out _);
+            GiveFirstCampaignArcher(BeginBattleLesson()); // Zero auto-deployed units on any mode!
             DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
             _audioManager?.SetMusic(climate switch
             {
@@ -530,12 +552,12 @@ namespace CapyMergeDefense.Core
             _status.text = mode switch
             {
                 DefenseMode.Horde => "Sobrevive. La Reina del Fango llega cada 5 oleadas.",
-                DefenseMode.Towers => "Defiende ambas torres. Cada una tiene 5 vidas.",
+                DefenseMode.Towers => "Defiende ambas torres · Coloca tus primeros capis.",
                 DefenseMode.LocalCoop => "J1 coloca capis · J2 da apoyo con el botón, R o A en el mando.",
                 DefenseMode.TimeTrial => "Elimina a 16 invasores y protege el cristal hasta que acabe el tiempo.",
                 DefenseMode.DailyChallenge => DailyChallengeRules[_dailyChallengeRule],
-                DefenseMode.Campaign when TwoTowers => "Dos rutas · protege las torres. Empiezas con 100 de maná.",
-                DefenseMode.Flood => "Oleadas rápidas. Empiezas con 20 de maná extra.",
+                DefenseMode.Campaign when TwoTowers => "Dos rutas · Protege las torres y administra tu maná.",
+                DefenseMode.Flood => "Oleadas rápidas · Empiezas con 45 de maná.",
                 DefenseMode.Jungle => "Selva · Coloca defensores en los tres carriles.",
                 DefenseMode.Desert => "Cañón · Mantén las dos torres en pie.",
                 DefenseMode.Frost => "Valle nevado · Las cartas cuestan 2 de maná extra.",
@@ -544,9 +566,9 @@ namespace CapyMergeDefense.Core
                 DefenseMode.ArenaDuel => "Duelo local · Fusiona para debilitar a la IA o derrota a la reina.",
                 DefenseMode.BossRush => "¡Asalto de 3 jefes! Interrumpe sus rugidos con el Pulso termal.",
                 DefenseMode.EclipseTower => EclipseTowerMutatorLabel(_eclipseTowerCurrentFloor),
-                _ => "Invoca dos capis. Arrastra un capi sobre otro igual."
+                _ => "Preparación · Invoca tus primeros capis antes de la oleada."
             };
-            BeginWave(1, 3.5f);
+            BeginWave(1, 4.2f);
             RefreshHud();
         }
 
@@ -612,6 +634,7 @@ namespace CapyMergeDefense.Core
             float now = Time.time;
             AnimatePresentation(Time.unscaledDeltaTime);
             AnimateBoutiqueAndCosmetics(Time.unscaledTime);
+            AnimatePurchaseCelebration(Time.unscaledTime);
             TickJuncoJump(Time.unscaledDeltaTime);
             TickRiverCrossing(Time.unscaledDeltaTime);
             TickStealthManor(Time.unscaledDeltaTime);
@@ -635,6 +658,30 @@ namespace CapyMergeDefense.Core
                 _nextHudRefresh = now + 0.1f;
                 RefreshHud();
             }
+        }
+
+        internal bool CallNextWaveEarly()
+        {
+            if (!CanCallWaveEarly) return false;
+            _spawnDelay = 0.05f;
+            _economy.AddMana(5);
+            RecordTelemetryManaGenerated(5);
+            SpawnFloatingText(new Vector2(0, 120), "+5 Maná · ¡Oleada adelantada!", GoldStar, 32, 0.80f, 1.25f);
+            _audioManager?.PlaySfx("sfx_card_select", 0.85f, 0.05f);
+            _status.text = "¡Oleada convocada! +5 de maná táctico.";
+            RefreshHud();
+            return true;
+        }
+
+        private float ComputeWaveDirectorSpawnDelay(int spawnedCount)
+        {
+            if (FirstTowerDefense)
+                return spawnedCount % 3 == 0 ? 2.10f : 1.15f;
+            float waveT = Mathf.Clamp01((_wave.currentWave - 1) / (float)Mathf.Max(1, WavesPerMatch - 1));
+            bool endOfSquad = spawnedCount > 0 && spawnedCount % 3 == 0;
+            if (endOfSquad)
+                return Mathf.Lerp(1.85f, 1.05f, waveT);
+            return Mathf.Lerp(0.76f, 0.44f, waveT);
         }
 
         internal void AdvanceMatch(float delta)
@@ -662,9 +709,8 @@ namespace CapyMergeDefense.Core
                 SpawnEnemy(BossEntersOnThisSpawn);
                 _remainingToSpawn--;
                 if (_battleLessonStep == LessonStep.Watch) SetBattleLessonStep(LessonStep.Pulse);
-                _spawnDelay += _mode == DefenseMode.Campaign && _routeLevel == 12 ? 1.60f
-                    : _wave.currentWave == 1 && _plannedEnemies - _remainingToSpawn < 4 ? 1.45f
-                    : Mathf.Lerp(1.34f, .80f, Mathf.Clamp01((_wave.currentWave - 1) / (float)(WavesPerMatch - 1)));
+                int spawnedCount = _plannedEnemies - _remainingToSpawn;
+                _spawnDelay += ComputeWaveDirectorSpawnDelay(spawnedCount);
             }
             for (int i = _enemies.Count - 1; i >= 0 && _playing; i--)
             {
@@ -705,8 +751,10 @@ namespace CapyMergeDefense.Core
                     view.HealthImage.color = hpRatio > 0.55f ? Mint : hpRatio > 0.28f ? GoldStar : Clay;
 
                 float hitSquash = Mathf.Clamp01((view.HitFlashUntil - _matchClock) / 0.11f);
-                float sx = view.Facing * (1f + 0.12f * hitSquash);
-                float sy = 1f - 0.11f * hitSquash;
+                float emergeT = view.Enemy.IsTargetable ? 1f : Mathf.Clamp01(view.Enemy.SpawnAge / EnemyEntity.PortalGraceSeconds);
+                float emergeScale = Mathf.Lerp(0.46f, 1f, emergeT);
+                float sx = view.Facing * emergeScale * (1f + 0.12f * hitSquash);
+                float sy = emergeScale * (1f - 0.11f * hitSquash);
 
                 // TRUE FRAME-BY-FRAME ENEMY ANIMATION (no fake UV warping or image tilting!)
                 if (view.WalkStrip != null)
@@ -739,14 +787,16 @@ namespace CapyMergeDefense.Core
                     view.Art.rectTransform.localRotation = Quaternion.identity;
                 }
 
-                // Clear hit flash / slow frost / stun feedback
-                view.Art.color = _matchClock < view.HitFlashUntil
-                    ? new Color(1f, 0.96f, 0.78f, 1f)
-                    : view.Enemy.stunTimer > 0f
-                        ? GoldStar
-                        : view.Enemy.slowTimer > 0f
-                            ? new Color32(142, 238, 255, 255)
-                            : view.Tint;
+                // Clear portal-emerge, hit flash, slow frost & stun feedback
+                view.Art.color = !view.Enemy.IsTargetable
+                    ? Color.Lerp(NovvinAqua, view.Tint, emergeT)
+                    : _matchClock < view.HitFlashUntil
+                        ? new Color(1f, 0.96f, 0.78f, 1f)
+                        : view.Enemy.stunTimer > 0f
+                            ? GoldStar
+                            : view.Enemy.slowTimer > 0f
+                                ? new Color32(142, 238, 255, 255)
+                                : view.Tint;
                 view.Art.rectTransform.anchoredPosition = next;
                 if (view.Shadow != null)
                     view.Shadow.rectTransform.anchoredPosition = next + new Vector2(0, -view.Art.rectTransform.sizeDelta.y * 0.34f);
@@ -756,8 +806,8 @@ namespace CapyMergeDefense.Core
             {
                 _clearedWaves = _wave.currentWave;
                 _waveClearBounceUntil = _matchClock + 0.45f;
-                _earnedGold += Mathf.FloorToInt(25f * Mathf.Pow(1.15f, Mathf.Min(_wave.currentWave - 1, 38)));
-                _economy.AddMana(IsWaveCardsMode ? (8 + 2 * _wave.currentWave) : (16 + 4 * _wave.currentWave));
+                _earnedGold += Mathf.FloorToInt(14f * Mathf.Pow(1.11f, Mathf.Min(_wave.currentWave - 1, 38)));
+                _economy.AddMana(IsWaveCardsMode ? (6 + Mathf.Min(_wave.currentWave, 8)) : (8 + Mathf.Min(_wave.currentWave, 10)));
                 if (_wave.currentWave % 3 == 0)
                 {
                     var available = _catalogOrder.FindAll(IsUnitUnlocked);
@@ -765,7 +815,7 @@ namespace CapyMergeDefense.Core
                         AddMatchFragments(available[UnityEngine.Random.Range(0, available.Count)].unit_id, 2);
                 }
                 if (!_horde && _mode != DefenseMode.TimeTrial && _wave.currentWave == WaveLimit) EndMatch(_bossDefeated);
-                else BeginWave(_wave.currentWave + 1, 2f);
+                else BeginWave(_wave.currentWave + 1, 3.2f);
             }
         }
 
@@ -784,10 +834,12 @@ namespace CapyMergeDefense.Core
             float hp = _wave.ComputeEnemyHp(Mathf.Min(_wave.currentWave, 40), boss);
             (float toughness, float pace, float width) = EnemyStyle(kind);
             if (_mode == DefenseMode.Campaign && _routeLevel == 1 && _wave.currentWave <= 3) hp *= .80f;
-            if (_mode == DefenseMode.Campaign && TwoTowers)
+            if (TwoTowers)
             {
-                hp *= FirstTowerDefense ? (boss ? .46f : .58f) : (boss ? .63f : .68f);
-                speed *= .88f;
+                hp *= FirstTowerDefense ? (boss ? .36f : .42f)
+                    : _mode == DefenseMode.Flood ? (boss ? .56f : .66f)
+                    : (boss ? .60f : .66f);
+                if (_mode == DefenseMode.Campaign) speed *= .88f;
             }
             if (_mode == DefenseMode.Campaign && _routeLevel > 2 && !FirstTowerDefense)
             {
@@ -817,14 +869,15 @@ namespace CapyMergeDefense.Core
             view.Enemy.Initialize(route, hp, speed, boss);
             view.Enemy.Lane = lane;
             view.Enemy.Element = AssignEnemyElement(kind);
+            view.Enemy.manaReward = EnemyManaReward(kind);
             view.Enemy.crystalDamage = boss ? 3 : kind == EnemyKind.Elite ? 2 : 1;
             view.Enemy.stunResistance = kind == EnemyKind.Flyer ? .63f : 0;
-            // Specialized Enemy Behavior 3: Armored Tanks in advanced stages enter with a frontal Rock Shield (weak to Lightning/Stone!)
-            if (!boss && kind == EnemyKind.Tank && ((_mode == DefenseMode.Campaign && _routeLevel >= 6) || (_horde && _wave.currentWave >= 4) || _mode == DefenseMode.EclipseTower))
+            // Specialized Enemy Behavior 3: Armored Tanks enter with a frontal Rock Shield from Stage 1-03+ / Wave 3+ (weak to Lightning/Stone!)
+            if (!boss && kind == EnemyKind.Tank && ((_mode == DefenseMode.Campaign && _routeLevel >= 3) || _wave.currentWave >= 3 || _mode == DefenseMode.EclipseTower))
             {
-                float shieldRatio = _mode == DefenseMode.EclipseTower && (_eclipseTowerCurrentFloor - 1) % 5 == 0 ? 0.34f : 0.18f;
+                float shieldRatio = _mode == DefenseMode.EclipseTower && (_eclipseTowerCurrentFloor - 1) % 5 == 0 ? 0.34f : 0.22f;
                 view.Enemy.SetShield(hp * shieldRatio);
-                view.Enemy.damageReduction = 0.06f;
+                view.Enemy.damageReduction = 0.08f;
             }
             view.Kind = kind;
             view.NextCounterattack = _matchClock + 1.55f;
@@ -1003,6 +1056,8 @@ namespace CapyMergeDefense.Core
             if (!abandoned) RecordMissionBattleFinished(won);
             if (_mode == DefenseMode.Campaign)
                 AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: false, won: won, abandoned: abandoned);
+            if (!abandoned)
+                AnalyticsAndRetentionTracker.RecordMatchCompleted(_profile, ModeName, _matchClock, won);
             if (won && _earnedGold > 0 && Mathf.Abs(JourneyRules.Week(UtcDay())) % 5 == 0)
                 _earnedGold = (long)Math.Ceiling(_earnedGold * 1.20);
             if (won && _earnedGold > 0 && MasteryLevel(3) > 0)
@@ -1031,10 +1086,23 @@ namespace CapyMergeDefense.Core
                 int manaCost = Mathf.RoundToInt(_economy.GetNextSummonManaCost());
                 _economy.TrySpendManaForSummon();
                 RecordTelemetrySummon(manaCost);
+                AnalyticsAndRetentionTracker.RecordHeroDeployed(_profile, unit.unitId);
                 StageBurst(SlotCenter(unit.slotIndex), Mint, 6);
                 _audioManager?.PlaySfx("sfx_summon", 0.78f, 0.06f);
-                if (summons == 0) _openingUnit = unit.unitId;
-                if (_battleLessonStep == LessonStep.Summon) SetBattleLessonStep(LessonStep.Merge);
+                if (summons == 0)
+                {
+                    _openingUnit = unit.unitId;
+                    if (_wave.currentWave == 1 && _remainingToSpawn == _plannedEnemies && _spawnDelay > 1.8f)
+                        _spawnDelay = 1.8f;
+                }
+                if (_battleLessonStep == LessonStep.Summon)
+                {
+                    _lessonSummonCount++;
+                    if (_lessonSummonCount >= 2 || _grid.OccupiedCount >= 2)
+                        SetBattleLessonStep(LessonStep.Merge);
+                    else
+                        _battleLessonMessage.text = "¡Bien! Toca Invocar una vez más para tener dos Arqueros.";
+                }
                 if (summons == 1) _status.text = "Fusiona el par para subir de rango o cubre dos caminos.";
                 RefreshHud();
             }
@@ -1242,9 +1310,30 @@ namespace CapyMergeDefense.Core
             _waveLabel.text = _mode == DefenseMode.Campaign ? $"NIVEL {JourneyRules.StageName(_routeLevel)}  ·  OLEADA {_wave.currentWave} / {WaveLimit}" :
                 $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (ShowsWaveLimit ? $" / {WaveLimit}" : "");
             if (IsBossWave) _waveLabel.text += "  ·  JEFE";
-            _manaLabel.text = $"Maná  {Mathf.FloorToInt(_economy.currentMana)}";
-            _goldLabel.text = $"Oro  {_economy.permanentGold}";
+            int currentMana = Mathf.FloorToInt(_economy.currentMana);
+            int maxMana = Mathf.RoundToInt(EconomyAndOfflineManager.MaxMatchMana);
+            _manaLabel.text = $"Maná  {currentMana}/{maxMana}";
             int cost = Mathf.RoundToInt(_economy.GetNextSummonManaCost());
+            if (_manaBarFill != null)
+            {
+                float manaRatio = Mathf.Clamp01(_economy.currentMana / EconomyAndOfflineManager.MaxMatchMana);
+                _manaBarFill.localScale = new Vector3(manaRatio, 1f, 1f);
+                if (_manaBarImage != null)
+                    _manaBarImage.color = manaRatio >= 0.90f ? GoldStar : currentMana < cost ? Peach : NovvinAqua;
+            }
+            if (_earlyWaveBtn != null)
+            {
+                bool canCall = CanCallWaveEarly;
+                _earlyWaveBtn.gameObject.SetActive(canCall);
+                if (canCall)
+                {
+                    var rt = _earlyWaveBtn.GetComponent<RectTransform>();
+                    rt.anchoredPosition = IsWaveCardsMode ? new Vector2(0, 605) : new Vector2(0, -882);
+                    rt.sizeDelta = IsWaveCardsMode ? new Vector2(420, 62) : new Vector2(460, 70);
+                    _earlyWaveLabel.text = $"¡Oleada ya! (+5) · {Mathf.CeilToInt(_spawnDelay)} s";
+                }
+            }
+            _goldLabel.text = $"Oro  {_economy.permanentGold}";
             RefreshClassicSummonButton(cost);
             int upgrade = _economy.NextUpgradeCost;
             _upgradeLabel.text = upgrade > 0 ? $"Escuadrón\nNv. {_economy.matchSummonLevel} · {upgrade}" : "Escuadrón\nNv. 4 · Máximo";

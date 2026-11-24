@@ -19,7 +19,7 @@ namespace CapyMergeDefense.Core
         private Text _fragmentCost;
         private Text _checkoutStatus;
         private string _selectedRechargeSku;
-        private const int FragmentGold = 250;
+        private const int FragmentGold = 200;
 
         private void CreateGemsRecharge()
         {
@@ -27,6 +27,8 @@ namespace CapyMergeDefense.Core
             if (_billing == null) _billing = gameObject.AddComponent<GooglePlayBillingService>();
             _billing.OnCatalogUpdated += RefreshBillingPricesUi;
             _billing.DeliverPurchase = HandlePlayBillingPurchaseGranted;
+            _billing.DeliverServerVerifiedPurchase = HandleServerAuthorizedPurchaseGranted;
+            _billing.ServerReceiptVerifierAsync = VerifyPurchaseAuthoritativelyBeforeDeliveryAsync;
             _billing.OnPurchaseTokenDelivered += HandlePlayBillingPurchaseTokenDelivered;
             _billing.OnPurchaseError += HandlePlayBillingPurchaseError;
             _billing.OnPurchasePending += HandlePlayBillingPurchasePending;
@@ -205,7 +207,7 @@ namespace CapyMergeDefense.Core
             }
         }
 
-        private bool HandlePlayBillingPurchaseGranted(string sku, string receipt)
+        internal bool HandlePlayBillingPurchaseGranted(string sku, string receipt)
         {
             if (_profile == null || !_shopProductsBySku.TryGetValue(sku, out var product) ||
                 (!product.one_time_purchase && product.base_gems <= 0)) return false;
@@ -220,6 +222,19 @@ namespace CapyMergeDefense.Core
             _profile.deliveredPlayReceipts.Add(receipt);
             AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "completed");
 
+            string celebSubtitle = null;
+            string celebTitle = null;
+            string celebDetail = null;
+            Texture2D celebArt = null;
+            string celebBadge = "GOOGLE PLAY VERIFICADO";
+            string celebSecondaryLabel = "Explorar Boutique";
+            Action celebSecondaryAction = () =>
+            {
+                if (_recharge != null) _recharge.gameObject.SetActive(false);
+                if (_productPanel != null) _productPanel.gameObject.SetActive(false);
+                OpenBoutique();
+            };
+
             if (product.one_time_purchase)
             {
                 if (product.removes_optional_ads)
@@ -229,6 +244,12 @@ namespace CapyMergeDefense.Core
                         _profile.noAdsPassPurchased = true;
                         LocalContentRules.Record(_profile.localContent, "Google Play · Pase Sin Anuncios activado");
                         if (_productStatus != null) _productStatus.text = "¡Pase Sin Anuncios activado!";
+                        celebSubtitle = "¡Beneficio permanente activado!";
+                        celebTitle = product.name;
+                        celebDetail = "Cofre duplicado, reanimación y recompensas opcionales sin anuncios.";
+                        celebArt = OfferArtwork(product);
+                        celebSecondaryLabel = "Ver inventario";
+                        celebSecondaryAction = OpenInventory;
                     }
                 }
                 else if (!_profile.welcomePackPurchased)
@@ -244,6 +265,16 @@ namespace CapyMergeDefense.Core
                     }
                     LocalContentRules.Record(_profile.localContent, $"Google Play · Paquete Bienvenida (+{product.gems} gemas, +{product.gold:N0} oro)");
                     if (_productStatus != null) _productStatus.text = $"¡Recibiste {product.gems} gemas, {product.gold:N0} oro y Caballero Rayo!";
+                    celebSubtitle = "¡Paquete exclusivo desbloqueado!";
+                    celebTitle = product.name;
+                    celebDetail = $"+{product.gems:N0} gemas · +{product.gold:N0} oro · Caballero Rayo (Épico)";
+                    celebArt = HeroPortrait(product.guaranteed_unit_id) ?? OfferArtwork(product);
+                    celebSecondaryLabel = "Ver equipo";
+                    celebSecondaryAction = () =>
+                    {
+                        if (_productPanel != null) _productPanel.gameObject.SetActive(false);
+                        ShowHubPage(HubPage.Team);
+                    };
                 }
             }
             else if (product.base_gems > 0)
@@ -259,6 +290,13 @@ namespace CapyMergeDefense.Core
                 LocalContentRules.Record(_profile.localContent, $"Recarga Google Play · +{granted:N0} gemas ({product.name})");
                 if (_checkoutStatus != null)
                     _checkoutStatus.text = $"¡Recarga acreditada! +{granted:N0} gemas añadidas a tu cuenta.";
+                celebSubtitle = firstTime && product.first_purchase_multiplier > 1f
+                    ? "¡Bono de primera recarga ×2 aplicado!"
+                    : "¡Recarga de gemas acreditada!";
+                celebTitle = $"+{granted:N0} Gemas";
+                celebDetail = $"{product.name} · Ya disponibles para Skins, Boutique y Santuario.";
+                celebArt = OfferArtwork(product);
+                celebBadge = firstTime && product.first_purchase_multiplier > 1f ? "BONO ×2 APLICADO" : "RECARGA CONFIRMADA";
             }
 
             SaveProfile();
@@ -270,6 +308,20 @@ namespace CapyMergeDefense.Core
             RefreshWardrobe();
             RefreshMarket();
             RefreshHud();
+            if (!string.IsNullOrEmpty(celebTitle))
+            {
+                ShowPurchaseCelebration(
+                    subtitle: celebSubtitle,
+                    itemTitle: celebTitle,
+                    itemDetail: celebDetail,
+                    artwork: celebArt,
+                    badgeText: celebBadge,
+                    accentColor: GoldStar,
+                    primaryLabel: "¡Genial!",
+                    primaryAction: null,
+                    secondaryLabel: celebSecondaryLabel,
+                    secondaryAction: celebSecondaryAction);
+            }
             return true;
         }
 
@@ -301,6 +353,89 @@ namespace CapyMergeDefense.Core
             if (_checkoutStatus != null && _billing != null) _checkoutStatus.text = _billing.LastStatusMessage;
         }
 
+        internal bool HandleServerAuthorizedPurchaseGranted(string sku, string receipt, CapyMergeDefense.Auth.NovvinPurchaseVerifyResponseDto serverResp)
+        {
+            if (_profile == null || serverResp == null) return false;
+            if (serverResp.serverUnixUtc > 0) _clockGuard.SyncServerUtc(serverResp.serverUnixUtc, Time.realtimeSinceStartup);
+            _profile.deliveredPlayReceipts ??= new List<string>();
+            if (_profile.deliveredPlayReceipts.Contains(receipt))
+            {
+                AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "duplicate_blocked");
+                SaveProfile();
+                return true;
+            }
+            _profile.deliveredPlayReceipts.Add(receipt);
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "completed");
+
+            if (serverResp.noAdsUnlocked)
+            {
+                _profile.noAdsPassPurchased = true;
+                LocalContentRules.Record(_profile.localContent, "Google Play (Verificado Servidor) · Pase Sin Anuncios");
+            }
+            if (sku == "pack_welcome_099")
+                _profile.welcomePackPurchased = true;
+            if (serverResp.grantedGems > 0)
+                _economy.AddGems(serverResp.grantedGems);
+            if (serverResp.grantedGold > 0)
+                _economy.AddPermanentGold(serverResp.grantedGold);
+            if (!string.IsNullOrEmpty(serverResp.grantedUnitId))
+            {
+                if (!_profile.journey.adopted.Contains(serverResp.grantedUnitId))
+                    _profile.journey.adopted.Add(serverResp.grantedUnitId);
+                PlayerProgression.AddFragments(_profile, serverResp.grantedUnitId, 5);
+            }
+            if (serverResp.isFirstRecharge && _profile.localContent != null)
+            {
+                int tierIdx = _gemPackageActions.FindIndex(x => x.Product.sku == sku);
+                if (tierIdx >= 0) _profile.localContent.firstRechargeMask |= 1 << tierIdx;
+            }
+
+            SaveProfile();
+            PlayCue(2);
+            RefreshRechargeSelection();
+            if (_rechargeBalance != null) _rechargeBalance.text = $"{_economy.gems:N0} gemas";
+            if (_checkoutStatus != null)
+                _checkoutStatus.text = serverResp.grantedGems > 0
+                    ? $"¡Compra verificada por servidor! +{serverResp.grantedGems:N0} gemas acreditadas."
+                    : "¡Compra verificada por servidor y activada!";
+            RefreshWardrobe();
+            RefreshMarket();
+            RefreshHud();
+
+            _shopProductsBySku.TryGetValue(sku, out var verifiedProduct);
+            string vTitle = serverResp.noAdsUnlocked ? (verifiedProduct?.name ?? "Pase Sin Anuncios")
+                : sku == "pack_welcome_099" ? (verifiedProduct?.name ?? "Paquete Bienvenida")
+                : $"+{serverResp.grantedGems:N0} Gemas";
+            string vSub = serverResp.isFirstRecharge ? "¡Bono de primera recarga ×2 acreditado!"
+                : serverResp.noAdsUnlocked ? "¡Beneficio permanente activado!"
+                : "¡Compra verificada por el servidor!";
+            string vDetail = serverResp.noAdsUnlocked
+                ? "Beneficios sin anuncios activos y respaldados en tu cuenta."
+                : sku == "pack_welcome_099"
+                    ? $"+{serverResp.grantedGems:N0} gemas · +{serverResp.grantedGold:N0} oro · Caballero Rayo"
+                    : "Tus gemas ya están listas para Skins, Boutique y Santuario.";
+            Texture2D vArt = !string.IsNullOrEmpty(serverResp.grantedUnitId)
+                ? HeroPortrait(serverResp.grantedUnitId)
+                : verifiedProduct != null ? OfferArtwork(verifiedProduct) : V2Tex("UI/IconGem");
+            ShowPurchaseCelebration(
+                subtitle: vSub,
+                itemTitle: vTitle,
+                itemDetail: vDetail,
+                artwork: vArt,
+                badgeText: "SERVIDOR VERIFICADO",
+                accentColor: NovvinAqua,
+                primaryLabel: "¡Genial!",
+                primaryAction: null,
+                secondaryLabel: serverResp.grantedGems > 0 ? "Explorar Boutique" : "Ver inventario",
+                secondaryAction: () =>
+                {
+                    if (_recharge != null) _recharge.gameObject.SetActive(false);
+                    if (_productPanel != null) _productPanel.gameObject.SetActive(false);
+                    if (serverResp.grantedGems > 0) OpenBoutique(); else OpenInventory();
+                });
+            return true;
+        }
+
         internal void ApplyServerPurchaseEntitlements(CapyMergeDefense.Auth.NovvinPurchaseEntitlementsDto entitlements)
         {
             if (_profile == null || entitlements == null) return;
@@ -314,6 +449,36 @@ namespace CapyMergeDefense.Core
             {
                 _profile.noAdsPassPurchased = true;
                 changed = true;
+            }
+            if (entitlements.revokedSkus != null)
+            {
+                foreach (string revoked in entitlements.revokedSkus)
+                {
+                    if (revoked == "pass_noads_299" && !entitlements.noAdsPassPurchased && _profile.noAdsPassPurchased)
+                    {
+                        _profile.noAdsPassPurchased = false;
+                        LocalContentRules.Record(_profile.localContent, "Google Play · Pase Sin Anuncios revocado por reembolso");
+                        changed = true;
+                    }
+                    if (revoked == "pack_welcome_099" && !entitlements.welcomePackPurchased && _profile.welcomePackPurchased)
+                    {
+                        _profile.welcomePackPurchased = false;
+                        LocalContentRules.Record(_profile.localContent, "Google Play · Paquete Bienvenida revocado por reembolso");
+                        changed = true;
+                    }
+                }
+            }
+            if (entitlements.activeReceiptHashes != null)
+            {
+                _profile.deliveredPlayReceipts ??= new List<string>();
+                foreach (string hash in entitlements.activeReceiptHashes)
+                {
+                    if (!string.IsNullOrEmpty(hash) && !_profile.deliveredPlayReceipts.Contains(hash))
+                    {
+                        _profile.deliveredPlayReceipts.Add(hash);
+                        changed = true;
+                    }
+                }
             }
             if (entitlements.claimedFirstRechargeSkus != null && _profile.localContent != null)
             {

@@ -6,6 +6,7 @@ apply from: '../shared/common.gradle'
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'com.android.billingclient:billing:8.3.0'
+    implementation 'com.google.android.play:integrity:1.4.0'
     implementation 'androidx.annotation:annotation:1.8.2'
 **DEPS**}
 

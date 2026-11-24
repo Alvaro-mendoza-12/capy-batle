@@ -1,9 +1,16 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using CapyMergeDefense.Auth;
 using CapyMergeDefense.Combat;
 using CapyMergeDefense.Data;
+using CapyMergeDefense.Economy;
 using CapyMergeDefense.Grid;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace CapyMergeDefense.Tests
 {
@@ -555,6 +562,257 @@ namespace CapyMergeDefense.Tests
             {
                 Object.DestroyImmediate(envGo);
             }
+        }
+
+        [Test]
+        public void Cycle12_Deep14DomainCloudSaveConflictMerge_ServerEntitlementRevocation_And_AnalyticsPiiSanitizer_AreVerified()
+        {
+            // Device 1: higher chapter, Eclipse Tower floor 9, No Ads Pass, Samurai skin, Relic #0 Lv 5, Hero Lv 11 + Evo 3
+            var dev1 = new PlayerSavePayload
+            {
+                playerId = "cb_1111222233334444",
+                chapter = 24,
+                gold = 8400,
+                gems = 320,
+                evolutionEssence = 14,
+                noAdsPassPurchased = true,
+                equippedRelic = 0,
+                masteryLevels = new[] { 3, 2, 1, 4, 2, 1 },
+                deliveredPlayReceipts = new List<string> { "REC_DEV1" },
+                units = new List<UnitProgress>
+                {
+                    new UnitProgress { unitId = "capi_archer", level = 11, fragments = 40, evolutionStage = 3, attackTraining = 3 },
+                    new UnitProgress { unitId = "capi_pyro", level = 7, fragments = 18, evolutionStage = 1 }
+                },
+                journey = new JourneyProgress
+                {
+                    experience = 5400,
+                    food = 95,
+                    adopted = new List<string> { "capi_archer", "capi_pyro", "capi_frost" },
+                    scores = new List<StageScore> { new StageScore { number = 1, stars = 3 }, new StageScore { number = 24, stars = 2 } }
+                },
+                commercial = new CommercialProgress
+                {
+                    saveRevision = 5,
+                    ascensionNectar = 4,
+                    eclipseTowerBestFloor = 9,
+                    relicLevels = new[] { 5, 1, 1, 1 },
+                    ownedCosmetics = new List<string> { "skin_samurai" },
+                    claimedAlbumSets = new List<string> { "set_marsh" },
+                    claimedAchievements = new List<string> { "ach_boss_1" },
+                    roadmapClaimedMask = 1 << 0
+                }
+            };
+
+            // Device 2: played offline, Welcome Pack purchased, Hero Archer Lv 13, new Hero Frost Lv 6, Relic #2 Lv 4, Stage 24 3-star, Astral skin, Achievement #2
+            var dev2 = new PlayerSavePayload
+            {
+                playerId = "cb_1111222233334444",
+                chapter = 18,
+                gold = 4100,
+                gems = 610,
+                evolutionEssence = 9,
+                welcomePackPurchased = true,
+                masteryLevels = new[] { 1, 5, 1, 2, 2, 3 },
+                deliveredPlayReceipts = new List<string> { "REC_DEV2" },
+                units = new List<UnitProgress>
+                {
+                    new UnitProgress { unitId = "capi_archer", level = 13, fragments = 25, evolutionStage = 2, guardTraining = 4 },
+                    new UnitProgress { unitId = "capi_frost", level = 6, fragments = 30, evolutionStage = 1 }
+                },
+                journey = new JourneyProgress
+                {
+                    experience = 6100,
+                    food = 120,
+                    adopted = new List<string> { "capi_archer", "capi_lightning" },
+                    scores = new List<StageScore> { new StageScore { number = 24, stars = 3 }, new StageScore { number = 12, stars = 3 } }
+                },
+                commercial = new CommercialProgress
+                {
+                    saveRevision = 4,
+                    ascensionNectar = 6,
+                    eclipseTowerBestFloor = 4,
+                    relicLevels = new[] { 2, 1, 4, 1 },
+                    ownedCosmetics = new List<string> { "skin_astral" },
+                    claimedAlbumSets = new List<string> { "set_frost" },
+                    claimedAchievements = new List<string> { "ach_tower_1" },
+                    roadmapClaimedMask = 1 << 3
+                }
+            };
+
+            var merged = CloudSaveSyncCoordinator.ResolveConflictPreserveEntitlements(dev2, dev1);
+            Assert.AreEqual(24, merged.chapter);
+            Assert.AreEqual(6100, merged.journey.experience);
+            Assert.AreEqual(120, merged.journey.food);
+            Assert.AreEqual(6, merged.commercial.ascensionNectar);
+            Assert.AreEqual(14, merged.evolutionEssence);
+            Assert.AreEqual(9, merged.commercial.eclipseTowerBestFloor);
+            Assert.IsTrue(merged.noAdsPassPurchased, "Device 1 No Ads Pass must survive merge.");
+            Assert.IsTrue(merged.welcomePackPurchased, "Device 2 Welcome Pack must survive merge.");
+            CollectionAssert.Contains(merged.deliveredPlayReceipts, "REC_DEV1");
+            CollectionAssert.Contains(merged.deliveredPlayReceipts, "REC_DEV2");
+            Assert.AreEqual(13, merged.units.Find(u => u.unitId == "capi_archer").level);
+            Assert.AreEqual(40, merged.units.Find(u => u.unitId == "capi_archer").fragments);
+            Assert.AreEqual(3, merged.units.Find(u => u.unitId == "capi_archer").evolutionStage);
+            Assert.AreEqual(4, merged.units.Find(u => u.unitId == "capi_archer").guardTraining);
+            Assert.IsNotNull(merged.units.Find(u => u.unitId == "capi_frost"));
+            Assert.AreEqual(5, merged.commercial.relicLevels[0]);
+            Assert.AreEqual(4, merged.commercial.relicLevels[2]);
+            Assert.AreEqual(5, merged.masteryLevels[1]);
+            Assert.AreEqual(3, merged.journey.scores.Find(s => s.number == 24).stars);
+            Assert.AreEqual((1 << 0) | (1 << 3), merged.commercial.roadmapClaimedMask);
+            CollectionAssert.Contains(merged.commercial.ownedCosmetics, "skin_samurai");
+            CollectionAssert.Contains(merged.commercial.ownedCosmetics, "skin_astral");
+            CollectionAssert.Contains(merged.commercial.claimedAchievements, "ach_boss_1");
+            CollectionAssert.Contains(merged.commercial.claimedAchievements, "ach_tower_1");
+
+            // Server refund revocation cleanly revokes refunded SKU while preserving active one
+            CloudSaveSyncCoordinator.ReconcileServerEntitlements(merged, new NovvinPurchaseEntitlementsDto
+            {
+                noAdsPassPurchased = false,
+                welcomePackPurchased = true,
+                revokedSkus = new[] { "pass_noads_299" }
+            });
+            Assert.IsFalse(merged.noAdsPassPurchased, "Refunded pass_noads_299 must be revoked cleanly.");
+            Assert.IsTrue(merged.welcomePackPurchased, "Active welcomePackPurchased must remain untouched.");
+
+            // Client PII sanitizer strips sensitive payloads
+            Assert.AreEqual("{\"redacted\":true}", ConsentAwareRemoteAnalyticsSink.SanitizeJsonNoPii("{\"email\":\"test@novvinapp.com\"}"));
+            Assert.AreEqual("{\"stage\":4}", ConsentAwareRemoteAnalyticsSink.SanitizeJsonNoPii("{\"stage\":4}"));
+        }
+
+        [UnityTest]
+        public IEnumerator Cycle12_LiveHttpUnityToNovvinBackend_Billing_Integrity_TwoDeviceCloudSave_And_OptInAnalytics_EndToEnd()
+        {
+            string baseUrl = Environment.GetEnvironmentVariable("CAPY_LIVE_BACKEND_URL");
+            string token = Environment.GetEnvironmentVariable("CAPY_LIVE_BACKEND_TOKEN");
+            string playerId = Environment.GetEnvironmentVariable("CAPY_LIVE_BACKEND_PLAYER_ID");
+            if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(playerId))
+                Assert.Ignore("Skipping live HTTP backend test when CAPY_LIVE_BACKEND_URL is not running.");
+
+            var saveGo = new GameObject("LiveBackendSaveSvc");
+            var saveSvc = saveGo.AddComponent<SaveAndBackendSyncService>();
+            saveSvc.StorageKey = "CAPY_TEST_LIVE_HTTP_C12";
+            var billingGo = new GameObject("LiveBackendBillingSvc");
+            var billingSvc = billingGo.AddComponent<GooglePlayBillingService>();
+
+            var task = RunLiveHttpE2EAsync(baseUrl, token, playerId, saveSvc, billingSvc);
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (!task.IsCompleted && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Object.DestroyImmediate(saveGo);
+            Object.DestroyImmediate(billingGo);
+
+            Assert.IsTrue(task.IsCompleted, "Live HTTP Unity <-> NOVVIN E2E test timed out after 30s.");
+            task.GetAwaiter().GetResult();
+        }
+
+        private static async Task RunLiveHttpE2EAsync(
+            string baseUrl,
+            string token,
+            string playerId,
+            SaveAndBackendSyncService saveSvc,
+            GooglePlayBillingService billingSvc)
+        {
+            using var client = new NovvinAuthClient(baseUrl);
+
+            // 1. Authoritative Server UTC Clock Sync
+            var timeRes = await client.FetchServerTimeAsync();
+            Assert.IsTrue(timeRes.Ok, "GET /time must succeed against live NOVVIN backend.");
+            var clock = new AuthoritativeClockGuard();
+            clock.SyncServerUtc(timeRes.Data.serverUnixUtc, 10f);
+            Assert.IsTrue(clock.HasAuthoritativeServerTime);
+
+            // 2. Server-First Google Play Billing Verification (rejects forged, accepts verified, delivers exact server gems!)
+            int deliveredGems = 0;
+            billingSvc.RequireAuthoritativeServerVerification = true;
+            billingSvc.DeliverServerVerifiedPurchase = (sku, digest, srvResp) =>
+            {
+                deliveredGems += srvResp.grantedGems;
+                return true;
+            };
+            billingSvc.ServerReceiptVerifierAsync = async (sku, pToken, ordId) =>
+            {
+                var v = await client.VerifyGooglePlayPurchaseAsync(token, playerId, sku, pToken, ordId);
+                return new ServerBillingVerificationOutcome
+                {
+                    Accepted = v.Ok && v.Data != null && v.Data.verifiedByServer,
+                    VerifiedByAuthoritativeServer = v.Ok && v.Data != null && v.Data.verifiedByServer,
+                    Reason = v.UserMessage,
+                    ServerPayload = v.Data
+                };
+            };
+            Assert.IsTrue(billingSvc.IsServerReceiptVerificationActive);
+
+            bool forgedOk = await billingSvc.VerifyAndDeliverAuthoritativelyAsync("gems_handful_099", "tok_forged_unity_999999", "GPA.BAD");
+            Assert.IsFalse(forgedOk, "Forged receipt must be rejected by live backend BEFORE delivering gems.");
+            Assert.AreEqual(0, deliveredGems);
+
+            bool realOk = await billingSvc.VerifyAndDeliverAuthoritativelyAsync("gems_handful_099", "tok_unity_valid_first_001", "GPA.OK.1");
+            Assert.IsTrue(realOk, "Valid receipt must be verified by live backend and delivered.");
+            Assert.AreEqual(120, deliveredGems, "First-purchase 2x bonus (120 gems) must come authoritatively from server.");
+
+            // 3. Google Play Integrity API Challenge + Risk Verdict Flow
+            var integrity = new PlayIntegrityClientBridge();
+            var intReport = await integrity.AttestWithBackendAsync(
+                client, token, playerId, "purchase",
+                nonce => Task.FromResult("jwe_unity_live_token_" + nonce));
+            Assert.AreEqual(PlayIntegrityReadiness.AttestedByBackend, intReport.Readiness);
+            Assert.IsTrue(intReport.IsProductionAttested);
+            Assert.AreEqual("ALLOW", integrity.LastDecision);
+
+            // 4. Two-Device Cloud Save Sync + 409 Conflict Auto-Merge Preserving Purchases
+            var dev1 = new PlayerSavePayload
+            {
+                playerId = playerId,
+                chapter = 22,
+                gold = 7500,
+                gems = 440,
+                noAdsPassPurchased = true,
+                deliveredPlayReceipts = new List<string> { "UNITY_REC_D1" },
+                commercial = new CommercialProgress { eclipseTowerBestFloor = 8, ownedCosmetics = new List<string> { "skin_samurai" } }
+            };
+            var syncD1 = new CloudSaveRetryCoordinator();
+            var push1 = await syncD1.PushWithConflictRecoveryAsync(client, token, dev1, saveSvc, 10f);
+            Assert.IsTrue(push1.Ok, "Device 1 initial cloud push must succeed: " + push1.Status);
+            Assert.AreEqual(1, syncD1.LastSyncedServerRevision);
+
+            // Device 2 starts stale (rev=0) with Welcome Pack + new skin -> hits real HTTP 409 -> auto-merges -> saves rev=2!
+            var dev2 = new PlayerSavePayload
+            {
+                playerId = playerId,
+                chapter = 15,
+                gold = 2200,
+                gems = 150,
+                welcomePackPurchased = true,
+                deliveredPlayReceipts = new List<string> { "UNITY_REC_D2" },
+                commercial = new CommercialProgress { eclipseTowerBestFloor = 3, ownedCosmetics = new List<string> { "skin_pirate" } }
+            };
+            var syncD2 = new CloudSaveRetryCoordinator();
+            var push2 = await syncD2.PushWithConflictRecoveryAsync(client, token, dev2, saveSvc, 12f);
+            Assert.IsTrue(push2.Ok, "Device 2 must recover cleanly from 409 conflict: " + push2.Status);
+            Assert.AreEqual(2, syncD2.LastSyncedServerRevision);
+            Assert.IsTrue(push2.MergedProfile.noAdsPassPurchased, "Device 1 No Ads Pass must survive Device 2 conflict merge.");
+            Assert.IsTrue(push2.MergedProfile.welcomePackPurchased, "Device 2 Welcome Pack must survive conflict merge.");
+            Assert.AreEqual(8, push2.MergedProfile.commercial.eclipseTowerBestFloor);
+            CollectionAssert.Contains(push2.MergedProfile.commercial.ownedCosmetics, "skin_samurai");
+            CollectionAssert.Contains(push2.MergedProfile.commercial.ownedCosmetics, "skin_pirate");
+
+            // 5. Opt-In Remote Analytics HTTP Batch Upload
+            var sink = new ConsentAwareRemoteAnalyticsSink
+            {
+                ConfiguredCollectorEndpoint = baseUrl.TrimEnd('/') + "/v1/games/capy-battle/analytics/events"
+            };
+            sink.SetUserConsent(true);
+            sink.TrackEvent("session_start", "{\"platform\":\"unity_editmode\"}");
+            sink.TrackEvent("hero_deployed", "{\"unitId\":\"capi_pyro\"}");
+            sink.TrackEvent("match_completed", "{\"mode\":\"Campaña\",\"durationSec\":142.5,\"won\":true}");
+            string installHash = ConsentAwareRemoteAnalyticsSink.ComputeAnonymousInstallHash(playerId);
+            var flushRes = await sink.FlushBatchAsync(client.SharedHttpClient, installHash, TelemetryDataOrigin.AutomatedTestRun);
+            Assert.IsTrue(flushRes.Ok, "Opt-in remote analytics batch upload must succeed: " + flushRes.Status);
+            Assert.AreEqual(3, flushRes.SentCount);
+            Assert.AreEqual(0, sink.QueuedRemoteBatchCount);
         }
     }
 }

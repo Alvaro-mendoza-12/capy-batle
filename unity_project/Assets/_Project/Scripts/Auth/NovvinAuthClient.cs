@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using CapyMergeDefense.Data;
 using UnityEngine;
 
 namespace CapyMergeDefense.Auth
@@ -149,6 +150,8 @@ namespace CapyMergeDefense.Auth
         public string grantedUnitId = "";
         public bool noAdsUnlocked;
         public bool isFirstRecharge;
+        public bool verifiedByServer;
+        public long serverUnixUtc;
         public string error = "";
         public string message = "";
     }
@@ -159,13 +162,73 @@ namespace CapyMergeDefense.Auth
         public bool welcomePackPurchased;
         public bool noAdsPassPurchased;
         public string[] claimedFirstRechargeSkus;
+        public string[] revokedSkus;
+        public string[] activeReceiptHashes;
     }
 
     [Serializable]
     public sealed class NovvinPurchasesListResponseDto
     {
         public NovvinPurchaseEntitlementsDto entitlements;
+        public long serverUnixUtc;
         public string error = "";
+    }
+
+    [Serializable]
+    public sealed class NovvinTimeResponseDto
+    {
+        public long serverUnixUtc;
+        public string utcIso = "";
+        public int utcDay;
+    }
+
+    [Serializable]
+    public sealed class NovvinIntegrityChallengeResponseDto
+    {
+        public string challengeId = "";
+        public string nonce = "";
+        public string purpose = "";
+        public string expiresAt = "";
+        public bool cloudProjectNumberConfigured;
+        public long serverUnixUtc;
+        public string error = "";
+    }
+
+    [Serializable]
+    public sealed class NovvinIntegrityVerifyResponseDto
+    {
+        public bool ok;
+        public bool attested;
+        public string decision = "";
+        public int riskScore;
+        public string[] reasons;
+        public long serverUnixUtc;
+        public string error = "";
+    }
+
+    [Serializable]
+    public sealed class NovvinCloudSaveGetResponseDto
+    {
+        public bool hasCloudSave;
+        public CloudSaveEnvelopeDto cloudEnvelope;
+        public NovvinPurchaseEntitlementsDto entitlements;
+        public long serverUnixUtc;
+        public string error = "";
+    }
+
+    [Serializable]
+    public sealed class NovvinCloudSaveSyncResponseDto
+    {
+        public bool ok;
+        public int saveRevision;
+        public string etag = "";
+        public long highWaterUnixUtc;
+        public long serverUnixUtc;
+        public bool anomalyFlagged;
+        public CloudSaveEnvelopeDto cloudEnvelope;
+        public NovvinPurchaseEntitlementsDto entitlements;
+        public string error = "";
+        public string message = "";
     }
 
     public sealed class AuthResult<T>
@@ -573,6 +636,85 @@ namespace CapyMergeDefense.Auth
             var dto = JsonUtility.FromJson<NovvinPurchasesListResponseDto>(raw.Data);
             return AuthResult<NovvinPurchasesListResponseDto>.Success(dto, raw.StatusCode);
         }
+
+        public async Task<AuthResult<NovvinTimeResponseDto>> FetchServerTimeAsync(CancellationToken ct = default)
+        {
+            var raw = await SendJsonAsync(HttpMethod.Get, "/v1/games/capy-battle/time", null, null, ct);
+            if (!raw.Ok) return AuthResult<NovvinTimeResponseDto>.Fail(raw.Reason, raw.UserMessage, raw.StatusCode);
+            var dto = JsonUtility.FromJson<NovvinTimeResponseDto>(raw.Data);
+            return AuthResult<NovvinTimeResponseDto>.Success(dto, raw.StatusCode);
+        }
+
+        public async Task<AuthResult<NovvinIntegrityChallengeResponseDto>> RequestIntegrityChallengeAsync(
+            string accessToken, string playerId, string purpose = "session", CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(accessToken) || !accessToken.StartsWith("cba_", StringComparison.Ordinal))
+                return AuthResult<NovvinIntegrityChallengeResponseDto>.Fail(AuthFailureReason.InvalidToken, "Sesión de juego requerida.", 401);
+            string body = $"{{\"playerId\":\"{EscapeJson(playerId)}\",\"purpose\":\"{EscapeJson(purpose)}\"}}";
+            var raw = await SendJsonAsync(HttpMethod.Post, "/v1/games/capy-battle/integrity/challenge", body, accessToken, ct);
+            if (!raw.Ok) return AuthResult<NovvinIntegrityChallengeResponseDto>.Fail(raw.Reason, raw.UserMessage, raw.StatusCode);
+            var dto = JsonUtility.FromJson<NovvinIntegrityChallengeResponseDto>(raw.Data);
+            return AuthResult<NovvinIntegrityChallengeResponseDto>.Success(dto, raw.StatusCode);
+        }
+
+        public async Task<AuthResult<NovvinIntegrityVerifyResponseDto>> VerifyIntegrityTokenAsync(
+            string accessToken, string challengeId, string nonce, string integrityToken, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(accessToken) || !accessToken.StartsWith("cba_", StringComparison.Ordinal))
+                return AuthResult<NovvinIntegrityVerifyResponseDto>.Fail(AuthFailureReason.InvalidToken, "Sesión de juego requerida.", 401);
+            string body = $"{{\"challengeId\":\"{EscapeJson(challengeId)}\",\"nonce\":\"{EscapeJson(nonce)}\",\"integrityToken\":\"{EscapeJson(integrityToken)}\"}}";
+            var raw = await SendJsonAsync(HttpMethod.Post, "/v1/games/capy-battle/integrity/verify", body, accessToken, ct);
+            NovvinIntegrityVerifyResponseDto parsed = null;
+            if (!string.IsNullOrWhiteSpace(raw.Data))
+            {
+                try { parsed = JsonUtility.FromJson<NovvinIntegrityVerifyResponseDto>(raw.Data); }
+                catch { parsed = null; }
+            }
+            if (!raw.Ok) return AuthResult<NovvinIntegrityVerifyResponseDto>.Fail(raw.Reason, raw.UserMessage, raw.StatusCode, parsed);
+            return AuthResult<NovvinIntegrityVerifyResponseDto>.Success(parsed, raw.StatusCode);
+        }
+
+        public async Task<AuthResult<NovvinCloudSaveGetResponseDto>> FetchCloudSaveAsync(string accessToken, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(accessToken) || !accessToken.StartsWith("cba_", StringComparison.Ordinal))
+                return AuthResult<NovvinCloudSaveGetResponseDto>.Fail(AuthFailureReason.InvalidToken, "Sesión de juego inválida.", 401);
+            var raw = await SendJsonAsync(HttpMethod.Get, "/v1/games/capy-battle/cloud-save", null, accessToken, ct);
+            if (!raw.Ok) return AuthResult<NovvinCloudSaveGetResponseDto>.Fail(raw.Reason, raw.UserMessage, raw.StatusCode);
+            var dto = JsonUtility.FromJson<NovvinCloudSaveGetResponseDto>(raw.Data);
+            return AuthResult<NovvinCloudSaveGetResponseDto>.Success(dto, raw.StatusCode);
+        }
+
+        public async Task<AuthResult<NovvinCloudSaveSyncResponseDto>> SyncCloudSaveAsync(
+            string accessToken, CloudSaveEnvelopeDto envelope, int expectedRevision, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(accessToken) || !accessToken.StartsWith("cba_", StringComparison.Ordinal))
+                return AuthResult<NovvinCloudSaveSyncResponseDto>.Fail(AuthFailureReason.InvalidToken, "Sesión de juego inválida.", 401);
+            if (envelope == null)
+                return AuthResult<NovvinCloudSaveSyncResponseDto>.Fail(AuthFailureReason.UnknownError, "Sobre de guardado vacío.", 400);
+
+            var sb = new StringBuilder(Math.Max(256, (envelope.signedSaveJson?.Length ?? 0) + 256));
+            sb.Append("{\"schemaVersion\":\"").Append(EscapeJson(envelope.schemaVersion)).Append("\",");
+            sb.Append("\"playerId\":\"").Append(EscapeJson(envelope.playerId)).Append("\",");
+            sb.Append("\"expectedRevision\":").Append(expectedRevision).Append(',');
+            sb.Append("\"highWaterUnixUtc\":").Append(envelope.highWaterUnixUtc).Append(',');
+            sb.Append("\"hmacIntegrityTag\":\"").Append(EscapeJson(envelope.hmacIntegrityTag)).Append("\",");
+            sb.Append("\"signedSaveJson\":\"").Append(EscapeJson(envelope.signedSaveJson)).Append("\"}");
+
+            var raw = await SendJsonAsync(HttpMethod.Put, "/v1/games/capy-battle/cloud-save", sb.ToString(), accessToken, ct);
+            NovvinCloudSaveSyncResponseDto parsed = null;
+            if (!string.IsNullOrWhiteSpace(raw.Data))
+            {
+                try { parsed = JsonUtility.FromJson<NovvinCloudSaveSyncResponseDto>(raw.Data); }
+                catch { parsed = null; }
+            }
+            if (raw.StatusCode == 409)
+                return AuthResult<NovvinCloudSaveSyncResponseDto>.Fail(AuthFailureReason.LinkConflict, "Conflicto de revisión en Cloud Save.", 409, parsed);
+            if (!raw.Ok)
+                return AuthResult<NovvinCloudSaveSyncResponseDto>.Fail(raw.Reason, raw.UserMessage, raw.StatusCode, parsed);
+            return AuthResult<NovvinCloudSaveSyncResponseDto>.Success(parsed, raw.StatusCode);
+        }
+
+        public HttpClient SharedHttpClient => _http;
 
         public async Task<AuthResult<byte[]>> DownloadAvatarBytesAsync(string avatarUrl, string accessToken = null, CancellationToken ct = default)
         {

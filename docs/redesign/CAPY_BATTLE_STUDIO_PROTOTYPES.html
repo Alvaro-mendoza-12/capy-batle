@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAPY-BATTLE — Estudio de Diseño UI/UX y Prototipos Interactivos (Fase 2)</title>
+<style>
+  :root {
+    --bg: #0b0a18;
+    --panel: #171530;
+    --panel2: #211e42;
+    --border: #3a346b;
+    --gold: #f6c445;
+    --aqua: #36e5d5;
+    --mint: #53d69b;
+    --coral: #e8634a;
+    --cream: #fff4d8;
+    --muted: #b6b1d6;
+    --ink: #241634;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: radial-gradient(circle at top, #1d1844 0%, var(--bg) 60%); color: var(--cream); min-height: 100vh; padding: 24px; }
+  header { max-width: 1320px; margin: 0 auto 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+  h1 { font-size: 26px; color: var(--gold); letter-spacing: 0.4px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .badge { background: rgba(54, 229, 213, 0.14); border: 1px solid var(--aqua); color: var(--aqua); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .tabs { max-width: 1320px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab { background: var(--panel); color: var(--muted); border: 1px solid var(--border); padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all .18s; }
+  .tab:hover { border-color: var(--gold); color: var(--cream); }
+  .tab.active { background: linear-gradient(135deg, #f6c445, #e39d24); color: var(--ink); border-color: #ffe28c; }
+  .workspace { max-width: 1320px; margin: 0 auto; display: none; }
+  .workspace.active { display: block; }
+  .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 24px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+  .card h2 { font-size: 16px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tag-old { background: rgba(232,99,74,.2); color: #ff9c8a; border: 1px solid var(--coral); padding: 3px 9px; border-radius: 999px; font-size: 11px; }
+  .tag-alt { background: rgba(182,177,214,.15); color: var(--muted); border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; font-size: 11px; }
+  .tag-win { background: rgba(83,214,155,.2); color: var(--mint); border: 1px solid var(--mint); padding: 3px 9px; border-radius: 999px; font-size: 11px; }
+  .phone { width: 100%; max-width: 340px; aspect-ratio: 9 / 16; margin: 14px auto 12px; background: linear-gradient(180deg, #1b2a4e 0%, #243e66 55%, #16142e 100%); border: 3px solid #484282; border-radius: 26px; overflow: hidden; position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 10px; box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+  .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+  .pill { background: rgba(18,16,40,.9); border: 1.5px solid #59509c; border-radius: 10px; padding: 5px 8px; font-size: 11px; font-weight: 700; text-align: center; }
+  .pill.gold { border-color: var(--gold); color: var(--gold); }
+  .pill.aqua { border-color: var(--aqua); color: var(--aqua); }
+  .pill.warn { border-color: var(--coral); background: rgba(232,99,74,.25); color: #ffb2a3; }
+  .btn-mock { border-radius: 12px; padding: 8px 10px; text-align: center; font-weight: 800; font-size: 11.5px; cursor: pointer; border: 2px solid transparent; transition: transform .12s; }
+  .btn-mock:active { transform: scale(.96); }
+  .btn-gold { background: linear-gradient(180deg, #ffd76a, #e29b1d); color: #2b183a; border-color: #fff0b8; }
+  .btn-jade { background: linear-gradient(180deg, #3ac38d, #1f8765); color: #fff; border-color: #82f0c3; }
+  .btn-teal { background: linear-gradient(180deg, #3e52a8, #273270); color: #fff; border-color: #7ea0ff; }
+  .btn-coral { background: linear-gradient(180deg, #ef7158, #ba3f2c); color: #fff; border-color: #ffb09f; }
+  .stage-box { flex: 1; margin: 8px 0; border-radius: 14px; background: rgba(15,14,35,.68); border: 1.5px solid #413a78; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tile { aspect-ratio: 1; border-radius: 10px; background: rgba(66,115,82,.55); border: 1.5px dashed rgba(255,244,216,.35); display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); }
+  .tile.filled { background: rgba(246,196,69,.22); border-style: solid; border-color: var(--gold); color: var(--gold); font-weight: 800; }
+  .nav-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; background: #14122b; border: 1.5px solid #4e4788; border-radius: 12px; padding: 5px; font-size: 9px; text-align: center; }
+  .nav-bar div.on { background: #3b327a; border-radius: 7px; color: var(--gold); font-weight: 800; padding: 3px 0; }
+  .notes { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  .notes li { margin-left: 16px; margin-bottom: 4px; }
+  .mana-track { height: 18px; background: #121028; border: 1.5px solid var(--aqua); border-radius: 999px; overflow: hidden; position: relative; }
+  .mana-fill { height: 100%; background: linear-gradient(90deg, #1b9aaa, #36e5d5); transition: width .3s; }
+  .mana-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+  /* Celebration Live Demo */
+  .celebration-overlay { position: absolute; inset: 0; background: rgba(7,6,18,.93); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; text-align: center; animation: popIn .32s cubic-bezier(.18,1.3,.32,1); z-index: 10; }
+  @keyframes popIn { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+  .sunburst { width: 148px; height: 148px; border-radius: 50%; background: radial-gradient(circle, rgba(246,196,69,.72) 0%, rgba(54,229,213,.22) 55%, transparent 72%); display: flex; align-items: center; justify-content: center; font-size: 56px; margin: 8px 0; border: 2px solid rgba(246,196,69,.65); box-shadow: 0 0 36px rgba(246,196,69,.45); }
+  .saved-badge { background: rgba(83,214,155,.18); border: 1px solid var(--mint); color: var(--mint); padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; margin: 8px 0 12px; }
+  table.eval { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  table.eval th, table.eval td { border: 1px solid var(--border); padding: 10px; text-align: left; }
+  table.eval th { background: var(--panel2); color: var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CAPY-BATTLE · Laboratorio de Prototipos UI/UX (Fase 2)</h1>
+    <div class="subtitle">Comparativa Antes vs. Propuestas de Rediseño · Evaluación Interactiva previa a Implementación Unity</div>
+  </div>
+  <span class="badge">Estudio CAPY-BATTLE · Ciclo 13</span>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('lobby', this)">1. Menú Principal (Lobby)</button>
+  <button class="tab" onclick="showTab('profile', this)">2. Perfil e Inicio de Sesión</button>
+  <button class="tab" onclick="showTab('shop', this)">3. Tienda + Modal ¡FELICIDADES!</button>
+  <button class="tab" onclick="showTab('battle', this)">4. HUD Batalla + Tablero Vacío</button>
+  <button class="tab" onclick="showTab('results', this)">5. Modos + Victoria / Derrota</button>
+  <button class="tab" onclick="showTab('system', this)">6. Sistema de Diseño y Matriz</button>
+</div>
+
+<!-- 1. LOBBY -->
+<section id="tab-lobby" class="workspace active">
+  <div class="compare-grid">
+    <div class="card">
+      <h2>Estado Anterior <span class="tag-old">Defectos detectados</span></h2>
+      <div class="phone">
+        <div class="row"><div class="pill gold">13.329 Oro</div><div class="pill aqua">470 Gemas</div><div class="pill">Ajustes</div></div>
+        <div class="stage-box" style="align-items:center; justify-content:center;">
+          <div style="font-weight:900;color:var(--gold);font-size:18px;">CAPY-BATTLE</div>
+          <div class="row" style="width:100%;margin:6px 0;"><div class="pill">Cofre +864</div><div class="pill">Guardián</div><div class="pill">Paisajes</div></div>
+          <div style="position:relative;width:100%;height:110px;display:flex;align-items:center;justify-content:center;">
+            <div class="pill warn" style="position:absolute;left:18px;bottom:14px;">Entra... (tapado!)</div>
+            <div style="font-size:34px;z-index:2;">🦫❄️ 🦫⚔️ 🦫🧪</div>
+          </div>
+          <div class="row" style="width:100%;"><div class="btn-mock btn-jade" style="flex:1">Saludar</div><div class="btn-mock btn-teal" style="flex:1">Misiones</div><div class="btn-mock btn-gold" style="flex:1">Boutique</div></div>
+          <div class="row" style="width:100%;margin-top:5px;"><div class="btn-mock btn-jade" style="flex:1">Jardín</div><div class="btn-mock btn-gold" style="flex:1">Niveles</div></div>
+        </div>
+        <div class="nav-bar"><div class="on">Inicio</div><div>Modos</div><div>Equipo</div><div>Eventos</div><div>Mercado</div><div>Perfil</div></div>
+      </div>
+      <ul class="notes">
+        <li>Botón <b>"Entrar"</b> atrapado detrás del campista de hielo y recortado.</li>
+        <li>15 controles compitiendo sin jerarquía clara entre CTA principal y utilidades.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Propuesta A (Minimalista) <span class="tag-alt">Evaluada</span></h2>
+      <div class="phone">
+        <div class="row"><div class="pill gold">Oro</div><div class="pill aqua">Gemas</div><div class="pill">Ajustes</div></div>
+        <div class="stage-box">
+          <div class="pill" style="text-align:center;">Guardián de Junco · Nv.3</div>
+          <div style="text-align:center;font-size:40px;margin:auto 0;">🦫⚔️</div>
+          <div class="btn-mock btn-gold" style="padding:12px;">¡JUGAR CAMPAÑA!</div>
+        </div>
+        <div class="nav-bar"><div class="on">Inicio</div><div>Modos</div><div>Equipo</div><div>Eventos</div><div>Mercado</div><div>Perfil</div></div>
+      </div>
+      <ul class="notes">
+        <li>Muy limpia, pero oculta el acceso directo a Cabaña, Misiones diarias y Cofre de ausencia.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Propuesta B (Refugio Focalizado) <span class="tag-win">GANADORA</span></h2>
+      <div class="phone">
+        <div class="row"><div class="pill gold">🪙 1.450</div><div class="pill aqua">💎 120</div><div class="pill">⚙ Ajustes</div></div>
+        <div class="row" style="margin-top:6px;">
+          <div class="pill gold" style="flex:1">📦 Cofre</div>
+          <div class="pill aqua" style="flex:1.8">🦫 Guardián · Nv.3</div>
+          <div class="pill" style="flex:1">🏠 Cabaña</div>
+          <div class="pill" style="flex:1">🌄 Vista</div>
+        </div>
+        <div class="stage-box" style="background:linear-gradient(180deg,rgba(24,42,74,.45),rgba(14,18,38,.75));">
+          <div style="text-align:center;font-weight:900;color:var(--gold);letter-spacing:1px;">CAPY-BATTLE</div>
+          <div style="text-align:center;font-size:38px;margin:auto 0;">⛩️ &nbsp; 🦫❄️ 🦫⚔️ 🦫🧪</div>
+          <div class="row">
+            <div class="btn-mock btn-teal" style="flex:1;padding:6px;">♥ Saludar</div>
+            <div class="btn-mock btn-teal" style="flex:1;padding:6px;">★ Misiones</div>
+            <div class="btn-mock btn-teal" style="flex:1;padding:6px;">✨ Boutique</div>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <div class="btn-mock btn-jade" style="flex:0.85;padding:10px;">🌿 Jardín</div>
+            <div class="btn-mock btn-gold" style="flex:1.45;padding:10px;font-size:13px;">⚔ ¡JUGAR · 2-02!</div>
+          </div>
+        </div>
+        <div class="nav-bar"><div class="on">Inicio</div><div>Modos</div><div>Equipo</div><div>Eventos</div><div>Mercado</div><div>Perfil</div></div>
+      </div>
+      <ul class="notes">
+        <li><b>Cero solapamientos:</b> Cabaña sube a la barra de utilidades; escenario 100% libre para capibaras.</li>
+        <li>Jerarquía clara: CTA <b>¡JUGAR!</b> domina visualmente (63% del ancho) sobre acciones secundarias.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 2. PROFILE & LOGIN -->
+<section id="tab-profile" class="workspace">
+  <div class="compare-grid">
+    <div class="card">
+      <h2>Perfil Anterior <span class="tag-old">Desbalanceado</span></h2>
+      <div class="phone">
+        <div class="pill gold">Perfil de guardián</div>
+        <div class="stage-box">
+          <div class="pill">Avatar + Nombre + EXP</div>
+          <div class="row"><div class="pill" style="flex:1">Ruta</div><div class="pill" style="flex:1">Estrellas</div><div class="pill" style="flex:1">Trofeos</div></div>
+          <div class="row"><div class="pill" style="flex:1">Copiar</div><div class="pill" style="flex:1">Inicio</div><div class="pill" style="flex:1">NOVVIN</div></div>
+          <div class="pill warn">Barra oscura vacía permanente (y=-38)</div>
+          <div class="grid3"><div class="tile filled">Capi 1</div><div class="tile filled">Capi 2</div><div class="tile filled">Capi 3</div></div>
+        </div>
+        <div class="nav-bar"><div>Inicio</div><div>Modos</div><div>Equipo</div><div>Eventos</div><div>Mercado</div><div class="on">Perfil</div></div>
+      </div>
+      <ul class="notes">
+        <li>Barra de feedback vacía ocupando espacio constante; faltan saldos, logros e inventario rápido.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Perfil Rediseñado <span class="tag-win">GANADORA</span></h2>
+      <div class="phone">
+        <div class="row"><div class="pill gold" style="flex:1">Perfil de Guardián</div><div class="pill">✕</div></div>
+        <div class="stage-box">
+          <div class="pill gold" style="text-align:left;padding:8px;">
+            <div style="display:flex;justify-content:space-between;"><b>🦫 Guardián · Nv.3</b><span style="color:var(--aqua)">NOVVIN / Local</span></div>
+            <div style="font-size:10px;color:var(--muted);margin-top:4px;">EXP 140/200 · 🪙 1.450 · 💎 120 · 🍎 24 · 🏆 4/10</div>
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <div class="pill" style="flex:1">Ruta<br><b style="color:var(--gold)">2-02</b></div>
+            <div class="pill" style="flex:1">Estrellas<br><b style="color:var(--gold)">18★</b></div>
+            <div class="pill" style="flex:1">Trofeos<br><b style="color:var(--aqua)">120</b></div>
+            <div class="pill" style="flex:1">Torre<br><b style="color:var(--mint)">P4</b></div>
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <div class="btn-mock btn-teal" style="flex:1;padding:6px;font-size:10px;">Avatares</div>
+            <div class="btn-mock btn-gold" style="flex:1;padding:6px;font-size:10px;">Inventario</div>
+            <div class="btn-mock btn-jade" style="flex:1;padding:6px;font-size:10px;">NOVVIN</div>
+            <div class="btn-mock btn-teal" style="flex:1;padding:6px;font-size:10px;">Copiar ID</div>
+          </div>
+          <div style="font-size:11px;font-weight:800;color:var(--gold);margin-top:6px;">Mis Guardianes (Toca para entrenar)</div>
+          <div class="grid3"><div class="tile filled">Arquero<br>Nv.4</div><div class="tile filled">Piro<br>Nv.3</div><div class="tile filled">Hielo<br>Nv.3</div></div>
+        </div>
+        <div class="nav-bar"><div>Inicio</div><div>Modos</div><div>Equipo</div><div>Eventos</div><div>Mercado</div><div class="on">Perfil</div></div>
+      </div>
+      <ul class="notes">
+        <li><b>4 KPIs completos</b> (incluye Torre del Eclipse), saldos + logros integrados y toast dinámico oculto cuando no hay mensaje.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Inicio de Sesión Rediseñado <span class="tag-win">GANADORA</span></h2>
+      <div class="phone">
+        <div style="text-align:center;margin-top:16px;"><div style="font-size:24px;font-weight:900;color:var(--gold);">CAPY-BATTLE</div><div style="font-size:11px;color:var(--aqua);">BY NOVVIN · DEFENSA TÁCTICA</div></div>
+        <div class="stage-box" style="flex:0;gap:8px;">
+          <div style="text-align:center;font-weight:800;font-size:13px;">Elige cómo proteger tu progreso</div>
+          <div class="btn-mock btn-gold" style="padding:11px;">☁ Iniciar sesión con NOVVIN<div style="font-size:9.5px;font-weight:600;">Guardado en la nube + protección de compras</div></div>
+          <div class="btn-mock btn-jade" style="padding:10px;">🦫 Continuar como Invitado<div style="font-size:9.5px;font-weight:600;opacity:.9;">Juego inmediato · guardado local en dispositivo</div></div>
+          <div style="font-size:10px;text-align:center;color:var(--muted);">Puedes vincular tu cuenta NOVVIN en cualquier momento sin perder progreso.</div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Clarifica el valor de la cuenta NOVVIN (Cloud Save + respaldo de compras) sin bloquear el acceso invitado.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. SHOP & PURCHASE CELEBRATION -->
+<section id="tab-shop" class="workspace">
+  <div class="compare-grid">
+    <div class="card">
+      <h2>Tienda Unificada <span class="tag-win">GANADORA</span></h2>
+      <div class="phone">
+        <div class="row"><div class="pill gold" style="flex:1">Mercado del Santuario</div><div class="pill">✕</div></div>
+        <div class="row" style="margin-top:5px;">
+          <div class="btn-mock btn-gold" style="flex:1;padding:6px;font-size:10px;">Paquetes</div>
+          <div class="btn-mock btn-jade" style="flex:1;padding:6px;font-size:10px;">Gemas</div>
+          <div class="btn-mock btn-teal" style="flex:1;padding:6px;font-size:10px;">Boutique</div>
+          <div class="btn-mock btn-teal" style="flex:1;padding:6px;font-size:10px;">Canjes</div>
+        </div>
+        <div class="stage-box">
+          <div class="row">
+            <div class="pill gold" style="flex:1;padding:10px;">⚡ Bienvenida<br><span style="font-size:9px;color:var(--cream)">300💎 + Rayo</span></div>
+            <div class="pill aqua" style="flex:1;padding:10px;">👑 Sin Anuncios<br><span style="font-size:9px;color:var(--cream)">Permanente</span></div>
+          </div>
+          <div class="pill" style="padding:10px;border-color:var(--aqua);">💎 Recargas Google Play · 1.ª compra ×2</div>
+          <div class="pill gold" style="padding:10px;">✨ Boutique (18 cosméticos) · Prueba y equipa al instante</div>
+          <div class="btn-mock btn-gold" onclick="triggerCelebration('skin')">▶ Probar Modal Compra Skin</div>
+          <div class="btn-mock btn-jade" onclick="triggerCelebration('gems')">▶ Probar Modal Compra Gemas</div>
+        </div>
+        <div class="nav-bar"><div>Inicio</div><div>Modos</div><div>Equipo</div><div>Eventos</div><div class="on">Mercado</div><div>Perfil</div></div>
+      </div>
+      <ul class="notes">
+        <li>Se elimina la duplicación visual de botones "Skins y Armas" + "Boutique" en 4 pestañas coherentes.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Modal ¡FELICIDADES! Interactivo <span class="tag-win">NUEVO AAA UX</span></h2>
+      <div class="phone" id="celebration-phone">
+        <div class="celebration-overlay" id="cel-overlay">
+          <div style="font-size:11px;letter-spacing:2px;color:var(--aqua);font-weight:800;" id="cel-kicker">NUEVA ADQUISICIÓN</div>
+          <div style="font-size:24px;font-weight:900;color:var(--gold);margin-top:2px;">¡FELICIDADES!</div>
+          <div style="font-size:12px;color:var(--cream);margin-top:4px;" id="cel-sub">¡Has conseguido una nueva skin!</div>
+          <div class="sunburst" id="cel-icon">🥷🦫</div>
+          <div style="font-size:16px;font-weight:900;color:var(--gold);" id="cel-title">Capi Samurái del Junco</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;" id="cel-desc">Armadura ceremonial visible en Lobby, Perfil y Combate · Sin P2W.</div>
+          <div class="saved-badge" id="cel-saved">✓ Guardado permanentemente en tu cuenta · Saldo: 290 gemas</div>
+          <div class="row" style="width:100%;gap:8px;">
+            <div class="btn-mock btn-gold" style="flex:1.2" id="cel-cta1" onclick="alert('¡Equipada en vivo en Lobby, Perfil y Batalla!')">Equipar ahora</div>
+            <div class="btn-mock btn-jade" style="flex:1" onclick="triggerCelebration('gems')">¡Genial!</div>
+          </div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Se dispara en <b>100% de compras confirmadas</b> (Google Play Gemas, Paquetes, Boutique, Vestidor y Lotes).</li>
+        <li>Incluye halo giratorio, 24 partículas de confeti, overshoot elástico, sonido triunfal, sello de guardado y botón <b>Equipar ahora</b>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4. BATTLE HUD -->
+<section id="tab-battle" class="workspace">
+  <div class="compare-grid">
+    <div class="card">
+      <h2>Batalla Anterior <span class="tag-old">Demasiado fácil</span></h2>
+      <div class="phone">
+        <div class="pill warn">Maná 100 · Sin tope · 1-2 capis auto-desplegados</div>
+        <div class="stage-box">
+          <div class="pill warn" style="font-size:10px;">Portal: enemigos mueren en x=0 antes de caminar</div>
+          <div class="grid3">
+            <div class="tile filled">R3</div><div class="tile filled">R2</div><div class="tile filled">R3</div>
+            <div class="tile filled">R2</div><div class="tile filled">Auto!</div><div class="tile filled">R2</div>
+            <div class="tile filled">R1</div><div class="tile filled">R2</div><div class="tile filled">R1</div>
+          </div>
+          <div class="pill">Tablero lleno en 50 s · Sin tensión</div>
+        </div>
+        <div class="row"><div class="btn-mock btn-gold" style="flex:1">Invocar 10</div><div class="btn-mock btn-teal" style="flex:1">Escuadrón</div><div class="btn-mock btn-coral" style="flex:1">Pulso</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Batalla Reingenierizada <span class="tag-win">GANADORA</span></h2>
+      <div class="phone">
+        <div class="row"><div class="pill" style="flex:1.5">Nivel 1-04 · Oleada 1/8</div><div class="pill gold">❤️ 10/10</div><div class="pill">⏸</div></div>
+        <div class="pill aqua" style="margin-top:4px;font-size:10px;display:flex;justify-content:space-between;align-items:center;">
+          <span id="prep-txt">⏳ Preparación · 0 unidades auto</span>
+          <button style="background:var(--gold);color:#201230;border:none;border-radius:7px;padding:3px 7px;font-weight:800;font-size:9.5px;cursor:pointer;" onclick="simCallWave()">¡Oleada ya! +5</button>
+        </div>
+        <div class="stage-box">
+          <div style="font-size:10px;color:var(--mint);display:flex;justify-content:space-between;"><span>🌀 Portal (salida protegida)</span><span>Escuadra: 🛡️ + 2×🏃</span></div>
+          <div class="grid3" id="sim-grid">
+            <div class="tile" onclick="simPlace(this)">Libre</div><div class="tile" onclick="simPlace(this)">Libre</div><div class="tile" onclick="simPlace(this)">Libre</div>
+            <div class="tile" onclick="simPlace(this)">Libre</div><div class="tile" onclick="simPlace(this)">Libre</div><div class="tile" onclick="simPlace(this)">Libre</div>
+            <div class="tile" onclick="simPlace(this)">Libre</div><div class="tile" onclick="simPlace(this)">Libre</div><div class="tile" onclick="simPlace(this)">Libre</div>
+          </div>
+          <div class="mana-track"><div class="mana-fill" id="sim-mana-bar" style="width:14%"></div><div class="mana-text" id="sim-mana-txt">💧 Maná 25 / 180</div></div>
+        </div>
+        <div class="row">
+          <div class="btn-mock btn-gold" style="flex:1.15" onclick="simSummon()">Invocar<br><span style="font-size:9.5px" id="sim-cost">10 maná</span></div>
+          <div class="btn-mock btn-teal" style="flex:1">Escuadrón<br><span style="font-size:9.5px">Nv.1 · 45</span></div>
+          <div class="btn-mock btn-coral" style="flex:1">Pulso<br><span style="font-size:9.5px">Listo</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><b>Tablero 100% vacío al inicio</b> (toca "Invocar" o una casilla en la demo arriba para probar el escalado real de maná!).</li>
+        <li><b>Tope de Maná 180</b> con barra visual + botón <b>¡Oleada ya! (+5 maná)</b>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 5. RESULTS -->
+<section id="tab-results" class="workspace">
+  <div class="compare-grid">
+    <div class="card">
+      <h2>Victoria / Derrota Mejorada <span class="tag-win">GANADORA</span></h2>
+      <div class="phone">
+        <div class="stage-box" style="justify-content:center;gap:8px;text-align:center;">
+          <div style="font-size:22px;font-weight:900;color:var(--gold);">¡DEFENSA COMPLETADA!</div>
+          <div style="font-size:28px;">⭐⭐⭐</div>
+          <div class="row">
+            <div class="pill gold" style="flex:1">🪙 +145 Oro</div>
+            <div class="pill aqua" style="flex:1">🧩 +4 Frag.</div>
+            <div class="pill" style="flex:1">✨ +65 EXP</div>
+          </div>
+          <div class="pill" style="font-size:10.5px;color:var(--mint);">Oleadas 8/8 · 74 invasores · 1 Jefe · 3 Combos elementales</div>
+          <div class="pill" style="font-size:10px;color:var(--cream);">💡 Consejo táctico: Usa Mago de Hielo para frenar Exploradores antes de que flanqueen al Gólem.</div>
+          <div class="row" style="margin-top:6px;">
+            <div class="btn-mock btn-teal" style="flex:1">Mejorar Equipo</div>
+            <div class="btn-mock btn-gold" style="flex:1">Siguiente / Reintentar</div>
+          </div>
+          <div class="btn-mock btn-jade">Volver al Refugio</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. DESIGN SYSTEM & EVALUATION MATRIX -->
+<section id="tab-system" class="workspace">
+  <div class="card">
+    <h2>Matriz de Evaluación de Alternativas (Fase 2.3)</h2>
+    <table class="eval">
+      <thead><tr><th>Pantalla</th><th>Problema Original</th><th>Propuesta Descartada</th><th>Propuesta Ganadora Implementada</th></tr></thead>
+      <tbody>
+        <tr><td><b>Menú Principal</b></td><td>Botón "Entrar" tapado por capibara + 15 botones planos</td><td>Minimalismo extremo (oculta Cabaña/Cofre)</td><td><b>Refugio Focalizado:</b> Barra utilidades superior + escenario vivo libre + CTA dominante "¡JUGAR!"</td></tr>
+        <tr><td><b>Perfil</b></td><td>Barra oscura vacía fija + sin saldos/logros/Torre</td><td>Scroll largo vertical con duplicación de Equipo</td><td><b>Tarjeta de Guardián 4-KPI:</b> Saldos + Logros + 4 métricas (incl. Torre Eclipse) + toast dinámico</td></tr>
+        <tr><td><b>Compras & Tienda</b></td><td>Compra silenciosa sin felicitación + accesos duplicados</td><td>Solo un toast pequeño de 2 segundos</td><td><b>Modal Universal ¡FELICIDADES!:</b> Halo giratorio + confeti + spring + sello permanente + "Equipar ahora"</td></tr>
+        <tr><td><b>Batalla y HUD</b></td><td>Auto-spawn + muerte en portal + maná infinito</td><td>Solo multiplicar HP ×3 (injusto y lento)</td><td><b>Tablero vacío + Prep 6s + Salida protegida + Director de escuadras + Maná máx. 180 + Coste acelerado</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll('.workspace').forEach(w => w.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+function triggerCelebration(kind) {
+  const ov = document.getElementById('cel-overlay');
+  ov.style.animation = 'none'; void ov.offsetWidth; ov.style.animation = 'popIn .32s cubic-bezier(.18,1.3,.32,1)';
+  if (kind === 'gems') {
+    document.getElementById('cel-kicker').textContent = 'COMPRA VERIFICADA';
+    document.getElementById('cel-sub').textContent = '¡Recarga de gemas acreditada!';
+    document.getElementById('cel-icon').textContent = '💎✨';
+    document.getElementById('cel-title').textContent = '+120 Gemas (Bono ×2)';
+    document.getElementById('cel-desc').textContent = 'Puñado de Gemas · Primera compra duplicada acreditada al instante.';
+    document.getElementById('cel-saved').textContent = '✓ Guardado permanentemente en tu cuenta · Saldo: 590 gemas';
+    document.getElementById('cel-cta1').textContent = 'Ir a Boutique';
+  } else {
+    document.getElementById('cel-kicker').textContent = 'NUEVA ADQUISICIÓN';
+    document.getElementById('cel-sub').textContent = '¡Has conseguido una nueva skin!';
+    document.getElementById('cel-icon').textContent = '🥷🦫';
+    document.getElementById('cel-title').textContent = 'Capi Samurái del Junco';
+    document.getElementById('cel-desc').textContent = 'Armadura ceremonial visible en Lobby, Perfil y Combate · Sin P2W.';
+    document.getElementById('cel-saved').textContent = '✓ Guardado permanentemente en tu cuenta · Saldo: 290 gemas';
+    document.getElementById('cel-cta1').textContent = 'Equipar ahora';
+  }
+}
+let simMana = 25, simSummons = 0;
+function nextCost() { return 10 + 10 * simSummons + (simSummons >= 4 ? (simSummons - 3) * 5 : 0); }
+function updateSim() {
+  document.getElementById('sim-mana-bar').style.width = Math.min(100, (simMana / 180) * 100) + '%';
+  document.getElementById('sim-mana-txt').textContent = `💧 Maná ${simMana} / 180`;
+  document.getElementById('sim-cost').textContent = `${nextCost()} maná`;
+}
+function simSummon() {
+  const c = nextCost();
+  if (simMana < c) return;
+  const empty = Array.from(document.querySelectorAll('#sim-grid .tile')).find(t => !t.classList.contains('filled'));
+  if (!empty) return;
+  simMana -= c; simSummons++;
+  empty.classList.add('filled'); empty.textContent = '🦫 R1';
+  document.getElementById('prep-txt').textContent = `⚔ En batalla · ${simSummons} desplegados`;
+  updateSim();
+}
+function simPlace(el) { if (!el.classList.contains('filled')) simSummon(); }
+function simCallWave() { simMana = Math.min(180, simMana + 5); document.getElementById('prep-txt').textContent = '⚔ Oleada 1 lanzada (+5 maná)!'; updateSim(); }
+</script>
+</body>
+</html>

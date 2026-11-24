@@ -395,12 +395,13 @@ namespace CapyMergeDefense.Core
             var integrityReport = _playIntegrity.EvaluateReadiness();
             string integrityLine = $"[Play Integrity] {integrityReport.Detail}";
             string clockLine = _clockGuard.BuildClockStatusLine();
+            string cloudLine = $"[Cloud Save] {_cloudSync.LastSyncStatus} · RevServidor={_cloudSync.LastSyncedServerRevision} · Pendiente={(_cloudSync.HasPendingDirtySync ? "Sí" : "No")}";
             var sink = AnalyticsAndRetentionTracker.ActiveSink;
             string consentLine = $"[Consentimiento Analítica] Opt-in={(sink != null && sink.IsRemoteTransmissionConsented ? "SÍ" : "NO")} · " +
                                  $"ColaRemota={sink?.QueuedRemoteBatchCount ?? 0} · " +
                                  $"Colector={(sink != null && sink.IsExternalBackendConnected ? "CONECTADO" : "PENDIENTE_ENDPOINT")}";
             string deviceLine = $"[Dispositivo] {SystemInfo.deviceModel} · OS={SystemInfo.operatingSystem} · RAM={SystemInfo.systemMemorySize}MB · GPU={SystemInfo.graphicsDeviceName} · Screen={Screen.width}x{Screen.height}";
-            return $"{deviceLine}\n{perf}\n{sec}\n{billingLine}\n{integrityLine}\n{clockLine}\n{consentLine}\n\n{ret}\n{bal}";
+            return $"{deviceLine}\n{perf}\n{sec}\n{billingLine}\n{integrityLine}\n{clockLine}\n{cloudLine}\n{consentLine}\n\n{ret}\n{bal}";
         }
 
         private void RefreshQaDiagnosticsModal()

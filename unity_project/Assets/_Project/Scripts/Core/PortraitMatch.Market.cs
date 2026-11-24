@@ -104,14 +104,14 @@ namespace CapyMergeDefense.Core
                 }
             }
 
-            var refills = HubCard("Recargar gemas", _offersGroup, new Vector2(0, -98), new Vector2(925, 405), HubSlate, HubAmber);
-            AddV2Icon(refills, "UI/IconGem", new Vector2(-273, 38), new Vector2(129, 128));
-            var refillTitle = Label("Título", refills, "Gemas del manantial", new Vector2(91, 90), new Vector2(593, 80), 51, GoldStar, true);
+            var refills = HubCard("Recargar gemas", _offersGroup, new Vector2(0, -48), new Vector2(925, 344), HubSlate, HubAmber);
+            AddV2Icon(refills, "UI/IconGem", new Vector2(-282, 46), new Vector2(124, 124));
+            var refillTitle = Label("Título", refills, "Gemas del manantial", new Vector2(86, 88), new Vector2(600, 74), 48, GoldStar, true);
             AddLabelOutline(refillTitle, PlumInk, 2);
-            Label("Contenido", refills, "Seis recargas progresivas desde 60 gemas.", new Vector2(91, 8), new Vector2(603, 73), 32, Parchment);
-            MakeButton("Ver recargas del mercado", refills, new Vector2(0, -112), new Vector2(739, 96),
+            Label("Contenido", refills, "Seis recargas con Google Play · Bono ×2 en tu primera compra.", new Vector2(86, 16), new Vector2(606, 68), 28, Parchment);
+            MakeButton("Ver recargas del mercado", refills, new Vector2(0, -96), new Vector2(760, 88),
                 Saffron, OpenGemsRecharge, out var refillsLabel);
-            refillsLabel.text = "Ver recargas";
+            refillsLabel.text = "Ver recargas de gemas";
 
             var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 446), new Vector2(931, 204), HubSlate, HubAmber);
             AddV2Icon(canje, "UI/IconCoin", new Vector2(-378, 10), new Vector2(92, 92));

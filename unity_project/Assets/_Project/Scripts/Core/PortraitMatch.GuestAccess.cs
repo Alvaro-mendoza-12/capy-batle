@@ -30,20 +30,31 @@ namespace CapyMergeDefense.Core
             else
                 OutlinedTitle("Marca CAPY-BATTLE", _guestAccess, "CAPY-BATTLE", new Vector2(0, 540), new Vector2(944, 155), 112, Cream);
 
-            var panel = HubCard("Opciones de acceso", _guestAccess, new Vector2(0, -481), new Vector2(936, 568), HubSlate, HubAmber);
-            Label("Bienvenida", panel, "Tu aventura empieza aquí", new Vector2(0, 188), new Vector2(872, 94), 54, Cream, true);
-            MakeButton("Continuar como invitado", panel, new Vector2(0, 46), new Vector2(808, 123),
-                Moss, EnterGuest, out var guest);
-            guest.text = "Continuar como invitado";
-            _novvinSignInBtn = MakeButton("Iniciar sesión con NOVVIN", panel, new Vector2(0, -111), new Vector2(808, 111),
+            var panel = HubCard("Opciones de acceso", _guestAccess, new Vector2(0, -448), new Vector2(936, 636), HubSlate, HubAmber);
+            var tag = Label("Sello acceso", panel, "DEFENSA TÁCTICA · SANTUARIO DE JUNCO", new Vector2(0, 260), new Vector2(840, 36), 22, GoldStar, true);
+            AddLabelOutline(tag, PlumInk, 2);
+            var welcome = Label("Bienvenida", panel, "Tu aventura empieza aquí", new Vector2(0, 202), new Vector2(872, 76), 50, Cream, true);
+            AddLabelOutline(welcome, PlumInk, 3);
+
+            var trustBar = HubCard("Beneficios NOVVIN", panel, new Vector2(0, 116), new Vector2(832, 62), new Color32(22, 34, 58, 240), NovvinAqua);
+            var trustLbl = Label("Texto beneficios", trustBar, "☁ Progreso en la nube  ·  ✓ Compras protegidas  ·  ✦ 100% gratis",
+                Vector2.zero, new Vector2(800, 46), 23, NovvinAqua, true);
+            AddLabelOutline(trustLbl, PlumInk, 1);
+
+            _novvinSignInBtn = MakeButton("Iniciar sesión con NOVVIN", panel, new Vector2(0, 12), new Vector2(808, 108),
                 DeepTeal, () => BeginNovvinSignIn(isLinkingFromGuest: false), out _novvinSignInLabel);
             _novvinSignInLabel.text = "Iniciar sesión con NOVVIN";
             _novvinSignInLabel.rectTransform.anchoredPosition += new Vector2(31, 0);
             var mark = StoryImage("Brand/NovvinMark");
             if (mark != null)
                 AddArt(Rect("Icono oficial de NOVVIN", _novvinSignInBtn.transform, new Vector2(-330, 0), Vector2.one * 63), mark, Color.white);
-            _accessStatus = Label("Estado de acceso", panel, "Tu partida de invitado se guarda en este dispositivo.",
-                new Vector2(0, -214), new Vector2(836, 76), 31, Parchment);
+
+            MakeButton("Continuar como invitado", panel, new Vector2(0, -118), new Vector2(808, 108),
+                Moss, EnterGuest, out var guest);
+            guest.text = "Continuar como invitado";
+
+            _accessStatus = Label("Estado de acceso", panel, "Empieza al instante · Vincula NOVVIN cuando quieras respaldar tu cuenta.",
+                new Vector2(0, -236), new Vector2(836, 82), 27, Parchment);
 
             _cancelAccessSsoBtn = MakeButton("Cancelar acceso NOVVIN", _guestAccess, new Vector2(0, -834), new Vector2(520, 74),
                 Clay, () => CancelPendingNovvinSso(silent: false), out var cancelLbl);

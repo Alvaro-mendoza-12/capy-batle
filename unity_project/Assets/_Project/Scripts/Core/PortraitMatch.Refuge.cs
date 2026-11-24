@@ -510,7 +510,7 @@ namespace CapyMergeDefense.Core
             {
                 _homeGold.text = $"{_economy.permanentGold:N0}";
                 _homeGems.text = $"{_economy.gems:N0}";
-                if (_homeLevel != null) _homeLevel.text = $"Niveles · {Data.JourneyRules.StageName(_economy.currentChapter)}";
+                if (_homeLevel != null) _homeLevel.text = $"¡JUGAR!  ·  Nivel {Data.JourneyRules.StageName(_economy.currentChapter)}";
                 RefreshLobbyIdentityChip();
             }
             RefreshPulse();

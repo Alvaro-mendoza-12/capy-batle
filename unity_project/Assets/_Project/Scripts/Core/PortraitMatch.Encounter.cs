@@ -97,6 +97,16 @@ namespace CapyMergeDefense.Core
             };
         }
 
+        private static int EnemyManaReward(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Queen => 14,
+            EnemyKind.Elite or EnemyKind.AshShaman or EnemyKind.VoidStalker => 6,
+            EnemyKind.Tank => 5,
+            EnemyKind.Slinger => 4,
+            EnemyKind.Flyer => 3,
+            _ => 3
+        };
+
         private static string EnemyArtName(EnemyKind kind) => kind switch
         {
                 EnemyKind.Scout => "Scout",
@@ -133,12 +143,12 @@ namespace CapyMergeDefense.Core
                 PlayCue(1);
             }
 
-            // Specialized Enemy Behavior 1: Fast Scout Sprint Burst at <= 70% HP (cancelled by Frost slow!)
-            if (view.Kind == EnemyKind.Scout && !view.Raged && _routeLevel >= 3 &&
-                view.Enemy.currentHp <= view.Enemy.maxHp * 0.70f && view.Enemy.slowTimer <= 0f)
+            // Specialized Enemy Behavior 1: Fast Scout Sprint Burst at <= 75% HP (cancelled by Frost slow!)
+            if (view.Kind == EnemyKind.Scout && !view.Raged && (_mode != DefenseMode.Campaign || _routeLevel >= 2 || _wave.currentWave >= 2) &&
+                view.Enemy.currentHp <= view.Enemy.maxHp * 0.75f && view.Enemy.slowTimer <= 0f)
             {
                 view.Raged = true;
-                view.Enemy.baseSpeed *= 1.18f;
+                view.Enemy.baseSpeed *= 1.24f;
                 Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
                 StageBurst(pos, GoldStar, 6);
                 SpawnFloatingText(pos + Vector2.up * 34f, "¡Esprint!", GoldStar, 22, 0.55f, 1.05f);
@@ -231,19 +241,24 @@ namespace CapyMergeDefense.Core
             view.ActionDelay -= delta;
             if (view.ActionDelay > 0) return;
 
-            UnitView closest = null;
-            float range = 3f * 3f;
+            // Tactical Slinger AI: prioritizes the highest-rank attacker in range to disrupt the player's carry!
+            UnitView bestTarget = null;
+            float bestPriority = float.NegativeInfinity;
+            float maxRangeSq = 3.35f * 3.35f;
             Vector3 origin = view.Enemy.transform.position;
             foreach (var slot in _units)
             {
                 if (slot.Unit == null || !_catalog.TryGetValue(slot.Unit.unitId, out var defender) || !IsUnitAttacker(defender)) continue;
-                float distance = (slot.Combat.transform.position - origin).sqrMagnitude;
-                if (distance >= range) continue;
-                range = distance;
-                closest = slot;
+                float distSq = (slot.Combat.transform.position - origin).sqrMagnitude;
+                if (distSq >= maxRangeSq) continue;
+                float prio = slot.Unit.rank * 10f - distSq;
+                if (prio <= bestPriority) continue;
+                bestPriority = prio;
+                bestTarget = slot;
             }
-            if (closest == null) return;
-            view.ActionDelay = 6.4f;
+            if (bestTarget == null) return;
+            UnitView closest = bestTarget;
+            view.ActionDelay = 5.6f;
             if (closest.Unit.StaggerProtection > 0)
             {
                 closest.Unit.StaggerProtection--;

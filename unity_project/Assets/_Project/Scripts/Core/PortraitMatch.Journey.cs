@@ -93,12 +93,13 @@ namespace CapyMergeDefense.Core
                 OpenWeeklyFestival, out var weekly);
             weekly.text = "Expedición semanal";
 
-            MakeButton("Abrir huerto de juegos", _home, new Vector2(0, -716), new Vector2(457, 93), Moss,
+            MakeButton("Abrir huerto de juegos", _home, new Vector2(-336, -716), new Vector2(278, 92), Moss,
                 OpenPetPark, out var arcade);
-            arcade.text = "Jardín de mascotas";
-            MakeButton("Ver niveles desde inicio", _home, new Vector2(244, -716), new Vector2(453, 93), Saffron,
+            arcade.text = "Jardín";
+            arcade.resizeTextMaxSize = 31;
+            MakeButton("Ver niveles desde inicio", _home, new Vector2(146, -716), new Vector2(656, 104), Saffron,
                 OpenCampaignMap, out _homeLevel);
-            ((RectTransform)arcade.transform.parent).anchoredPosition = new Vector2(-245, -716);
+            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 39;
             PinPortraitEdge((RectTransform)arcade.transform.parent, upper: false);
             PinPortraitEdge((RectTransform)_homeLevel.transform.parent, upper: false);
         }

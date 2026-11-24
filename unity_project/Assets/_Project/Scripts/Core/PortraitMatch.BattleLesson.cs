@@ -86,7 +86,7 @@ namespace CapyMergeDefense.Core
             };
             _battleLessonMessage.text = step switch
             {
-                LessonStep.Summon => "Toca Invocar para conseguir otro Arquero.",
+                LessonStep.Summon => "Toca Invocar dos veces para desplegar dos Arqueros.",
                 LessonStep.Merge => "Toca dos Arqueros iguales o arrastra uno sobre el otro.",
                 LessonStep.Watch => "Cuando salga un enemigo, prepara el pulso.",
                 LessonStep.Pulse => "Toca Pulso termal y después el camino.",

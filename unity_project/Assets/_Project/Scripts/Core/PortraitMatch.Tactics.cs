@@ -13,7 +13,7 @@ namespace CapyMergeDefense.Core
         private Button _fieldHeal;
         private int _lastInspectedLife, _lastInspectedMana, _lastInspectedLevel;
         private bool FirstTowerDefense => _mode == DefenseMode.Campaign && _routeLevel == 12 && TwoTowers;
-        private bool HasEnemyCounterattacks => _mode == DefenseMode.Campaign && _routeLevel >= 3 && !FirstTowerDefense;
+        private bool HasEnemyCounterattacks => (_mode == DefenseMode.Campaign ? _routeLevel >= 2 : true) && !FirstTowerDefense;
         private int SquadBoostSteps => Mathf.Clamp(_economy.matchSummonLevel - 1, 0, 3);
 
         private void CreateBattleReadout()
@@ -138,10 +138,10 @@ namespace CapyMergeDefense.Core
 
         private void TickEnemyCounterattack(EnemyView view)
         {
-            if (!HasEnemyCounterattacks || view.Enemy.stunTimer > 0 || _matchClock < view.NextCounterattack) return;
-            if (view.Kind is EnemyKind.Scout or EnemyKind.Bandit && _routeLevel < 6) return;
+            if (!HasEnemyCounterattacks || !view.Enemy.IsTargetable || view.Enemy.stunTimer > 0 || _matchClock < view.NextCounterattack) return;
+            if (view.Kind is EnemyKind.Scout or EnemyKind.Bandit && _mode == DefenseMode.Campaign && _routeLevel < 4) return;
             view.NextCounterattack = _matchClock + .45f;
-            float reach = view.Enemy.isBoss || view.Kind == EnemyKind.Slinger ? 3.05f : 2.05f;
+            float reach = view.Enemy.isBoss || view.Kind == EnemyKind.Slinger ? 3.25f : 2.15f;
             float bestScore = float.PositiveInfinity;
             UnitView target = null;
             Vector3 origin = view.Enemy.transform.position;
@@ -150,18 +150,21 @@ namespace CapyMergeDefense.Core
                 if (defender.Unit == null || _matchClock < defender.Unit.NextEnemyHit) continue;
                 float distance = (defender.Combat.transform.position - origin).sqrMagnitude;
                 if (distance > reach * reach) continue;
-                float score = defender.Combat.Element == BattleElement.Stone ? distance - .6f : distance;
+                // Stone defenders taunt nearby melee foes; Slingers/Bosses prioritize high-rank carries!
+                float score = view.Kind == EnemyKind.Slinger
+                    ? -defender.Unit.rank * 4f + distance * 0.25f
+                    : defender.Combat.Element == BattleElement.Stone ? distance - .9f : distance;
                 if (score >= bestScore) continue;
                 target = defender;
                 bestScore = score;
             }
             if (target == null) return;
 
-            view.NextCounterattack = _matchClock + (view.Enemy.isBoss ? 2.75f : 3.4f);
+            view.NextCounterattack = _matchClock + (view.Enemy.isBoss ? 2.55f : 3.2f);
             GridUnitInstance unit = target.Unit;
             unit.NextEnemyHit = _matchClock + 1.05f;
             int guard = PlayerProgression.Find(_profile, unit.unitId)?.guardTraining ?? 0;
-            float damage = (view.Enemy.isBoss ? 16f : 7f) + Mathf.Min(_routeLevel, 40) * .26f;
+            float damage = (view.Enemy.isBoss ? 18f : 8.5f) + Mathf.Min(_routeLevel, 40) * .30f;
             damage *= BattleElements.Multiplier(view.Enemy.Element, target.Combat.Element) * (1f - Mathf.Clamp(guard, 0, 12) * .02f);
             unit.BattleHealth = Mathf.Max(0, unit.BattleHealth - damage);
             Vector2 at = SlotCenter(unit.slotIndex);

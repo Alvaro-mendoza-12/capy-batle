@@ -221,7 +221,7 @@ namespace CapyMergeDefense.Core
             TriggerScreenShake(0.16f, 9f);
             _audioManager?.PlaySfx("sfx_merge_nova", 0.90f, 0.05f);
 
-            int manaBonus = 6 + merged.rank;
+            int manaBonus = 4 + merged.rank;
             _economy.AddMana(manaBonus);
             float novaDamage = 22f * merged.rank * (1f + _boardSynergyDamageBonus);
             int hits = 0;

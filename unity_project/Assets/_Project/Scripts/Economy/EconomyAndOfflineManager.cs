@@ -6,7 +6,9 @@ namespace CapyMergeDefense.Economy
     public class EconomyAndOfflineManager : MonoBehaviour
     {
         public const int MaxOfflineSeconds = 8 * 3600; // 8 horas
-        private static readonly int[] UpgradeCosts = { 40, 80, 140 };
+        public const float MaxMatchMana = 180f;
+        public const float DefaultStartingMana = 30f;
+        private static readonly int[] UpgradeCosts = { 45, 90, 150 };
         private static readonly Vector2[] RankThresholds =
         {
             new Vector2(1, 1), new Vector2(0.75f, 1),
@@ -14,7 +16,7 @@ namespace CapyMergeDefense.Economy
         };
 
         [Header("Match Economy (Resets Each Match)")]
-        public float currentMana = 30f;
+        public float currentMana = DefaultStartingMana;
         public int summonsInMatch = 0;
         public int matchSummonLevel = 1;
 
@@ -45,12 +47,13 @@ namespace CapyMergeDefense.Economy
 
         public float GetNextSummonManaCost()
         {
-            return 10f + (10f * summonsInMatch);
+            int accel = summonsInMatch >= 4 ? (summonsInMatch - 3) * 5 : 0;
+            return 10f + (10f * summonsInMatch) + accel;
         }
 
         public void ResetMatchEconomy()
         {
-            currentMana = 30f;
+            currentMana = DefaultStartingMana;
             summonsInMatch = 0;
             matchSummonLevel = 1;
         }
@@ -66,7 +69,7 @@ namespace CapyMergeDefense.Economy
 
         public void AddMana(float amount)
         {
-            currentMana = Mathf.Max(0f, currentMana + amount);
+            currentMana = Mathf.Clamp(currentMana + amount, 0f, MaxMatchMana);
         }
 
         public void AddPermanentGold(long amount)
@@ -79,8 +82,8 @@ namespace CapyMergeDefense.Economy
             if (amount > 0) gems += amount;
         }
 
-        public int OfflineGoldPerHour => 90 + (Mathf.Clamp(currentChapter, 1, 66) - 1) * 9;
-        public int DailyRefugeGold => 120 + (Mathf.Clamp(currentChapter, 1, 36) - 1) * 8;
+        public int OfflineGoldPerHour => 48 + (Mathf.Clamp(currentChapter, 1, 66) - 1) * 5;
+        public int DailyRefugeGold => 75 + (Mathf.Clamp(currentChapter, 1, 36) - 1) * 5;
 
         public long CalculateOfflineGold(long elapsedSeconds)
         {

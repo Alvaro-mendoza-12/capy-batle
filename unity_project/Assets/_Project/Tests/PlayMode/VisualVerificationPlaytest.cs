@@ -519,6 +519,114 @@ namespace CapyMergeDefense.Tests.PlayMode
             PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
         }
 
+        [UnityTest]
+        public IEnumerator CaptureCycle13AfterScreensWhenRequested()
+        {
+            string outDir = Environment.GetEnvironmentVariable("CAPY_CYCLE13_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(outDir))
+                yield break;
+
+            Directory.CreateDirectory(outDir);
+
+            var camObj = new GameObject("QA_C13_Camera", typeof(Camera), typeof(AudioListener));
+            var cam = camObj.GetComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color32(25, 18, 42, 255);
+            cam.orthographic = true;
+            cam.orthographicSize = 9.6f;
+            cam.transform.position = new Vector3(0, 0, -10f);
+
+            var rt = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+            rt.Create();
+            cam.targetTexture = rt;
+
+            var root = new GameObject("QA_C13_Game");
+            root.SetActive(false);
+            var save = root.AddComponent<CapyMergeDefense.Data.SaveAndBackendSyncService>();
+            save.StorageKey = "CAPY_VIS_C13_" + Guid.NewGuid().ToString("N");
+            var game = root.AddComponent<PortraitMatch>();
+            root.SetActive(true);
+
+            Canvas canvas = root.GetComponentInChildren<Canvas>(true);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 5f;
+            yield return null;
+
+            // 1. Redesigned Login / Trust Card
+            for (int f = 0; f < 40; f++) { game.AdvanceIntro(0.10f); yield return null; }
+            yield return new WaitForSecondsRealtime(0.32f);
+            Snap(cam, rt, outDir, "after_01_login_trust.png");
+
+            // 2. Redesigned Living Lobby (zero Cabaña overlap, dominant ¡JUGAR! CTA)
+            Press(root, "Continuar como invitado");
+            for (int f = 0; f < 16; f++) yield return null;
+            Snap(cam, rt, outDir, "after_02_lobby_redesigned.png");
+
+            // 3. Redesigned Profile (4 KPI tiles, currencies+achievements, NO empty dark bar!)
+            Press(root, "Perfil");
+            for (int f = 0; f < 8; f++) yield return null;
+            Snap(cam, rt, outDir, "after_03_profile_redesigned.png");
+
+            // 4. Unified Shop / Market (ONE combined Boutique + Skins/Armas showcase!)
+            Press(root, "Mercado");
+            for (int f = 0; f < 8; f++) yield return null;
+            Snap(cam, rt, outDir, "after_04_shop_unified.png");
+
+            // 5. LIVE ¡FELICIDADES! Celebration Modal on Google Play Gem Recharge (x2 first purchase -> 120 gems!)
+            game.HandlePlayBillingPurchaseGranted("gems_handful_099", "vis_c13_gems_1");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "after_05_celebration_gems.png");
+            game.ClosePurchaseCelebration();
+            yield return null;
+
+            // 6. LIVE ¡FELICIDADES! Celebration Modal on Boutique Samurai Skin Purchase!
+            var econ = root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>();
+            econ.AddGems(500);
+            game.OpenBoutique();
+            game.OpenBoutiquePreview("skin_samurai");
+            Press(root, "Acción cosmético previa");
+            Press(root, "Confirmar acción del refugio");
+            for (int f = 0; f < 18; f++) yield return null;
+            Snap(cam, rt, outDir, "after_06_celebration_skin.png");
+            game.TriggerPurchaseCelebrationPrimaryAction();
+            yield return null;
+
+            // 7. Battle Start: Empty Board (0 auto-deployed units!), Preparation Phase ¡Oleada ya! (+5), Mana 30/180 Bar!
+            Press(root, "Batallas");
+            Press(root, "Empezar defensa");
+            for (int f = 0; f < 6; f++) yield return null;
+            Snap(cam, rt, outDir, "after_07_battle_empty_prep.png");
+
+            // 8. Battle Active: Player deploys 2 Archers, calls wave early, enemies visibly emerge onto lane!
+            Press(root, "Invocar");
+            Press(root, "Invocar");
+            game.CallNextWaveEarly();
+            for (int s = 0; s < 55; s++) game.AdvanceMatch(0.05f);
+            yield return null;
+            Snap(cam, rt, outDir, "after_08_battle_active_emerge.png");
+
+            // Return to lobby & capture 9. Redesigned Results Modal + 10. Production QA Diagnostics Modal
+            Press(root, "Pausa");
+            Press(root, "Volver al refugio");
+            for (int f = 0; f < 8; f++) yield return null;
+            Snap(cam, rt, outDir, "after_09_results_redesigned.png");
+            Press(root, "Cerrar resultado");
+            yield return null;
+
+            game.OpenQaDiagnosticsModal();
+            for (int f = 0; f < 8; f++) yield return null;
+            Snap(cam, rt, outDir, "after_10_qa_diagnostics_native.png");
+
+            cam.targetTexture = null;
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(camObj);
+            PlayerPrefs.DeleteKey(save.StorageKey);
+            PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
+        }
+
         private static void Snap(Camera cam, RenderTexture rt, string dir, string filename)
         {
             Canvas.ForceUpdateCanvases();

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
+using CapyMergeDefense.Auth;
 using CapyMergeDefense.Data;
 using UnityEngine;
 
@@ -65,11 +67,19 @@ namespace CapyMergeDefense.Economy
         }
     }
 
+    public sealed class ServerBillingVerificationOutcome
+    {
+        public bool Accepted;
+        public bool VerifiedByAuthoritativeServer;
+        public bool BackendUnconfigured;
+        public string Reason = "";
+        public NovvinPurchaseVerifyResponseDto ServerPayload;
+    }
+
     /// <summary>
     /// Google Play Billing integration bridge for CAPY-BATTLE.
     /// On Android, delegates directly to com.novvin.capybattle.billing.CapyPlayBillingBridge (BillingClient 8.3.0).
-    /// Handles catalog queries, purchase launch, PENDING deferral, USER_CANCELED, idempotent delivery,
-    /// consumable consume vs non-consumable acknowledge, and purchase restoration.
+    /// Supports authoritative server-first receipt validation via NOVVIN before delivering rewards or consuming/acknowledging.
     /// </summary>
     public sealed class GooglePlayBillingService : MonoBehaviour
     {
@@ -79,7 +89,12 @@ namespace CapyMergeDefense.Economy
         private bool _initialized;
 
         public IBillingReceiptVerifier ReceiptVerifier { get; set; } = new ProvisionalClientReceiptVerifier();
-        public bool IsServerReceiptVerificationActive => ReceiptVerifier != null && !ReceiptVerifier.RequiresServerValidationForProduction;
+        public Func<string, string, string, Task<ServerBillingVerificationOutcome>> ServerReceiptVerifierAsync { get; set; }
+        public bool RequireAuthoritativeServerVerification { get; set; }
+        public bool LastServerVerificationSucceeded { get; private set; }
+        public bool IsServerReceiptVerificationActive =>
+            (ServerReceiptVerifierAsync != null && RequireAuthoritativeServerVerification) ||
+            (ReceiptVerifier != null && !ReceiptVerifier.RequiresServerValidationForProduction);
         public bool IsStoreReady { get; private set; }
         public bool IsProductAvailable(string sku) => IsStoreReady && !string.IsNullOrWhiteSpace(sku) && _livePrices.ContainsKey(sku);
         public string LastStatusMessage { get; private set; } = "Google Play · Conectando...";
@@ -87,6 +102,7 @@ namespace CapyMergeDefense.Economy
 
         public event Action OnCatalogUpdated;
         internal Func<string, string, bool> DeliverPurchase { private get; set; }   // (sku, receipt digest)
+        internal Func<string, string, NovvinPurchaseVerifyResponseDto, bool> DeliverServerVerifiedPurchase { private get; set; }
         public event Action<string, string, string> OnPurchaseTokenDelivered;       // (sku, raw purchaseToken, orderId)
         public event Action<string, string> OnPurchaseError;                        // (sku, userMessage)
         public event Action<string, string> OnPurchasePending;                      // (sku, userMessage)
@@ -260,6 +276,12 @@ namespace CapyMergeDefense.Economy
             string orderId = parts.Length > 2 ? parts[2].Trim() : "";
             if (string.IsNullOrEmpty(sku) || string.IsNullOrEmpty(token)) return;
 
+            if (ServerReceiptVerifierAsync != null && RequireAuthoritativeServerVerification)
+            {
+                _ = VerifyAndDeliverAuthoritativelyAsync(sku, token, orderId);
+                return;
+            }
+
             var verify = (ReceiptVerifier ?? new ProvisionalClientReceiptVerifier()).Verify(sku, token, orderId);
             if (!verify.IsAccepted)
             {
@@ -268,23 +290,72 @@ namespace CapyMergeDefense.Economy
                 return;
             }
 
+            DeliverAndAcknowledgeLocal(sku, token, orderId, serverPayload: null);
+        }
+
+        public async Task<bool> VerifyAndDeliverAuthoritativelyAsync(string sku, string token, string orderId)
+        {
+            if (ServerReceiptVerifierAsync == null)
+            {
+                LastStatusMessage = "Verificador de servidor no configurado.";
+                OnPurchaseError?.Invoke(sku, LastStatusMessage);
+                return false;
+            }
+            LastStatusMessage = "Verificando recibo de Google Play en el servidor NOVVIN...";
+            ServerBillingVerificationOutcome outcome;
+            try
+            {
+                outcome = await ServerReceiptVerifierAsync(sku, token, orderId);
+            }
+            catch
+            {
+                LastServerVerificationSucceeded = false;
+                LastStatusMessage = "Sin conexión para verificar la compra. Google Play conservará tu recibo para reintentar.";
+                OnPurchaseError?.Invoke(sku, LastStatusMessage);
+                return false;
+            }
+
+            if (outcome == null || !outcome.Accepted || !outcome.VerifiedByAuthoritativeServer)
+            {
+                LastServerVerificationSucceeded = false;
+                LastStatusMessage = !string.IsNullOrWhiteSpace(outcome?.Reason)
+                    ? outcome.Reason
+                    : "El servidor NOVVIN rechazó la verificación de este recibo.";
+                OnPurchaseError?.Invoke(sku, LastStatusMessage);
+                return false;
+            }
+
+            LastServerVerificationSucceeded = true;
+            return DeliverAndAcknowledgeLocal(sku, token, orderId, outcome.ServerPayload);
+        }
+
+        private bool DeliverAndAcknowledgeLocal(string sku, string token, string orderId, NovvinPurchaseVerifyResponseDto serverPayload)
+        {
             try
             {
                 using var sha = SHA256.Create();
                 string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(token))).Replace("-", "");
-                if (DeliverPurchase?.Invoke(sku, digest) != true) return;
+                bool delivered = serverPayload != null && DeliverServerVerifiedPurchase != null
+                    ? DeliverServerVerifiedPurchase(sku, digest, serverPayload)
+                    : DeliverPurchase?.Invoke(sku, digest) == true;
+                if (!delivered) return false;
                 bool consumable = IsConsumableSku(sku);
 #if UNITY_ANDROID && !UNITY_EDITOR
                 using var bridge = new AndroidJavaClass(BridgeClass);
                 bridge.CallStatic("completePurchase", sku, token, consumable);
 #endif
-                LastStatusMessage = "Compra verificada y entregada.";
-                OnPurchaseTokenDelivered?.Invoke(sku, token, orderId);
+                LastStatusMessage = serverPayload != null
+                    ? "Compra verificada por servidor NOVVIN y entregada."
+                    : "Compra verificada y entregada.";
+                if (serverPayload == null)
+                    OnPurchaseTokenDelivered?.Invoke(sku, token, orderId);
+                return true;
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[CapyPlayBilling] Delivery incomplete: {ex.GetType().Name}");
                 OnPurchaseError?.Invoke(sku, "Google Play volverá a comprobar la compra al abrir el mercado.");
+                return false;
             }
         }
 

@@ -1044,6 +1044,7 @@ namespace CapyMergeDefense.Core
             await snapTcs.Task;
 
             var syncRes = await _novvinClient.SyncProfileAsync(access, pid, name, src, sel, summary, CancellationToken.None);
+            var cloudPush = await _cloudSync.PushWithConflictRecoveryAsync(_novvinClient, access, _profile, _save, Time.realtimeSinceStartup, CancellationToken.None);
             byte[] avatarBytes = null;
             if (!string.IsNullOrWhiteSpace(avatarUrl))
             {
@@ -1055,13 +1056,23 @@ namespace CapyMergeDefense.Core
             {
                 _novvinAuthBusy = false;
                 if (avatarBytes != null) ApplyNovvinAvatarBytes(avatarBytes, avatarUrl);
-                if (syncRes.Ok)
+                if (cloudPush.ServerUnixUtc > 0)
+                    _clockGuard.SyncServerUtc(cloudPush.ServerUnixUtc, Time.realtimeSinceStartup);
+                if (cloudPush.Ok && cloudPush.MergedProfile != null && !ReferenceEquals(cloudPush.MergedProfile, _profile))
+                {
+                    _profile = cloudPush.MergedProfile;
+                    _economy.currentChapter = Mathf.Max(1, _profile.chapter);
+                    _economy.permanentGold = _profile.gold;
+                    _economy.gems = _profile.gems;
+                }
+                if (syncRes.Ok || cloudPush.Ok)
                 {
                     _profile.identity.sessionState = "active";
-                    _profile.identity.lastAvatarSyncUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    _profile.identity.lastAvatarSyncUnixUtc = _clockGuard.GetTrustedUnixUtc(Time.realtimeSinceStartup);
                     SaveProfile();
                     CacheCurrentAccountInRegistry();
-                    SetAuthStatus(AuthFailureReason.None, $"Sincronizado con NOVVIN (rev. {syncRes.Data?.revision ?? 1}).");
+                    int rev = cloudPush.Ok ? _cloudSync.LastSyncedServerRevision : (syncRes.Data?.revision ?? 1);
+                    SetAuthStatus(AuthFailureReason.None, $"Sincronizado con NOVVIN (rev. {rev}).");
                 }
                 else
                 {
@@ -1166,6 +1177,99 @@ namespace CapyMergeDefense.Core
                 saveJson = _save.ExportSignedJson(_profile),
                 summary = BuildCurrentProgressSummary()
             });
+        }
+
+        private TaskCompletionSource<string> _pendingIntegrityTokenTcs;
+
+        [UnityEngine.Scripting.Preserve]
+        public void OnPlayIntegrityTokenReceived(string token)
+        {
+            _pendingIntegrityTokenTcs?.TrySetResult(token ?? "");
+        }
+
+        [UnityEngine.Scripting.Preserve]
+        public void OnPlayIntegrityTokenError(string payload)
+        {
+            _pendingIntegrityTokenTcs?.TrySetResult("");
+        }
+
+        internal async Task<Economy.ServerBillingVerificationOutcome> VerifyPurchaseAuthoritativelyBeforeDeliveryAsync(
+            string sku, string purchaseToken, string orderId)
+        {
+            if (_novvinClient == null || _profile == null)
+            {
+                return new Economy.ServerBillingVerificationOutcome
+                {
+                    Accepted = false,
+                    VerifiedByAuthoritativeServer = false,
+                    Reason = "Cliente NOVVIN no inicializado para verificación de recibos."
+                };
+            }
+            var stored = _tokenVault?.Load();
+            if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
+            {
+                return new Economy.ServerBillingVerificationOutcome
+                {
+                    Accepted = false,
+                    VerifiedByAuthoritativeServer = false,
+                    Reason = "Inicia sesión con NOVVIN para verificar compras en servidor."
+                };
+            }
+            string access = stored.accessToken;
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= stored.accessTokenExpiresAtUnixUtc - 30 &&
+                !string.IsNullOrWhiteSpace(stored.refreshToken))
+            {
+                var refRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
+                if (refRes.Ok && refRes.Data != null)
+                {
+                    access = refRes.Data.accessToken;
+                    _tokenVault?.Save(new StoredAuthTokens
+                    {
+                        accessToken = refRes.Data.accessToken,
+                        refreshToken = refRes.Data.refreshToken,
+                        novvinAccountId = stored.novvinAccountId,
+                        accessTokenExpiresAtUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Math.Max(60, refRes.Data.expiresIn)
+                    });
+                }
+            }
+
+            var verifyRes = await _novvinClient.VerifyGooglePlayPurchaseAsync(
+                access, _profile.playerId, sku, purchaseToken, orderId, CancellationToken.None);
+
+            if (verifyRes.StatusCode == 503)
+            {
+                LastPurchaseVerificationStatus = "server_unconfigured_503";
+                return new Economy.ServerBillingVerificationOutcome
+                {
+                    Accepted = false,
+                    VerifiedByAuthoritativeServer = false,
+                    BackendUnconfigured = true,
+                    Reason = "Servidor NOVVIN sin credenciales Google Play Developer API configuradas aún."
+                };
+            }
+            if (!verifyRes.Ok || verifyRes.Data == null)
+            {
+                LastPurchaseVerificationStatus = $"rejected_{verifyRes.StatusCode}";
+                return new Economy.ServerBillingVerificationOutcome
+                {
+                    Accepted = false,
+                    VerifiedByAuthoritativeServer = false,
+                    Reason = string.IsNullOrWhiteSpace(verifyRes.UserMessage)
+                        ? "Recibo rechazado por el servidor NOVVIN."
+                        : verifyRes.UserMessage
+                };
+            }
+            bool serverOk = verifyRes.Data.verifiedByServer ||
+                            string.Equals(verifyRes.Data.status, "granted", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(verifyRes.Data.status, "already_granted", StringComparison.OrdinalIgnoreCase);
+            LastPurchaseVerificationStatus = verifyRes.Data.status;
+            return new Economy.ServerBillingVerificationOutcome
+            {
+                Accepted = serverOk,
+                VerifiedByAuthoritativeServer = serverOk,
+                Reason = serverOk ? "Verificado por servidor NOVVIN." : "Estado de recibo no aprobado.",
+                ServerPayload = verifyRes.Data
+            };
         }
 
         private void HandlePlayBillingPurchaseTokenDelivered(string sku, string purchaseToken, string orderId)
