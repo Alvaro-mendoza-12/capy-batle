@@ -462,6 +462,7 @@ namespace CapyMergeDefense.Core
             CreateTowerHud();
             CreatePortalCels();
             CreatePurchaseCelebrationModal();
+            AttachStudioV4BattleVisuals();
             ShowHome();
             CreateFirstPlayTutorial();
             CreateStudioIntro();
@@ -684,11 +685,16 @@ namespace CapyMergeDefense.Core
             AnimateEffects(now);
             AnimateBattleVfx(now);
             AnimateBiomeWeather(now);
+            TickStudioV4BattleVisuals(now, Time.unscaledTime);
 
             AdvanceMatch(Time.deltaTime);
             if (_playing && !_matchPaused)
                 foreach (var slot in _units)
-                    if (slot.Unit != null) AnimateUnit(slot, now);
+                    if (slot.Unit != null)
+                    {
+                        AnimateUnit(slot, now);
+                        ApplyStudioV4UnitVisualState(slot, now);
+                    }
             AnimateBattleCues();
             AnimatePortalCels();
             if (now >= _nextHudRefresh)
@@ -951,6 +957,7 @@ namespace CapyMergeDefense.Core
                     "Se enfurece al 50% · Interrumpe su rugido con el Pulso";
                 BattleCue(_bossName.text, warning, view.Animation[0]);
                 ConfigureSpawnedBossDepth(view);
+                TriggerStudioV4BossHerald(_bossName.text, warning);
                 TriggerScreenShake(0.18f, 8f);
                 TriggerHaptic(2);
                 _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.03f);

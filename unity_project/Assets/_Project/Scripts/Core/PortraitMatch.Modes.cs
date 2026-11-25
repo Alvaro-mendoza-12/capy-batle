@@ -137,8 +137,9 @@ namespace CapyMergeDefense.Core
             DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
             Texture2D themed = mode switch
             {
-                DefenseMode.Campaign when _routeLevel >= 33 && !TwoTowers => StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
+                DefenseMode.Campaign when _routeLevel >= 33 && !TwoTowers => StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
                 DefenseMode.Campaign when _routeLevel >= 29 && _routeLevel <= 32 && !TwoTowers => StoryImage("Lodge/ArenaVolcano") ?? StoryImage("Lodge/ArenaDesert"),
+                DefenseMode.Campaign when _routeLevel >= 21 && _routeLevel <= 24 && !TwoTowers => StoryImage("Lodge/ArenaRuinsV4") ?? StoryImage("Lodge/ArenaJungle"),
                 DefenseMode.Campaign => climate switch
                 {
                     DefenseMode.Frost => StoryImage(TwoTowers ? "Lodge/TowersFrost" : "Lodge/ArenaFrost"),
@@ -146,7 +147,11 @@ namespace CapyMergeDefense.Core
                     DefenseMode.Desert => StoryImage(TwoTowers ? "Lodge/Desert" : "Lodge/ArenaDesert"),
                     _ => null
                 },
-                DefenseMode.EclipseTower => StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
+                DefenseMode.EclipseTower => _eclipseTowerCurrentFloor >= 8
+                    ? (StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"))
+                    : (StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost")),
+                DefenseMode.BossRush => StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse"),
+                DefenseMode.TimeTrial => StoryImage("Lodge/ArenaRuinsV4"),
                 DefenseMode.Frost => StoryImage("Lodge/FrostArena"),
                 DefenseMode.Jungle => StoryImage("Lodge/Jungle"),
                 DefenseMode.Desert => StoryImage("Lodge/Desert"),

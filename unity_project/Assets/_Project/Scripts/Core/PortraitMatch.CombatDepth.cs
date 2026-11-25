@@ -315,13 +315,18 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Element = BattleElement.Nature;
                 view.Enemy.stunResistance = 0.15f;
                 Texture2D hydraTex = StoryImage("Enemies/VenomHydra");
-                if (hydraTex != null)
+                var hydraWalk = _stripLib.Get("enemy_VenomHydra_walk");
+                if (hydraTex != null || hydraWalk != null)
                 {
-                    view.Animation = new[] { hydraTex };
-                    view.WalkStrip = null;
+                    view.Animation = new[] { hydraTex ?? StoryImage("Enemies/Queen") };
+                    view.WalkStrip = hydraWalk;
                     view.RoarStrip = null;
-                    view.Art.texture = hydraTex;
-                    view.Art.uvRect = WholeImage;
+                    if (hydraWalk != null) FrameStripLibrary.ApplyFrame(view.Art, hydraWalk, 0);
+                    else
+                    {
+                        view.Art.texture = hydraTex;
+                        view.Art.uvRect = WholeImage;
+                    }
                     view.Tint = Color.white;
                 }
                 else
@@ -339,14 +344,19 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Element = BattleElement.Fire;
                 view.Enemy.stunResistance = 0.25f;
                 Texture2D magmaTex = StoryImage("Enemies/MagmaEmperor") ?? StoryImage("Enemies/ObsidianColossus");
-                if (magmaTex != null)
+                var magmaWalk = _stripLib.Get("enemy_MagmaEmperor_walk");
+                if (magmaTex != null || magmaWalk != null)
                 {
-                    view.Animation = new[] { magmaTex };
-                    view.WalkStrip = null;
+                    view.Animation = new[] { magmaTex ?? StoryImage("Enemies/Queen") };
+                    view.WalkStrip = magmaWalk;
                     view.RoarStrip = null;
-                    view.Art.texture = magmaTex;
-                    view.Art.uvRect = WholeImage;
-                    view.Tint = magmaTex.name == "MagmaEmperor" ? Color.white : new Color32(255, 134, 92, 255);
+                    if (magmaWalk != null) FrameStripLibrary.ApplyFrame(view.Art, magmaWalk, 0);
+                    else
+                    {
+                        view.Art.texture = magmaTex;
+                        view.Art.uvRect = WholeImage;
+                    }
+                    view.Tint = (magmaWalk != null || magmaTex.name == "MagmaEmperor") ? Color.white : new Color32(255, 134, 92, 255);
                 }
                 else
                 {
@@ -367,14 +377,19 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Element = BattleElement.Lightning;
                 view.Enemy.stunResistance = 0.28f;
                 Texture2D eclipseTex = StoryImage("Enemies/EclipseSovereign") ?? StoryImage("Enemies/ObsidianColossus");
-                if (eclipseTex != null)
+                var eclipseWalk = _stripLib.Get("enemy_EclipseSovereign_walk");
+                if (eclipseTex != null || eclipseWalk != null)
                 {
-                    view.Animation = new[] { eclipseTex };
-                    view.WalkStrip = null;
+                    view.Animation = new[] { eclipseTex ?? StoryImage("Enemies/Queen") };
+                    view.WalkStrip = eclipseWalk;
                     view.RoarStrip = null;
-                    view.Art.texture = eclipseTex;
-                    view.Art.uvRect = WholeImage;
-                    view.Tint = eclipseTex.name == "EclipseSovereign" ? Color.white : new Color32(198, 144, 255, 255);
+                    if (eclipseWalk != null) FrameStripLibrary.ApplyFrame(view.Art, eclipseWalk, 0);
+                    else
+                    {
+                        view.Art.texture = eclipseTex;
+                        view.Art.uvRect = WholeImage;
+                    }
+                    view.Tint = (eclipseWalk != null || eclipseTex.name == "EclipseSovereign") ? Color.white : new Color32(198, 144, 255, 255);
                 }
                 else
                 {

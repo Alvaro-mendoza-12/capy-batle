@@ -628,6 +628,7 @@ namespace CapyMergeDefense.Core
                     : "Mejorar equipo";
             _resultHero.texture = HeroPortrait(mvpPct > 0 ? mvpId : (won || record ? "mascot" : "capi_frost"));
             _resultHero.color = _resultHero.texture != null ? Color.white : Color.clear;
+            RefreshStudioV4ResultTheatre(won || record);
             _audioManager?.PlaySfx(won || record ? "sfx_victory" : "sfx_defeat", 0.92f, 0f);
             _resultPanel.SetAsLastSibling();
             _resultPanel.gameObject.SetActive(true);

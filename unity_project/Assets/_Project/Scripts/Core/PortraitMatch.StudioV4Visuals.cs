@@ -418,13 +418,6 @@ namespace CapyMergeDefense.Core
                 view.RarityRing.color = new Color(rc.r, rc.g, rc.b, Mathf.Clamp(0.62f + view.Unit.rank * 0.04f + boost, 0.35f, 0.95f));
             }
 
-            // State 11: Wave-clear Victory pose uplift
-            if (!reduced && _matchClock < _waveClearBounceUntil)
-            {
-                float hop = Mathf.Sin((_waveClearBounceUntil - _matchClock) / 0.45f * Mathf.PI) * 0.07f;
-                view.Art.rectTransform.localScale = Vector3.one * (1f + hop);
-            }
-
             view.Art.color = tint;
         }
 

@@ -164,7 +164,8 @@ namespace CapyMergeDefense.Core
                 _runeStone.SetPixels32(paint);
                 _runeStone.Apply(false, true);
             }
-            var stoneImg = AddArt(Rect("Piedra de colocación", slot, new Vector2(0, -8), new Vector2(153, 106)), _runeStone, new Color(1f, 1f, 1f, 0.92f));
+            Texture2D stoneTex = V2Tex("UI/PedestalStoneV4") ?? _runeStone;
+            var stoneImg = AddArt(Rect("Piedra de colocación", slot, new Vector2(0, -10), new Vector2(164, 118)), stoneTex, new Color(1f, 1f, 1f, 0.96f));
             _seatStones.Add(stoneImg);
             AddSigil(slot, Sigil.Spark, new Vector2(0, -16), 30, new Color(0.92f, 0.98f, 0.95f, 0.30f));
         }
