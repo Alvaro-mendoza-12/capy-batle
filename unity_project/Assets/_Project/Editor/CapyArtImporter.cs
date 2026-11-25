@@ -29,6 +29,7 @@ namespace CapyMergeDefense.EditorTools
                 bool background = assetPath.EndsWith("/Interior.png") || assetPath.EndsWith("/Winter.png") ||
                     assetPath.EndsWith("/FrostArena.png") || assetPath.EndsWith("/Jungle.png") || assetPath.EndsWith("/Desert.png") ||
                     assetPath.EndsWith("/ArenaFrost.png") || assetPath.EndsWith("/ArenaJungle.png") || assetPath.EndsWith("/ArenaDesert.png") ||
+                    assetPath.EndsWith("/ArenaRuinsV4.png") || assetPath.EndsWith("/ArenaAstralV4.png") ||
                     assetPath.EndsWith("/TowersFrost.png") || assetPath.EndsWith("/TowersJungle.png");
                 texture.alphaIsTransparency = !background;
                 texture.maxTextureSize = background ? 2048 : 1024;
@@ -38,11 +39,12 @@ namespace CapyMergeDefense.EditorTools
             else if (v2)
             {
                 bool isArena = assetPath.Contains("/Arenas/");
+                bool isFullBackdrop = assetPath.EndsWith("/HubBackdropV4.png") || assetPath.EndsWith("/HubBackdrop.png");
                 bool isAnim = assetPath.Contains("/Anims/");
                 bool isUiPanelOrBtn = assetPath.Contains("/UI/Panel") || assetPath.Contains("/UI/Btn") || assetPath.Contains("/UI/CardFrame");
-                texture.alphaIsTransparency = !isArena;
-                texture.maxTextureSize = isArena || isAnim ? 2048 : 1024;
-                highDetailAstc4x4 = !isArena;
+                texture.alphaIsTransparency = !isArena && !isFullBackdrop;
+                texture.maxTextureSize = isArena || isAnim || isFullBackdrop ? 2048 : 1024;
+                highDetailAstc4x4 = !isArena && !isFullBackdrop;
                 if (isUiPanelOrBtn)
                 {
                     texture.textureType = TextureImporterType.Sprite;
