@@ -57,7 +57,7 @@ namespace CapyMergeDefense.Core
             return new Color32(54, 75, 67, 255);
         }
 
-        private RectTransform VerticalHubList(Transform parent, string name, Vector2 at, Vector2 viewportSize, float height)
+        private RectTransform VerticalHubList(Transform parent, string name, Vector2 at, Vector2 viewportSize, float height, bool showPosition = false)
         {
             var viewport = Rect(name, parent, at, viewportSize);
             var hit = viewport.gameObject.AddComponent<Image>();
@@ -73,6 +73,20 @@ namespace CapyMergeDefense.Core
             content.pivot = new Vector2(.5f, 1);
             content.anchoredPosition = Vector2.zero;
             scroll.content = content;
+            if (showPosition && height > viewportSize.y)
+            {
+                var rail = Rect("Posición de la lista", parent, at + new Vector2(viewportSize.x * .5f + 10f, 0f),
+                    new Vector2(6f, viewportSize.y - 22f));
+                Surface(rail, new Color32(21, 23, 39, 235));
+                float trackHeight = rail.sizeDelta.y;
+                float thumbHeight = Mathf.Max(40f, trackHeight * viewportSize.y / height);
+                var thumb = Rect("Avance de la lista", rail, Vector2.zero, new Vector2(6f, thumbHeight));
+                Surface(thumb, HubAmber);
+                void SetPosition(Vector2 position) => thumb.anchoredPosition = Vector2.up *
+                    ((Mathf.Clamp01(position.y) - .5f) * (trackHeight - thumbHeight));
+                SetPosition(Vector2.up);
+                scroll.onValueChanged.AddListener(SetPosition);
+            }
             return content;
         }
     }

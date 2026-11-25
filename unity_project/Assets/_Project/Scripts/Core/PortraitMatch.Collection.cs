@@ -49,7 +49,7 @@ namespace CapyMergeDefense.Core
             // Scrollable grid of all 25 selectable fighters
             _collectionLevelBadges.Clear();
             var list = VerticalHubList(_collectionPanel, "Lista de animales", new Vector2(0, -366),
-                new Vector2(951, 616), ((_catalogOrder.Count + 3) / 4) * 238);
+                new Vector2(951, 616), ((_catalogOrder.Count + 3) / 4) * 238, showPosition: true);
             for (int i = 0; i < _catalogOrder.Count; i++)
             {
                 UnitCatalogEntry u = _catalogOrder[i];

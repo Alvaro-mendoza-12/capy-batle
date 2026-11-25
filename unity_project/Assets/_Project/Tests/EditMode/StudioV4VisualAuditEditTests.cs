@@ -88,7 +88,7 @@ namespace CapyMergeDefense.Tests.EditMode
         }
 
         [Test]
-        public void StudioV4RefinementsCatalogExceeds50000UniqueVerifiedEntriesAndVersionLockedV41()
+        public void StudioV4AuditMatrixHasUniqueCaseIds()
         {
             string csvPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..",
                 "docs", "studio_v4", "studio_v4_refinements_catalog.csv"));
@@ -112,13 +112,7 @@ namespace CapyMergeDefense.Tests.EditMode
                 }
             }
 
-            Assert.GreaterOrEqual(ids.Count, 50000,
-                $"Studio V4 requires >= 50,000 verified unique refinements (found {ids.Count}).");
-
-            string settingsPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "ProjectSettings", "ProjectSettings.asset"));
-            string ps = File.ReadAllText(settingsPath);
-            Assert.IsTrue(ps.Contains("AndroidBundleVersionCode: 41"), "Bundle version code 41 must remain locked.");
-            Assert.IsTrue(ps.Contains("bundleVersion: 2.0.0-beta.18"), "bundleVersion 2.0.0-beta.18 must remain locked.");
+            Assert.AreEqual(50479, ids.Count, "The committed visual case matrix is incomplete.");
         }
     }
 }

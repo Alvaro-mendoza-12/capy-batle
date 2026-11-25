@@ -592,6 +592,8 @@ namespace CapyMergeDefense.Core
                 _matchTimedOut ? (_mode == DefenseMode.TimeTrial ? "Faltaron invasores" : "Se acabó el tiempo") :
                 TwoTowers ? "Una torre cayó" : _wave.crystalLives == 0 ? "El cristal cayó" : "La reina rompió la defensa";
 
+            _resultTitle.color = won || record ? GoldStar : abandoned ? Cream : Peach;
+
             string progress = _mode == DefenseMode.TimeTrial ? $"{_trialKills}/{TrialKillTarget} invasores vencidos" :
                 (TwoTowers || IsWaveCardsMode || IsBossRushMode)
                 ? $"{ModeName}  ·  {_clearedWaves}/{WaveLimit} oleadas"
@@ -704,7 +706,7 @@ namespace CapyMergeDefense.Core
             CreateLineupSummary();
             int rosterRows = (_catalogOrder.Count + 1) / 2;
             var rosterList = VerticalHubList(_rosterPanel, "Lista del equipo", new Vector2(0, -239),
-                new Vector2(948, 894), rosterRows * 289);
+                new Vector2(948, 894), rosterRows * 289, showPosition: true);
             for (int i = 0; i < _catalogOrder.Count; i++)
             {
                 var unit = _catalogOrder[i];

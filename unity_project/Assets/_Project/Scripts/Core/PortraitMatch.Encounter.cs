@@ -459,7 +459,7 @@ namespace CapyMergeDefense.Core
             UnitView slot = _units[index];
             if (slot.Unit == null || slot.Combat.attackRange <= 0f) return;
             _selectionRange.texture = V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture();
-            _selectionRange.color = new Color(1f, 1f, 1f, 0.90f);
+            _selectionRange.color = new Color(0.77f, 0.93f, 1f, 0.30f);
             _selectionRange.rectTransform.anchoredPosition = SlotCenter(index);
             // The outer rim of the texture is 87.5% of its extent.
             _selectionRange.rectTransform.sizeDelta = Vector2.one * (slot.Combat.attackRange * 200 / .875f);

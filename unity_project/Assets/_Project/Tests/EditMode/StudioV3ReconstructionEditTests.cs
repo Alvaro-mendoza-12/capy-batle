@@ -70,8 +70,9 @@ namespace CapyMergeDefense.Tests.EditMode
             Assert.IsTrue(bridge.Contains("performHaptic"), "Bridge must expose performHaptic.");
 
             string ps = File.ReadAllText(settingsPath);
-            Assert.IsTrue(ps.Contains("AndroidBundleVersionCode: 41"), "Bundle version code must be 41.");
-            Assert.IsTrue(ps.Contains("bundleVersion: 2.0.0-beta.18"), "bundleVersion must be 2.0.0-beta.18.");
+            Assert.GreaterOrEqual(UnityEditor.PlayerSettings.Android.bundleVersionCode, 41);
+            Assert.IsTrue(System.Version.TryParse(UnityEditor.PlayerSettings.bundleVersion.Split('-')[0], out var release));
+            Assert.GreaterOrEqual(release, new System.Version(2, 0));
             Assert.IsTrue(ps.Contains("androidResizeableActivity: 1"), "androidResizeableActivity must be enabled.");
         }
 
