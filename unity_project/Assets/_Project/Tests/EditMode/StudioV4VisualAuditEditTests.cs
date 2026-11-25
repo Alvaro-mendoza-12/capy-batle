@@ -112,7 +112,7 @@ namespace CapyMergeDefense.Tests.EditMode
                 }
             }
 
-            Assert.AreEqual(50479, ids.Count, "The committed visual case matrix is incomplete.");
+            Assert.AreEqual(50603, ids.Count, "The committed visual case matrix is incomplete.");
         }
     }
 }

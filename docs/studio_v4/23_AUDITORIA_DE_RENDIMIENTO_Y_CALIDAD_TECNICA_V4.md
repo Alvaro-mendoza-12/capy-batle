@@ -34,3 +34,18 @@ El muestreo usa las marcas de presentación de la superficie de Unity en Surface
 ## 5. Contadores de render del Editor
 
 Se registraron los contadores del fotograma previo a cada una de las veinte capturas a 1.080 × 1.920 en D3D11. El muestreo abarca **52–191 llamadas de dibujo**, **52–191 grupos de dibujo** y **10–50 cambios de paso**. La ficha de combate registró 54 llamadas y 10 cambios de paso. Desafíos registró 191 llamadas y 50 cambios de paso. Son muestras puntuales de la escena de prueba. La medición del perfilador Android y del sobrepintado por píxel queda pendiente. [Contadores de Unity](https://docs.unity3d.com/6000.0/Documentation/Manual/profiler-counters-reference.html)
+
+## 6. Compilación Final v42 (`2.0.0-beta.19`) y Ejecución Real en Android 16 (API 36)
+
+- **Desglose oficial del Build Report de Unity (`6000.3.29f1`, `IL2CPP Release`, `Managed Stripping Enabled`):**
+  - Texturas: `109.1 MB` (`98.7%` de activos de usuario; fondos `ArenaRuinsV4`, `ArenaAstralV4` y `HubBackdropV4` en `ASTC_6x6` a `900.1 KB` c/u sin mipmaps UI).
+  - Sonidos: `714.9 KB` (`0.6%`), Shaders: `80.7 KB` (`0.1%`), Otros activos: `509.0 KB` (`0.4%`), Niveles: `2.5 KB`, Cabeceras: `122.2 KB`.
+  - **Total User Assets:** `110.6 MB` (`Complete build size` previo al empaquetado: `696.0 MB` para APK híbrido `ARM64 | x86_64` y `621.3 MB` para AAB `ARM64`).
+  - **Tamaño empaquetado final:** `108,981,287` bytes (`CapyBattle-StudioV4-Playtest-2.0.0-beta.19-v42.apk`, SHA-256 `dfec83d87d92011fd9067dbca7212fc7e20f7845fdba430958fa5831c20bace9`) y `89,087,080` bytes (`00_CapyBattle-PlayStore-2.0.0-beta.19-v42.aab`, SHA-256 `fea6ded5daa02862f0724a48dba8bd45cf85373c4a6114154571c054948ffb1a`).
+- **Vinculación activa de shaders verificada en `PlayMode` GPU (`121/121`):**
+  - `Capy/UiSheen` activo sobre el botón principal `¡JUGAR!` (`_homeLevel`) y `Capy/SpriteFX` vinculado en tiempo de ejecución sobre `PreviewAnimado` (Colección), `Guardián` (Teatro de Resultados) y `EnemyView.Art` de jefes activos en combate.
+- **Ejecución viva en Emulador Android OS 16 (API 36, `NovvinPlay182Api36`, `1080×2340`, `x86_64`, `SwiftShader`):**
+  - `com.novvin.capybattle` (`v2.0.0-beta.19`, `Min API 25`, `Target API 36`, `IL2CPP Release`) se mantuvo estable bajo `PID 5001` recorriendo Portal de Acceso NOVVIN/Invitado → Aviso Inicial (`Arquero de Bambú`) → Lobby del Santuario (`Aguas de Junco`) → Mapa de Campaña (`Región 1/40`, `1-01`).
+  - **Consumo medido con `dumpsys meminfo` en ejecución:** `TOTAL PSS: 165,823 KiB` (~`161.9 MiB`), `TOTAL RSS: 249,436 KiB`, `Native Heap: 30,900 KiB`, `Dalvik Heap: 2,752 KiB`.
+  - **Estabilidad `logcat`:** `0` cierres inesperados (`FATAL EXCEPTION`, `SIGSEGV`, `SIGABRT`, `ANR`) y `0` errores de Unity o `AndroidRuntime`.
+  - **Evidencia visual en `1080×2340`:** [`01_android_login_v4.png`](../../playtest/android_runtime_v4/01_android_login_v4.png), [`02_android_lobby_v4.png`](../../playtest/android_runtime_v4/02_android_lobby_v4.png), [`02b_android_lobby_limpio_v4.png`](../../playtest/android_runtime_v4/02b_android_lobby_limpio_v4.png) y [`03_android_mapa_campana_v4.png`](../../playtest/android_runtime_v4/03_android_mapa_campana_v4.png).

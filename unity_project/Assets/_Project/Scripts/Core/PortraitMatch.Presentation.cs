@@ -748,9 +748,9 @@ namespace CapyMergeDefense.Core
             AddLabelOutline(altarTitle, PlumInk, 3);
             _altarBalance = Label("Gemas", altarHead, "", new Vector2(0, -59), new Vector2(800, 60), 40, NovvinAqua, true);
             AddLabelOutline(_altarBalance, PlumInk, 2);
-            _pity = Label("Garantía", altarHead, "", new Vector2(0, -127), new Vector2(820, 56), 33, Cream);
+            _pity = Label("Garantía", altarHead, "", new Vector2(0, -118), new Vector2(820, 52), 32, Cream);
             Label("Tasas", altarHead, "65% común   ·   25% rara   ·   8,5% épica   ·   1,5% legendaria",
-                new Vector2(0, -173), new Vector2(850, 56), 27, Mint);
+                new Vector2(0, -160), new Vector2(850, 44), 25, Mint);
             _drawOne = MakeButton("Tirada", _altarPanel, new Vector2(-226, 10), new Vector2(392, 102), Moss, () => Draw(1), out var one);
             one.text = "1 tirada · 100";
             _drawTen = MakeButton("Diez tiradas", _altarPanel, new Vector2(226, 10), new Vector2(392, 102), Saffron, () => Draw(10), out var ten);

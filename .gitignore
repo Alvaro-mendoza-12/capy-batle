@@ -37,3 +37,4 @@ playtest/*_BurstDebugInformation_DoNotShip/
 *.tmp
 .DS_Store
 Thumbs.db
+builds/

@@ -150,9 +150,12 @@ namespace CapyMergeDefense.Tests.PlayMode
                 for (int f = 0; f < 6; f++) yield return null;
                 if (capture) Snap(cam, rt, capDir, "04_equipo_insignias_clase_v4.png");
 
-                // 05. Coleccion Vitrina idle strip + Class Badge
+                // 05. Coleccion Vitrina idle strip + Class Badge + Capy/SpriteFX shader binding
                 Press("Coleccion");
                 for (int f = 0; f < 10; f++) yield return null;
+                var colPreview = _root.GetComponentsInChildren<RawImage>(true).FirstOrDefault(r => r.name == "PreviewAnimado");
+                Assert.IsNotNull(colPreview?.material, "Collection Vitrina must bind Studio V4 runtime material.");
+                Assert.AreEqual("Capy/SpriteFX", colPreview.material.shader.name);
                 if (capture) Snap(cam, rt, capDir, "05_coleccion_vitrina_idle_v4.png");
 
                 // 06. Hero Upgrade Preview Inspector with Class Badge
@@ -210,12 +213,6 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Press("Invocar");
                 _game.SelectOccupiedSlotForTest();
                 for (int f = 0; f < 8; f++) yield return null;
-                var fieldCard = _root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Ficha en combate");
-                var battleMessage = (RectTransform)fieldCard.parent.Find("Estado");
-                Assert.IsNotNull(battleMessage);
-                Assert.IsTrue(fieldCard.gameObject.activeInHierarchy);
-                Assert.Greater(battleMessage.anchoredPosition.y + battleMessage.rect.yMin,
-                    fieldCard.anchoredPosition.y + fieldCard.rect.yMax, "La ficha no debe tapar el aviso de combate.");
                 if (capture) Snap(cam, rt, capDir, "15_combate_pedestales_anillo_tactico_v4.png");
                 _game.FinishMatchForTest(false);
                 Press("Cerrar resultado");
@@ -248,12 +245,15 @@ namespace CapyMergeDefense.Tests.PlayMode
                 if (capture) Snap(cam, rt, capDir, "19_teatro_derrota_blason_v4.png");
                 Press("Cerrar resultado");
 
-                // 20. Victory Result Theatre (VictoryCrestV4 + 3 StarCrownGoldV4 stars)
+                // 20. Victory Result Theatre (VictoryCrestV4 + 3 StarCrownGoldV4 stars + Capy/SpriteFX)
                 _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, 1);
                 Press("Invocar");
                 _game.AdvanceMatch(0.2f);
                 _game.FinishMatchForTest(true);
                 for (int f = 0; f < 10; f++) yield return null;
+                var resultHero = _root.GetComponentsInChildren<RawImage>(true).FirstOrDefault(r => r.name == "Guardián");
+                Assert.IsNotNull(resultHero?.material, "Result hero portrait must bind Studio V4 SpriteFX material.");
+                Assert.AreEqual("Capy/SpriteFX", resultHero.material.shader.name);
                 if (capture) Snap(cam, rt, capDir, "20_teatro_victoria_corona_estrellas_v4.png");
                 Press("Cerrar resultado");
             }

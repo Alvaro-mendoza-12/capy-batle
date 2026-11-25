@@ -128,11 +128,13 @@ namespace CapyMergeDefense.Core
             if (_collectionPanel == null || !_collectionPanel.gameObject.activeInHierarchy || _collectionPreview == null) return;
             if (_collectionClassBadge != null)
             {
-                Texture2D clsTex = !string.IsNullOrEmpty(_collectionSelectedId) && _catalog.TryGetValue(_collectionSelectedId, out var colUnit)
-                    ? ClassBadgeTex(colUnit.ResolvedHeroClass())
-                    : null;
+                Data.UnitCatalogEntry colUnit = null;
+                bool hasColUnit = !string.IsNullOrEmpty(_collectionSelectedId) && _catalog.TryGetValue(_collectionSelectedId, out colUnit);
+                Texture2D clsTex = hasColUnit ? ClassBadgeTex(colUnit.ResolvedHeroClass()) : null;
                 _collectionClassBadge.texture = clsTex;
                 _collectionClassBadge.color = clsTex != null ? Color.white : Color.clear;
+                if (hasColUnit)
+                    UpdateStudioV4CollectionSpriteFx(IsUnitUnlocked(colUnit), RarityColor(colUnit.rarity));
             }
             FrameStripLibrary.Strip strip = _previewEvolutionStage > 0
                 ? TryGetEvolutionStrip(_collectionSelectedId, _previewEvolutionStage)

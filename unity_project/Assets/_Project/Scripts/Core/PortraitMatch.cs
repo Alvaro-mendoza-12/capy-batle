@@ -400,9 +400,9 @@ namespace CapyMergeDefense.Core
             dragLayer.SetAsLastSibling();
 
             FramedPlate("Encabezado", _battle, new Vector2(0, 838), new Vector2(1008, 172), Ink, NovvinAqua);
-            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-158, 864), new Vector2(576, 80), 62, Cream, true);
+            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-158, 868), new Vector2(576, 80), 62, Cream, true);
             AddLabelOutline(_battleTitle, PlumInk, 2);
-            _waveLabel = Label("Oleada", _battle, "", new Vector2(-158, 792), new Vector2(576, 44), 34, NovvinAqua, true);
+            _waveLabel = Label("Oleada", _battle, "", new Vector2(-158, 800), new Vector2(576, 44), 34, NovvinAqua, true);
             _lifeLabel = ResourceChip("Cristal", _battle, new Vector2(-253, 668), 402, Sigil.Heart, Peach);
             _goldLabel = ResourceChip("Oro", _battle, new Vector2(253, 668), 402, Sigil.Coin, Saffron);
             _bossMeter = FramedPlate("Indicador del caimán", _battle, new Vector2(0, 605), new Vector2(610, 55), Ink, NovvinViolet);
@@ -851,6 +851,7 @@ namespace CapyMergeDefense.Core
                     ? new Vector2(0f, 26f + Mathf.Sin(_matchClock * 6.5f + i) * 6f)
                     : Vector2.zero;
                 view.Art.rectTransform.anchoredPosition = next + flyOffset;
+                if (view.Enemy.isBoss) UpdateStudioV4BossSpriteFx(view);
                 if (view.Shadow != null)
                     view.Shadow.rectTransform.anchoredPosition = next + new Vector2(0, -view.Art.rectTransform.sizeDelta.y * (view.Enemy.isFlying ? 0.44f : 0.34f));
             }
@@ -1017,7 +1018,11 @@ namespace CapyMergeDefense.Core
             EnemyView view = _enemies[index];
             if (view.Enemy == _activeBoss) _activeBoss = null;
             view.Enemy.gameObject.SetActive(false);
-            view.Art.gameObject.SetActive(false);
+            if (view.Art != null)
+            {
+                view.Art.material = null;
+                view.Art.gameObject.SetActive(false);
+            }
             if (view.Shadow != null) view.Shadow.gameObject.SetActive(false);
             _enemies.RemoveAt(index);
             _targets.RemoveAt(index);
@@ -1067,6 +1072,7 @@ namespace CapyMergeDefense.Core
             SetBattleLessonStep(LessonStep.Off);
             _pausePanel.gameObject.SetActive(false);
             ClearSelection();
+            if (_status != null) _status.canvasRenderer.SetAlpha(1f);
             for (int i = _enemies.Count - 1; i >= 0; i--)
                 RecycleAt(i);
             AwardFlood(won);

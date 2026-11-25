@@ -279,9 +279,69 @@ namespace CapyMergeDefense.Core
             }
         }
 
+        private Material _collectionSpriteFxMat;
+        private Material _resultSpriteFxMat;
+        private Material _bossSpriteFxMat;
+
+        private Material CreateSpriteFxMaterial(Color rimColor, float rimStrength, float desaturate = 0f, float flash = 0f)
+        {
+            Shader shader = Shader.Find("Capy/SpriteFX");
+            if (shader == null) return null;
+            Material mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            mat.SetColor("_RimColor", new Color(rimColor.r, rimColor.g, rimColor.b, 1f));
+            mat.SetFloat("_RimStrength", rimStrength);
+            mat.SetFloat("_Desaturate", desaturate);
+            mat.SetFloat("_FlashAmount", flash);
+            mat.SetColor("_FlashColor", new Color(1f, 0.96f, 0.88f, 1f));
+            _v4SheenMaterials.Add(mat);
+            return mat;
+        }
+
+        private void UpdateStudioV4CollectionSpriteFx(bool unlocked, Color rarityColor)
+        {
+            if (_collectionPreview == null) return;
+            if (_collectionSpriteFxMat == null)
+                _collectionSpriteFxMat = CreateSpriteFxMaterial(rarityColor, unlocked ? 0.30f : 0.16f, unlocked ? 0f : 0.52f);
+            if (_collectionSpriteFxMat == null) return;
+            if (_collectionPreview.material != _collectionSpriteFxMat)
+                _collectionPreview.material = _collectionSpriteFxMat;
+            _collectionSpriteFxMat.SetColor("_RimColor", new Color(rarityColor.r, rarityColor.g, rarityColor.b, 1f));
+            _collectionSpriteFxMat.SetFloat("_RimStrength", unlocked ? 0.30f : 0.16f);
+            _collectionSpriteFxMat.SetFloat("_Desaturate", unlocked ? 0f : 0.52f);
+        }
+
+        private void UpdateStudioV4BossSpriteFx(EnemyView view)
+        {
+            if (view?.Art == null) return;
+            if (_bossSpriteFxMat == null)
+                _bossSpriteFxMat = CreateSpriteFxMaterial(NovvinViolet, 0.28f, 0f, 0f);
+            if (_bossSpriteFxMat == null) return;
+            if (view.Art.material != _bossSpriteFxMat)
+                view.Art.material = _bossSpriteFxMat;
+            float hit = _matchClock < view.HitFlashUntil ? 0.60f : 0f;
+            Color rim = view.Raged ? Peach : NovvinViolet;
+            _bossSpriteFxMat.SetColor("_RimColor", new Color(rim.r, rim.g, rim.b, 1f));
+            _bossSpriteFxMat.SetFloat("_RimStrength", view.Raged ? 0.48f : 0.28f);
+            _bossSpriteFxMat.SetFloat("_FlashAmount", hit);
+        }
+
         private void RefreshStudioV4ResultTheatre(bool won)
         {
             AttachStudioV4ResultTheatre();
+            if (_resultHero != null)
+            {
+                if (_resultSpriteFxMat == null)
+                    _resultSpriteFxMat = CreateSpriteFxMaterial(won ? GoldStar : NovvinViolet, won ? 0.38f : 0.22f, won ? 0f : 0.28f);
+                if (_resultSpriteFxMat != null)
+                {
+                    if (_resultHero.material != _resultSpriteFxMat)
+                        _resultHero.material = _resultSpriteFxMat;
+                    Color rim = won ? GoldStar : NovvinViolet;
+                    _resultSpriteFxMat.SetColor("_RimColor", new Color(rim.r, rim.g, rim.b, 1f));
+                    _resultSpriteFxMat.SetFloat("_RimStrength", won ? 0.38f : 0.22f);
+                    _resultSpriteFxMat.SetFloat("_Desaturate", won ? 0f : 0.28f);
+                }
+            }
             if (_resultCrestV4 != null)
             {
                 Texture2D tex = V2Tex(won ? "UI/VictoryCrestV4" : "UI/DefeatCrestV4");

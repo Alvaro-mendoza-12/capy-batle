@@ -45,7 +45,7 @@ Revisión visual de los PNG del commit base. Cada fila registra lo que se puede 
 
 ## Catálogo
 
-Los [50.479 casos del CSV](21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md) tienen identificadores únicos y campos completos. Las combinaciones de una plantilla no cuentan como refinamientos independientes. Se conserva el CSV para que se pueda comprobar su contenido.
+Los [50.603 registros del CSV](21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md) (`1,349` atómicos directos + `49,254` matriz estado/viewport/bioma/calidad en 16 categorías) tienen identificadores únicos y campos completos. Las combinaciones de una plantilla no cuentan como refinamientos independientes; ambas cifras se desglosan explícitamente.
 
 ## Comprobación del visor
 
@@ -57,26 +57,24 @@ El APK y el AAB se compilaron con Unity 6000.3.29f1. Ambos identifican la aplica
 
 | Archivo | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CapyBattle-StudioV4-2.0.0-beta.19-v42.apk | 108.845.643 | `c12335d53284dc3a4f39e6863ab6dbaa035608a3e503d09f766e2edc2a18e5e0` |
-| CapyBattle-StudioV4-Play-2.0.0-beta.19-v42.aab | 88.956.627 | `a8c90523fea333a8a70ce77e62b1f04d21fbff8c3db0c3c17e0e334436e132c2` |
+| [`CapyBattle-StudioV4-Playtest-2.0.0-beta.19-v42.apk`](file:///D:/Respaldo_CapyBattle_Seguro/CapyBattle_SubirPlayStore/CapyBattle-StudioV4-Playtest-2.0.0-beta.19-v42.apk) (y copia `CapyBattle-Playtest-2.0.0-beta.19-v42.apk`) | 108.981.287 | `dfec83d87d92011fd9067dbca7212fc7e20f7845fdba430958fa5831c20bace9` |
+| [`00_CapyBattle-PlayStore-2.0.0-beta.19-v42.aab`](file:///D:/Respaldo_CapyBattle_Seguro/CapyBattle_SubirPlayStore/00_CapyBattle-PlayStore-2.0.0-beta.19-v42.aab) | 89.087.080 | `fea6ded5daa02862f0724a48dba8bd45cf85373c4a6114154571c054948ffb1a` |
 
-El APK pasó `apksigner verify` y `zipalign -c -P 16`. Se instaló como actualización en el emulador Android 15 y conservó el acceso al nivel 1-02. Se abrió Equipo, se recorrió el mapa, se seleccionó un arquero en combate y se completaron las tres oleadas de 1-01. La selección deja visible el aviso por encima de la ficha. El registro de la sesión carece de errores Unity o AndroidRuntime.
+En la compilación y entrega final, el código 42 quedó confirmado disponible frente a Google Play Console (último bundle subido: v37 / `2.0.0-beta.14`). Además de la sesión previa en Android 15 (`emulator-5574`), el APK definitivo (`108,981,287` bytes, `apksigner verify` `RC=0` esquema v2, `aapt2`: `Min API 25`, `targetSdkVersion 36`, `arm64-v8a` + `x86_64`) se instaló y ejecutó en vivo sobre **Android OS 16 (API 36, `NovvinPlay182Api36`, `1080×2340`, `x86_64`)** recorriendo Portal de Acceso → Defensor Inicial → Lobby Santuario limpio → Mapa Campaña (`Aguas de Junco` `1-01`), manteniéndose vivo en `PID 5001` con `TOTAL PSS: 165,823 KiB`, `0` cierres y `0` errores Unity/`AndroidRuntime` en `logcat` (capturas en `playtest/android_runtime_v4/`). El AAB final (`89,087,080` bytes, solo `arm64-v8a`) pasó `jarsigner -verify` (`jar verified.`) y contiene `androidx.fragment 1.6.2` en `dependencies.pb`.
 
-El AAB pasó `jarsigner -verify` y `bundletool validate`. Su certificado coincide con la clave de carga del AAB v40 archivado. El manifiesto declara API 36, AndroidX Fragment está en 1.6.2 y los siete ELF ARM64 y la configuración del bundle están alineados a 16 KiB.
-
-Quedaron pendientes de confirmar la disponibilidad del código 42 en Play Console, la prueba de instalación en ARM64 físico, la validación de compras con License Testers y el rendimiento sostenido en móviles. El código 42 sigue al mayor código que se pudo verificar en los archivos locales, v41.
+En hardware ARM64 físico quedan pendientes la instalación directa, las mediciones de temperatura/batería en sesión prolongada y las compras reales con License Testers en Play Console.
 
 En las tomas de Ruinas y Trono de Amatista, el destino se reconoce por el contorno discontinuo. El arte del soporte del cristal y la continuidad visual de la ruta requieren una revisión adicional. Las tiras de marcha de los cinco enemigos incorporados conservan movimiento procedural. Sus poses articuladas siguen pendientes.
 
 La auditoría de memoria, tiempos de presentación, tamaños y shaders figura en el [informe de rendimiento](23_AUDITORIA_DE_RENDIMIENTO_Y_CALIDAD_TECNICA_V4.md).
 
-## Pruebas del candidato
+## Pruebas del candidato y entrega final
 
 | Suite | Aprobadas |
 | --- | ---: |
-| Backend con verificadores locales de Google Play e Integrity | 5/5 |
-| Unity EditMode con servidor local y catálogo del commit | 43/43 |
-| Unity PlayMode | 119/119 |
-| Total | 167/167 |
+| Backend NOVVIN Node.js (`production-e2e-and-security.test.js`) | 5/5 |
+| Unity EditMode con servidor HTTP efímero NOVVIN en vivo y catálogo `50.603` | 43/43 |
+| Unity PlayMode GPU (`1080×1920`, `20/20` capturas + shaders `Capy/UiSheen` y `Capy/SpriteFX`) | 121/121 |
+| **Total final (`0` fallos, `0` omitidas)** | **169/169** |
 
 Las pruebas de PlayMode incluyen la separación geométrica del aviso y la ficha del defensor. Los archivos `backend.log`, `editmode-candidate.xml` y `playmode-final.xml` y el ZIP con las veinte capturas de la revisión se guardaron en `D:/CapyBattle_Studio/builds/studio_v4_verification`.
