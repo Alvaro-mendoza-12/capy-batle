@@ -886,8 +886,10 @@ namespace CapyMergeDefense.Tests.PlayMode
         [TestCase(12, "TowersFrost", true)]
         [TestCase(17, "ArenaJungle", false)]
         [TestCase(20, "TowersJungle", true)]
+        [TestCase(21, "ArenaRuinsV4", false)]
         [TestCase(25, "ArenaDesert", false)]
         [TestCase(28, "Desert", true)]
+        [TestCase(33, "ArenaAstralV4", false)]
         public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, string textureName, bool twoTowers)
         {
             var saved = _save.LoadLocal();
@@ -910,6 +912,18 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Assert.AreEqual(_wave.waypoints[0].y, _wave.waypoints[1].y);
                 Assert.Greater(_wave.waypoints[1].x, _wave.waypoints[0].x);
                 Assert.Less(_wave.waypoints.Last().y, _wave.waypoints[0].y);
+            }
+            bool usesCrystalArt = textureName is "ArenaRuinsV4" or "ArenaAstralV4";
+            var crystalArt = _root.GetComponentsInChildren<PortraitArtwork>(false)
+                .SingleOrDefault(art => art.name == "Cristal de defensa");
+            Assert.AreEqual(usesCrystalArt, crystalArt != null);
+            if (crystalArt != null)
+            {
+                Vector2 finish = (Vector2)_wave.waypoints.Last() * 100f;
+                Assert.AreEqual(finish.x, crystalArt.rectTransform.anchoredPosition.x);
+                Assert.That(finish.y - crystalArt.rectTransform.anchoredPosition.y,
+                    Is.InRange(crystalArt.rectTransform.rect.yMin, crystalArt.rectTransform.rect.yMax));
+                Assert.IsFalse(crystalArt.raycastTarget);
             }
             if (twoTowers)
             {

@@ -60,6 +60,7 @@ namespace CapyMergeDefense.Core
         private readonly RectTransform[] _frontlinePortals = new RectTransform[3];
         private RawImage _battleBackdrop;
         private ArenaTerrainFill _arenaTerrainFill;
+        private PortraitArtwork _arenaCrystalArt;
         private Texture2D _campaignBackground;
         private Text _battleTitle, _leftTower, _rightTower, _aidLabel;
         private Button _aidButton;
@@ -93,12 +94,14 @@ namespace CapyMergeDefense.Core
         private void ApplyArenaRouteEnding()
         {
             var arena = _battleBackdrop.texture;
-            Rect removal = arena?.name switch
+            (Rect removal, float terrainX) = arena?.name switch
             {
-                "Arena" => UnityEngine.Rect.MinMaxRect(.087f, .252f, .169f, .347f),
-                "ArenaFrost" => UnityEngine.Rect.MinMaxRect(.095f, .257f, .174f, .355f),
-                "ArenaJungle" => UnityEngine.Rect.MinMaxRect(.091f, .257f, .187f, .371f),
-                "ArenaDesert" => UnityEngine.Rect.MinMaxRect(.085f, .251f, .195f, .363f),
+                "Arena" => (UnityEngine.Rect.MinMaxRect(.087f, .252f, .169f, .347f), .238f),
+                "ArenaFrost" => (UnityEngine.Rect.MinMaxRect(.095f, .257f, .174f, .355f), .238f),
+                "ArenaJungle" => (UnityEngine.Rect.MinMaxRect(.091f, .257f, .187f, .371f), .238f),
+                "ArenaDesert" => (UnityEngine.Rect.MinMaxRect(.085f, .251f, .195f, .363f), .238f),
+                "ArenaRuinsV4" => (UnityEngine.Rect.MinMaxRect(.079f, .248f, .257f, .401f), .263f),
+                "ArenaAstralV4" => (UnityEngine.Rect.MinMaxRect(.050f, .251f, .243f, .402f), .231f),
                 _ => default
             };
             if (removal.width == 0f)
@@ -120,8 +123,28 @@ namespace CapyMergeDefense.Core
             _arenaTerrainFill.rectTransform.sizeDelta = Vector2.Scale(removal.size, size);
             _arenaTerrainFill.rectTransform.anchoredPosition = Vector2.Scale(
                 new Vector2(removal.center.x - .5f, .5f - removal.center.y), size);
-            _arenaTerrainFill.uvRect = new Rect(.238f, 1f - removal.yMax, removal.width, removal.height);
+            _arenaTerrainFill.uvRect = new Rect(terrainX, 1f - removal.yMax, removal.width, removal.height);
             _arenaTerrainFill.gameObject.SetActive(true);
+        }
+
+        private void ApplyArenaCrystalArtwork()
+        {
+            bool showCrystal = _crystal.gameObject.activeSelf &&
+                (_battleBackdrop.texture?.name is "ArenaRuinsV4" or "ArenaAstralV4");
+            if (showCrystal && _arenaCrystalArt == null)
+            {
+                Texture2D crystal = V2Tex("Props/PropNovvinCrystal");
+                if (crystal != null)
+                {
+                    var art = Rect("Cristal de defensa", _battleWorld,
+                        _crystal.anchoredPosition + Vector2.up * 46f, new Vector2(108f, 138f));
+                    art.SetSiblingIndex(_crystal.GetSiblingIndex() + 1);
+                    _arenaCrystalArt = AddArt(art, crystal, Color.white);
+                    _arenaCrystalArt.preserveAspect = true;
+                    _arenaCrystalArt.raycastTarget = false;
+                }
+            }
+            if (_arenaCrystalArt != null) _arenaCrystalArt.gameObject.SetActive(showCrystal);
         }
 
         private void ConfigureMode(DefenseMode mode)
@@ -177,6 +200,7 @@ namespace CapyMergeDefense.Core
 
             _portal.gameObject.SetActive(!TwoTowers && !frontline);
             _crystal.gameObject.SetActive(!TwoTowers && !frontline);
+            ApplyArenaCrystalArtwork();
             _lifeLabel.transform.parent.gameObject.SetActive(!TwoTowers);
             _goldLabel.transform.parent.gameObject.SetActive(!TwoTowers);
             _towerHud.gameObject.SetActive(TwoTowers);
