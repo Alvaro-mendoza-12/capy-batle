@@ -49,7 +49,7 @@
 
 ## 3. Geometría 2.5D de Paneles (`CombatPlateGraphic` 7-Capas) y 7 Estados de Botón
 
-### 3.1 Placa Esculpida `CombatPlateGraphic` V4 (1 sola malla, 0 draw calls adicionales)
+### 3.1 Placa Esculpida `CombatPlateGraphic` V4 (una malla por placa)
 1. **Sombra de profundidad exterior:** tinta profunda `#0B0718` en eje inferior/perimetral.
 2. **Contorno exterior tintado:** `#120B20` biselado con esquinas achaflanadas a `12 px`.
 3. **Bisel metálico perimetral:** aleación cálida dorado-bronce o acero-zafiro según rol del botón.
@@ -91,3 +91,14 @@
 - Interruptor explícito `Reducir movimiento` en **Ajustes → Pantalla** (`PlayerPrefs "CAPY_REDUCED_MOTION"`).
 - Cuando está activo: desactiva `TriggerScreenShake`, congela la rotación de `TacticalRingV4` y crestas de victoria, fija los haces `LightRayBeamV4` y reduce amplitud de bobbing al 15%.
 - Presupuesto estricto en dispositivo Android: **0 asignaciones GC por frame**, texturas comprimidas en **Android ASTC_4x4** (UI, héroes, tiras, VFX) y **ASTC_6x6** (arenas `2048px`), `raycastTarget = false` obligatorio en toda capa decorativa.
+
+## Referencias de la revisión de entrega
+
+| Referencia | Qué observar en la ficha publicada | Decisión en Capy Battle |
+| --- | --- | --- |
+| Rush Royale | Acciones de maná y unidades en zonas distintas del campo | El coste de invocación queda en el HUD y la ficha de la unidad dispone de un espacio de lectura separado. [Ficha de MY.GAMES](https://apps.apple.com/us/app/rush-royale-tower-defense-rpg/id1526121033) |
+| Kingdom Rush 5: Alliance | Siluetas y efectos que dejan visible el trazado de la ruta | El indicador de alcance usa menos opacidad y conserva visibles las runas y la unidad seleccionada. [Ironhide Game Studio](https://www.ironhidegames.com/Games/kingdom-rush-alliance) |
+| Bloons TD 6 | Mejoras y habilidades ligadas a una unidad concreta | El aviso de combate se desplaza cuando se abre la ficha. El nombre, las estadísticas y las acciones de selección conservan su propia línea de lectura. [Ficha de Ninja Kiwi](https://apps.apple.com/us/app/bloons-td-6/id1118115766) |
+| Clash of Critters | Diferencia visual entre decisiones de formación, colección y recompensas | Los indicadores de desplazamiento ayudan a recorrer Equipo y Colección. La derrota recibe una señal cromática propia. [Ficha de FARLIGHT](https://play.google.com/store/apps/details?id=com.farlightgames.pgame.gp) |
+
+Las fichas enlazadas se consultaron como referencias de jerarquía visual. Los recursos, los controles y la composición de los comparadores pertenecen a Capy Battle.
