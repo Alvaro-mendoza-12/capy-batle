@@ -225,24 +225,22 @@ namespace CapyMergeDefense.Core
 
             if (_bossHeraldV4 == null)
             {
-                _bossHeraldV4 = Rect("Heraldo jefe V4", _battle, new Vector2(0f, 520f), new Vector2(720f, 224f));
+                _bossHeraldV4 = Rect("Heraldo jefe V4", _battle, new Vector2(0f, 434f), new Vector2(740f, 232f));
                 _bossHeraldFadeV4 = _bossHeraldV4.gameObject.AddComponent<CanvasGroup>();
                 _bossHeraldFadeV4.blocksRaycasts = false;
                 _bossHeraldFadeV4.interactable = false;
                 Texture2D bannerTex = V2Tex("UI/BossAlertBannerV4");
                 if (bannerTex != null)
                 {
-                    var img = AddArt(Rect("Estandarte jefe", _bossHeraldV4, Vector2.zero, new Vector2(700f, 220f)), bannerTex, Color.white);
+                    var img = AddArt(Rect("Estandarte jefe", _bossHeraldV4, new Vector2(0f, 30f), new Vector2(560f, 184f)), bannerTex, Color.white);
                     img.preserveAspect = true;
                     img.raycastTarget = false;
                 }
-                else
-                {
-                    HubCard("Estandarte jefe", _bossHeraldV4, Vector2.zero, new Vector2(680f, 160f), HubCoal, Clay);
-                }
-                _bossHeraldTitleV4 = Label("Título jefe V4", _bossHeraldV4, "", new Vector2(0f, -18f), new Vector2(540f, 48f), 34, GoldStar, true);
+                var labelPlate = HubCard("Placa texto heraldo V4", _bossHeraldV4, new Vector2(0f, -54f), new Vector2(696f, 102f),
+                    new Color32(22, 14, 38, 244), GoldStar);
+                _bossHeraldTitleV4 = Label("Título jefe V4", labelPlate, "", new Vector2(0f, 18f), new Vector2(656f, 44f), 34, GoldStar, true);
                 AddLabelOutline(_bossHeraldTitleV4, PlumInk, 2);
-                _bossHeraldSubV4 = Label("Subtítulo jefe V4", _bossHeraldV4, "", new Vector2(0f, -62f), new Vector2(540f, 34f), 22, Cream);
+                _bossHeraldSubV4 = Label("Subtítulo jefe V4", labelPlate, "", new Vector2(0f, -22f), new Vector2(656f, 32f), 22, Cream);
                 AddLabelOutline(_bossHeraldSubV4, PlumInk, 2);
                 _bossHeraldV4.gameObject.SetActive(false);
             }
@@ -259,7 +257,7 @@ namespace CapyMergeDefense.Core
             Texture2D crestTex = V2Tex("UI/VictoryCrestV4") ?? V2Tex("UI/DefeatCrestV4");
             if (crestTex != null)
             {
-                var cRect = Rect("Blasón resultado V4", shell, new Vector2(-304f, 384f), new Vector2(142f, 142f));
+                var cRect = Rect("Blasón resultado V4", shell, new Vector2(-258f, 384f), new Vector2(146f, 146f));
                 _resultCrestV4 = AddArt(cRect, crestTex, Color.white);
                 _resultCrestV4.preserveAspect = true;
                 _resultCrestV4.raycastTarget = false;
@@ -268,7 +266,7 @@ namespace CapyMergeDefense.Core
             Texture2D starTex = V2Tex("UI/StarCrownGoldV4") ?? V2Tex("UI/IconStar");
             if (starTex != null)
             {
-                _studioV4ResultStarsRoot = Rect("Estrellas resultado V4", shell, new Vector2(304f, 384f), new Vector2(160f, 120f));
+                _studioV4ResultStarsRoot = Rect("Estrellas resultado V4", shell, new Vector2(258f, 384f), new Vector2(160f, 120f));
                 Vector2[] pts = { new Vector2(-46f, -8f), new Vector2(0f, 18f), new Vector2(46f, -8f) };
                 float[] sizes = { 42f, 54f, 42f };
                 for (int i = 0; i < 3; i++)
@@ -429,6 +427,31 @@ namespace CapyMergeDefense.Core
                     Destroy(_v4SheenMaterials[i]);
             }
             _v4SheenMaterials.Clear();
+        }
+
+        internal void StartModeForTest(DefenseMode mode, int stageNumber = 0) => StartDefense(mode, stageNumber);
+
+        internal void ForceSpawnBossForTest()
+        {
+            if (_playing) SpawnEnemy(true);
+        }
+
+        internal void FinishMatchForTest(bool won)
+        {
+            if (_playing) EndMatch(won, abandoned: false);
+        }
+
+        internal void SelectOccupiedSlotForTest()
+        {
+            if (!_playing || _units == null) return;
+            for (int i = 0; i < _units.Length; i++)
+            {
+                if (_units[i]?.Unit != null)
+                {
+                    TapSlot(i);
+                    return;
+                }
+            }
         }
     }
 }

@@ -106,15 +106,15 @@ namespace CapyMergeDefense.Core
                 ray.localRotation = Quaternion.Euler(0, 0, deg);
                 AddArt(ray, null, new Color(1f, 0.85f, 0.34f, i % 2 == 0 ? 0.24f : 0.14f));
             }
-            _celebrationPedestalRing = Rect("Aro premio", pedestal, Vector2.zero, new Vector2(308, 308));
-            AddArt(_celebrationPedestalRing, V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.86f, 0.36f, 0.78f));
+            _celebrationPedestalRing = Rect("Aro premio", pedestal, Vector2.zero, new Vector2(354, 354));
+            AddArt(_celebrationPedestalRing, V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.86f, 0.36f, 0.84f));
 
             var pedestalBack = HubCard("Fondo pedestal", pedestal, Vector2.zero, new Vector2(270, 270),
                 new Color32(36, 30, 74, 245), GoldStar);
             Texture2D crownTop = V2Tex("UI/StarCrownGoldV4");
             if (crownTop != null)
             {
-                var topCrown = AddArt(Rect("Corona premio V4", pedestal, new Vector2(0, 152), Vector2.one * 58f), crownTop, Color.white);
+                var topCrown = AddArt(Rect("Corona premio V4", pedestal, new Vector2(0, 160), Vector2.one * 60f), crownTop, Color.white);
                 topCrown.preserveAspect = true;
                 topCrown.raycastTarget = false;
             }
