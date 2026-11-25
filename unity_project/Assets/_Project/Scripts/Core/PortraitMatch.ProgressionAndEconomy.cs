@@ -129,6 +129,7 @@ namespace CapyMergeDefense.Core
             bool cappedEvo = evo >= PlayerProgression.MaxEvolutionStage;
 
             string elemName = BattleElements.DisplayName(BattleElements.ForAbility(u.CombatAbility));
+            string className = u.ResolvedHeroClass();
             string roleName = !IsUnitAttacker(u)
                 ? (u.adjacent_attack_speed_bonus > 0 ? "Apoyo Táctico" : "Economía Maná")
                 : u.aoe_radius > 0 ? "Artillería Área"
@@ -149,7 +150,7 @@ namespace CapyMergeDefense.Core
 
             _inspHeaderTitle.text = $"{u.name}  ·  {RarityEs(u.rarity)}";
             _inspHeaderTitle.color = RarityColor(u.rarity);
-            _inspRarityRole.text = $"Elemento: {elemName}   ·   Rol: {roleName}   ·   Poder: {curPwr} → {nextPwr} PWR (+{Mathf.Max(0, nextPwr - curPwr)})";
+            _inspRarityRole.text = $"Clase: {className} · Elem: {elemName} · {roleName} · {curPwr}→{nextPwr} PWR";
 
             if (unlocked)
             {
@@ -216,7 +217,8 @@ namespace CapyMergeDefense.Core
             _inspStatsCompare.text =
                 $"Nivel: Nv. {lv}  →  Nv. {nextLv}   ·   Vida en combate: {curHp:0}  →  {nxtHp:0} HP (+{nxtHp - curHp:0})\n" +
                 $"{primaryLine}\n" +
-                $"Cadencia: {curCadence:0.00}  →  {nxtCadence:0.00} disp/s (+1,5% vel.)   ·   Alcance: {curRange:0.0} m";
+                $"Cadencia: {curCadence:0.00}  →  {nxtCadence:0.00} disp/s (+1,5% vel.)   ·   Alcance: {curRange:0.0} m\n" +
+                $"Firma Única ({u.ResolvedSignatureTitle()}): {u.ResolvedSignatureSummary()}";
 
             _inspPassivePreview.text = cappedEvo
                 ? $"Activa: {PlayerProgression.EvolutionPassiveDescription(evo)}"

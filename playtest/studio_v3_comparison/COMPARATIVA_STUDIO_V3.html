@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAPY-BATTLE Studio V3 — Comparativa Visual Antes vs Después y Auditoría QA</title>
+<style>
+  :root {
+    --bg: #0f0d1c;
+    --panel: #1b1734;
+    --card: #231e42;
+    --aqua: #25f1d8;
+    --gold: #f6ba3a;
+    --mint: #a7f3d0;
+    --coral: #e4634b;
+    --cream: #fff2d6;
+    --muted: #b7c4d6;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--cream); line-height: 1.55; }
+  header {
+    padding: 28px 32px;
+    background: linear-gradient(135deg, #1d1838 0%, #122c30 100%);
+    border-bottom: 2px solid var(--aqua);
+  }
+  h1 { margin: 0 0 8px; color: var(--gold); font-size: 1.85rem; }
+  .subtitle { color: var(--muted); font-size: 0.96rem; margin: 0; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    padding: 22px 32px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid #3a3466;
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .kpi .num { font-size: 1.45rem; font-weight: 800; color: var(--aqua); }
+  .kpi .lbl { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 32px 20px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .pill {
+    background: #252048;
+    color: var(--cream);
+    border: 1px solid #494180;
+    border-radius: 999px;
+    padding: 8px 15px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.88rem;
+  }
+  .pill.active { background: var(--gold); color: #1b1328; border-color: #ffe28a; }
+  .pairs {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 0 32px 48px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .pair {
+    background: var(--panel);
+    border: 1px solid #393262;
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.42);
+  }
+  .pair-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid #332c59;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+  }
+  .pair-head h2 { margin: 0; font-size: 1.2rem; color: var(--gold); }
+  .tag {
+    background: rgba(37, 241, 216, 0.14);
+    color: var(--aqua);
+    border: 1px solid rgba(37, 241, 216, 0.45);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  .shot {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid #3c366b;
+  }
+  .shot.after { border-color: rgba(37, 241, 216, 0.55); }
+  .shot-title {
+    font-weight: 700;
+    font-size: 0.92rem;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge-before { background: #4d3240; color: #ffd4cc; padding: 2px 9px; border-radius: 8px; font-size: 0.76rem; }
+  .badge-after { background: var(--aqua); color: #0b2426; padding: 2px 9px; border-radius: 8px; font-size: 0.76rem; }
+  img {
+    width: 100%;
+    max-width: 390px;
+    display: block;
+    margin: 0 auto 12px;
+    border-radius: 12px;
+    border: 1px solid #4a4378;
+    background: #120f24;
+  }
+  .notes { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; }
+  .notes strong { color: var(--cream); }
+  footer {
+    text-align: center;
+    padding: 20px;
+    border-top: 1px solid #2e2952;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>CAPY-BATTLE Studio V3 — Comparativa Antes vs. Después (GPU 1080×1920)</h1>
+  <p class="subtitle">Reconstrucción Integral 2.0.0-beta.18 (v41) · Capturas nativas Unity 6000.3.29f1 RenderTexture GPU comparadas frente a la línea base Cycle 13 (v40).</p>
+</header>
+
+<section class="kpis">
+  <div class="kpi"><div class="num">40 / 40 + 117 / 117</div><div class="lbl">EditMode + PlayMode + 5/5 Backend Node.js (0 fallos, 0 omitidos)</div></div>
+  <div class="kpi"><div class="num">6 Clases + 25 Firmas</div><div class="lbl">Pasivas de combate reales + Sobrecarga del Líder universal</div></div>
+  <div class="kpi"><div class="num">3 Runas + 5 Biomas</div><div class="lbl">Tablero interactivo + Nodo ambiental + Meteoro / Ventisca</div></div>
+  <div class="kpi"><div class="num">Play Console v41</div><div class="lbl">fragment 1.6.2 · resizeableActivity · fullUser · Háptica 0 permisos</div></div>
+</section>
+
+<div class="filters" id="filters">
+  <button class="pill active" onclick="filterPairs('all', this)">Ver todas (6 comparativas)</button>
+  <button class="pill" onclick="filterPairs('combat', this)">Combate, Runas e IA</button>
+  <button class="pill" onclick="filterPairs('systems', this)">Héroes, Clases y Modos</button>
+  <button class="pill" onclick="filterPairs('ux', this)">Pausa, Resultados MVP y Tienda</button>
+</div>
+
+<main class="pairs">
+  <article class="pair" data-cat="combat">
+    <div class="pair-head">
+      <h2>1. Preparación de Combate — Tablero Vacío, Botones de Combate y Casillas Rúnicas</h2>
+      <span class="tag">Combate · Terreno Táctico</span>
+    </div>
+    <div class="cols">
+      <div class="shot">
+        <div class="shot-title"><span>ANTES (Cycle 13 · v40)</span><span class="badge-before">Base sin runas</span></div>
+        <img src="../cycle13_after/after_07_battle_empty_prep.png" alt="Antes preparación" />
+        <ul class="notes">
+          <li>Las 12 casillas eran visualmente iguales sin bonificación de terreno.</li>
+          <li>La ranura derecha de la bandeja inferior quedaba vacía antes de tener Reliquia.</li>
+          <li>Faltaba selector de velocidad de batalla e inteligencia de la oleada.</li>
+        </ul>
+      </div>
+      <div class="shot after">
+        <div class="shot-title"><span>DESPUÉS (Studio V3 · v41)</span><span class="badge-after">GPU 1080×1920</span></div>
+        <img src="../studio_v3_after/04_battle_prep_rune_tiles_v3.png" alt="Después preparación" />
+        <ul class="notes">
+          <li><strong>0 unidades auto-colocadas</strong> y <strong>3 Casillas Rúnicas</strong> (+VEL, +ATQ, +HP) visibles desde segundo 0.</li>
+          <li>Nueva tira <strong>INTEL OL.1</strong> antes de que salgan enemigos, botón <strong>×1 / ×1.5 / ×2</strong> y botón <strong>Sobrecarga · 20%</strong>.</li>
+          <li>Botón del bioma (<strong>Géiser Termal</strong>) + jerarquía cromática clara (Dorado / Zafiro / Coral).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="pair" data-cat="combat">
+    <div class="pair-head">
+      <h2>2. Combate Activo — Sinergia de Clases, Enemigos Divisibles, Voladores y Ritmo ×1.5</h2>
+      <span class="tag">Gameplay · IA Enemiga</span>
+    </div>
+    <div class="cols">
+      <div class="shot">
+        <div class="shot-title"><span>ANTES (Cycle 13 · v40)</span><span class="badge-before">Velocidad fija ×1</span></div>
+        <img src="../cycle13_after/after_08_battle_active_emerge.png" alt="Antes combate activo" />
+        <ul class="notes">
+          <li>Sin clases tácticas acumulables ni botón activo de líder en early game.</li>
+          <li>Sin separación visual aérea de Voladores ni enemigos Divisibles al morir.</li>
+          <li>Sin indicador ni activador del nodo interactivo del bioma.</li>
+        </ul>
+      </div>
+      <div class="shot after">
+        <div class="shot-title"><span>DESPUÉS (Studio V3 · v41)</span><span class="badge-after">Auto-clear HUD</span></div>
+        <img src="../studio_v3_after/05_battle_active_overdrive_hazards_splitter_v3.png" alt="Después combate activo" />
+        <ul class="notes">
+          <li><strong>Auto-ocultamiento limpio de INTEL</strong> al emerger invasores para no pisar barras ni texto flotante.</li>
+          <li>Siluetas diferenciadas (Polilla voladora elevada con sombra desplazada, Tanque con escudo, Mapaches/Esporas), <strong>Conjurador ×2</strong> y ritmo <strong>×1.5</strong>.</li>
+          <li><strong>Géiser Termal · ¡Listo!</strong> y carga progresiva de <strong>Sobrecarga</strong> en combate.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="pair" data-cat="systems">
+    <div class="pair-head">
+      <h2>3. Selector de Modos e Inspector de Héroes (6 Clases y 25 Firmas Únicas)</h2>
+      <span class="tag">Progresión · Profundidad</span>
+    </div>
+    <div class="cols">
+      <div class="shot">
+        <div class="shot-title"><span>DESPUÉS — Modos Categorizados</span><span class="badge-after">Studio V3</span></div>
+        <img src="../studio_v3_after/02_modes_categorized_v3.png" alt="Modos categorizados" />
+        <ul class="notes">
+          <li>Pestañas claras <strong>Defensa / Desafíos / Huerto</strong> sin listas interminables ni solapes.</li>
+          <li>Acceso directo a Campaña, Oleada de cartas, Dos torres, Asedio solar, Desafío diario y Torre Eclipse (15).</li>
+        </ul>
+      </div>
+      <div class="shot after">
+        <div class="shot-title"><span>DESPUÉS — Inspector Clase + Firma</span><span class="badge-after">25 Firmas Únicas</span></div>
+        <img src="../studio_v3_after/03_hero_inspector_classes_signatures_v3.png" alt="Inspector héroe" />
+        <ul class="notes">
+          <li>Muestra <strong>Clase: Conjurador · Elem: Agua · Control · PWR Antes → Después</strong>.</li>
+          <li>Expone la <strong>Firma Única</strong> real del héroe (<em>Nova Invernal</em> en Búho nival) y hoja de ruta evolutiva.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="pair" data-cat="ux">
+    <div class="pair-head">
+      <h2>4. Pausa Táctica Enriquecida y Resultados con Héroe MVP</h2>
+      <span class="tag">UI/UX · Lectura y Feedback</span>
+    </div>
+    <div class="cols">
+      <div class="shot">
+        <div class="shot-title"><span>ANTES — Resultados Estándar</span><span class="badge-before">Sin MVP</span></div>
+        <img src="../cycle13_after/after_09_results_redesigned.png" alt="Antes resultados" />
+        <ul class="notes">
+          <li>Mostraba resumen genérico de oleadas sin identificar qué héroe lideró el daño.</li>
+          <li>La pausa anterior no exponía runas ni inteligencia de oleada actual.</li>
+        </ul>
+      </div>
+      <div class="shot after">
+        <div class="shot-title"><span>DESPUÉS — Pausa Táctica + MVP Hero</span><span class="badge-after">Studio V3</span></div>
+        <img src="../studio_v3_after/06_pause_tactical_intel_v3.png" alt="Pausa táctica" />
+        <img src="../studio_v3_after/07_results_mvp_hero_v3.png" alt="Resultados MVP" />
+        <ul class="notes">
+          <li><strong>Pausa Táctica:</strong> resume Sinergias Activas, Runas del Mapa, Intel de Oleada y botón de <strong>Vibración háptica</strong>.</li>
+          <li><strong>Resultados MVP:</strong> calcula atribución real de daño por héroe y muestra retrato del MVP (% daño y bajas) + consejo táctico.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="pair" data-cat="ux">
+    <div class="pair-head">
+      <h2>5. Refugio Vivo y Celebración Inmediata de Compras / Cosméticos</h2>
+      <span class="tag">Retención · Monetización Ética</span>
+    </div>
+    <div class="cols">
+      <div class="shot">
+        <div class="shot-title"><span>ANTES — Lobby & Celebración</span><span class="badge-before">Cycle 13 Base</span></div>
+        <img src="../cycle13_after/after_02_lobby_redesigned.png" alt="Antes lobby" />
+      </div>
+      <div class="shot after">
+        <div class="shot-title"><span>DESPUÉS — Lobby Vivo & ¡FELICIDADES!</span><span class="badge-after">Verificado</span></div>
+        <img src="../studio_v3_after/01_lobby_studio_v3.png" alt="Después lobby" />
+        <img src="../studio_v3_after/08_shop_and_celebration_v3.png" alt="Celebración boutique" />
+        <ul class="notes">
+          <li>Escuadrón animado en Aguas de Junco, botones de navegación limpios y <strong>0 bloqueos</strong> visuales.</li>
+          <li>Cada compra de gemas o skin despliega modal <strong>¡FELICIDADES!</strong> con confirmación de cuenta y acción directa de equipado.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+</main>
+
+<footer>
+  CAPY-BATTLE · NOVVIN Studio V3 Reconstruction · Build 2.0.0-beta.18 (versionCode 41) · Unity 6000.3.29f1
+</footer>
+
+<script>
+  function filterPairs(cat, btn) {
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.pair').forEach(el => {
+      el.style.display = (cat === 'all' || el.dataset.cat === cat) ? 'block' : 'none';
+    });
+  }
+</script>
+</body>
+</html>

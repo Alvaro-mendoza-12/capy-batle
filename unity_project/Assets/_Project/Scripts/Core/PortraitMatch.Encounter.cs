@@ -1,3 +1,5 @@
+using CapyMergeDefense.Animation;
+using CapyMergeDefense.Combat;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -5,9 +7,9 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen, AshShaman, VoidStalker }
+        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen, AshShaman, VoidStalker, Splitter, MiniSplit }
 
-        private readonly Texture2D[][] _enemyArt = new Texture2D[9][];
+        private readonly Texture2D[][] _enemyArt = new Texture2D[11][];
         private const float BossRoarWindup = 1.65f;
         private readonly SparkParticle[] _sparks = new SparkParticle[42];
         private RectTransform _cue;
@@ -36,6 +38,7 @@ namespace CapyMergeDefense.Core
             if (wave >= 7 && beat % 13 == 9) return EnemyKind.Elite;
             if (wave >= 5 && beat % 9 == 6) return EnemyKind.Slinger;
             if (wave >= 4 && beat % 7 == 4) return EnemyKind.Flyer;
+            if (wave >= 3 && beat % 7 == 5) return EnemyKind.Splitter;
             if (wave >= 3 && beat % 7 == 2) return EnemyKind.Tank;
             if (wave >= 2 && beat % 5 == 3) return EnemyKind.Scout;
             return EnemyKind.Bandit;
@@ -48,6 +51,7 @@ namespace CapyMergeDefense.Core
             if (stage >= 25 && wave >= 2 && beat % 6 == 3) return EnemyKind.AshShaman;
             if (stage >= 2 && wave >= 2)
             {
+                if (stage >= 3 && !Data.JourneyRules.UsesTwoTowers(stage) && beat % 6 == 2) return EnemyKind.Splitter;
                 if (stage >= 4 && wave >= 3 && beat % 6 == 4) return EnemyKind.Elite;
                 if (stage >= 3 && beat % 5 == 2) return EnemyKind.Tank;
                 if (beat % 4 == 3)
@@ -62,7 +66,8 @@ namespace CapyMergeDefense.Core
                     };
                 }
             }
-            return SelectEnemy(threatWave, beat, false);
+            EnemyKind fallback = SelectEnemy(threatWave, beat, false);
+            return Data.JourneyRules.UsesTwoTowers(stage) && fallback == EnemyKind.Splitter ? EnemyKind.Bandit : fallback;
         }
 
         private bool BossEntersOnThisSpawn => IsBossWave &&
@@ -92,6 +97,8 @@ namespace CapyMergeDefense.Core
                 EnemyKind.Elite => (1.57f, .81f, 162),
                 EnemyKind.AshShaman => (1.28f, .88f, 156),
                 EnemyKind.VoidStalker => (1.06f, 1.32f, 148),
+                EnemyKind.Splitter => (1.22f, .84f, 154),
+                EnemyKind.MiniSplit => (.38f, 1.38f, 98),
                 EnemyKind.Queen => (1, .65f, 247),
                 _ => (1, 1, 134)
             };
@@ -101,6 +108,8 @@ namespace CapyMergeDefense.Core
         {
             EnemyKind.Queen => 14,
             EnemyKind.Elite or EnemyKind.AshShaman or EnemyKind.VoidStalker => 6,
+            EnemyKind.Splitter => 5,
+            EnemyKind.MiniSplit => 2,
             EnemyKind.Tank => 5,
             EnemyKind.Slinger => 4,
             EnemyKind.Flyer => 3,
@@ -111,6 +120,8 @@ namespace CapyMergeDefense.Core
         {
                 EnemyKind.Scout => "Scout",
                 EnemyKind.Tank => "Tank",
+                EnemyKind.Splitter => "Tank",
+                EnemyKind.MiniSplit => "Bandit",
                 EnemyKind.Flyer => "Moth",
                 EnemyKind.Slinger => "Slinger",
                 EnemyKind.Elite => "Guard",
@@ -152,6 +163,18 @@ namespace CapyMergeDefense.Core
                 Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
                 StageBurst(pos, GoldStar, 6);
                 SpawnFloatingText(pos + Vector2.up * 34f, "¡Esprint!", GoldStar, 22, 0.55f, 1.05f);
+            }
+
+            // Protector Shield Tether: active Elite & AshShaman radiate 22% protection to adjacent allies
+            if ((view.Kind == EnemyKind.Elite || view.Kind == EnemyKind.AshShaman) && view.Enemy.stunTimer <= 0f)
+            {
+                Vector3 protectorPos = view.Enemy.transform.position;
+                foreach (var other in _enemies)
+                {
+                    if (other == null || other == view || !other.Enemy.gameObject.activeSelf || other.Enemy.isBoss) continue;
+                    if ((other.Enemy.transform.position - protectorPos).sqrMagnitude <= 1.85f * 1.85f)
+                        other.Enemy.IsProtectedByTether = true;
+                }
             }
 
             // Specialized Enemy Behavior 2: Elite Support Shaman Aura (heals & rallies nearby invaders every 4.8s!)
@@ -237,28 +260,30 @@ namespace CapyMergeDefense.Core
                 return;
             }
 
+            if (view.Kind is EnemyKind.Splitter or EnemyKind.MiniSplit) return;
+
             if (view.Kind != EnemyKind.Slinger || view.Enemy.stunTimer > 0) return;
             view.ActionDelay -= delta;
+            if (view.ActionDelay > 0 && view.ActionDelay <= 0.58f && !view.Raged)
+            {
+                view.Raged = true;
+                UnitView previewTarget = FindSlingerTarget(view.Enemy.transform.position);
+                if (previewTarget != null)
+                {
+                    Vector2 at = SlotCenter(previewTarget.Unit.slotIndex);
+                    SpawnRingBurst(at, Peach, 145f, 0.50f);
+                    SpawnFloatingText(at + Vector2.up * 46f, "¡Apuntando!", Peach, 21, 0.52f, 1.08f);
+                }
+            }
             if (view.ActionDelay > 0) return;
 
             // Tactical Slinger AI: prioritizes the highest-rank attacker in range to disrupt the player's carry!
-            UnitView bestTarget = null;
-            float bestPriority = float.NegativeInfinity;
-            float maxRangeSq = 3.35f * 3.35f;
-            Vector3 origin = view.Enemy.transform.position;
-            foreach (var slot in _units)
-            {
-                if (slot.Unit == null || !_catalog.TryGetValue(slot.Unit.unitId, out var defender) || !IsUnitAttacker(defender)) continue;
-                float distSq = (slot.Combat.transform.position - origin).sqrMagnitude;
-                if (distSq >= maxRangeSq) continue;
-                float prio = slot.Unit.rank * 10f - distSq;
-                if (prio <= bestPriority) continue;
-                bestPriority = prio;
-                bestTarget = slot;
-            }
+            UnitView bestTarget = FindSlingerTarget(view.Enemy.transform.position);
             if (bestTarget == null) return;
             UnitView closest = bestTarget;
             view.ActionDelay = 5.6f;
+            view.Raged = false;
+            Vector3 origin = view.Enemy.transform.position;
             if (closest.Unit.StaggerProtection > 0)
             {
                 closest.Unit.StaggerProtection--;
@@ -269,6 +294,110 @@ namespace CapyMergeDefense.Core
             int guard = Data.PlayerProgression.Find(_profile, closest.Unit.unitId)?.guardTraining ?? 0;
             if (closest.Combat.DelayAttack(1.05f * (1f - .04f * guard)))
                 FlashAttack(origin, closest.Combat.transform.position, "marsh_slinger");
+        }
+
+        internal void JumpToWaveForTest(int wave) => BeginWave(Mathf.Max(1, wave), 0.1f);
+
+        private UnitView FindSlingerTarget(Vector3 origin)
+        {
+            UnitView bestTarget = null;
+            float bestPriority = float.NegativeInfinity;
+            float maxRangeSq = 3.35f * 3.35f;
+            foreach (var slot in _units)
+            {
+                if (slot.Unit == null || !_catalog.TryGetValue(slot.Unit.unitId, out var defender) || !IsUnitAttacker(defender)) continue;
+                float distSq = (slot.Combat.transform.position - origin).sqrMagnitude;
+                if (distSq >= maxRangeSq) continue;
+                float prio = slot.Unit.rank * 10f - distSq;
+                if (prio <= bestPriority) continue;
+                bestPriority = prio;
+                bestTarget = slot;
+            }
+            return bestTarget;
+        }
+
+        internal struct PendingSplitterSpawn
+        {
+            public Vector3 WorldPos;
+            public int WaypointIdx;
+            public int Lane;
+            public float MaxHp;
+            public float Speed;
+            public BattleElement Element;
+        }
+
+        private readonly System.Collections.Generic.Queue<PendingSplitterSpawn> _pendingSplitSpawns =
+            new System.Collections.Generic.Queue<PendingSplitterSpawn>(12);
+
+        private void EnqueueSplitterChildren(EnemyEntity deadSplitter)
+        {
+            if (deadSplitter == null || !deadSplitter.isSplitter || deadSplitter.isMiniSplit) return;
+            _pendingSplitSpawns.Enqueue(new PendingSplitterSpawn
+            {
+                WorldPos = deadSplitter.transform.position,
+                WaypointIdx = deadSplitter.CurrentWaypointIndex,
+                Lane = deadSplitter.Lane,
+                MaxHp = Mathf.Max(22f, deadSplitter.maxHp * 0.34f),
+                Speed = Mathf.Max(1.45f, deadSplitter.baseSpeed * 1.48f),
+                Element = deadSplitter.Element
+            });
+        }
+
+        private void FlushPendingSplitterSpawns()
+        {
+            while (_pendingSplitSpawns.Count > 0)
+            {
+                var req = _pendingSplitSpawns.Dequeue();
+                if (_enemies.Count >= 26) continue;
+                var route = RouteFor(req.Lane);
+                for (int i = 0; i < 2; i++)
+                {
+                    EnemyView child = _pool.Count > 0 ? _pool.Pop() : CreateEnemy();
+                    Vector3 offset = new Vector3((i == 0 ? -0.18f : 0.18f), (i == 0 ? 0.12f : -0.12f), 0f);
+                    child.Enemy.Initialize(route, req.MaxHp, req.Speed, boss: false);
+                    child.Enemy.SyncWaypointAt(req.WaypointIdx, req.WorldPos + offset);
+                    child.Enemy.Lane = req.Lane;
+                    child.Enemy.Element = req.Element;
+                    child.Enemy.isSplitter = false;
+                    child.Enemy.isMiniSplit = true;
+                    child.Enemy.manaReward = 2;
+                    child.Enemy.crystalDamage = 1;
+                    child.Kind = EnemyKind.MiniSplit;
+                    child.NextCounterattack = _matchClock + 2.5f;
+                    child.ActionDelay = 3f;
+                    child.Raged = false;
+                    child.Animation = EnemyArt(EnemyKind.MiniSplit);
+                    child.WalkStrip = _stripLib.Get("enemy_Bandit_walk");
+                    child.RoarStrip = null;
+                    child.WalkTime = i * 0.35f;
+                    child.LastHp = req.MaxHp;
+                    child.HitFlashUntil = -1f;
+                    child.Tint = new Color32(150, 245, 190, 255);
+                    child.Art.color = child.Tint;
+                    child.Facing = 1f;
+                    child.Art.rectTransform.localScale = Vector3.one;
+                    child.Art.texture = child.Animation[0];
+                    child.Art.uvRect = WholeImage;
+                    FrameStripLibrary.ApplyFrame(child.Art, child.WalkStrip, 0);
+                    child.Art.rectTransform.sizeDelta = Vector2.one * 96f;
+                    Vector2 uiStart = (Vector2)(req.WorldPos + offset) * 100f;
+                    child.Art.rectTransform.anchoredPosition = uiStart;
+                    child.Art.gameObject.SetActive(true);
+                    if (child.Shadow != null)
+                    {
+                        child.Shadow.rectTransform.sizeDelta = new Vector2(68f, 22f);
+                        child.Shadow.rectTransform.anchoredPosition = uiStart + new Vector2(0, -34f);
+                        child.Shadow.gameObject.SetActive(true);
+                    }
+                    if (child.HealthImage != null) child.HealthImage.color = Mint;
+                    _enemies.Add(child);
+                    _targets.Add(child.Enemy);
+                }
+                Vector2 fxPos = (Vector2)req.WorldPos * 100f;
+                SpawnRingBurst(fxPos, Mint, 170f, 0.32f);
+                StageBurst(fxPos, Mint, 10);
+                SpawnFloatingText(fxPos + Vector2.up * 36f, "¡División!", Mint, 24, 0.65f, 1.15f);
+            }
         }
 
         private void CreateBattleCues()

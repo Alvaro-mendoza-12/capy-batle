@@ -28,6 +28,9 @@
         <activity
             android:name="com.unity3d.player.UnityPlayerActivity"
             android:theme="@style/UnityThemeSelector"
+            android:resizeableActivity="true"
+            android:screenOrientation="fullUser"
+            tools:replace="android:resizeableActivity,android:screenOrientation"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

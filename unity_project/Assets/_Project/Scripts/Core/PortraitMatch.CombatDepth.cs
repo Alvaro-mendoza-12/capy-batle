@@ -152,6 +152,10 @@ namespace CapyMergeDefense.Core
                 tags.Add("Brote ×2: +15% maná");
             }
 
+            ComputeClassBoardSynergies(out _boardClassCritChance, out _boardClassComboBonus,
+                out _boardClassSpeedBonus, out _boardClassAoeBonus, out _boardClassSlowBonus,
+                out _boardClassManaMult, out _activeClassSynergySummary);
+
             float stageLightningBonus = _mode == DefenseMode.Campaign ? CampaignStageCatalog.Get(_routeLevel).LightningSpeedBonus : 0f;
 
             for (int i = 0; i < _units.Length; i++)
@@ -159,17 +163,23 @@ namespace CapyMergeDefense.Core
                 var slot = _units[i];
                 if (slot?.Combat == null) continue;
                 slot.Combat.synergyDamageBonus = _boardSynergyDamageBonus;
-                slot.Combat.synergyAoeBonus = _boardSynergyAoeBonus;
-                slot.Combat.synergySlowDurationBonus = _boardSynergySlowBonus;
-                float extraSpd = _boardSynergySpeedBonus;
+                slot.Combat.synergyAoeBonus = _boardSynergyAoeBonus + _boardClassAoeBonus;
+                slot.Combat.synergySlowDurationBonus = _boardSynergySlowBonus + _boardClassSlowBonus;
+                slot.Combat.classCritChance = _boardClassCritChance;
+                slot.Combat.classComboPotencyBonus = _boardClassComboBonus;
+                float extraSpd = _boardSynergySpeedBonus + _boardClassSpeedBonus;
                 if (stageLightningBonus > 0f && slot.Unit != null &&
                     (slot.Combat.Element == BattleElement.Lightning || slot.Unit.unitId == "capi_wind_totem"))
                     extraSpd += stageLightningBonus;
                 slot.Combat.attackSpeedBonusFromSynergy += extraSpd;
             }
 
-            _activeSynergySummary = tags.Count > 0 ? string.Join("  ·  ", tags) : "";
+            string combined = _activeClassSynergySummary.Length > 0 && tags.Count > 0
+                ? $"{string.Join("  ·  ", tags)}  ·  {_activeClassSynergySummary}"
+                : tags.Count > 0 ? string.Join("  ·  ", tags) : _activeClassSynergySummary;
+            _activeSynergySummary = combined;
             RefreshSynergyBannerVisibility();
+            RefreshWaveThreatIntelUi();
         }
 
         private void RefreshSynergyBannerVisibility()
@@ -203,6 +213,7 @@ namespace CapyMergeDefense.Core
         private void HandleElementalCombo(Vector3 worldPos, string label, Color color)
         {
             _matchElementalCombos++;
+            AddOverdriveCharge(12f);
             Vector2 pos = (Vector2)worldPos * 100f;
             SpawnFloatingText(pos + Vector2.up * 36f, label, color, 34, 0.85f, 1.38f);
             SpawnRingBurst(pos, color, 230f, 0.36f);
@@ -212,13 +223,17 @@ namespace CapyMergeDefense.Core
 
         private void TriggerMergeOverdrive(GridUnitInstance merged)
         {
-            if (!_playing || merged == null || merged.rank < 3) return;
+            if (!_playing || merged == null) return;
+            AddOverdriveCharge(merged.rank >= 3 ? 40f : 28f);
+            RefreshHeroOverdriveUi();
+            if (merged.rank < 3) return;
             _matchSupremeMerges++;
             Vector2 center = SlotCenter(merged.slotIndex);
             Color vfxTint = EquippedMergeVfxColor(GoldStar);
             SpawnRingBurst(center, vfxTint, 340f, 0.48f);
             StageBurst(center, vfxTint, 18);
             TriggerScreenShake(0.16f, 9f);
+            TriggerHaptic(2);
             _audioManager?.PlaySfx("sfx_merge_nova", 0.90f, 0.05f);
 
             int manaBonus = 4 + merged.rank;

@@ -135,6 +135,7 @@ namespace CapyMergeDefense.Core
         private string _openingUnit;
         private float _matchClock;
         private float _waveClearBounceUntil = -10f;
+        private float _portalVortexUntil = -10f;
         private int _remainingToSpawn;
         private int _plannedEnemies;
         private float _spawnDelay;
@@ -172,8 +173,23 @@ namespace CapyMergeDefense.Core
             RefreshHud();
         }
 
+        private void OnDisable()
+        {
+            if (Mathf.Abs(Time.timeScale - 1f) > 0.001f) Time.timeScale = 1f;
+        }
+
         private void OnDestroy()
         {
+            Time.timeScale = 1f;
+            if (_units != null)
+            {
+                for (int i = 0; i < _units.Length; i++)
+                {
+                    if (_units[i]?.Combat == null) continue;
+                    _units[i].Combat.OnRequestAllyHeal -= HandleRequestedAllyHeal;
+                    _units[i].Combat.OnDamageAttributed -= HandleUnitDamageAttributed;
+                }
+            }
             if (_grid != null)
             {
                 _grid.OnSlotUpdated -= SetUnit;
@@ -371,21 +387,24 @@ namespace CapyMergeDefense.Core
                 combat.OnHitDetail += OnUnitHitDetail;
                 combat.OnChainBounce += SpawnChainLightning;
                 combat.OnElementalCombo += HandleElementalCombo;
+                combat.OnRequestAllyHeal += HandleRequestedAllyHeal;
+                combat.OnDamageAttributed += HandleUnitDamageAttributed;
                 _units[i] = new UnitView
                 {
                     Art = portrait, Shadow = contactShadow, Rank = rank, Combat = combat, Tile = selection,
                     DropHighlight = feedback, DropBadge = dropBadge
                 };
+                AttachTerrainSlotVisual(i, slot);
                 CreateDefenderLifeBar(_units[i], slot);
             }
             dragLayer.SetAsLastSibling();
 
-            FramedPlate("Encabezado", _battle, new Vector2(0, 828), new Vector2(1008, 192), Ink, NovvinAqua);
-            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-96, 859), new Vector2(690, 87), 66, Cream, true);
+            FramedPlate("Encabezado", _battle, new Vector2(0, 838), new Vector2(1008, 172), Ink, NovvinAqua);
+            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-158, 864), new Vector2(576, 80), 62, Cream, true);
             AddLabelOutline(_battleTitle, PlumInk, 2);
-            _waveLabel = Label("Oleada", _battle, "", new Vector2(-96, 783), new Vector2(680, 51), 36, NovvinAqua, true);
-            _lifeLabel = ResourceChip("Cristal", _battle, new Vector2(-253, 671), 402, Sigil.Heart, Peach);
-            _goldLabel = ResourceChip("Oro", _battle, new Vector2(253, 671), 402, Sigil.Coin, Saffron);
+            _waveLabel = Label("Oleada", _battle, "", new Vector2(-158, 792), new Vector2(576, 44), 34, NovvinAqua, true);
+            _lifeLabel = ResourceChip("Cristal", _battle, new Vector2(-253, 668), 402, Sigil.Heart, Peach);
+            _goldLabel = ResourceChip("Oro", _battle, new Vector2(253, 668), 402, Sigil.Coin, Saffron);
             _bossMeter = FramedPlate("Indicador del caimán", _battle, new Vector2(0, 605), new Vector2(610, 55), Ink, NovvinViolet);
             AddV2Icon(_bossMeter, "UI/IconBoss", new Vector2(-261, 0), new Vector2(39, 40));
             _bossName = Label("Nombre del jefe", _bossMeter, "", new Vector2(16, 8), new Vector2(475, 29), 27, GoldStar, true);
@@ -438,6 +457,8 @@ namespace CapyMergeDefense.Core
             CreateBattleCues();
             CreateBattleReadout();
             CreateCombatDepthHud();
+            CreateBiomeInteractiveControls();
+            CreateHeroOverdriveControl();
             CreateTowerHud();
             CreatePortalCels();
             CreatePurchaseCelebrationModal();
@@ -496,6 +517,7 @@ namespace CapyMergeDefense.Core
             ClearBattleCues();
             ClearBattleVfx();
             ClearArcherArrows();
+            _pendingSplitSpawns.Clear();
             _activeBoss = null;
             ResetPulse();
             _grid.ClearGrid();
@@ -526,8 +548,11 @@ namespace CapyMergeDefense.Core
             LastMatchWon = false;
             ClearSelection();
             _playing = true;
+            ResetBattleSpeed();
             RecordTelemetryMatchStart();
             ResetRelicActiveSkill();
+            ResetHeroSpecialsMatchState();
+            InitializeMatchTerrainRunesAndHazards();
             if (mode == DefenseMode.Campaign)
                 AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: true, won: false, abandoned: false);
             ResetCombatDepthMatchState();
@@ -575,6 +600,7 @@ namespace CapyMergeDefense.Core
         private void BeginWave(int wave, float delay)
         {
             _wave.currentWave = wave;
+            _portalVortexUntil = _matchClock + 0.55f;
             if (IsBossRushMode) _bossDefeated = false;
             _plannedEnemies = _mode == DefenseMode.TimeTrial ? 7 + wave * 2 : IsBossRushMode
                 ? 4 + wave * 2
@@ -605,14 +631,15 @@ namespace CapyMergeDefense.Core
                 string threat = wave switch
                 {
                     2 => "Las ranas cruzan el camino más rápido",
-                    3 => "Llegan cangrejos con armadura",
-                    4 => "Las polillas resisten el aturdimiento",
-                    5 => "Los hondistas retrasan los ataques",
-                    7 => "Un guardián cuesta dos vidas",
+                    3 => "Llegan cangrejos con armadura y Esporas Divisibles",
+                    4 => "Las polillas vuelan sobre trampas y resisten aturdimiento",
+                    5 => "Los hondistas telegrafían ataques contra tus líderes",
+                    7 => "Un guardián protector escuda a sus aliados",
                     _ => IsWaveCardsMode ? "Selecciona nuevas cartas o fusiona tus capis" : "Invoca y recoloca tus capis"
                 };
                 BattleCue($"Oleada {wave}", threat, null);
             }
+            RefreshWaveThreatIntelUi();
         }
 
         private void Update()
@@ -639,8 +666,19 @@ namespace CapyMergeDefense.Core
             TickRiverCrossing(Time.unscaledDeltaTime);
             TickStealthManor(Time.unscaledDeltaTime);
             TickVikingRaid(Time.unscaledDeltaTime);
+            SyncBattleTimeScale();
             float pulse = 0.87f + 0.13f * Mathf.Sin(now * 3);
-            _portal.localScale = Vector3.one * pulse;
+            if (_playing && _matchClock < _portalVortexUntil)
+            {
+                float vortexT = 1f - (_portalVortexUntil - _matchClock) / 0.55f;
+                _portal.localScale = Vector3.one * (pulse + Mathf.Sin(vortexT * Mathf.PI) * 0.28f);
+                _portal.localRotation = Quaternion.Euler(0, 0, vortexT * 180f);
+            }
+            else
+            {
+                _portal.localScale = Vector3.one * pulse;
+                _portal.localRotation = Quaternion.identity;
+            }
             _crystal.localScale = Vector3.one * (0.94f + 0.07f * Mathf.Sin(now * 2));
             RefreshModes(pulse);
             AnimateEffects(now);
@@ -703,6 +741,8 @@ namespace CapyMergeDefense.Core
             _pulseRemaining = Mathf.Max(0f, _pulseRemaining - delta);
             _aidTime = Mathf.Max(0f, _aidTime - delta);
             TickRelicActiveSkill(delta);
+            TickTerrainAndHazards(delta);
+            AddOverdriveCharge(delta * 2.0f);
             _spawnDelay -= delta;
             if (_remainingToSpawn > 0 && _spawnDelay <= 0f)
             {
@@ -715,6 +755,7 @@ namespace CapyMergeDefense.Core
             for (int i = _enemies.Count - 1; i >= 0 && _playing; i--)
             {
                 EnemyEntity enemy = _enemies[i].Enemy;
+                enemy.IsProtectedByTether = false;
                 if (enemy == _activeBoss && _bossTelegraphCountdown > 0 && enemy.stunTimer <= 0) continue;
                 enemy.Advance(delta);
             }
@@ -722,6 +763,7 @@ namespace CapyMergeDefense.Core
             AdvanceArcherArrows(delta);
             foreach (var slot in _units)
                 if (slot.Unit != null) slot.Combat.TickCombat(delta, _targets, _economy.AddMana);
+            FlushPendingSplitterSpawns();
             TickWaveCardsAi(delta);
             TickCompetitiveMode(delta);
             if (_mode != DefenseMode.Flood) TickBossSpecialTelegraph(delta);
@@ -787,7 +829,7 @@ namespace CapyMergeDefense.Core
                     view.Art.rectTransform.localRotation = Quaternion.identity;
                 }
 
-                // Clear portal-emerge, hit flash, slow frost & stun feedback
+                // Clear portal-emerge, hit flash, slow frost, tether aura & stun feedback
                 view.Art.color = !view.Enemy.IsTargetable
                     ? Color.Lerp(NovvinAqua, view.Tint, emergeT)
                     : _matchClock < view.HitFlashUntil
@@ -796,10 +838,15 @@ namespace CapyMergeDefense.Core
                             ? GoldStar
                             : view.Enemy.slowTimer > 0f
                                 ? new Color32(142, 238, 255, 255)
-                                : view.Tint;
-                view.Art.rectTransform.anchoredPosition = next;
+                                : view.Enemy.IsProtectedByTether
+                                    ? Color.Lerp(view.Tint, NovvinAqua, 0.35f)
+                                    : view.Tint;
+                Vector2 flyOffset = view.Enemy.isFlying
+                    ? new Vector2(0f, 26f + Mathf.Sin(_matchClock * 6.5f + i) * 6f)
+                    : Vector2.zero;
+                view.Art.rectTransform.anchoredPosition = next + flyOffset;
                 if (view.Shadow != null)
-                    view.Shadow.rectTransform.anchoredPosition = next + new Vector2(0, -view.Art.rectTransform.sizeDelta.y * 0.34f);
+                    view.Shadow.rectTransform.anchoredPosition = next + new Vector2(0, -view.Art.rectTransform.sizeDelta.y * (view.Enemy.isFlying ? 0.44f : 0.34f));
             }
 
             if (_remainingToSpawn == 0 && _enemies.Count == 0)
@@ -870,6 +917,8 @@ namespace CapyMergeDefense.Core
             view.Enemy.Lane = lane;
             view.Enemy.Element = AssignEnemyElement(kind);
             view.Enemy.manaReward = EnemyManaReward(kind);
+            view.Enemy.isFlying = kind == EnemyKind.Flyer;
+            view.Enemy.isSplitter = kind == EnemyKind.Splitter;
             view.Enemy.crystalDamage = boss ? 3 : kind == EnemyKind.Elite ? 2 : 1;
             view.Enemy.stunResistance = kind == EnemyKind.Flyer ? .63f : 0;
             // Specialized Enemy Behavior 3: Armored Tanks enter with a frontal Rock Shield from Stage 1-03+ / Wave 3+ (weak to Lightning/Stone!)
@@ -902,11 +951,14 @@ namespace CapyMergeDefense.Core
                     "Se enfurece al 50% · Interrumpe su rugido con el Pulso";
                 BattleCue(_bossName.text, warning, view.Animation[0]);
                 ConfigureSpawnedBossDepth(view);
+                TriggerScreenShake(0.18f, 8f);
+                TriggerHaptic(2);
                 _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.03f);
             }
             view.Tint = kind switch
             {
                 EnemyKind.Elite => new Color32(233, 177, 252, 255),
+                EnemyKind.Splitter => new Color32(158, 242, 186, 255),
                 _ => Color.white
             };
             view.Art.color = view.Tint;
@@ -970,9 +1022,11 @@ namespace CapyMergeDefense.Core
             float stageManaMult = _mode == DefenseMode.Campaign ? CampaignStageCatalog.Get(_routeLevel).ManaKillMult
                 : _mode == DefenseMode.EclipseTower && (_eclipseTowerCurrentFloor - 1) % 5 == 2 ? 0.85f : 1f;
             float modeManaMult = IsWaveCardsMode ? 0.62f : 1f;
-            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * RelicManaKillMultiplier() * stageManaMult * modeManaMult));
+            int manaGain = Mathf.Max(1, Mathf.RoundToInt(enemy.manaReward * _boardSynergyManaKillMult * _boardClassManaMult * RelicManaKillMultiplier() * stageManaMult * modeManaMult));
             _economy.AddMana(manaGain);
             RecordTelemetryManaGenerated(manaGain);
+            AddOverdriveCharge(enemy.isBoss ? 18f : 3.5f);
+            if (enemy.isSplitter && !enemy.isMiniSplit) EnqueueSplitterChildren(enemy);
             _matchDefeated++;
             RecordMissionKill(enemy.isBoss);
             if (enemy.isBoss && _activeSynergySummary.Contains("Armonía"))
@@ -999,6 +1053,9 @@ namespace CapyMergeDefense.Core
             _playing = false;
             _guidedDrag?.CancelDrag();
             _matchPaused = false;
+            ResetBattleSpeed();
+            ClearTerrainHazardsState();
+            _pendingSplitSpawns.Clear();
             LastMatchWon = won;
             SetBattleLessonStep(LessonStep.Off);
             _pausePanel.gameObject.SetActive(false);
@@ -1087,7 +1144,9 @@ namespace CapyMergeDefense.Core
                 _economy.TrySpendManaForSummon();
                 RecordTelemetrySummon(manaCost);
                 AnalyticsAndRetentionTracker.RecordHeroDeployed(_profile, unit.unitId);
+                ApplyTerrainRuneModifiersToBoard();
                 StageBurst(SlotCenter(unit.slotIndex), Mint, 6);
+                TriggerHaptic(0);
                 _audioManager?.PlaySfx("sfx_summon", 0.78f, 0.06f);
                 if (summons == 0)
                 {
@@ -1214,6 +1273,7 @@ namespace CapyMergeDefense.Core
                 if (_units[i].SynergyBadge != null)
                     _units[i].SynergyBadge.gameObject.SetActive(_units[i].Unit != null && bonus > 0.01f);
             }
+            ApplyTerrainRuneModifiersToBoard();
             RecalculateBoardSynergies();
         }
 
@@ -1323,13 +1383,14 @@ namespace CapyMergeDefense.Core
             }
             if (_earlyWaveBtn != null)
             {
-                bool canCall = CanCallWaveEarly;
+                bool blockedByLesson = (_lesson != null && _lesson.gameObject.activeSelf) || (_battleLesson != null && _battleLesson.gameObject.activeSelf);
+                bool canCall = CanCallWaveEarly && !blockedByLesson;
                 _earlyWaveBtn.gameObject.SetActive(canCall);
                 if (canCall)
                 {
                     var rt = _earlyWaveBtn.GetComponent<RectTransform>();
-                    rt.anchoredPosition = IsWaveCardsMode ? new Vector2(0, 605) : new Vector2(0, -882);
-                    rt.sizeDelta = IsWaveCardsMode ? new Vector2(420, 62) : new Vector2(460, 70);
+                    rt.anchoredPosition = IsWaveCardsMode ? new Vector2(-236, 602) : new Vector2(-236, -882);
+                    rt.sizeDelta = IsWaveCardsMode ? new Vector2(420, 54) : new Vector2(420, 68);
                     _earlyWaveLabel.text = $"¡Oleada ya! (+5) · {Mathf.CeilToInt(_spawnDelay)} s";
                 }
             }
@@ -1341,6 +1402,7 @@ namespace CapyMergeDefense.Core
             _upgrade.interactable = _playing && !_matchPaused && upgrade > 0 && _economy.currentMana >= upgrade;
             _offlineAmount.text = _offlineClaimable > 0 ? $"+{_offlineClaimable:N0} oro" : "Ver estado";
             _pauseButton.gameObject.SetActive(_playing);
+            RefreshSpeedToggleUi();
             float progress = _plannedEnemies > 0 ? (_plannedEnemies - _remainingToSpawn - _enemies.Count) / (float)_plannedEnemies : 0;
             _progress.sizeDelta = new Vector2(886 * Mathf.Clamp01(progress), 0);
             _bossMeter.gameObject.SetActive(_activeBoss != null);
@@ -1348,7 +1410,10 @@ namespace CapyMergeDefense.Core
             RefreshBossShieldHud();
             RefreshSynergyBannerVisibility();
             RefreshHomeAndPulse();
+            RefreshHeroOverdriveUi();
             RefreshRelicActiveSkillUi();
+            RefreshBiomeInteractiveNodeUi();
+            RefreshWaveThreatIntelUi();
             RefreshModeHud();
             RefreshWaveCardsUi();
         }

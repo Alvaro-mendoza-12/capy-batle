@@ -37,7 +37,19 @@ namespace CapyMergeDefense.Core
         private readonly List<FloatingText> _floaters = new List<FloatingText>(28);
         private readonly List<ChainSegment> _chains = new List<ChainSegment>(24);
         private readonly List<RingBurst> _rings = new List<RingBurst>(16);
+        private readonly List<(RawImage Image, Vector2 From, Vector2 To, float Started)> _mergeArcs = new List<(RawImage, Vector2, Vector2, float)>(4);
         private readonly System.Random _visualRandom = new System.Random();
+
+        internal void SpawnMergeConvergenceGhost(int fromSlot, int toSlot, Texture2D portrait)
+        {
+            if (_battle == null || portrait == null) return;
+            EnsureVfxLayers();
+            Vector2 fromPos = SlotCenter(fromSlot);
+            Vector2 toPos = SlotCenter(toSlot);
+            var ghost = AddArt(Rect("EstelaFusion", _vfxFrontLayer, fromPos, Vector2.one * 124f), portrait, new Color(1f, 0.94f, 0.72f, 0.92f));
+            ghost.preserveAspect = true;
+            _mergeArcs.Add((ghost, fromPos, toPos, Time.time));
+        }
 
         private float VisualRange(float min, float max) => min + (max - min) * (float)_visualRandom.NextDouble();
 
@@ -286,6 +298,22 @@ namespace CapyMergeDefense.Core
                 c.a *= (1f - t);
                 ring.Image.color = c;
             }
+
+            for (int i = _mergeArcs.Count - 1; i >= 0; i--)
+            {
+                var arc = _mergeArcs[i];
+                if (arc.Image == null) { _mergeArcs.RemoveAt(i); continue; }
+                float t = (now - arc.Started) / 0.14f;
+                if (t >= 1f)
+                {
+                    Destroy(arc.Image.gameObject);
+                    _mergeArcs.RemoveAt(i);
+                    continue;
+                }
+                Vector2 pos = Vector2.Lerp(arc.From, arc.To, Mathf.SmoothStep(0f, 1f, t)) + Vector2.up * (Mathf.Sin(t * Mathf.PI) * 34f);
+                arc.Image.rectTransform.anchoredPosition = pos;
+                arc.Image.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.25f, t);
+            }
         }
 
         private void ClearBattleVfx()
@@ -296,6 +324,9 @@ namespace CapyMergeDefense.Core
             foreach (FloatingText item in _floaters) item.Label.gameObject.SetActive(false);
             foreach (ChainSegment seg in _chains) seg.Line.gameObject.SetActive(false);
             foreach (RingBurst ring in _rings) ring.Image.gameObject.SetActive(false);
+            for (int i = _mergeArcs.Count - 1; i >= 0; i--)
+                if (_mergeArcs[i].Image != null) Destroy(_mergeArcs[i].Image.gameObject);
+            _mergeArcs.Clear();
         }
     }
 }

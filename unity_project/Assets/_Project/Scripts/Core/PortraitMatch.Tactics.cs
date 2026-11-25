@@ -94,7 +94,14 @@ namespace CapyMergeDefense.Core
                 "capi_alchemist" => $"+{Mathf.RoundToInt((stats.mana_generation_amount > 0 ? stats.mana_generation_amount : 6f) * unit.rank * PlayerProgression.ManaGenerationMultiplier(unitLv, slot.Combat.evolutionStage))} maná/ciclo",
                 _ => $"Ataque {Mathf.RoundToInt(slot.Combat.AttackPower)}"
             };
-            _fieldStats.text = $"{currentLife}/{Mathf.RoundToInt(unit.BattleMaxHealth)} vida · {power} · {BattleElements.DisplayName(slot.Combat.Element)}";
+            string runeTag = SlotRuneAt(unit.slotIndex) switch
+            {
+                TerrainRuneKind.ThermalVent => " · Veta (+22% vel)",
+                TerrainRuneKind.SolarAltar => " · Altar (+24% atq)",
+                TerrainRuneKind.SacredSprout => " · Brote (+4% HP/s)",
+                _ => ""
+            };
+            _fieldStats.text = $"{currentLife}/{Mathf.RoundToInt(unit.BattleMaxHealth)} vida · {power} · {BattleElements.DisplayName(slot.Combat.Element)}{runeTag}";
             _fieldHealText.text = $"Curar · {HealManaCost(unit)}";
             _fieldHeal.interactable = unit.BattleHealth < unit.BattleMaxHealth && mana >= HealManaCost(unit);
             RefreshFieldPriorityUi(slot);
@@ -165,7 +172,8 @@ namespace CapyMergeDefense.Core
             unit.NextEnemyHit = _matchClock + 1.05f;
             int guard = PlayerProgression.Find(_profile, unit.unitId)?.guardTraining ?? 0;
             float damage = (view.Enemy.isBoss ? 18f : 8.5f) + Mathf.Min(_routeLevel, 40) * .30f;
-            damage *= BattleElements.Multiplier(view.Enemy.Element, target.Combat.Element) * (1f - Mathf.Clamp(guard, 0, 12) * .02f);
+            float guardianMit = GuardianDamageMitigationFor(unit.slotIndex);
+            damage *= BattleElements.Multiplier(view.Enemy.Element, target.Combat.Element) * (1f - Mathf.Clamp(guard, 0, 12) * .02f) * (1f - guardianMit);
             unit.BattleHealth = Mathf.Max(0, unit.BattleHealth - damage);
             Vector2 at = SlotCenter(unit.slotIndex);
             FlashAttack(origin, target.Combat.transform.position, "marsh_slinger");

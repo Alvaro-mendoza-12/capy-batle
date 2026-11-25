@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAPY-BATTLE Studio V3 — Prototipos Interactivos UX, Wireframes & Comparativa A vs B</title>
+<style>
+  :root {
+    --ink: #171429;
+    --panel: #211d3a;
+    --slate: #293e37;
+    --aqua: #25f1d8;
+    --gold: #f6ba3a;
+    --mint: #beefc2;
+    --coral: #d95d46;
+    --cream: #fff0d0;
+    --violet: #8e41f3;
+    --sapphire: #265f82;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #0f0d1c; color: var(--cream); line-height: 1.5; }
+  header { padding: 24px 32px; background: linear-gradient(135deg, #1b1734, #142a2e); border-bottom: 2px solid var(--aqua); }
+  h1 { margin: 0 0 6px; font-size: 1.7rem; color: var(--gold); }
+  .sub { color: #b7d6d1; font-size: 0.95rem; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 32px; background: #16132b; border-bottom: 1px solid #35305c; }
+  .tab { background: #262247; color: var(--cream); border: 1px solid #48407a; border-radius: 10px; padding: 9px 14px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  .tab.active { background: var(--gold); color: #241630; border-color: #ffe28a; }
+  .main { display: grid; grid-template-columns: 1fr 1.15fr; gap: 28px; padding: 28px 32px; max-width: 1440px; margin: 0 auto; }
+  @media (max-width: 980px) { .main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid #3c366b; border-radius: 16px; padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.45); }
+  .compare { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+  .phone-wrap { text-align: center; }
+  .phone-label { font-weight: 700; margin-bottom: 8px; font-size: 0.92rem; }
+  .badge-win { background: var(--aqua); color: #0b2426; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; margin-left: 6px; }
+  .badge-old { background: #5a3846; color: #ffd4ce; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; margin-left: 6px; }
+  .phone {
+    width: 310px; height: 552px; border-radius: 28px; border: 4px solid #4c4580;
+    background: linear-gradient(180deg, #1b2838 0%, #1d392d 48%, #16152c 100%);
+    position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 10px;
+    box-shadow: 0 14px 28px rgba(0,0,0,0.6);
+  }
+  .thumb-overlay { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: radial-gradient(ellipse at 70% 100%, rgba(37,241,216,0.22), rgba(246,186,58,0.08)); border-top: 2px dashed rgba(37,241,216,0.65); pointer-events: none; display: none; align-items: center; justify-content: center; font-size: 0.76rem; color: var(--aqua); font-weight: 700; }
+  .show-thumb .thumb-overlay { display: flex; }
+  .hud-header { background: #262048; border: 2px solid var(--aqua); border-radius: 12px; padding: 7px 9px; display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem; }
+  .btn-sm { padding: 4px 8px; border-radius: 7px; font-weight: 700; border: 1px solid rgba(255,255,255,0.25); font-size: 0.72rem; }
+  .bg-teal { background: var(--sapphire); color: white; }
+  .bg-gold { background: var(--gold); color: #2b1838; }
+  .bg-coral { background: var(--coral); color: white; }
+  .bg-jade { background: #2d7a5e; color: white; }
+  .grid-3x4 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 18px; background: rgba(45,88,52,0.55); border: 4px solid #c98664; border-radius: 16px; margin: 4px 10px; }
+  .slot { height: 42px; border-radius: 10px; background: rgba(180,200,150,0.45); border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 700; text-align: center; }
+  .rune-aqua { border: 2px solid var(--aqua); background: rgba(37,241,216,0.24); box-shadow: 0 0 8px rgba(37,241,216,0.5); }
+  .rune-gold { border: 2px solid var(--gold); background: rgba(246,186,58,0.26); box-shadow: 0 0 8px rgba(246,186,58,0.5); }
+  .rune-jade { border: 2px solid var(--mint); background: rgba(120,235,165,0.26); }
+  .tray { background: #191738; border: 2px solid #d5a648; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .tray-row { display: flex; gap: 6px; justify-content: space-between; }
+  .cta { flex: 1; padding: 8px 4px; border-radius: 8px; text-align: center; font-weight: 700; font-size: 0.72rem; }
+  .intel { background: rgba(20,28,46,0.9); border: 1px solid var(--gold); border-radius: 8px; padding: 4px 8px; font-size: 0.70rem; color: var(--mint); text-align: center; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
+  th, td { border: 1px solid #3c366b; padding: 8px 10px; text-align: left; }
+  th { background: #262247; color: var(--gold); }
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .kpi { background: #182334; border: 1px solid #355866; border-radius: 10px; padding: 10px; }
+  .kpi strong { color: var(--aqua); display: block; font-size: 1.05rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CAPY-BATTLE Studio V3 — Prototipos UX, Wireframes &amp; Evaluación A vs B</h1>
+  <div class="sub">Fase 3 Pre-Código · Evaluación ergonómica (Thumb Zone 9:16), jerarquía visual y validación de sistemas antes de implementar</div>
+</header>
+
+<div class="toolbar" id="tabs">
+  <button class="tab active" onclick="showScreen('battle')">Combate Táctico HUD</button>
+  <button class="tab" onclick="showScreen('hero')">Inspector Héroe (Clase+Firma)</button>
+  <button class="tab" onclick="showScreen('modes')">Selector Modos</button>
+  <button class="tab" onclick="showScreen('pause')">Pausa Táctica Intel</button>
+  <button class="tab" onclick="showScreen('results')">Victoria / Derrota MVP</button>
+  <button class="tab" onclick="showScreen('lobby')">Inicio + Perfil + Tienda</button>
+  <button class="tab" id="thumbBtn" onclick="toggleThumb()" style="margin-left:auto;border-color:var(--aqua);color:var(--aqua)">Mostrar Zona Pulgar</button>
+</div>
+
+<div class="main">
+  <div class="card">
+    <h2 id="screenTitle" style="margin-top:0;color:var(--gold)">Combate Táctico HUD — Propuesta A vs Propuesta B (Elegida)</h2>
+    <div class="compare" id="wireframes"></div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0;color:var(--aqua)">Evaluación de Estudio y Decisión Final</h2>
+    <div id="rationale"></div>
+    <h3>Matriz Comparativa UX</h3>
+    <table>
+      <thead><tr><th>Criterio UX</th><th>Alternativa A (Anterior)</th><th>Alternativa B (Implementada V3)</th></tr></thead>
+      <tbody id="matrixBody"></tbody>
+    </table>
+    <div class="kpi-grid" id="kpis"></div>
+  </div>
+</div>
+
+<script>
+let thumb = false;
+const screens = {
+  battle: {
+    title: "Combate Táctico HUD — Antes (A) vs Studio V3 (B Elegida)",
+    aHtml: `
+      <div class="phone-wrap"><div class="phone-label">Opción A (Base previa) <span class="badge-old">Descartada</span></div>
+      <div class="phone">
+        <div class="hud-header"><div><b>Aguas de Junco</b><br>OL 1/3</div><div class="btn-sm bg-teal">Pausa</div></div>
+        <div style="font-size:0.72rem;text-align:center;color:#ffd099">2:27 · 1 derrotados (roza borde)</div>
+        <div class="intel">Sinergia / Sin aviso de próxima oleada</div>
+        <div class="grid-3x4">
+          <div class="slot">Plana</div><div class="slot">Plana</div><div class="slot">Plana</div>
+          <div class="slot">Plana</div><div class="slot">Plana</div><div class="slot">Plana</div>
+          <div class="slot">Plana</div><div class="slot">Plana</div><div class="slot">Plana</div>
+          <div class="slot">Plana</div><div class="slot">Plana</div><div class="slot">Plana</div>
+        </div>
+        <div class="tray">
+          <div class="tray-row"><div class="btn-sm bg-teal">Maná 30/180</div><div style="font-size:0.7rem;color:#777">[Hueco vacío sin Reliquia]</div></div>
+          <div class="tray-row"><div class="cta bg-gold">Invocar 30</div><div class="cta bg-teal">Escuadrón</div><div class="cta bg-coral">Pulso</div></div>
+        </div>
+        <div class="thumb-overlay">ZONA NATURAL DEL PULGAR</div>
+      </div></div>`,
+    bHtml: `
+      <div class="phone-wrap"><div class="phone-label">Opción B (Studio V3) <span class="badge-win">Elegida</span></div>
+      <div class="phone">
+        <div class="hud-header"><div><b>Aguas de Junco</b><br>1-01 · OL 1/3</div><div style="display:flex;gap:4px"><div class="btn-sm bg-gold">×2</div><div class="btn-sm bg-teal">Pausa</div></div></div>
+        <div style="font-size:0.72rem;text-align:center;color:var(--cream)">2:27 · 1 derrotados · Cristal 10/10</div>
+        <div class="intel"><b>INTEL OL.2:</b> Divisible + Volador · Sugerido: Artillero/Tirador</div>
+        <div class="grid-3x4">
+          <div class="slot rune-aqua">Veta<br>+22%Vel</div><div class="slot">Bambú<br>★★</div><div class="slot">Vacía</div>
+          <div class="slot">Vacía</div><div class="slot rune-gold">Altar<br>+24%Atq</div><div class="slot">Vacía</div>
+          <div class="slot">Vacía</div><div class="slot">Vacía</div><div class="slot rune-jade">Brote<br>+4%HP/s</div>
+          <div class="slot">Vacía</div><div class="slot">Vacía</div><div class="slot">Vacía</div>
+        </div>
+        <div class="tray">
+          <div class="tray-row"><div class="btn-sm bg-teal">Maná 42/180</div><div class="btn-sm bg-gold">Sobrecarga 100%</div><div class="btn-sm bg-jade">Reliquia</div></div>
+          <div class="tray-row"><div class="cta bg-gold">Invocar 30</div><div class="cta bg-teal">Escuadrón 40</div><div class="cta bg-coral">Pulso Termal</div></div>
+          <div class="tray-row"><div class="cta bg-gold">¡Oleada ya! +5</div><div class="cta bg-jade">Géiser Termal (Listo)</div></div>
+        </div>
+        <div class="thumb-overlay">ZONA NATURAL DEL PULGAR (100% ACCIONES CLAVE)</div>
+      </div></div>`,
+    rationale: `<p><strong>Decisión:</strong> La Opción B elimina el espacio muerto cuando el jugador no tiene reliquias incorporando <b>Sobrecarga del Líder</b> en la banda superior de la bandeja, añade <b>×1 / ×1.5 / ×2</b> junto a Pausa, ubica el <b>Nodo Ambiental del Bioma</b> (Géiser/Cristal/Cepa/Falla/Obelisco) en la fila inferior derecha dentro de la zona del pulgar y dota a 3 casillas del mapa de <b>Runas Tácticas</b> visibles desde el segundo 0.</p>`,
+    matrix: [
+      ["Control de ritmo", "Fijo ×1 únicamente", "Botón ×1 / ×1.5 / ×2 seguro con reinicio al pausar"],
+      ["Valor de las 12 casillas", "12 losetas planas idénticas", "3 Runas Elementales únicas (Veta, Altar, Brote)"],
+      ["Interacción de mapa", "Ninguna (solo fondo)", "Nodo Ambiental + Meteoro/Ventisca reactiva"],
+      ["Legibilidad de oleada", "Sin anticipación", "Tira de Inteligencia con counter recomendado"]
+    ],
+    kpis: [["0 px","Solapamiento HUD auditado"],["3 Runas","Casillas tácticas/partida"],["< 0.5s","Acceso con pulgar a Nodos"],["60 FPS","Sub-canvas de combate aislado"]]
+  },
+  hero: {
+    title: "Inspector de Héroe — Clase Táctica, Firma Única & Vista Previa",
+    aHtml: `<div class="phone-wrap"><div class="phone-label">Opción A (Solo stats numéricas) <span class="badge-old">Limitada</span></div><div class="phone"><div class="hud-header"><b>Capi-Búho Nival</b><div>X</div></div><div class="card" style="padding:10px;font-size:0.75rem">Elemento: Agua · Rol: Control<br>Daño 20 → 22 · Ralentiza 58%</div><div class="tray"><div class="cta bg-jade">Confirmar Nv.2</div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    bHtml: `<div class="phone-wrap"><div class="phone-label">Opción B (Studio V3: Clase + Firma) <span class="badge-win">Elegida</span></div><div class="phone"><div class="hud-header"><b>Búho Nival · ÉPICO</b><div>X</div></div><div class="intel">Clase: Conjurador (+25% Combos) · Elemento: Agua</div><div class="card" style="padding:9px;font-size:0.72rem;margin:4px 0"><b>Firma Única — Nova Invernal:</b><br>Cada 4.º ataque desata un pulso glacial en área (0,45 s congelación) + Bruma.</div><div class="tray"><div class="cta bg-jade">Subir Nv. 1 → 2</div><div class="cta bg-gold">Evolucionar Etapa II</div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    rationale: `<p><strong>Decisión:</strong> Cada ficha expone explícitamente su <b>Clase Táctica</b> (6 clases con sinergia de equipo) y su <b>Pasiva de Firma Única</b> para que los jugadores entiendan por qué Búho Nival, Nutria o Ajolote aportan mecánicas irrepetibles frente a Mago de Hielo.</p>`,
+    matrix: [
+      ["Diferenciación de 25 héroes", "Parecían variantes visuales", "Clase + Firma Única explícita en Inspector y Colección"],
+      ["Claridad de recursos", "Lista compacta", "Tabla Requeridos vs Disponibles + acceso directo a farmeo"]
+    ],
+    kpis: [["25","Firmas únicas jugables"],["6","Clases con sinergia de tablero"]]
+  },
+  modes: {
+    title: "Selector de Modos — Categorización y Reglas Claras",
+    aHtml: `<div class="phone-wrap"><div class="phone-label">Opción A <span class="badge-old">Densa</span></div><div class="phone"><div class="hud-header"><b>Batallas</b><div>Defensa | Desafíos</div></div><div class="card" style="font-size:0.72rem;padding:8px">Campaña · Oleada · Dos Torres · Asedio</div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    bHtml: `<div class="phone-wrap"><div class="phone-label">Opción B (Studio V3) <span class="badge-win">Elegida</span></div><div class="phone"><div class="hud-header"><b>Modos de Juego</b><div>Defensa | Desafíos | Huerto</div></div><div class="card" style="font-size:0.71rem;padding:8px;border-color:var(--gold)"><b>Campaña (40 etapas · 5 biomas)</b><br>Runas + Jefes 3 fases + Obj. 2.º (+frutas)</div><div class="card" style="font-size:0.71rem;padding:8px"><b>Oleada Cartas / Asedio Solar</b><br>Mano táctica 3 carriles · Orbes solares</div><div class="card" style="font-size:0.71rem;padding:8px;border-color:var(--coral)"><b>Torre Eclipse (15 pisos) · Horda · Liga</b><br>Mutadores rotativos · Néctar y Trofeos</div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    rationale: `<p><strong>Decisión:</strong> Mantener 3 pilares nítidos (<i>Defensa táctica</i>, <i>Desafíos / Torre / Liga</i> y <i>Huerto Arcade</i>) indicando siempre objetivo, regla diferenciadora y moneda principal de recompensa.</p>`,
+    matrix: [
+      ["Lectura rápida", "Descripciones cortas sin moneda", "Objetivo + mutador + recompensa principal visible"],
+      ["Consistencia visual", "Mixta", "Bordes codificados por intensidad y tipo de modo"]
+    ],
+    kpis: [["15","Modos jugables diferenciados"],["0","Paywalls bloqueantes"]]
+  },
+  pause: {
+    title: "Pausa Táctica con Inteligencia en Vivo",
+    aHtml: `<div class="phone-wrap"><div class="phone-label">Opción A <span class="badge-old">Solo 2 botones</span></div><div class="phone"><div class="card" style="margin:auto;text-align:center"><b>Partida en pausa</b><br><br><div class="cta bg-jade">Continuar</div><br><div class="cta bg-coral">Volver al refugio</div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    bHtml: `<div class="phone-wrap"><div class="phone-label">Opción B (Studio V3) <span class="badge-win">Elegida</span></div><div class="phone"><div class="card" style="margin:auto"><b>Partida en Pausa</b><div class="intel" style="margin:8px 0"><b>SINERGIAS:</b> Armonía 3 elem · Tirador ×2<br><b>RUNAS:</b> Veta Termal (+22% vel) · Altar (+24% atq)<br><b>SIG. OLEADA:</b> Divisible + Volador</div><div class="tray"><div class="cta bg-teal">Hápticos: Activados · Vel: ×1.5</div><div class="cta bg-jade">Continuar Defensa</div><div class="cta bg-coral">Volver al refugio</div></div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    rationale: `<p><strong>Decisión:</strong> Convertir la Pausa en un panel táctico útil donde el jugador consulta en frío sus sinergias activas, bonos de runas y amenaza entrante sin perder el ritmo del combate.</p>`,
+    matrix: [
+      ["Utilidad en partida", "Ninguna (solo salir/reanudar)", "Inspector en vivo de Sinergias, Runas, Próxima Oleada y Hápticos"]
+    ],
+    kpis: [["1 toque","Alternar hápticos en pausa"],["100%","Visibilidad de runas y combos"]]
+  },
+  results: {
+    title: "Pantalla de Victoria / Derrota con Héroe MVP Real",
+    aHtml: `<div class="phone-wrap"><div class="phone-label">Opción A <span class="badge-old">Mascota fija</span></div><div class="phone"><div class="card" style="margin:auto;text-align:center"><b>¡Cristal a salvo!</b><br><small>[Retrato genérico]</small><br><br>+120 Oro · +3 Frag.</div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    bHtml: `<div class="phone-wrap"><div class="phone-label">Opción B (Studio V3) <span class="badge-win">Elegida</span></div><div class="phone"><div class="card" style="margin:auto;text-align:center"><b>¡CRISTAL A SALVO!</b><div class="intel" style="margin:6px 0">★ <b>MVP: Capi-Rayo</b> (44% daño · 3120 DMG)<br>Bajas: 28 · Combos: 9 · Divisibles: 6</div><div class="tray-row"><div class="btn-sm bg-gold">+145 Oro</div><div class="btn-sm bg-jade">+4 Frag.</div></div><br><div class="tray-row"><div class="cta bg-jade">Reintentar</div><div class="cta bg-gold">Nivel 1-02</div></div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    rationale: `<p><strong>Decisión:</strong> Medir el daño real atribuido a cada `unitId` durante la partida y coronar al <b>MVP real</b> con su retrato y porcentaje de aporte, reforzando el apego por la composición que mejor rindió.</p>`,
+    matrix: [
+      ["Feedback post-partida", "Métricas genéricas + retrato fijo", "MVP dinámico real por daño infligido + consejo táctico"]
+    ],
+    kpis: [["Real-time","Conteo exacto por unitId"],["+Claridad","Progresión directa al siguiente nivel"]]
+  },
+  lobby: {
+    title: "Ecosistema Refugio, Perfil NOVVIN, Boutique y Celebración",
+    aHtml: `<div class="phone-wrap"><div class="phone-label">Base verificada v40</div><div class="phone"><div class="hud-header"><div>Oro 0 | Gemas 0</div><div class="btn-sm bg-teal">Ajustes</div></div><div style="text-align:center;margin:auto">Capibaras vivas + Agua 2D + Novvin Pill</div><div class="tray-row"><div class="cta bg-gold">¡JUGAR!</div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    bHtml: `<div class="phone-wrap"><div class="phone-label">Studio V3 (Optimizado Android Play)</div><div class="phone"><div class="hud-header"><div>Oro | Gemas</div><div class="btn-sm bg-teal">Ajustes (+Hápticos)</div></div><div style="text-align:center;margin:auto">Refugio vivo + Hápticos en Saludo, Compras y Celebración ¡FELICIDADES! + Tablet AutoRotate</div><div class="tray-row"><div class="cta bg-jade">Jardín</div><div class="cta bg-gold">¡JUGAR! Nivel actual</div></div><div class="thumb-overlay">PULGAR</div></div></div>`,
+    rationale: `<p><strong>Decisión:</strong> Conservar el Refugio vivo animado (`CapyFoliageWind`, `CapyWater2D`, 3 capibaras interactivas) y el modal de celebración `¡FELICIDADES!`, potenciando la respuesta háptica táctil y el soporte responsivo para tablets/Chromebooks (`smallestWidthDp >= 600`).</p>`,
+    matrix: [
+      ["Compatibilidad Play Store", "Portrait estricto + Fragment 1.1.0", "FullUser / Resizeable tablet + Fragment 1.6.2 (0 avisos)"]
+    ],
+    kpis: [["0 avisos","Google Play Console SDK/Tablet"],["100%","Persistencia NOVVIN preservada"]]
+  }
+};
+
+function showScreen(key) {
+  document.querySelectorAll('.tab:not(#thumbBtn)').forEach(t => t.classList.remove('active'));
+  event?.target?.classList?.add('active');
+  const s = screens[key];
+  document.getElementById('screenTitle').textContent = s.title;
+  document.getElementById('wireframes').innerHTML = s.aHtml + s.bHtml;
+  document.getElementById('rationale').innerHTML = s.rationale;
+  document.getElementById('matrixBody').innerHTML = s.matrix.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td><b>${r[2]}</b></td></tr>`).join('');
+  document.getElementById('kpis').innerHTML = s.kpis.map(k => `<div class="kpi"><strong>${k[0]}</strong><span>${k[1]}</span></div>`).join('');
+  if (thumb) document.body.classList.add('show-thumb');
+}
+function toggleThumb() {
+  thumb = !thumb;
+  document.body.classList.toggle('show-thumb', thumb);
+  document.getElementById('thumbBtn').textContent = thumb ? 'Ocultar Zona Pulgar' : 'Mostrar Zona Pulgar';
+}
+showScreen('battle');
+</script>
+</body>
+</html>

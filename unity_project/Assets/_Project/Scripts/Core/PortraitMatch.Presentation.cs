@@ -46,7 +46,74 @@ namespace CapyMergeDefense.Core
             public Vector2 DesignChildSize;
             public bool StretchChildAxes;
         }
-        private Button _pauseButton, _drawOne, _drawTen;
+        private Button _pauseButton, _speedToggleButton, _drawOne, _drawTen;
+        private Text _speedToggleLabel, _pauseTacticalIntel, _pauseHapticsLabel;
+        private float _battleSpeedMultiplier = 1f;
+        internal float BattleSpeedMultiplier => _battleSpeedMultiplier;
+
+        internal void SyncBattleTimeScale()
+        {
+            float target = (_playing && !_matchPaused && !_paused && !IsPurchaseCelebrationVisible)
+                ? _battleSpeedMultiplier
+                : 1f;
+            if (Mathf.Abs(Time.timeScale - target) > 0.001f)
+                Time.timeScale = target;
+        }
+
+        internal void ResetBattleSpeed()
+        {
+            _battleSpeedMultiplier = 1f;
+            SyncBattleTimeScale();
+            RefreshSpeedToggleUi();
+        }
+
+        internal void ToggleBattleSpeed()
+        {
+            if (!_playing || _matchPaused) return;
+            _battleSpeedMultiplier = _battleSpeedMultiplier < 1.25f ? 1.5f
+                : _battleSpeedMultiplier < 1.75f ? 2.0f : 1.0f;
+            SyncBattleTimeScale();
+            RefreshSpeedToggleUi();
+            TriggerHaptic(0);
+            _audioManager?.PlaySfx("sfx_card_select", 0.72f, 0.06f);
+        }
+
+        private void RefreshSpeedToggleUi()
+        {
+            if (_speedToggleButton == null) return;
+            _speedToggleButton.gameObject.SetActive(_playing);
+            if (_speedToggleLabel != null)
+                _speedToggleLabel.text = _battleSpeedMultiplier >= 1.9f ? "×2"
+                    : _battleSpeedMultiplier >= 1.4f ? "×1.5" : "×1";
+            var plate = _speedToggleButton.targetGraphic as CombatPlateGraphic;
+            if (plate != null)
+                plate.color = _battleSpeedMultiplier >= 1.9f ? SummonReadyFill
+                    : _battleSpeedMultiplier >= 1.4f ? new Color32(42, 134, 108, 255)
+                    : new Color32(34, 94, 142, 255);
+            if (_speedToggleLabel != null)
+                _speedToggleLabel.color = _battleSpeedMultiplier >= 1.9f ? SummonReadyInk : Cream;
+        }
+
+        private void RefreshPauseTacticalIntel()
+        {
+            if (_pauseTacticalIntel != null)
+            {
+                string syn = string.IsNullOrEmpty(_activeSynergySummary) ? "Sin sinergia elemental aún (despliega 2+ afines)" : _activeSynergySummary;
+                var runes = new System.Collections.Generic.List<string>(3);
+                for (int i = 0; i < _slotRunes.Length; i++)
+                {
+                    if (_slotRunes[i] != TerrainRuneKind.None)
+                        runes.Add($"Cas.{i + 1}: {RuneDescription(_slotRunes[i])}");
+                }
+                string runeText = runes.Count > 0 ? string.Join(" · ", runes) : "Sin runas activas";
+                _pauseTacticalIntel.text =
+                    $"<b>SINERGIAS ACTIVAS:</b> {syn}\n" +
+                    $"<b>RUNAS DEL MAPA:</b> {runeText}\n" +
+                    $"<b>{NextWaveIntelSummary()}</b>";
+            }
+            if (_pauseHapticsLabel != null)
+                _pauseHapticsLabel.text = $"Vibración háptica: {(HapticsEnabled ? "Activada" : "Desactivada")} · Vel: ×{_battleSpeedMultiplier:0.##}";
+        }
         private DragDropUnitController _guidedDrag;
         private Text _dragGuideCaption;
         private static readonly Color32 MoveHint = new Color32(56, 210, 177, 96);
@@ -309,21 +376,34 @@ namespace CapyMergeDefense.Core
         private void CreateBattleControls()
         {
             _effectLayer = Rect("Destellos de combate", _battleWorld, Vector2.zero, Vector2.zero);
-            _pauseButton = MakeCombatButton("Pausa", _battle, new Vector2(394, 833), new Vector2(174, 88), DeepTeal, PauseMatch, out var pauseLabel);
+            _speedToggleButton = MakeCombatButton("Velocidad combate", _battle, new Vector2(216, 838), new Vector2(156, 86), DeepTeal, ToggleBattleSpeed, out _speedToggleLabel);
+            _speedToggleLabel.text = "×1";
+            _speedToggleLabel.fontSize = _speedToggleLabel.resizeTextMaxSize = 36;
+            _speedToggleButton.gameObject.SetActive(false);
+
+            _pauseButton = MakeCombatButton("Pausa", _battle, new Vector2(394, 838), new Vector2(174, 86), DeepTeal, PauseMatch, out var pauseLabel);
             AddV2Icon(_pauseButton.transform, "UI/IconPause", new Vector2(-50, 1), new Vector2(46, 46));
             pauseLabel.text = "Pausa";
             pauseLabel.rectTransform.anchoredPosition = new Vector2(22, 1);
             pauseLabel.rectTransform.sizeDelta = new Vector2(106, 56);
             pauseLabel.resizeTextMaxSize = 30;
 
-            _pausePanel = HubPanel("Partida en pausa", out var menu, 618);
-            AddClose("Cerrar pausa", menu, 425, 228, ResumeMatch);
-            Label("Título", menu, "Partida en pausa", new Vector2(-30, 191), new Vector2(710, 92), 59, Cream, true);
-            MakeCombatButton("Continuar", menu, new Vector2(0, 32), new Vector2(665, 102), Moss, ResumeMatch, out var resume);
+            _pausePanel = HubPanel("Partida en pausa", out var menu, 820);
+            AddClose("Cerrar pausa", menu, 425, 324, ResumeMatch);
+            Label("Título", menu, "Partida en pausa", new Vector2(-30, 306), new Vector2(710, 82), 54, Cream, true);
+
+            var intelCard = HubCard("Intel táctica pausa", menu, new Vector2(0, 134), new Vector2(856, 206), HubSlate, NovvinAqua);
+            _pauseTacticalIntel = Label("Texto intel pausa", intelCard, "", Vector2.zero, new Vector2(804, 178), 22, Cream);
+            _pauseTacticalIntel.alignment = TextAnchor.MiddleLeft;
+            _pauseTacticalIntel.resizeTextMinSize = 15;
+
+            MakeCombatButton("Alternar hápticos pausa", menu, new Vector2(0, -18), new Vector2(680, 78), DeepTeal, ToggleHapticsPreference, out _pauseHapticsLabel);
+            _pauseHapticsLabel.resizeTextMaxSize = 27;
+            MakeCombatButton("Continuar", menu, new Vector2(0, -124), new Vector2(680, 96), Moss, ResumeMatch, out var resume);
             resume.text = "Continuar";
-            MakeCombatButton("Volver al refugio", menu, new Vector2(0, -100), new Vector2(665, 96), Clay, () => EndMatch(false, true), out var leave);
+            MakeCombatButton("Volver al refugio", menu, new Vector2(0, -234), new Vector2(680, 92), Clay, () => EndMatch(false, true), out var leave);
             leave.text = "Volver al refugio";
-            Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -225), new Vector2(730, 62), 26, Mint);
+            Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -328), new Vector2(760, 56), 25, Mint);
             _pausePanel.gameObject.SetActive(false);
 
             _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 1120));
@@ -376,8 +456,10 @@ namespace CapyMergeDefense.Core
             if (_aiming) _status.text = "Pulso listo para usar.";
             CancelAim();
             _matchPaused = true;
+            SyncBattleTimeScale();
             _guidedDrag?.CancelDrag();
             RefreshBattleLessonVisibility();
+            RefreshPauseTacticalIntel();
             _pausePanel.SetAsLastSibling();
             _pausePanel.gameObject.SetActive(true);
             RefreshHud();
@@ -386,6 +468,7 @@ namespace CapyMergeDefense.Core
         private void ResumeMatch()
         {
             _matchPaused = false;
+            SyncBattleTimeScale();
             RefreshBattleLessonVisibility();
             _pausePanel.gameObject.SetActive(false);
             RefreshHud();
@@ -449,11 +532,21 @@ namespace CapyMergeDefense.Core
             bool merged = _grid.CanMerge(from, to);
             bool placed = _grid.TryMoveOrMerge(from, to);
             if (!placed) _status.text = "Elige una casilla libre o un capi idéntico del mismo rango.";
-            else if (!merged)
+            else
             {
-                if (_units[to]?.Unit != null) _units[to].Unit.MudSlowUntil = 0f;
-                _audioManager?.PlaySfx("sfx_card_deploy", 0.65f);
-                _status.text = "Unidad reubicada.";
+                CheckMeteorDodgeOnSlotMovedOrMerged(from);
+                if (!merged)
+                {
+                    if (_units[to]?.Unit != null)
+                    {
+                        _units[to].Unit.MudSlowUntil = 0f;
+                        if (_units[to].Combat != null) _units[to].Combat.blizzardSelfSlowUntil = -1f;
+                    }
+                    ApplyTerrainRuneModifiersToBoard();
+                    TriggerHaptic(0);
+                    _audioManager?.PlaySfx("sfx_card_deploy", 0.65f);
+                    _status.text = "Unidad reubicada.";
+                }
             }
             return placed;
         }
@@ -467,13 +560,16 @@ namespace CapyMergeDefense.Core
                 _profile.bestMergeRank = result.rank;
                 SaveProfile();
             }
+            ApplyTerrainRuneModifiersToBoard();
             Vector2 center = SlotCenter(to);
             Color fxColor = EquippedMergeVfxColor(GoldStar);
+            SpawnMergeConvergenceGhost(from, to, HeroPortrait(result.unitId));
             ShowPulseEffect(center);
             StageBurst(center, fxColor, 16);
             SpawnRingBurst(center, fxColor, 210f, 0.38f);
             SpawnFloatingText(center + Vector2.up * 32, $"¡FUSIÓN ★{result.rank}!", fxColor, 38, 0.85f, 1.35f);
             PlayCue(3);
+            TriggerHaptic(1);
             NotifyCompetitiveMerge(result);
             TriggerMergeOverdrive(result);
             RecordMissionMerge();
@@ -512,15 +608,17 @@ namespace CapyMergeDefense.Core
                 _resultSummary.text += $"  ·  +{_duelEssenceEarned} Esencia de evolución";
             _resultGold.text = $"+{_earnedGold:N0}";
             _resultPieces.text = $"+{fragments}";
+            ResolveMatchMvpHero(out string mvpId, out string mvpName, out int mvpPct);
             if (_resultBreakdown != null)
             {
                 int secs = Mathf.Max(0, Mathf.RoundToInt(_matchClock));
-                string metrics = $"Invasores: {_matchDefeated}  ·  Combos: {_matchElementalCombos}  ·  Fusiones R3+: {_matchSupremeMerges}  ·  {secs / 60}:{secs % 60:00}";
+                string mvpLine = mvpPct > 0 ? $"★ MVP: {mvpName} ({mvpPct}% daño)  ·  " : "";
+                string metrics = $"{mvpLine}Bajas: {_matchDefeated}  ·  Combos: {_matchElementalCombos}  ·  R3+: {_matchSupremeMerges}  ·  {secs / 60}:{secs % 60:00}";
                 string tip = won || record
-                    ? "¡Buena estrategia! Aprovecha tus recompensas para evolucionar al equipo."
+                    ? "¡Buena estrategia! Aprovecha las runas del mapa para tu siguiente capítulo."
                     : _economy.summonsInMatch < 2
-                        ? "Consejo: invoca dos capis al inicio y fusiónalos antes de la oleada 2."
-                        : "Consejo: combina Hielo + Rayo/Fuego y guarda el Pulso termal para el jefe.";
+                        ? "Consejo: invoca dos capis al inicio sobre casillas con Runas y fusiónalos."
+                        : "Consejo: usa el Nodo del Bioma + Sobrecarga del Líder y esquiva al Hondista.";
                 _resultBreakdown.text = metrics + "\n" + tip;
             }
             _resultNextIsCampaignAdvance = won && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter;
@@ -528,7 +626,7 @@ namespace CapyMergeDefense.Core
                 _resultNextActionLabel.text = _resultNextIsCampaignAdvance
                     ? $"Nivel {JourneyRules.StageName(_routeLevel + 1)}"
                     : "Mejorar equipo";
-            _resultHero.texture = HeroPortrait(won || record ? "mascot" : "capi_frost");
+            _resultHero.texture = HeroPortrait(mvpPct > 0 ? mvpId : (won || record ? "mascot" : "capi_frost"));
             _resultHero.color = _resultHero.texture != null ? Color.white : Color.clear;
             _audioManager?.PlaySfx(won || record ? "sfx_victory" : "sfx_defeat", 0.92f, 0f);
             _resultPanel.SetAsLastSibling();

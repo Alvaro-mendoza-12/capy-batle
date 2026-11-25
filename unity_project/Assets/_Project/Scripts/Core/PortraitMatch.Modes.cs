@@ -79,7 +79,7 @@ namespace CapyMergeDefense.Core
                     lane == 1 ? NovvinViolet : NovvinAqua);
                 _frontlinePortals[lane].gameObject.SetActive(false);
             }
-            _matchTimerLabel = Label("Tiempo restante", _battle, "", new Vector2(0, 733), new Vector2(950, 40), 34, Cream, true);
+            _matchTimerLabel = Label("Tiempo restante", _battle, "", new Vector2(0, 730), new Vector2(950, 36), 30, Cream, true);
             AddLabelOutline(_matchTimerLabel, Ink, 3);
             _towerHud = Rect("Estado de las torres", _battle, Vector2.zero, Vector2.zero);
             _leftTower = ResourceChip("Torre izquierda", _towerHud, new Vector2(-254, 671), 433, Sigil.Shield, Peach);

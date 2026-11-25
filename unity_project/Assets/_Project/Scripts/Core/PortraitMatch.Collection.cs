@@ -26,7 +26,7 @@ namespace CapyMergeDefense.Core
         private int _effectsQuality;
         private Button _audioSettingsTab, _displaySettingsTab;
         private RectTransform _audioSettings, _displaySettings;
-        private Text _effectsQualityLabel, _displayExplanation;
+        private Text _effectsQualityLabel, _displayExplanation, _hapticsSettingLabel;
 
         private void CreateCollectionTab(RectTransform campBody)
         {
@@ -38,7 +38,7 @@ namespace CapyMergeDefense.Core
             _collectionTitle = Label("NombreHéroe", stageBox, "", new Vector2(138, 92), new Vector2(540, 48), 40, Cream, true);
             _collectionRarity = Label("RarezaHéroe", stageBox, "", new Vector2(138, 42), new Vector2(540, 34), 26, GoldStar, true);
             _collectionStats = Label("StatsHéroe", stageBox, "", new Vector2(138, -8), new Vector2(552, 46), 23, NovvinAqua, true);
-            _collectionBio = Label("BioHéroe", stageBox, "", new Vector2(138, -78), new Vector2(540, 82), 23, Parchment);
+            _collectionBio = Label("BioHéroe", stageBox, "", new Vector2(138, -78), new Vector2(540, 86), 21, Parchment);
 
             // Long-term 4-Stage Card Evolution Panel cleanly positioned between Showcase & List
             CreateEvolutionBar(_collectionPanel, stageBox);
@@ -102,19 +102,21 @@ namespace CapyMergeDefense.Core
             _collectionRarity.text = $"{RarityEs(u.rarity)}   ·   Nivel {level}   ·   {frags} fragmentos";
             _collectionRarity.color = RarityColor(u.rarity);
             string elemName = Combat.BattleElements.DisplayName(Combat.BattleElements.ForAbility(u.CombatAbility));
+            string clsName = u.ResolvedHeroClass();
             _collectionStats.text = IsUnitAttacker(u)
-                ? $"[{elemName}] Daño {u.base_damage:0} · {u.attack_interval:0.00}s · Alc. {u.attack_range:0.0}"
+                ? $"[{clsName} · {elemName}] Daño {u.base_damage:0} · {u.attack_interval:0.00}s"
                 : u.adjacent_attack_speed_bonus > 0
-                    ? $"[{elemName} · Apoyo] +{Mathf.RoundToInt(u.adjacent_attack_speed_bonus * 100)}% vel. vecinos"
-                    : $"[{elemName} · Economía] +{u.mana_generation_amount:0} Maná / {u.mana_generation_interval:0.0}s";
+                    ? $"[{clsName} · {elemName}] +{Mathf.RoundToInt(u.adjacent_attack_speed_bonus * 100)}% vel. vecinos"
+                    : $"[{clsName} · {elemName}] +{u.mana_generation_amount:0} Maná / {u.mana_generation_interval:0.0}s";
             if (unitId == "fenec" && IsUnitUnlocked(u))
             {
                 _collectionBio.text = FennecPowerDescription(PlayerProgression.EvolutionStage(_profile, unitId));
                 RefreshEvolutionPanel(unitId);
                 return;
             }
-            _collectionBio.text = IsUnitUnlocked(u) ? u.special_mechanic
-                : $"{JourneyRules.DiscoveryHint(u.unit_id)} · {u.special_mechanic}";
+            _collectionBio.text = IsUnitUnlocked(u)
+                ? $"{u.ResolvedSignatureTitle()}: {u.ResolvedSignatureSummary()}"
+                : $"{JourneyRules.DiscoveryHint(u.unit_id)} · {u.ResolvedSignatureTitle()}";
             RefreshEvolutionPanel(unitId);
         }
 
@@ -207,17 +209,21 @@ namespace CapyMergeDefense.Core
                 _audioManager.SetVolumes(_audioManager.MasterVolume, _audioManager.MusicVolume, _audioManager.SfxVolume, volume));
 
             _displaySettings = HubCard("Pantalla", settings, new Vector2(0, -15), new Vector2(883, 667), HubSlate, HubAmber);
-            Label("Fluidez", _displaySettings, "Fotogramas por segundo", new Vector2(0, 225), new Vector2(792, 72), 48, Cream, true);
-            MakeButton("ModoRendimiento", _displaySettings, new Vector2(0, 129), new Vector2(748, 98), Moss,
+            Label("Fluidez", _displaySettings, "Fotogramas por segundo", new Vector2(0, 250), new Vector2(792, 52), 40, Cream, true);
+            MakeButton("ModoRendimiento", _displaySettings, new Vector2(0, 180), new Vector2(748, 78), Moss,
                 ToggleBatterySaver, out _fpsModeLabel);
-            _fpsModeLabel.resizeTextMaxSize = 42;
-            _displayExplanation = Label("Explicación", _displaySettings, "", new Vector2(0, 26), new Vector2(782, 83), 31, Cream);
-            Label("Detalle", _displaySettings, "Detalle de efectos", new Vector2(0, -82), new Vector2(785, 73), 45, Cream, true);
-            MakeButton("Cambiar detalle", _displaySettings, new Vector2(0, -168), new Vector2(748, 97), Moss,
+            _fpsModeLabel.resizeTextMaxSize = 36;
+            _displayExplanation = Label("Explicación", _displaySettings, "", new Vector2(0, 108), new Vector2(782, 56), 27, Cream);
+            Label("Detalle", _displaySettings, "Detalle de efectos", new Vector2(0, 32), new Vector2(785, 50), 38, Cream, true);
+            MakeButton("Cambiar detalle", _displaySettings, new Vector2(0, -38), new Vector2(748, 78), Moss,
                 CycleEffectsQuality, out _effectsQualityLabel);
-            _effectsQualityLabel.resizeTextMaxSize = 42;
+            _effectsQualityLabel.resizeTextMaxSize = 36;
             Label("Descripción", _displaySettings, "Partículas, destellos y vibración del escenario.",
-                new Vector2(0, -257), new Vector2(791, 65), 29, Cream);
+                new Vector2(0, -104), new Vector2(791, 46), 25, Cream);
+            Label("Titulo hapticos", _displaySettings, "Respuesta háptica táctil", new Vector2(0, -166), new Vector2(785, 44), 34, GoldStar, true);
+            MakeButton("Cambiar hapticos", _displaySettings, new Vector2(0, -236), new Vector2(748, 78), DeepTeal,
+                ToggleHapticsPreference, out _hapticsSettingLabel);
+            _hapticsSettingLabel.resizeTextMaxSize = 34;
 
             CreateAccountSettingsCard(settings);
             Label("Versión", settings, $"CAPY-BATTLE  ·  {Application.version}",
@@ -327,6 +333,8 @@ namespace CapyMergeDefense.Core
             _displayExplanation.text = _displayMode == 2 ? "Límite según la frecuencia que informa tu pantalla." :
                 "Toca para alternar entre 30, 60 y el límite de tu pantalla.";
             _effectsQualityLabel.text = _effectsQuality == 0 ? "Suave" : _effectsQuality == 1 ? "Equilibrado" : "Alto";
+            if (_hapticsSettingLabel != null)
+                _hapticsSettingLabel.text = HapticsEnabled ? "Vibración háptica: Activada" : "Vibración háptica: Desactivada";
         }
         private static void ShowVolume(Slider slider, Text amount, float normalized)
         {

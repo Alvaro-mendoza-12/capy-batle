@@ -121,8 +121,9 @@ namespace CapyMergeDefense.Core
             var node = Rect(name, parent, position, size);
             var plate = node.gameObject.AddComponent<CombatPlateGraphic>();
             plate.color = action == Moss ? new Color32(36, 134, 98, 255)
-                : action == Clay ? new Color32(198, 84, 62, 255)
-                : new Color32(52, 60, 128, 255);
+                : action == Clay ? new Color32(204, 86, 62, 255)
+                : action == Saffron ? new Color32(236, 174, 48, 255)
+                : new Color32(34, 94, 142, 255);
             var sh = node.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0.05f, 0.03f, 0.12f, 0.56f);
             sh.effectDistance = new Vector2(0, -5);

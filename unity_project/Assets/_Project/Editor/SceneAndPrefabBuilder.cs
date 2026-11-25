@@ -32,8 +32,8 @@ namespace CapyMergeDefense.EditorTools
             match.AddComponent<GameBootstrap>();
             match.AddComponent<PortraitMatch>();
 
-            PlayerSettings.productName = "Capy Merge Defense";
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.productName = "Capy Battle";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.defaultScreenWidth = 540;
             PlayerSettings.defaultScreenHeight = 960;
             var android = UnityEditor.Build.NamedBuildTarget.Android;

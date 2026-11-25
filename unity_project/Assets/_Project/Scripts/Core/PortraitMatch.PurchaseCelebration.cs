@@ -198,6 +198,7 @@ namespace CapyMergeDefense.Core
             _celebrationOpenedAt = Time.unscaledTime;
             _celebrationCard.localScale = Vector3.one * 0.72f;
             _celebrationOverlay.SetAsLastSibling();
+            TriggerHaptic(2);
             _celebrationOverlay.gameObject.SetActive(true);
             _audioManager?.PlaySfx("sfx_victory", 0.92f, 0.04f);
         }
