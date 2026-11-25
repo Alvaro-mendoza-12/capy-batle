@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAPY-BATTLE Studio V4 — Prototipos Interactivos, Wireframes y Mockups de Dirección Artística</title>
+<style>
+  :root {
+    --ink: #171429;
+    --indigo: #1c1939;
+    --slate: #25224a;
+    --aqua: #25f1d8;
+    --gold: #f6ba3a;
+    --jade: #248662;
+    --coral: #e4634b;
+    --cream: #fff0d0;
+    --muted: #b8c2d8;
+    --violet: #9b4dff;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: radial-gradient(circle at top left, #241b48 0%, #0e0b1a 60%); color: var(--cream); }
+  body.reduced-motion * { animation: none !important; transition: none !important; }
+
+  .masthead {
+    padding: 26px 32px;
+    border-bottom: 2px solid rgba(37, 241, 216, 0.55);
+    background: linear-gradient(125deg, #1b1736 0%, #112a2b 100%);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  .masthead h1 { margin: 0 0 6px; font-size: 1.7rem; color: var(--gold); letter-spacing: 0.3px; }
+  .masthead p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+  .controls-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .screen-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 32px;
+    background: rgba(18, 15, 36, 0.92);
+    border-bottom: 1px solid #352f61;
+  }
+  .tab-btn {
+    background: #231e44;
+    color: var(--cream);
+    border: 2px solid #48407c;
+    border-radius: 12px;
+    padding: 9px 15px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+  .tab-btn.active {
+    background: linear-gradient(180deg, #ffd36b 0%, #e59c24 100%);
+    color: #281736;
+    border-color: #fff0b8;
+    box-shadow: 0 4px 14px rgba(246, 186, 58, 0.35);
+  }
+
+  .workspace {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 26px 32px 48px;
+    display: grid;
+    grid-template-columns: 1.35fr 0.85fr;
+    gap: 26px;
+  }
+  @media (max-width: 1040px) { .workspace { grid-template-columns: 1fr; } }
+
+  .studio-card {
+    background: rgba(28, 25, 57, 0.94);
+    border: 2px solid #3c366b;
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  }
+  .studio-card h2 { margin: 0 0 14px; font-size: 1.15rem; color: var(--aqua); }
+
+  .triptych {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(190px, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 780px) { .triptych { grid-template-columns: 1fr; } }
+
+  .variant-col {
+    background: #17142b;
+    border: 2px solid #342f5e;
+    border-radius: 16px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .variant-col.winner {
+    border-color: var(--gold);
+    background: linear-gradient(180deg, #211c42 0%, #151229 100%);
+    box-shadow: 0 0 24px rgba(246, 186, 58, 0.16);
+  }
+  .variant-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 800; }
+  .chip { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; }
+  .chip.old { background: #4b2d3c; color: #ffd4cc; }
+  .chip.alt { background: #264866; color: #bfe6ff; }
+  .chip.v4 { background: var(--aqua); color: #092424; }
+
+  .phone-mockup {
+    aspect-ratio: 9 / 16;
+    border-radius: 16px;
+    border: 3px solid #4d4580;
+    background: #141126;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .winner .phone-mockup {
+    border-color: #f6ba3a;
+    background: radial-gradient(circle at 25% 18%, rgba(255, 226, 140, 0.16), transparent 55%),
+                linear-gradient(180deg, #1b2f35 0%, #17142b 58%, #151229 100%);
+  }
+
+  .wire-bar {
+    height: 22px;
+    border-radius: 6px;
+    background: #2f2a56;
+    border: 1px solid #4c4680;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+  .sculpt-plate {
+    border-radius: 10px;
+    padding: 6px 8px;
+    background: linear-gradient(180deg, #322c62 0%, #1e1a42 100%);
+    border: 2px solid #e6b44a;
+    box-shadow: 0 4px 0 #100d20, inset 0 2px 0 rgba(255, 245, 214, 0.28);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .god-ray {
+    position: absolute;
+    inset: -20% 25% auto -10%;
+    height: 210px;
+    background: linear-gradient(125deg, rgba(255, 232, 160, 0.20), transparent 72%);
+    transform: rotate(-16deg);
+    pointer-events: none;
+    animation: rayDrift 5s ease-in-out infinite alternate;
+  }
+  @keyframes rayDrift { from { opacity: 0.45; transform: rotate(-18deg) translateX(-6px); } to { opacity: 0.85; transform: rotate(-14deg) translateX(8px); } }
+
+  .pedestal-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 12px;
+    border: 3px dashed rgba(217, 152, 102, 0.5);
+    border-radius: 14px;
+    background: rgba(45, 92, 58, 0.35);
+  }
+  .pedestal {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 35%, #8a9596, #4b555a 70%, #2b2f38 100%);
+    border: 2px solid #25f1d8;
+    box-shadow: 0 4px 0 #1a1f28;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 800;
+  }
+  .pedestal.flat {
+    background: #809369;
+    border: none;
+    box-shadow: none;
+  }
+
+  .btn-gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .v4-btn {
+    border-radius: 11px;
+    padding: 11px 10px;
+    font-weight: 800;
+    font-size: 0.82rem;
+    border: 2px solid #f7ca59;
+    background: linear-gradient(180deg, #ffcf5c 0%, #d4891c 100%);
+    color: #2c1c3a;
+    box-shadow: 0 5px 0 #7a480a, inset 0 2px 0 rgba(255, 255, 240, 0.55);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .v4-btn.jade { background: linear-gradient(180deg, #32a87b 0%, #1d6b4c 100%); border-color: #82eec4; color: #fff4dd; box-shadow: 0 5px 0 #103b2a; }
+  .v4-btn.hover-sim { transform: scale(1.03); filter: brightness(1.08); }
+  .v4-btn.pressed-sim { transform: translateY(3px) scale(0.96); box-shadow: 0 2px 0 #7a480a; }
+  .v4-btn.selected-sim { outline: 3px solid var(--aqua); }
+  .v4-btn.disabled-sim { background: #36395a; border-color: #55597d; color: #9ea6c4; box-shadow: 0 3px 0 #1e2036; cursor: not-allowed; }
+  .v4-btn.charging-sim::after {
+    content: "";
+    position: absolute;
+    inset: 0 42% 0 0;
+    background: rgba(37, 241, 216, 0.32);
+  }
+  .v4-btn.confirmed-sim { background: linear-gradient(180deg, #fff3b0 0%, #37e9c7 100%); color: #191330; }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .swatch {
+    flex: 1 1 110px;
+    border-radius: 10px;
+    padding: 8px 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .note-list { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div>
+    <h1>CAPY-BATTLE Studio V4 — Wireframes, Alternativas y Prototipo Interactivo</h1>
+    <p>Identidad Artística «Santuario Imperial de Jade, Cedro y Ámbar» · Comparativa Opción A vs Opción B vs Maqueta V4 Seleccionada</p>
+  </div>
+  <div class="controls-bar">
+    <button class="tab-btn active" id="motionToggle" onclick="toggleMotion()">Animaciones: Activas (toca para Reducir Movimiento)</button>
+  </div>
+</header>
+
+<nav class="screen-tabs" id="screenTabs">
+  <button class="tab-btn active" onclick="showScreen('lobby', this)">1. Lobby Vivo e Iluminación</button>
+  <button class="tab-btn" onclick="showScreen('battle', this)">2. Arena Diorama 2.5D y Pedestales</button>
+  <button class="tab-btn" onclick="showScreen('heroes', this)">3. Héroes, Clases y Vitrina Idle</button>
+  <button class="tab-btn" onclick="showScreen('store', this)">4. Tienda, Tesoro y Celebración</button>
+  <button class="tab-btn" onclick="showScreen('results', this)">5. Victoria / Derrota y Pausa</button>
+  <button class="tab-btn" onclick="showScreen('profile', this)">6. Perfil y Minijuegos</button>
+</nav>
+
+<main class="workspace">
+  <section class="studio-card">
+    <h2 id="screenTitle">1. Lobby Principal — Exploración de Composición e Iluminación</h2>
+    <div class="triptych" id="triptychRoot"></div>
+  </section>
+
+  <aside class="studio-card">
+    <h2>Laboratorio de los 7 Estados de Botón + Tokens V4</h2>
+    <p style="font-size:0.86rem;color:var(--muted);margin-top:0;">Cada botón interactivo en Studio V4 responde con geometría biselada 7-capas, contraste alto y transición de estado coherente:</p>
+    <div class="btn-gallery">
+      <button class="v4-btn">1. Normal (Dorado CTA)</button>
+      <button class="v4-btn hover-sim">2. Hover / Foco (+3,5%)</button>
+      <button class="v4-btn pressed-sim">3. Presionado (Hundido)</button>
+      <button class="v4-btn jade selected-sim">4. Seleccionado (Aqua Rim)</button>
+      <button class="v4-btn disabled-sim">5. Deshabilitado Claro</button>
+      <button class="v4-btn charging-sim">6. Cargando · 4 s</button>
+      <button class="v4-btn confirmed-sim" style="grid-column: span 2;" onclick="flashConfirm(this)">7. Confirmado (Toca para probar destello)</button>
+    </div>
+
+    <h2 style="margin-top:22px;">Tokens Cromáticos & Materiales</h2>
+    <div class="swatches">
+      <div class="swatch" style="background:#171429;color:#fff0d0;">Void Plum Ink<br>#171429</div>
+      <div class="swatch" style="background:#25f1d8;color:#082222;">Novvin Aqua<br>#25F1D8</div>
+      <div class="swatch" style="background:#f6ba3a;color:#2c1c3a;">Imperial Gold<br>#F6BA3A</div>
+      <div class="swatch" style="background:#248662;color:#fff0d0;">Jade Emerald<br>#248662</div>
+      <div class="swatch" style="background:#e4634b;color:#fff0d0;">Coral Danger<br>#E4634B</div>
+      <div class="swatch" style="background:#9b4dff;color:#fff0d0;">Epic Amethyst<br>#9B4DFF</div>
+    </div>
+
+    <h2 style="margin-top:22px;">Reglas de Crítica Visual Aplicadas</h2>
+    <ul class="note-list" id="critiqueNotes"></ul>
+  </aside>
+</main>
+
+<script>
+const SCREENS = {
+  lobby: {
+    title: "1. Lobby Principal — Exploración de Composición e Iluminación",
+    notes: [
+      "Los haces de luz cálidos diagonales enmarcan al escuadrón viviente sin tapar los chips de oro y gemas.",
+      "Los medallones superiores adoptan bisel de 7 capas y brillo especular en el CTA principal ¡JUGAR!.",
+      "La barra de navegación inferior resalta la pestaña activa con arco dorado superior y rebote suave."
+    ],
+    variants: [
+      { label: "Línea Base V3", badge: "old", tag: "Sin iluminación", body: `
+        <div class="wire-bar">Oro / Gemas planos</div>
+        <div style="text-align:center;font-weight:800;color:#fff0d0;">CAPY-BATTLE</div>
+        <div style="flex:1;background:#29493f;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:0.74rem;color:#c8e6cf;">Campers sobre fondo sin rayos ni viñeta</div>
+        <div class="wire-bar">CTA plano · Nav simple</div>` },
+      { label: "Boceto B Minimalista", badge: "alt", tag: "Descartado", body: `
+        <div class="wire-bar">HUD translúcido vacío</div>
+        <div style="flex:1;background:#1e3631;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:0.74rem;">Poco peso fantástico</div>
+        <div class="sculpt-plate">Menú flotante genérico</div>` },
+      { label: "Maqueta V4 Elegida", badge: "v4", tag: "Diorama Vivo", winner: true, body: `
+        <div class="god-ray"></div>
+        <div style="display:flex;gap:6px;"><div class="sculpt-plate" style="flex:1">Oro · Bisel</div><div class="sculpt-plate" style="flex:1">Gemas</div></div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;">
+          <div style="padding:4px 10px;border-radius:999px;background:rgba(246,186,58,0.22);border:1px solid #f6ba3a;font-size:0.68rem;">Rayos Solares + Viñeta</div>
+          <div style="font-size:0.76rem;font-weight:800;color:#25f1d8;">4 Campers Animados (8f)</div>
+        </div>
+        <div class="v4-btn" style="padding:7px;font-size:0.72rem;text-align:center;">¡JUGAR! (CapyUiSheen)</div>
+        <div class="sculpt-plate" style="border-color:#25f1d8;">Dock 6 Pestañas Arco Dorado</div>` }
+    ]
+  },
+  battle: {
+    title: "2. Arena Diorama 2.5D — Pedestales de Piedra, Luces y Anillo Táctico",
+    notes: [
+      "Inspirado en el volumen de Magic Rush y la claridad vertical del benchmark portait: 12 pedestales esculpidos sustituyen las manchas planas.",
+      "TacticalRingV4 proyecta un círculo rúnico rotatorio según la clase del capibara seleccionado.",
+      "El rayo de portal azul-cian y la viñeta oscurecida enmarcan el camino sin ocultar las barras de vida."
+    ],
+    variants: [
+      { label: "Línea Base V3", badge: "old", tag: "Pads planos", body: `
+        <div class="wire-bar">Encabezado 3 capas</div>
+        <div class="pedestal-grid"><div class="pedestal flat"></div><div class="pedestal flat"></div><div class="pedestal flat"></div><div class="pedestal flat"></div><div class="pedestal flat"></div><div class="pedestal flat"></div></div>
+        <div class="wire-bar">Bandeja inferior plana</div>` },
+      { label: "Boceto B Oscuro", badge: "alt", tag: "Muy oscuro", body: `
+        <div class="wire-bar">HUD mínimo superior</div>
+        <div style="flex:1;background:#0e1222;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:0.72rem;">Pierde calidez Aguas de Junco</div>
+        <div class="wire-bar">Panel inferior</div>` },
+      { label: "Maqueta V4 Elegida", badge: "v4", tag: "Piedra 2.5D + Luz", winner: true, body: `
+        <div class="god-ray"></div>
+        <div class="sculpt-plate">HUD 7-Capas + ×1.5 + Pausa</div>
+        <div class="pedestal-grid">
+          <div class="pedestal">+VEL</div><div class="pedestal" style="border-color:#f6ba3a;">+ATQ</div><div class="pedestal" style="border-color:#9eecb8;">+HP</div>
+          <div class="pedestal" style="opacity:0.85;">R2</div><div class="pedestal" style="opacity:0.85;"></div><div class="pedestal" style="opacity:0.85;"></div>
+        </div>
+        <div class="v4-btn jade" style="padding:7px;font-size:0.7rem;text-align:center;">Bandeja Esculpida + Sobrecarga Sheen</div>` }
+    ]
+  },
+  heroes: {
+    title: "3. Héroes, Clases Tácticas y Vitrina Animada en Idle",
+    notes: [
+      "Los 25 héroes estrenan tira de 8 cuadros en reposo (*_idle.png) + sombra y aura elemental.",
+      "Las 6 clases reciben emblemas heráldicos propios visibles tanto en colección como en el inspector de mejora."
+    ],
+    variants: [
+      { label: "Línea Base V3", badge: "old", tag: "Sin idle en 23 héroes", body: `
+        <div class="wire-bar">Vitrina ataque directo</div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:0.72rem;">Solo texto de clase sin icono</div>
+        <div class="wire-bar">Grilla cartas estándar</div>` },
+      { label: "Boceto B Lista", badge: "alt", tag: "Sin vitrina", body: `
+        <div class="wire-bar">Lista larga sin vitrina</div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:0.72rem;">Poco heroico</div>` },
+      { label: "Maqueta V4 Elegida", badge: "v4", tag: "25 Idles + Emblemas", winner: true, body: `
+        <div class="sculpt-plate" style="border-color:#9b4dff;">Vitrina HubBackdropV4 + Idle 8f</div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center;">
+          <div class="pedestal" style="width:62px;border-color:#9b4dff;">ClassBadge</div>
+          <div style="font-size:0.72rem;color:#f6ba3a;font-weight:700;">Anillo Rareza + Brillo</div>
+        </div>
+        <div class="sculpt-plate">Cartas 7-Capas + Nivel + Firma</div>` }
+    ]
+  },
+  store: {
+    title: "4. Tienda Comercial, Vitrinas del Santuario y Modal ¡FELICIDADES!",
+    notes: [
+      "La pestaña de Tienda reemplaza el fondo heredado por HubBackdropV4 conspotlight radial dorado.",
+      "Los cofres de gemas y skins muestran coronas de rareza, brillos móviles y celebración con cresta solar."
+    ],
+    variants: [
+      { label: "Línea Base V3", badge: "old", tag: "Tarjetas verdes", body: `
+        <div class="wire-bar">Mercado cabecera</div>
+        <div style="flex:1;background:#223833;border-radius:10px;padding:10px;font-size:0.72rem;">Paquetes sin spotlight ni banner tesoro</div>` },
+      { label: "Boceto B Carrusel", badge: "alt", tag: "Oculta paquetes", body: `
+        <div class="wire-bar">Carrusel único</div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:0.72rem;">Requiere más scroll</div>` },
+      { label: "Maqueta V4 Elegida", badge: "v4", tag: "Tesoro Iluminado", winner: true, body: `
+        <div class="sculpt-plate">Mercado · HubBackdropV4</div>
+        <div class="sculpt-plate" style="border-color:#f6ba3a;flex:1;margin:8px 0;display:flex;align-items:center;justify-content:center;">Vitrina BannerTreasuryV4<br>Bono ×2 + Sheen</div>
+        <div class="v4-btn" style="padding:7px;font-size:0.7rem;text-align:center;">¡FELICIDADES! Cresta Solar</div>` }
+    ]
+  },
+  results: {
+    title: "5. Teatro de Victoria / Derrota, Héroe MVP y Pausa Táctica",
+    notes: [
+      "La victoria muestra VictoryCrestV4 dorado, estrellas doradas en cascada y medallón del Héroe MVP.",
+      "La derrota muestra DefeatCrestV4 con consejo táctico claro para invitar al reintento inmediato."
+    ],
+    variants: [
+      { label: "Línea Base V3", badge: "old", tag: "Mismo modal", body: `
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;">
+          <div class="wire-bar">Retrato sin cresta detrás</div>
+          <div class="wire-bar">Mismo marco en victoria/derrota</div>
+        </div>` },
+      { label: "Boceto B Minimal", badge: "alt", tag: "Sin épica", body: `
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:0.72rem;">Solo cifras planas</div>` },
+      { label: "Maqueta V4 Elegida", badge: "v4", tag: "Cresta + MVP", winner: true, body: `
+        <div class="sculpt-plate" style="border-color:#f6ba3a;flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;">
+          <div style="color:#f6ba3a;font-weight:800;">★ ★ ★ VICTORY CREST</div>
+          <div class="pedestal" style="width:58px;margin:0 auto;">MVP + Class</div>
+          <div style="font-size:0.68rem;color:#25f1d8;">Resumen Táctico + Recompensas</div>
+        </div>
+        <div class="v4-btn jade" style="padding:7px;font-size:0.7rem;text-align:center;">Reintentar / Siguiente Nivel</div>` }
+    ]
+  },
+  profile: {
+    title: "6. Perfil de Guardián, Logros, Huerto y Configuraciones",
+    notes: [
+      "El perfil luce el medallón de rango imperial, barra de experiencia con brillo aqua y tarjetas de mascotas con insignia de clase.",
+      "Los 10 minijuegos del Huerto y las pestañas de Ajustes incorporan el lenguaje de botones 7-estados y la opción Reducir movimiento."
+    ],
+    variants: [
+      { label: "Línea Base V3", badge: "old", tag: "Barra XP plana", body: `
+        <div class="wire-bar">Medallón base</div>
+        <div style="flex:1;padding:8px;font-size:0.72rem;">Mascotas sin badge de clase ni brillo XP</div>` },
+      { label: "Boceto B Compacto", badge: "alt", tag: "Denso", body: `
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:0.72rem;">Demasiado apretado</div>` },
+      { label: "Maqueta V4 Elegida", badge: "v4", tag: "Prestigio V4", winner: true, body: `
+        <div class="sculpt-plate">Medallón Imperial + Halo Rango</div>
+        <div class="sculpt-plate" style="border-color:#25f1d8;margin:6px 0;">4 KPIs + Barra XP Luminosa</div>
+        <div class="sculpt-plate" style="flex:1;display:flex;align-items:center;justify-content:center;">Mascotas con ClassBadge_*</div>` }
+    ]
+  }
+};
+
+function showScreen(key, btn) {
+  document.querySelectorAll('#screenTabs .tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const data = SCREENS[key];
+  document.getElementById('screenTitle').textContent = data.title;
+  document.getElementById('critiqueNotes').innerHTML = data.notes.map(n => `<li>${n}</li>`).join('');
+  document.getElementById('triptychRoot').innerHTML = data.variants.map(v => `
+    <div class="variant-col ${v.winner ? 'winner' : ''}">
+      <div class="variant-head">
+        <span>${v.label}</span>
+        <span class="chip ${v.badge}">${v.tag}</span>
+      </div>
+      <div class="phone-mockup">${v.body}</div>
+    </div>
+  `).join('');
+}
+
+function toggleMotion() {
+  document.body.classList.toggle('reduced-motion');
+  const reduced = document.body.classList.contains('reduced-motion');
+  document.getElementById('motionToggle').textContent = reduced
+    ? 'Animaciones: Movimiento Reducido (Activo)'
+    : 'Animaciones: Activas (toca para Reducir Movimiento)';
+}
+
+function flashConfirm(el) {
+  el.textContent = '✓ ¡Confirmado con destello V4!';
+  setTimeout(() => { el.textContent = '7. Confirmado (Toca para probar destello)'; }, 900);
+}
+
+showScreen('lobby', document.querySelector('#screenTabs .tab-btn'));
+</script>
+</body>
+</html>
