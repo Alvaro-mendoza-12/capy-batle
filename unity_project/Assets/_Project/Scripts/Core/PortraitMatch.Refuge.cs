@@ -163,6 +163,7 @@ namespace CapyMergeDefense.Core
             CreateFestival();
             CreateAudio();
             CreateSettings();
+            AttachStudioV4LobbyVisuals();
             RefreshAudioLabel();
         }
 
@@ -440,6 +441,7 @@ namespace CapyMergeDefense.Core
         private void AnimatePresentation(float delta)
         {
             float now = Time.unscaledTime;
+            TickStudioV4LobbyVisuals(now);
             if (_home.gameObject.activeSelf)
             {
                 AnimateRefugeMotes(now);
@@ -555,6 +557,7 @@ namespace CapyMergeDefense.Core
             Destroy(_spotlightConeTexture);
             ReleaseMotion();
             ReleaseLivingEnvironment();
+            ReleaseStudioV4Visuals();
             foreach (Texture2D sigil in _sigils.Values) Destroy(sigil);
         }
     }

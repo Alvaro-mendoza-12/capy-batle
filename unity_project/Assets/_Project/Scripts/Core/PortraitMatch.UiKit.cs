@@ -435,36 +435,173 @@ namespace CapyMergeDefense.Core
                     slot.StarIcons[s].rectTransform.anchoredPosition = new Vector2(startX + s * spacing, 0);
             }
         }
+
+        internal static string ClassBadgeKey(string heroClass)
+        {
+            if (string.IsNullOrEmpty(heroClass)) return "Tirador";
+            string lower = heroClass.Trim().ToLowerInvariant();
+            if (lower.Contains("artillero")) return "Artillero";
+            if (lower.Contains("conjurador")) return "Conjurador";
+            if (lower.Contains("guard")) return "Guardian";
+            if (lower.Contains("bardo")) return "Bardo";
+            if (lower.Contains("alquim")) return "Alquimista";
+            return "Tirador";
+        }
+
+        private Texture2D ClassBadgeTex(string heroClass) => V2Tex("UI/ClassBadge_" + ClassBadgeKey(heroClass));
+
+        private Material CreateUiSheenMaterial(Color sheenColor, float speed = 0.42f, float width = 0.16f, float intensity = 0.45f)
+        {
+            Shader shader = Shader.Find("Capy/UiSheen");
+            if (shader == null) return null;
+            Material mat = new Material(shader);
+            mat.hideFlags = HideFlags.HideAndDontSave;
+            mat.SetColor("_SheenColor", sheenColor);
+            mat.SetFloat("_SheenSpeed", speed);
+            mat.SetFloat("_SheenWidth", width);
+            mat.SetFloat("_SheenIntensity", intensity);
+            mat.SetFloat("_ReducedMotion", IsReducedMotionPreferred ? 1f : 0f);
+            return mat;
+        }
     }
 
     /// <summary>
-    /// Responsive tactile button motion supporting Hover, Pressed, and Disabled states.
+    /// Responsive 7-state tactile button controller (Normal, Hover, Pressed, Selected, Disabled, Charging, Confirmed)
+    /// honoring Reducir movimiento without altering external layout or plate base colors.
     /// </summary>
     internal sealed class EnhancedButtonMotion : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
         IPointerEnterHandler, IPointerExitHandler
     {
         private Button _button;
+        private RawImage _stateOverlay;
         private float _scale = 1f;
         private bool _pressed;
         private bool _hovered;
+        private bool _selected;
+        private bool _charging;
+        private float _confirmTimer;
+        private Color _lastOverlayColor = Color.clear;
 
-        internal void Initialize(Button button) => _button = button;
+        internal void Initialize(Button button)
+        {
+            _button = button;
+            if (_button != null)
+            {
+                _button.onClick.RemoveListener(TriggerConfirmedFlash);
+                _button.onClick.AddListener(TriggerConfirmedFlash);
+            }
+            EnsureStateOverlay();
+        }
+
+        internal void SetSelected(bool selected) => _selected = selected;
+
+        internal void SetCharging(bool charging) => _charging = charging;
+
+        internal void TriggerConfirmedFlash() => _confirmTimer = PortraitMatch.IsReducedMotionPreferred ? 0.14f : 0.28f;
+
+        private void EnsureStateOverlay()
+        {
+            if (_stateOverlay != null) return;
+            Transform existing = transform.Find("BrilloEstado");
+            if (existing != null)
+                _stateOverlay = existing.GetComponent<RawImage>();
+            if (_stateOverlay == null)
+            {
+                var go = new GameObject("BrilloEstado", typeof(RectTransform), typeof(RawImage));
+                go.transform.SetParent(transform, false);
+                go.transform.SetAsFirstSibling();
+                var rt = go.GetComponent<RectTransform>();
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(4f, 4f);
+                rt.offsetMax = new Vector2(-4f, -4f);
+                _stateOverlay = go.GetComponent<RawImage>();
+                _stateOverlay.raycastTarget = false;
+                _stateOverlay.texture = Texture2D.whiteTexture;
+            }
+            _stateOverlay.color = Color.clear;
+        }
 
         private void Update()
         {
             bool interactable = _button != null && _button.interactable;
-            float target = !interactable ? 0.985f : _pressed ? 0.935f : _hovered ? 1.035f : 1f;
-            if (Mathf.Abs(_scale - target) < 0.001f) return;
-            _scale = Mathf.MoveTowards(_scale, target, Time.unscaledDeltaTime * 1.15f);
-            transform.localScale = Vector3.one * _scale;
+            bool reduced = PortraitMatch.IsReducedMotionPreferred;
+            if (_confirmTimer > 0f)
+                _confirmTimer = Mathf.Max(0f, _confirmTimer - Time.unscaledDeltaTime);
+
+            float pulse = _charging && interactable && !reduced
+                ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.2f)
+                : (_charging && interactable ? 0.5f : 0f);
+
+            float targetScale;
+            Color targetOverlay;
+
+            if (!interactable)
+            {
+                targetScale = 0.978f;
+                targetOverlay = new Color(0.08f, 0.06f, 0.12f, 0.24f);
+            }
+            else if (_confirmTimer > 0f)
+            {
+                float t = _confirmTimer / (reduced ? 0.14f : 0.28f);
+                targetScale = reduced ? 1.015f : Mathf.Lerp(1f, 1.045f, t);
+                targetOverlay = new Color(1f, 0.90f, 0.45f, t * 0.36f);
+            }
+            else if (_pressed)
+            {
+                targetScale = reduced ? 0.985f : 0.942f;
+                targetOverlay = new Color(0.03f, 0.02f, 0.06f, 0.18f);
+            }
+            else if (_hovered)
+            {
+                targetScale = reduced ? 1.01f : 1.032f;
+                targetOverlay = new Color(1f, 0.98f, 0.90f, 0.10f);
+            }
+            else if (_selected)
+            {
+                targetScale = reduced ? 1.01f : 1.022f;
+                targetOverlay = new Color(0.98f, 0.84f, 0.40f, 0.14f);
+            }
+            else if (_charging)
+            {
+                targetScale = reduced ? 1.012f : 1f + 0.022f * pulse;
+                targetOverlay = new Color(0.32f, 0.92f, 0.78f, 0.06f + 0.12f * pulse);
+            }
+            else
+            {
+                targetScale = 1f;
+                targetOverlay = Color.clear;
+            }
+
+            if (Mathf.Abs(_scale - targetScale) >= 0.0008f)
+            {
+                _scale = Mathf.MoveTowards(_scale, targetScale, Time.unscaledDeltaTime * 2.4f);
+                transform.localScale = Vector3.one * _scale;
+            }
+            else if (_scale != targetScale)
+            {
+                _scale = targetScale;
+                transform.localScale = Vector3.one * _scale;
+            }
+
+            if (_stateOverlay != null && _lastOverlayColor != targetOverlay)
+            {
+                _lastOverlayColor = Color.Lerp(_lastOverlayColor, targetOverlay, Mathf.Clamp01(Time.unscaledDeltaTime * 14f));
+                if (Vector4.Distance(_lastOverlayColor, targetOverlay) < 0.01f)
+                    _lastOverlayColor = targetOverlay;
+                _stateOverlay.color = _lastOverlayColor;
+            }
         }
 
         private void OnDisable()
         {
             _pressed = false;
             _hovered = false;
+            _confirmTimer = 0f;
             _scale = 1f;
+            _lastOverlayColor = Color.clear;
             transform.localScale = Vector3.one;
+            if (_stateOverlay != null) _stateOverlay.color = Color.clear;
         }
 
         public void OnPointerDown(PointerEventData eventData) => _pressed = _button != null && _button.interactable;

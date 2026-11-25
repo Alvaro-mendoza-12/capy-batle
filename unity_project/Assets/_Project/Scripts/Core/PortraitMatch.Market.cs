@@ -21,7 +21,7 @@ namespace CapyMergeDefense.Core
         private RectTransform FullHubPage(string name)
         {
             var page = HubThemeRoot(name);
-            var bgTex = V2Tex("UI/HubBackdrop");
+            var bgTex = V2Tex("UI/HubBackdropV4") ?? V2Tex("UI/HubBackdrop");
             if (bgTex != null)
             {
                 var bg = AddArt(Rect("Ilustración de sección", page, Vector2.zero, _stage.sizeDelta), bgTex, Color.white);

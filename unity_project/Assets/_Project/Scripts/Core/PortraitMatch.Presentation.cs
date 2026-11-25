@@ -717,6 +717,13 @@ namespace CapyMergeDefense.Core
                 var art = AddArt(Rect("Retrato", card, new Vector2(-130, 60), new Vector2(97, 97)),
                     HeroPortrait(unit.unit_id), Color.white);
                 art.preserveAspect = true;
+                Texture2D rosterClsTex = ClassBadgeTex(unit.ResolvedHeroClass());
+                if (rosterClsTex != null)
+                {
+                    var clsBadge = AddArt(Rect("Clase", card, new Vector2(-178, 102), new Vector2(36, 36)), rosterClsTex, Color.white);
+                    clsBadge.preserveAspect = true;
+                    clsBadge.raycastTarget = false;
+                }
                 var heroName = Label("Nombre", card, ShortHeroName(unit.unit_id), new Vector2(81, 79), new Vector2(240, 63), 39, Cream, true);
                 AddLabelOutline(heroName, PlumInk, 2);
                 _rosterLabels.Add(Label("Progreso", card, "", new Vector2(83, 22), new Vector2(235, 56), 27, Parchment));

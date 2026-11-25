@@ -46,9 +46,12 @@ namespace CapyMergeDefense.Core
             _heroUpgradePreviewModal = HubPanel("Inspector de mejora y evolución", out var shell, 1340f);
             AddClose("Cerrar inspector de mejora", shell, 428, 598, () => _heroUpgradePreviewModal.gameObject.SetActive(false));
 
-            _inspHeaderTitle = Label("Título inspector", shell, "", new Vector2(-42, 602), new Vector2(780, 64), 44, GoldStar, true);
+            _inspHeaderTitle = Label("Título inspector", shell, "", new Vector2(-62, 602), new Vector2(700, 64), 44, GoldStar, true);
             _inspHeaderTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_inspHeaderTitle, PlumInk, 3);
+            _inspClassBadge = AddArt(Rect("Insignia clase inspector", shell, new Vector2(336, 580), new Vector2(52, 52)), null, Color.clear);
+            _inspClassBadge.preserveAspect = true;
+            _inspClassBadge.raycastTarget = false;
 
             _inspRarityRole = Label("Rareza y rol inspector", shell, "", new Vector2(-42, 548), new Vector2(780, 38), 25, NovvinAqua, true);
             _inspRarityRole.alignment = TextAnchor.MiddleLeft;
@@ -151,6 +154,12 @@ namespace CapyMergeDefense.Core
             _inspHeaderTitle.text = $"{u.name}  ·  {RarityEs(u.rarity)}";
             _inspHeaderTitle.color = RarityColor(u.rarity);
             _inspRarityRole.text = $"Clase: {className} · Elem: {elemName} · {roleName} · {curPwr}→{nextPwr} PWR";
+            if (_inspClassBadge != null)
+            {
+                Texture2D clsTex = ClassBadgeTex(className);
+                _inspClassBadge.texture = clsTex;
+                _inspClassBadge.color = clsTex != null ? Color.white : Color.clear;
+            }
 
             if (unlocked)
             {

@@ -35,6 +35,9 @@ namespace CapyMergeDefense.Core
             // Showcase box at top of Collection tab with LIVE frame-by-frame animation preview!
             RectTransform stageBox = HubCard("Vitrina", _collectionPanel, new Vector2(0, 310), new Vector2(928, 282), HubSlate, HubAccent);
             _collectionPreview = AddArt(Rect("PreviewAnimado", stageBox, new Vector2(-270, 0), new Vector2(214, 214)), null, Color.white);
+            _collectionClassBadge = AddArt(Rect("InsigniaClaseVitrina", stageBox, new Vector2(-404, 96), new Vector2(46, 46)), null, Color.clear);
+            _collectionClassBadge.preserveAspect = true;
+            _collectionClassBadge.raycastTarget = false;
             _collectionTitle = Label("NombreHéroe", stageBox, "", new Vector2(138, 92), new Vector2(540, 48), 40, Cream, true);
             _collectionRarity = Label("RarezaHéroe", stageBox, "", new Vector2(138, 42), new Vector2(540, 34), 26, GoldStar, true);
             _collectionStats = Label("StatsHéroe", stageBox, "", new Vector2(138, -8), new Vector2(552, 46), 23, NovvinAqua, true);
@@ -123,12 +126,25 @@ namespace CapyMergeDefense.Core
         private void AnimateCollectionPreview(float now)
         {
             if (_collectionPanel == null || !_collectionPanel.gameObject.activeInHierarchy || _collectionPreview == null) return;
-            FrameStripLibrary.Strip strip = TryGetEvolutionStrip(_collectionSelectedId, _previewEvolutionStage)
-                ?? _stripLib.Get(_collectionSelectedId + "_attack")
-                ?? _stripLib.Get(_collectionSelectedId + "_walk");
+            if (_collectionClassBadge != null)
+            {
+                Texture2D clsTex = !string.IsNullOrEmpty(_collectionSelectedId) && _catalog.TryGetValue(_collectionSelectedId, out var colUnit)
+                    ? ClassBadgeTex(colUnit.ResolvedHeroClass())
+                    : null;
+                _collectionClassBadge.texture = clsTex;
+                _collectionClassBadge.color = clsTex != null ? Color.white : Color.clear;
+            }
+            FrameStripLibrary.Strip strip = _previewEvolutionStage > 0
+                ? TryGetEvolutionStrip(_collectionSelectedId, _previewEvolutionStage)
+                : (_stripLib.Get(_collectionSelectedId + "_idle")
+                    ?? _stripLib.Get(_collectionSelectedId + "_attack")
+                    ?? _stripLib.Get(_collectionSelectedId + "_walk"));
             if (strip != null)
             {
-                FrameStripLibrary.ApplyLoop(_collectionPreview, strip, now, 5.2f);
+                if (IsReducedMotionPreferred)
+                    FrameStripLibrary.ApplyFrame(_collectionPreview, strip, 0);
+                else
+                    FrameStripLibrary.ApplyLoop(_collectionPreview, strip, now, _previewEvolutionStage > 0 ? 5.2f : 4.2f);
             }
             else
             {
@@ -209,21 +225,27 @@ namespace CapyMergeDefense.Core
                 _audioManager.SetVolumes(_audioManager.MasterVolume, _audioManager.MusicVolume, _audioManager.SfxVolume, volume));
 
             _displaySettings = HubCard("Pantalla", settings, new Vector2(0, -15), new Vector2(883, 667), HubSlate, HubAmber);
-            Label("Fluidez", _displaySettings, "Fotogramas por segundo", new Vector2(0, 250), new Vector2(792, 52), 40, Cream, true);
-            MakeButton("ModoRendimiento", _displaySettings, new Vector2(0, 180), new Vector2(748, 78), Moss,
+            Label("Fluidez", _displaySettings, "Fotogramas por segundo", new Vector2(0, 276), new Vector2(792, 38), 34, Cream, true);
+            MakeButton("ModoRendimiento", _displaySettings, new Vector2(0, 222), new Vector2(748, 66), Moss,
                 ToggleBatterySaver, out _fpsModeLabel);
-            _fpsModeLabel.resizeTextMaxSize = 36;
-            _displayExplanation = Label("Explicación", _displaySettings, "", new Vector2(0, 108), new Vector2(782, 56), 27, Cream);
-            Label("Detalle", _displaySettings, "Detalle de efectos", new Vector2(0, 32), new Vector2(785, 50), 38, Cream, true);
-            MakeButton("Cambiar detalle", _displaySettings, new Vector2(0, -38), new Vector2(748, 78), Moss,
+            _fpsModeLabel.resizeTextMaxSize = 33;
+            _displayExplanation = Label("Explicación", _displaySettings, "", new Vector2(0, 172), new Vector2(782, 34), 23, Cream);
+            Label("Detalle", _displaySettings, "Detalle de efectos", new Vector2(0, 124), new Vector2(785, 36), 33, Cream, true);
+            MakeButton("Cambiar detalle", _displaySettings, new Vector2(0, 70), new Vector2(748, 66), Moss,
                 CycleEffectsQuality, out _effectsQualityLabel);
-            _effectsQualityLabel.resizeTextMaxSize = 36;
+            _effectsQualityLabel.resizeTextMaxSize = 33;
             Label("Descripción", _displaySettings, "Partículas, destellos y vibración del escenario.",
-                new Vector2(0, -104), new Vector2(791, 46), 25, Cream);
-            Label("Titulo hapticos", _displaySettings, "Respuesta háptica táctil", new Vector2(0, -166), new Vector2(785, 44), 34, GoldStar, true);
-            MakeButton("Cambiar hapticos", _displaySettings, new Vector2(0, -236), new Vector2(748, 78), DeepTeal,
+                new Vector2(0, 20), new Vector2(791, 32), 23, Cream);
+            Label("Titulo hapticos", _displaySettings, "Respuesta háptica táctil", new Vector2(0, -26), new Vector2(785, 36), 31, GoldStar, true);
+            MakeButton("Cambiar hapticos", _displaySettings, new Vector2(0, -80), new Vector2(748, 66), DeepTeal,
                 ToggleHapticsPreference, out _hapticsSettingLabel);
-            _hapticsSettingLabel.resizeTextMaxSize = 34;
+            _hapticsSettingLabel.resizeTextMaxSize = 31;
+            Label("Titulo movimiento", _displaySettings, "Accesibilidad visual", new Vector2(0, -148), new Vector2(785, 36), 31, NovvinAqua, true);
+            MakeButton("Cambiar reducir movimiento", _displaySettings, new Vector2(0, -202), new Vector2(748, 66), DeepTeal,
+                ToggleReducedMotionPreference, out _reducedMotionSettingLabel);
+            _reducedMotionSettingLabel.resizeTextMaxSize = 31;
+            Label("Nota movimiento", _displaySettings, "Suaviza destellos, sacudidas y giros continuos.",
+                new Vector2(0, -254), new Vector2(791, 36), 23, Parchment);
 
             CreateAccountSettingsCard(settings);
             Label("Versión", settings, $"CAPY-BATTLE  ·  {Application.version}",
@@ -335,6 +357,8 @@ namespace CapyMergeDefense.Core
             _effectsQualityLabel.text = _effectsQuality == 0 ? "Suave" : _effectsQuality == 1 ? "Equilibrado" : "Alto";
             if (_hapticsSettingLabel != null)
                 _hapticsSettingLabel.text = HapticsEnabled ? "Vibración háptica: Activada" : "Vibración háptica: Desactivada";
+            if (_reducedMotionSettingLabel != null)
+                _reducedMotionSettingLabel.text = IsReducedMotionPreferred ? "Reducir movimiento: Activado" : "Reducir movimiento: Desactivado";
         }
         private static void ShowVolume(Slider slider, Text amount, float normalized)
         {

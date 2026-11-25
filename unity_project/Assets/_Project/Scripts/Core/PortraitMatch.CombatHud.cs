@@ -11,39 +11,123 @@ namespace CapyMergeDefense.Core
         {
             mesh.Clear();
             Rect rect = GetPixelAdjustedRect();
-            const float corner = 12f;
-            for (int layer = 0; layer < 3; layer++)
+            if (rect.width <= 4f || rect.height <= 4f) return;
+
+            // 7-layer 2.5D sculpted imperial plate:
+            // L1 Outer obsidian ink contour, L2 Burnished bronze-gold metallic rim,
+            // L3 Lower 3D bevel lip shadow, L4 Vertical 2-stop gradient body,
+            // L5 Inner hairline bevel groove, L6 Top specular chamfer highlight,
+            // L7 Corner champagne diamond rivets (on plates >= 90x46).
+            AddBeveledBox(mesh, rect, 12f, new Color(.06f, .04f, .12f, color.a));
+
+            Rect rim = InsetRect(rect, 3f);
+            if (rim.width > 4f && rim.height > 4f)
             {
-                float inset = 5 * layer;
-                Rect box = Rect.MinMaxRect(rect.xMin + inset, rect.yMin + inset, rect.xMax - inset, rect.yMax - inset);
-                if (box.width <= 2 * corner || box.height <= 2 * corner) return;
-                Color shade = layer switch
+                Color rimTop = Color.Lerp(color, new Color(0.98f, 0.84f, 0.42f, color.a), .62f);
+                Color rimBot = Color.Lerp(color, new Color(0.64f, 0.44f, 0.16f, color.a), .56f);
+                AddGradBeveledBox(mesh, rim, 10f, rimBot, rimTop);
+            }
+
+            Rect lip = Rect.MinMaxRect(rect.xMin + 5f, rect.yMin + 4f, rect.xMax - 5f, Mathf.Min(rect.yMax - 5f, rect.yMin + 13f));
+            if (lip.width > 8f && lip.height > 2f)
+            {
+                Color lipDark = new Color(color.r * 0.42f, color.g * 0.36f, color.b * 0.46f, color.a * 0.94f);
+                AddQuad(mesh, lip.xMin + 4f, lip.yMin, lip.xMax - 4f, lip.yMax, lipDark);
+            }
+
+            Rect body = Rect.MinMaxRect(rect.xMin + 6f, rect.yMin + 8f, rect.xMax - 6f, rect.yMax - 6f);
+            if (body.width <= 4f || body.height <= 4f)
+                body = InsetRect(rect, 5f);
+            if (body.width > 3f && body.height > 3f)
+            {
+                Color bodyTop = Color.Lerp(color, new Color(1f, 0.97f, 0.90f, color.a), 0.10f);
+                Color bodyBot = new Color(color.r * 0.84f, color.g * 0.80f, color.b * 0.86f, color.a);
+                AddGradBeveledBox(mesh, body, 8f, bodyBot, bodyTop);
+
+                if (body.width > 48f && body.height > 32f)
                 {
-                    0 => new Color(.09f, .06f, .16f, color.a),
-                    1 => Color.Lerp(color, new Color(0.96f, 0.78f, 0.34f, color.a), .52f),
-                    _ => color
-                };
-                AddQuad(mesh, box.xMin, box.yMin + corner, box.xMax, box.yMax - corner, shade);
-                AddQuad(mesh, box.xMin + corner, box.yMax - corner, box.xMax - corner, box.yMax, shade);
-                AddQuad(mesh, box.xMin + corner, box.yMin, box.xMax - corner, box.yMin + corner, shade);
-                if (layer == 2 && box.height > 34f && box.width > 40f)
+                    Color groove = new Color(0.05f, 0.03f, 0.10f, 0.24f * color.a);
+                    AddQuad(mesh, body.xMin + 10f, body.yMin + 1f, body.xMax - 10f, body.yMin + 3f, groove);
+                    AddQuad(mesh, body.xMin + 10f, body.yMax - 4f, body.xMax - 10f, body.yMax - 2f, new Color(1f, 0.98f, 0.92f, 0.16f * color.a));
+                }
+
+                if (body.height > 26f && body.width > 32f)
                 {
-                    Color sheen = new Color(1f, 0.96f, 0.86f, 0.14f * color.a);
-                    AddQuad(mesh, box.xMin + corner + 4f, box.yMax - 6f, box.xMax - corner - 4f, box.yMax - 2f, sheen);
+                    float cornerInset = Mathf.Min(12f, body.width * 0.22f);
+                    Color sheen = new Color(1f, 0.97f, 0.88f, 0.22f * color.a);
+                    AddGradQuad(mesh, body.xMin + cornerInset, Mathf.Max(body.yMin + 2f, body.yMax - 7f), body.xMax - cornerInset, body.yMax - 1.5f,
+                        new Color(sheen.r, sheen.g, sheen.b, sheen.a * 0.2f), sheen);
+                }
+
+                if (rect.width >= 90f && rect.height >= 46f)
+                {
+                    Color rivetOuter = new Color(0.18f, 0.11f, 0.06f, 0.65f * color.a);
+                    Color rivetCore = new Color(0.99f, 0.87f, 0.48f, 0.88f * color.a);
+                    float rx0 = body.xMin + 9f;
+                    float rx1 = body.xMax - 9f;
+                    float ry0 = body.yMin + 8f;
+                    float ry1 = body.yMax - 8f;
+                    AddRivet(mesh, rx0, ry0, 3.6f, rivetOuter, rivetCore);
+                    AddRivet(mesh, rx1, ry0, 3.6f, rivetOuter, rivetCore);
+                    AddRivet(mesh, rx0, ry1, 3.6f, rivetOuter, rivetCore);
+                    AddRivet(mesh, rx1, ry1, 3.6f, rivetOuter, rivetCore);
                 }
             }
         }
 
-        private static void AddQuad(VertexHelper mesh, float left, float bottom, float right, float top, Color shade)
+        private static Rect InsetRect(Rect rect, float inset)
+            => Rect.MinMaxRect(rect.xMin + inset, rect.yMin + inset, rect.xMax - inset, rect.yMax - inset);
+
+        private static void AddBeveledBox(VertexHelper mesh, Rect box, float corner, Color shade)
+            => AddGradBeveledBox(mesh, box, corner, shade, shade);
+
+        private static void AddGradBeveledBox(VertexHelper mesh, Rect box, float corner, Color bottomCol, Color topCol)
+        {
+            float c = Mathf.Min(corner, box.width * 0.28f, box.height * 0.28f);
+            if (c < 1.5f)
+            {
+                AddGradQuad(mesh, box.xMin, box.yMin, box.xMax, box.yMax, bottomCol, topCol);
+                return;
+            }
+            float tMidLow = c / box.height;
+            float tMidHigh = 1f - c / box.height;
+            Color midLow = Color.Lerp(bottomCol, topCol, tMidLow);
+            Color midHigh = Color.Lerp(bottomCol, topCol, tMidHigh);
+            AddGradQuad(mesh, box.xMin, box.yMin + c, box.xMax, box.yMax - c, midLow, midHigh);
+            AddGradQuad(mesh, box.xMin + c, box.yMax - c, box.xMax - c, box.yMax, midHigh, topCol);
+            AddGradQuad(mesh, box.xMin + c, box.yMin, box.xMax - c, box.yMin + c, bottomCol, midLow);
+        }
+
+        private static void AddRivet(VertexHelper mesh, float cx, float cy, float radius, Color outer, Color core)
+        {
+            AddDiamond(mesh, cx, cy, radius, outer);
+            AddDiamond(mesh, cx, cy, radius * 0.62f, core);
+        }
+
+        private static void AddDiamond(VertexHelper mesh, float cx, float cy, float r, Color shade)
+        {
+            int v = mesh.currentVertCount;
+            mesh.AddVert(new Vector2(cx, cy + r), shade, Vector2.zero);
+            mesh.AddVert(new Vector2(cx + r, cy), shade, Vector2.zero);
+            mesh.AddVert(new Vector2(cx, cy - r), shade, Vector2.zero);
+            mesh.AddVert(new Vector2(cx - r, cy), shade, Vector2.zero);
+            mesh.AddTriangle(v, v + 1, v + 2);
+            mesh.AddTriangle(v + 2, v + 3, v);
+        }
+
+        private static void AddGradQuad(VertexHelper mesh, float left, float bottom, float right, float top, Color bottomCol, Color topCol)
         {
             int vertex = mesh.currentVertCount;
-            mesh.AddVert(new Vector2(left, bottom), shade, Vector2.zero);
-            mesh.AddVert(new Vector2(left, top), shade, Vector2.zero);
-            mesh.AddVert(new Vector2(right, top), shade, Vector2.zero);
-            mesh.AddVert(new Vector2(right, bottom), shade, Vector2.zero);
+            mesh.AddVert(new Vector2(left, bottom), bottomCol, Vector2.zero);
+            mesh.AddVert(new Vector2(left, top), topCol, Vector2.zero);
+            mesh.AddVert(new Vector2(right, top), topCol, Vector2.zero);
+            mesh.AddVert(new Vector2(right, bottom), bottomCol, Vector2.zero);
             mesh.AddTriangle(vertex, vertex + 1, vertex + 2);
             mesh.AddTriangle(vertex + 2, vertex + 3, vertex);
         }
+
+        private static void AddQuad(VertexHelper mesh, float left, float bottom, float right, float top, Color shade)
+            => AddGradQuad(mesh, left, bottom, right, top, shade, shade);
     }
 
     public sealed partial class PortraitMatch

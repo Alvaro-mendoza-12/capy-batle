@@ -158,6 +158,14 @@ namespace CapyMergeDefense.Core
         {
             if (_offersGroup == null) return;
             var card = HubCard("Boutique comercial destacada", _offersGroup, new Vector2(0, -462), new Vector2(925, 372), HubSlate, HubAmber);
+            Texture2D treasuryTex = V2Tex("UI/BannerTreasuryV4");
+            if (treasuryTex != null)
+            {
+                var bannerArt = AddArt(Rect("Fondo Tesoreria V4", card, Vector2.zero, new Vector2(906, 354)),
+                    treasuryTex, new Color(1f, 0.96f, 0.88f, 0.24f));
+                bannerArt.raycastTarget = false;
+                bannerArt.transform.SetAsFirstSibling();
+            }
             AddArt(Rect("Mini Samurái", card, new Vector2(-362, 54), Vector2.one * 134),
                 CosmeticTex("CapyV2/Cosmetics/skin_samurai") ?? HeroPortrait("mascot"), Color.white).preserveAspect = true;
             AddArt(Rect("Mini Corona", card, new Vector2(-240, 54), Vector2.one * 102),
