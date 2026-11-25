@@ -210,6 +210,12 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Press("Invocar");
                 _game.SelectOccupiedSlotForTest();
                 for (int f = 0; f < 8; f++) yield return null;
+                var fieldCard = _root.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Ficha en combate");
+                var battleMessage = (RectTransform)fieldCard.parent.Find("Estado");
+                Assert.IsNotNull(battleMessage);
+                Assert.IsTrue(fieldCard.gameObject.activeInHierarchy);
+                Assert.Greater(battleMessage.anchoredPosition.y + battleMessage.rect.yMin,
+                    fieldCard.anchoredPosition.y + fieldCard.rect.yMax, "La ficha no debe tapar el aviso de combate.");
                 if (capture) Snap(cam, rt, capDir, "15_combate_pedestales_anillo_tactico_v4.png");
                 _game.FinishMatchForTest(false);
                 Press("Cerrar resultado");
