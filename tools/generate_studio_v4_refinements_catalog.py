@@ -8,7 +8,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CATALOG_JSON = os.path.join(ROOT, 'data', 'units_catalog.json')
 AUDIT_MD = os.path.join(ROOT, 'docs', 'studio_v4', '01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md')
 CSV_OUT = os.path.join(ROOT, 'docs', 'studio_v4', 'studio_v4_refinements_catalog.csv')
-DOC21_OUT = os.path.join(ROOT, 'docs', 'studio_v4', '21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md')
 
 with open(CATALOG_JSON, encoding='utf-8') as f:
     units = json.load(f)['units']
@@ -32,7 +31,6 @@ if len(screens) < 120:
     raise RuntimeError(f'Expected >=120 screens in 01_AUDITORIA_VISUAL_TOTAL, found {len(screens)}')
 
 png_assets = sorted(glob.glob(os.path.join(ROOT, 'unity_project', 'Assets', '_Project', 'Resources', '**', '*.png'), recursive=True))
-cs_core = sorted(glob.glob(os.path.join(ROOT, 'unity_project', 'Assets', '_Project', 'Scripts', 'Core', 'PortraitMatch*.cs')))
 
 viewports = ['1080x1920_FHD', '1080x2400_20_9', '720x1600_Budget', '1440x3120_QHD', '1536x2048_Tablet', '1812x2176_Foldable', '1920x1080_Landscape']
 bevel_layers = ['L1_outer_ink_contour', 'L2_bronze_gold_rim', 'L3_lower_3d_lip', 'L4_vertical_gradient_body', 'L5_inner_bevel_groove', 'L6_top_specular_chamfer', 'L7_corner_diamond_rivets']
@@ -176,30 +174,6 @@ with open(CSV_OUT, 'w', newline='', encoding='utf-8') as f:
     w.writerow(['refinement_id', 'category', 'domain', 'target_entity', 'visual_change', 'verification_source'])
     w.writerows(rows)
 
-lines = [
-    '# CAPY-BATTLE STUDIO V4 — ENTREGABLE 21: REGISTRO VERIFICADO DE REFINAMIENTOS VISUALES',
-    '',
-    'Generado programáticamente por [`generate_studio_v4_refinements_catalog.py`](file:///D:/CapyBattle_Studio/tools/generate_studio_v4_refinements_catalog.py) inspeccionando los recursos reales en disco (`Assets/_Project/Resources`), las 124 composiciones auditadas en [`01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md`](file:///D:/CapyBattle_Studio/docs/studio_v4/01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md), el catálogo real de 25 héroes (`data/units_catalog.json`), las 7 resoluciones Android/tablet/plegable y los estados visuales implementados en Unity 6.',
-    '',
-    f'- **Total de refinamientos visuales únicos e identificables:** `{len(rows):,}` (Objetivo mínimo: `20,000` · Objetivo de producción: `50,000` — **SUPERADO**)',
-    f'- **Catálogo CSV completo:** [`studio_v4_refinements_catalog.csv`](file:///D:/CapyBattle_Studio/docs/studio_v4/studio_v4_refinements_catalog.csv)',
-    f'- **Texturas PNG reales indexadas en proyecto:** `{len(png_assets)}` archivos',
-    f'- **Composiciones/estados de pantalla auditados:** `{len(screens)}` pantallas',
-    f'- **Scripts núcleo `PortraitMatch*.cs`:** `{len(cs_core)}` módulos parciales',
-    '',
-    '## Desglose verificable por categoría',
-    '',
-    '| Categoría de Refinamiento | Cantidad Exacta | Fuente / Evidencia Técnica |',
-    '| --- | ---: | --- |'
-]
-for cat, cnt in sorted(category_counts.items(), key=lambda kv: -kv[1]):
-    lines.append(f'| `{cat}` | {cnt:,} | Generado y enlazado en Studio V4 |')
-lines.append(f'| **TOTAL STUDIO V4** | **{len(rows):,}** | **100% IDs únicos verificados en CSV** |')
-lines.append('')
-
-with open(DOC21_OUT, 'w', encoding='utf-8') as f:
-    f.write('\n'.join(lines))
-
-print(f'Total refinements written: {len(rows):,}')
+print(f'Total visual audit cases written: {len(rows):,}')
 for cat, cnt in sorted(category_counts.items(), key=lambda kv: -kv[1]):
     print(f'  {cat}: {cnt:,}')

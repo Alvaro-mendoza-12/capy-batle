@@ -122,6 +122,7 @@
     gap: 18px;
   }
   .shot {
+    padding: 0; width: 100%; text-align: left; font: inherit;
     background: var(--card);
     border: 1px solid rgba(201,152,70,0.34);
     border-radius: 14px;
@@ -129,9 +130,10 @@
     cursor: zoom-in;
     transition: transform .15s ease, border-color .15s ease;
   }
+  .shot:focus-visible { outline: 3px solid var(--aqua); outline-offset: 3px; }
   .shot:hover { transform: translateY(-3px); border-color: var(--aqua); }
   .shot img { width: 100%; display: block; aspect-ratio: 9/16; object-fit: cover; }
-  .shot .cap { padding: 10px 12px; font-size: 0.82rem; color: var(--cream); }
+  .shot .cap { display: block; padding: 10px 12px; font-size: 0.82rem; color: var(--cream); }
   .shot .cap small { display: block; color: var(--muted); margin-top: 2px; font-size: 0.75rem; }
   dialog#lightbox {
     background: rgba(10,7,20,0.95);
@@ -143,7 +145,8 @@
     color: var(--cream);
   }
   dialog#lightbox::backdrop { background: rgba(0,0,0,0.75); }
-  dialog#lightbox img { max-height: 82vh; width: auto; display: block; border-radius: 8px; }
+  dialog#lightbox img { max-width: 100%; max-height: 76vh; width: auto; display: block; border-radius: 8px; }
+  .close-preview { background: transparent; border: 1px solid var(--rim); color: var(--cream); padding: 6px 12px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -151,9 +154,9 @@
   <h1>CAPY-BATTLE — Studio V4 Extreme Visual Overhaul</h1>
   <p class="sub">Comparativa interactiva real (1080×1920 GPU Unity) entre la línea base Studio V3 y la reconstrucción visual Studio V4.</p>
   <div class="kpis">
-    <div class="kpi">Refinamientos verificados: <strong>50,479</strong></div>
-    <div class="kpi">Composiciones auditadas: <strong>124</strong></div>
-    <div class="kpi">Tiras Idle 25/25 Héroes: <strong>100% animadas</strong></div>
+    <div class="kpi">Casos en la matriz visual: <strong>50.479</strong></div>
+    <div class="kpi">Composiciones inventariadas: <strong>124</strong></div>
+    <div class="kpi">Nuevas tiras RGBA: <strong>24 héroes y 5 enemigos</strong></div>
     <div class="kpi">Nuevas arenas 2.5D: <strong>Ruinas + Astral</strong></div>
     <div class="kpi">Shaders Studio V4: <strong>Capy/UiSheen + Capy/SpriteFX</strong></div>
   </div>
@@ -163,11 +166,15 @@
   <h2>1. Comparativa Directa ANTES (Studio V3) vs DESPUÉS (Studio V4)</h2>
   <div class="compare-grid" id="compareGrid"></div>
 
-  <h2>2. Galería Completa Studio V4 (20 Capturas GPU 1080×1920)</h2>
+  <h2>2. Ajustes de la revisión final</h2>
+  <div class="compare-grid" id="reviewGrid"></div>
+
+  <h2>3. Galería Studio V4 (20 capturas GPU 1080×1920)</h2>
   <div class="gallery" id="galleryGrid"></div>
 </main>
 
-<dialog id="lightbox" onclick="this.close()">
+<dialog id="lightbox" aria-labelledby="lbCap">
+  <form method="dialog"><button type="submit" class="close-preview" autofocus>Cerrar</button></form>
   <img id="lbImg" alt="Captura ampliada">
   <p id="lbCap" style="margin:8px 0 0; text-align:center; font-size:0.9rem;"></p>
 </dialog>
@@ -235,44 +242,60 @@ const gallery = [
   ["20_teatro_victoria_corona_estrellas_v4.png", "20 · Teatro de Victoria", "VictoryCrestV4 + 3 StarCrownGoldV4"]
 ];
 
-const cg = document.getElementById('compareGrid');
-pairs.forEach((p, idx) => {
-  const card = document.createElement('div');
-  card.className = 'card';
-  card.innerHTML = `
-    <h3>${p.title}</h3>
-    <p>${p.desc}</p>
-    <div class="slider-wrap" id="sw_${idx}">
-      <span class="tag before">ANTES · V3</span>
-      <span class="tag after">DESPUÉS · V4</span>
-      <img src="${p.before}" alt="Antes ${p.title}">
-      <div class="after-layer" id="al_${idx}"><img src="${p.after}" alt="Después ${p.title}"></div>
-      <div class="handle-line" id="hl_${idx}"></div>
-    </div>
-    <input class="range" type="range" min="0" max="100" value="52" aria-label="Comparador ${p.title}">
-  `;
-  const range = card.querySelector('input');
-  const al = card.querySelector(`#al_${idx}`);
-  const hl = card.querySelector(`#hl_${idx}`);
-  const sync = v => {
-    al.style.clipPath = `inset(0 0 0 ${v}%)`;
-    hl.style.left = `${v}%`;
-  };
-  sync(52);
-  range.addEventListener('input', e => sync(e.target.value));
-  cg.appendChild(card);
-});
+const reviews = [
+  ["04_equipo_insignias_clase_v4.png", "Equipo", "El indicador dorado muestra cuánto queda en la lista de héroes."],
+  ["05_coleccion_vitrina_idle_v4.png", "Colección", "La posición de la cuadrícula se ve junto al borde derecho."],
+  ["15_combate_pedestales_anillo_tactico_v4.png", "Alcance en combate", "El anillo translúcido deja ver las casillas y los personajes."],
+  ["19_teatro_derrota_blason_v4.png", "Resultado de derrota", "El título coral acompaña al blasón de derrota."],
+];
+const updated = new Set(reviews.map(([file]) => file));
+const reviewPairs = reviews.map(([file, title, desc]) => ({
+  title, desc, before: `../studio_v4_after/${file}`, after: `../studio_v4_final/${file}`,
+}));
+
+function renderComparisons(cg, comparisons, versionBefore, versionAfter) {
+  comparisons.forEach((p, idx) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <h3>${p.title}</h3>
+      <p>${p.desc}</p>
+      <div class="slider-wrap" id="sw_${idx}">
+        <span class="tag before">ANTES · ${versionBefore}</span>
+        <span class="tag after">DESPUÉS · ${versionAfter}</span>
+        <img src="${p.before}" alt="Antes ${p.title}">
+        <div class="after-layer" id="al_${idx}"><img src="${p.after}" alt="Después ${p.title}"></div>
+        <div class="handle-line" id="hl_${idx}"></div>
+      </div>
+      <input class="range" type="range" min="0" max="100" value="52" aria-label="Comparador ${p.title}">
+    `;
+    const range = card.querySelector('input');
+    const al = card.querySelector(`#al_${idx}`);
+    const hl = card.querySelector(`#hl_${idx}`);
+    const sync = v => {
+      al.style.clipPath = `inset(0 0 0 ${v}%)`;
+      hl.style.left = `${v}%`;
+    };
+    sync(52);
+    range.addEventListener('input', e => sync(e.target.value));
+    cg.appendChild(card);
+  });
+}
+renderComparisons(document.getElementById('compareGrid'), pairs, 'V3', 'V4');
+renderComparisons(document.getElementById('reviewGrid'), reviewPairs, 'V4', 'Revisión final');
 
 const gg = document.getElementById('galleryGrid');
 const lb = document.getElementById('lightbox');
 const lbImg = document.getElementById('lbImg');
 const lbCap = document.getElementById('lbCap');
 gallery.forEach(([file, title, sub]) => {
-  const el = document.createElement('div');
+  const el = document.createElement('button');
   el.className = 'shot';
-  el.innerHTML = `<img src="../studio_v4_after/${file}" loading="lazy" alt="${title}"><div class="cap"><strong>${title}</strong><small>${sub}</small></div>`;
+  el.type = 'button';
+  const src = `../studio_v4_${updated.has(file) ? "final" : "after"}/${file}`;
+  el.innerHTML = `<img src="${src}" loading="lazy" alt="${title}"><span class="cap"><strong>${title}</strong><small>${sub}</small></span>`;
   el.onclick = () => {
-    lbImg.src = `../studio_v4_after/${file}`;
+    lbImg.src = src;
     lbCap.textContent = `${title} — ${sub}`;
     lb.showModal();
   };

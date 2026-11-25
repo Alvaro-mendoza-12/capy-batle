@@ -3,7 +3,7 @@
 **Proyecto:** `CAPY-BATTLE` (`com.novvin.capybattle`) · Unity `6000.3.29f1` · Rama `main`  
 **Dirección Artística:** *Santuario Imperial de Jade, Cedro y Ámbar*  
 **Garantía de Invariantes:** `0` alteraciones a daño, HP, cadencias, costos de maná, oleadas, precios, probabilidades gacha, esquema `PlayerSavePayload`, checksum HMAC o contratos de servidor `https://conectate.tail9b267c.ts.net`.  
-**Estado:** **COMPLETADO, VERIFICADO 167/167 PRUEBAS Y EMPAQUETADO EN `.apk` / `.aab` v41 FIRMADO.**
+**Estado:** Informe histórico de `fdf0f21` y empaquetado de la v41. La auditoría de entrega registra las verificaciones de la revisión actual.
 
 ---
 
@@ -11,13 +11,13 @@
 
 | Indicador Verificado | Resultado Real Medido | Evidencia |
 | --- | --- | --- |
-| **Refinamientos visuales únicos (Meta ≥ 50.000)** | **`50,479` IDs únicos** (`V4-REF-00001` .. `V4-REF-50479`) | [`studio_v4_refinements_catalog.csv`](file:///D:/CapyBattle_Studio/docs/studio_v4/studio_v4_refinements_catalog.csv) · [`21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md`](file:///D:/CapyBattle_Studio/docs/studio_v4/21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md) |
+| **Casos de la matriz visual** | **`50,479` IDs de casos** (`V4-REF-00001` .. `V4-REF-50479`) | [`studio_v4_refinements_catalog.csv`](file:///D:/CapyBattle_Studio/docs/studio_v4/studio_v4_refinements_catalog.csv) · [`21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md`](file:///D:/CapyBattle_Studio/docs/studio_v4/21_REGISTRO_REFINAMIENTOS_VISUALES_V4.md) |
 | **Composiciones / estados auditados** | **124 composiciones** (`COMP-001` .. `COMP-124`) + 14 problemas raíz | [`01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md`](file:///D:/CapyBattle_Studio/docs/studio_v4/01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md) |
 | **Nuevas animaciones de héroes (`*_idle`)** | **24 nuevas tiras 8-frame** (25/25 héroes con ciclo idle real) | [`StudioV4ArtSynthesizer.cs`](file:///D:/CapyBattle_Studio/unity_project/Assets/_Project/Editor/StudioV4ArtSynthesizer.cs) |
 | **Nuevas animaciones enemigos/jefes (`*_walk`)** | **5 tiras 8-frame** (*AshShaman, VoidStalker, VenomHydra, MagmaEmperor, EclipseSovereign*) | [`PortraitMatch.CombatDepth.cs`](file:///D:/CapyBattle_Studio/unity_project/Assets/_Project/Scripts/Core/PortraitMatch.CombatDepth.cs) |
 | **Nuevas arenas 2.5D y arte UI pintado** | `ArenaRuinsV4`, `ArenaAstralV4`, `HubBackdropV4`, `PedestalStoneV4`, `TacticalRingV4`, 6×`ClassBadge_*`, `VictoryCrestV4`, `DefeatCrestV4`, `BossAlertBannerV4`, `BannerTreasuryV4`, `LightRayBeamV4`, `VignetteFrameV4`, `StarCrownGoldV4` | [`CapyArtImporter.cs`](file:///D:/CapyBattle_Studio/unity_project/Assets/_Project/Editor/CapyArtImporter.cs) |
 | **Pruebas Automatizadas Totales** | **167 / 167 aprobadas (0 fallos, 0 omitidas)**: Backend `5/5`, EditMode `43/43`, PlayMode `119/119` | [`StudioV4VisualAuditEditTests.cs`](file:///D:/CapyBattle_Studio/unity_project/Assets/_Project/Tests/EditMode/StudioV4VisualAuditEditTests.cs) · [`StudioV4VisualOverhaulPlaytest.cs`](file:///D:/CapyBattle_Studio/unity_project/Assets/_Project/Tests/PlayMode/StudioV4VisualOverhaulPlaytest.cs) |
-| **Capturas GPU `1080×1920` Verificadas** | **20 / 20 pantallas** inspeccionadas pixel a pixel sin solapes | [`VISOR_COMPARATIVO_STUDIO_V4.html`](file:///D:/CapyBattle_Studio/playtest/studio_v4_comparison/VISOR_COMPARATIVO_STUDIO_V4.html) |
+| **Capturas GPU `1080×1920` Verificadas** | **20 / 20 capturas de referencia** disponibles en Git | [`VISOR_COMPARATIVO_STUDIO_V4.html`](file:///D:/CapyBattle_Studio/playtest/studio_v4_comparison/VISOR_COMPARATIVO_STUDIO_V4.html) |
 
 ---
 

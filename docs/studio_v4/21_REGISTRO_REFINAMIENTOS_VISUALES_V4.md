@@ -1,27 +1,28 @@
-# CAPY-BATTLE STUDIO V4 — ENTREGABLE 21: REGISTRO VERIFICADO DE REFINAMIENTOS VISUALES
+# Registro y evidencia de refinamientos Studio V4
 
-Generado programáticamente por [`generate_studio_v4_refinements_catalog.py`](file:///D:/CapyBattle_Studio/tools/generate_studio_v4_refinements_catalog.py) inspeccionando los recursos reales en disco (`Assets/_Project/Resources`), las 124 composiciones auditadas en [`01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md`](file:///D:/CapyBattle_Studio/docs/studio_v4/01_AUDITORIA_VISUAL_TOTAL_E_INVENTARIO_120_ESTADOS.md), el catálogo real de 25 héroes (`data/units_catalog.json`), las 7 resoluciones Android/tablet/plegable y los estados visuales implementados en Unity 6.
+El [CSV](studio_v4_refinements_catalog.csv) contiene **50.479 casos de la matriz visual**, con 50.479 identificadores únicos, cero filas con campos vacíos y cero repeticiones exactas de los cinco campos de contenido. La matriz conserva su valor como inventario de combinaciones que pueden probarse.
 
-- **Total de refinamientos visuales únicos e identificables:** `50,479` (Objetivo mínimo: `20,000` · Objetivo de producción: `50,000` — **SUPERADO**)
-- **Catálogo CSV completo:** [`studio_v4_refinements_catalog.csv`](file:///D:/CapyBattle_Studio/docs/studio_v4/studio_v4_refinements_catalog.csv)
-- **Texturas PNG reales indexadas en proyecto:** `517` archivos
-- **Composiciones/estados de pantalla auditados:** `124` pantallas
-- **Scripts núcleo `PortraitMatch*.cs`:** `57` módulos parciales
+El [generador](../../tools/generate_studio_v4_refinements_catalog.py) multiplica las mismas capas y propiedades por escenarios, niveles, cuadros y resoluciones. Por ejemplo, su grupo de 6.076 filas de bisel aplica siete capas comunes a 124 composiciones en siete tamaños. La combinación añade una fila al registro aunque la implementación sea compartida. También enumera botones por índices y registra pases hipotéticos sobre PNG ya existentes. Los identificadores y los nombres de archivos no acreditan cambios independientes ni ejecuciones de prueba.
 
-## Desglose verificable por categoría
+## Inventario de casos
 
-| Categoría de Refinamiento | Cantidad Exacta | Fuente / Evidencia Técnica |
-| --- | ---: | --- |
-| `Enemies_Bosses_Wave_Visuals` | 9,720 | Generado y enlazado en Studio V4 |
-| `UI_Composition_Responsive_Audit` | 6,944 | Generado y enlazado en Studio V4 |
-| `Hub_Store_Boutique_Minigames` | 6,720 | Generado y enlazado en Studio V4 |
-| `Heroes_14State_Combat_Progression` | 6,300 | Generado y enlazado en Studio V4 |
-| `Controls_7State_Interaction` | 6,125 | Generado y enlazado en Studio V4 |
-| `UI_Sculpted_Bevel_7Layer` | 6,076 | Generado y enlazado en Studio V4 |
-| `Battlefield_25D_Diorama` | 5,184 | Generado y enlazado en Studio V4 |
-| `Texture_Asset_Production` | 2,068 | Generado y enlazado en Studio V4 |
-| `Shaders_Materials_Lighting` | 792 | Generado y enlazado en Studio V4 |
-| `Hero_FrameStrip_Synthesized` | 200 | Generado y enlazado en Studio V4 |
-| `Hero_FrameStrip_Combat` | 200 | Generado y enlazado en Studio V4 |
-| `Hero_ClassBadge_Emblem` | 150 | Generado y enlazado en Studio V4 |
-| **TOTAL STUDIO V4** | **50,479** | **100% IDs únicos verificados en CSV** |
+| Categoría | Filas |
+| --- | ---: |
+| Enemigos y jefes | 9.720 |
+| Composición adaptable | 6.944 |
+| Mercado, boutique y minijuegos | 6.720 |
+| Estados de héroes | 6.300 |
+| Interacción de controles | 6.125 |
+| Capas de bisel | 6.076 |
+| Arena 2.5D | 5.184 |
+| Texturas | 2.068 |
+| Shaders, materiales e iluminación | 792 |
+| Tiras idle | 200 |
+| Cuadros reservados a combate | 200 |
+| Emblemas de clase | 150 |
+
+## Cantidades trazables
+
+Desde `df1931f` hasta `fdf0f21` se añadieron **47 PNG con SHA-256 distintos y un shader nuevo** en `Assets/_Project/Resources`, con dos familias principales de imágenes. Hay 29 tiras RGBA de 1.024 × 128, 24 de reposo y cinco de enemigos. Hay 18 PNG adicionales de interfaces y entornos, entre ellos seis emblemas. El repo también incorpora 20 vistas GPU de 1.080 × 1.920 y cambios de presentación en 14 archivos C# existentes más un controlador nuevo. Estas cifras describen recursos, evidencias y archivos, con posibles cruces entre categorías. El repositorio no conserva correspondencia individual entre las 50.479 combinaciones y cambios visuales independientes.
+
+La revisión actual añadió tres correcciones comprobables en el código. El alcance del defensor usa un azul de baja opacidad, las listas de Equipo y Colección indican posición de desplazamiento, y el color de los resultados distingue victoria, derrota y abandono.
