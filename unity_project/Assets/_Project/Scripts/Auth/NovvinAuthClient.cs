@@ -275,6 +275,7 @@ namespace CapyMergeDefense.Auth
 
         private readonly HttpClient _http;
         private readonly bool _ownsHttp;
+        private readonly NovvinBackendDiscovery _discovery;
         public string BaseUrl { get; private set; }
 
         public NovvinAuthClient(string baseUrl = null, HttpMessageHandler customHandler = null)
@@ -285,7 +286,9 @@ namespace CapyMergeDefense.Auth
             BaseUrl = chosen.Trim().TrimEnd('/');
 
             _ownsHttp = customHandler == null;
-            _http = customHandler != null ? new HttpClient(customHandler, false) : new HttpClient();
+            _http = customHandler != null ? new HttpClient(customHandler, false) :
+                new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+            if (BaseUrl == DefaultProductionBaseUrl) _discovery = new NovvinBackendDiscovery();
             _http.Timeout = TimeSpan.FromSeconds(10);
             _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"CAPY-BATTLE/{Application.version}");
@@ -419,7 +422,7 @@ namespace CapyMergeDefense.Auth
             }
 
             var dto = JsonUtility.FromJson<NovvinSsoAuthorizeResponseDto>(raw.Data);
-            if (dto == null || string.IsNullOrWhiteSpace(dto.requestId))
+            if (dto == null || !TryGetSsoLinks(dto, BaseUrl, out var appLink, out var webLink))
                 return AuthResult<PendingPkceFlow>.Fail(AuthFailureReason.ServerUnavailable, "Respuesta SSO incompleta desde NOVVIN.", raw.StatusCode);
 
             return AuthResult<PendingPkceFlow>.Success(new PendingPkceFlow
@@ -430,10 +433,39 @@ namespace CapyMergeDefense.Auth
                 State = state,
                 Nonce = nonce,
                 RedirectUri = redirectUri,
-                AppDeepLink = dto.appDeepLink ?? "",
-                WebAuthorizeUrl = dto.webAuthorizeUrl ?? "",
+                AppDeepLink = appLink,
+                WebAuthorizeUrl = webLink,
                 Scopes = dto.scopes
             });
+        }
+
+        internal static bool TryGetSsoLinks(NovvinSsoAuthorizeResponseDto dto, string apiOrigin, out string app, out string web)
+        {
+            app = "";
+            web = "";
+            string id = dto?.requestId;
+            if (id == null || id.Length != 28 || !id.StartsWith("sso_", StringComparison.Ordinal) ||
+                !string.Equals(dto.clientId, ClientId, StringComparison.Ordinal)) return false;
+            for (int i = 4; i < id.Length; i++)
+            {
+                char c = id[i];
+                if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-')) return false;
+            }
+            string query = "?requestId=" + id + "&client=" + ClientId;
+            string reverse = "?client=" + ClientId + "&requestId=" + id;
+            const string native = "conectate://app-sso";
+            if (dto.appDeepLink == native + query || dto.appDeepLink == native + reverse) app = native + query;
+            if (Uri.TryCreate(dto.webAuthorizeUrl, UriKind.Absolute, out Uri uri) && string.IsNullOrEmpty(uri.UserInfo) &&
+                string.IsNullOrEmpty(uri.Fragment) && uri.AbsolutePath == "/app/capy-battle/authorize" &&
+                (uri.Query == query || uri.Query == reverse))
+            {
+                string origin = uri.GetLeftPart(UriPartial.Authority);
+                // Only permanent NOVVIN web origins own the user's web session. An expiring API alias is not a login host.
+                bool official = origin == "https://novvinapp.com" || origin == "https://www.novvinapp.com" || origin == DefaultProductionBaseUrl;
+                bool localFixture = uri.IsLoopback && origin == apiOrigin;
+                if (official || localFixture) web = origin + uri.AbsolutePath + query;
+            }
+            return web.Length != 0;
         }
 
         public async Task<AuthResult<NovvinSsoStatusResponseDto>> GetSsoStatusAsync(string requestId, CancellationToken ct = default)
@@ -722,23 +754,19 @@ namespace CapyMergeDefense.Auth
             if (string.IsNullOrWhiteSpace(avatarUrl))
                 return AuthResult<byte[]>.Fail(AuthFailureReason.InvalidToken, "La cuenta NOVVIN no tiene foto de perfil.");
 
-            string resolved = avatarUrl.Trim();
-            if (resolved.StartsWith("/", StringComparison.Ordinal))
-                resolved = BaseUrl + resolved;
-
-            if (!Uri.TryCreate(resolved, UriKind.Absolute, out Uri uri) ||
-                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-            {
-                return AuthResult<byte[]>.Fail(AuthFailureReason.InvalidToken, "URL de foto de NOVVIN inválida.");
-            }
-
             try
             {
+                string resolved = avatarUrl.Trim();
+                var baseUri = new Uri(await ResolveBaseUrlAsync(ct));
+                if (resolved.StartsWith("/", StringComparison.Ordinal) && !resolved.StartsWith("//", StringComparison.Ordinal))
+                    resolved = baseUri.GetLeftPart(UriPartial.Authority) + resolved;
+                if (!Uri.TryCreate(resolved, UriKind.Absolute, out Uri uri) || !string.IsNullOrEmpty(uri.UserInfo) ||
+                    (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
+                    return AuthResult<byte[]>.Fail(AuthFailureReason.InvalidToken, "URL de foto de NOVVIN inválida.");
                 using (var req = new HttpRequestMessage(HttpMethod.Get, uri))
                 {
                     if (!string.IsNullOrWhiteSpace(accessToken) &&
-                        Uri.TryCreate(BaseUrl, UriKind.Absolute, out Uri baseUri) &&
-                        uri.Host.Equals(baseUri.Host, StringComparison.OrdinalIgnoreCase))
+                        string.Equals(uri.GetLeftPart(UriPartial.Authority), baseUri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
                     {
                         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
                     }
@@ -768,9 +796,9 @@ namespace CapyMergeDefense.Auth
         private async Task<AuthResult<string>> SendJsonAsync(
             HttpMethod method, string path, string jsonBody, string bearerToken, CancellationToken ct)
         {
-            string url = BaseUrl + (path.StartsWith("/") ? path : "/" + path);
             try
             {
+                string url = (await ResolveBaseUrlAsync(ct)) + (path.StartsWith("/") ? path : "/" + path);
                 using (var req = new HttpRequestMessage(method, url))
                 {
                     if (!string.IsNullOrWhiteSpace(bearerToken))
@@ -805,6 +833,12 @@ namespace CapyMergeDefense.Auth
             {
                 return AuthResult<string>.Fail(AuthFailureReason.UnknownError, "Ocurrió un error al conectar con NOVVIN.");
             }
+        }
+
+        private async Task<string> ResolveBaseUrlAsync(CancellationToken ct)
+        {
+            if (_discovery != null) BaseUrl = await _discovery.ResolveAsync(_http, ct);
+            return BaseUrl;
         }
 
         private static NovvinGameTokenResponseDto SafeParseError(string raw)
