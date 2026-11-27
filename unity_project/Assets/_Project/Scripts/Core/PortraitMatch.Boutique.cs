@@ -616,7 +616,7 @@ namespace CapyMergeDefense.Core
         private void AnimateBoutiqueAndCosmetics(float now)
         {
             if (IsReducedMotionPreferred) now = 0f;
-            if (_boutiquePreviewModal != null && _boutiquePreviewModal.gameObject.activeInHierarchy &&
+            if (_pageStack.IsVisible(_boutiquePreviewModal) &&
                 CosmeticCatalog.TryGet(_previewItemId, out var spec))
             {
                 if (spec.Id == "skin_moon_archer")
@@ -649,7 +649,7 @@ namespace CapyMergeDefense.Core
             }
 
             // Animate Lobby Emote Bubble floating above Capi
-            if (_lobbyEmoteBubble != null && _lobbyEmoteBubble.gameObject.activeSelf)
+            if (_pageStack.IsVisible(_home) && _lobbyEmoteBubble != null && _lobbyEmoteBubble.gameObject.activeSelf)
             {
                 if (now >= _lobbyEmoteUntil || _livingCampers.Count == 0)
                 {
@@ -664,7 +664,7 @@ namespace CapyMergeDefense.Core
             }
 
             // Gentle glow breath on Lobby Refuge Decorations
-            if (_lobbyDecorLanterns != null && _lobbyDecorLanterns.gameObject.activeInHierarchy)
+            if (_pageStack.IsVisible(_home) && _lobbyDecorLanterns != null && _lobbyDecorLanterns.gameObject.activeInHierarchy)
                 _lobbyDecorLanterns.rectTransform.localScale = Vector3.one * (0.98f + 0.03f * Mathf.Sin(now * 2.2f));
         }
     }

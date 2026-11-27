@@ -313,8 +313,10 @@ namespace CapyMergeDefense.Core
             canvasScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             _stage = Rect("Aguas de Junco", canvasObject.transform, Vector2.zero, new Vector2(1080, 1920));
+            _pageStack = _stage.gameObject.AddComponent<PortraitPageStack>();
             FitSafeArea();
             _battle = Rect("Defensa", _stage, Vector2.zero, _stage.sizeDelta);
+            _pageStack.Track(_battle);
             _battle.gameObject.AddComponent<RectMask2D>();
             Texture2D storyArena = StoryImage("Arena");
             _campaignBackground = storyArena ?? Resources.Load<Texture2D>(Art + "thermal_grove_sun") ??
@@ -707,7 +709,7 @@ namespace CapyMergeDefense.Core
             {
                 _nextHudRefresh = now + (_playing ? .1f : .5f);
                 if (_playing) RefreshHud();
-                else if (_home.gameObject.activeInHierarchy) RefreshHomeBalance();
+                else if (_pageStack.IsVisible(_home)) RefreshHomeBalance();
             }
         }
 

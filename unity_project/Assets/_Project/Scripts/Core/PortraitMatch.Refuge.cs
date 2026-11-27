@@ -14,6 +14,7 @@ namespace CapyMergeDefense.Core
         private const int FestivalGold = 180;
         private Sprite _surface;
         private Texture2D _surfaceTexture;
+        private PortraitPageStack _pageStack;
         private RectTransform _home, _routesPanel, _festivalPanel, _intro, _introMark;
         private CanvasGroup _introFade, _introLogoFade;
         private Button _festivalReward;
@@ -97,6 +98,7 @@ namespace CapyMergeDefense.Core
         private void CreateHome()
         {
             _home = Rect("Campamento de las termas", _stage, Vector2.zero, _stage.sizeDelta);
+            _pageStack.Track(_home);
             Texture2D background = StoryImage("Refuge") ?? Resources.Load<Texture2D>(Art + "junco_refuge");
             RawImage landscape = AddArt(_home, background, background == null ? DeepTeal : Color.white);
             _portraitScenes.Add(landscape);
@@ -442,7 +444,7 @@ namespace CapyMergeDefense.Core
         {
             float now = Time.unscaledTime;
             TickStudioV4LobbyVisuals(now);
-            if (_home.gameObject.activeSelf)
+            if (_pageStack.IsVisible(_home))
             {
                 AnimateRefugeMotes(now);
                 AnimateLivingLobby(delta, now);
@@ -509,7 +511,7 @@ namespace CapyMergeDefense.Core
 
         private void RefreshHomeAndPulse()
         {
-            if (_home.gameObject.activeSelf) RefreshHomeBalance();
+            if (_pageStack.IsVisible(_home)) RefreshHomeBalance();
             RefreshPulse();
         }
 

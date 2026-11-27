@@ -4,6 +4,7 @@ using UnityEngine.UI;
 namespace CapyMergeDefense.Core
 {
     /// <summary>Continues the scene art past the 1080 × 1920 interaction canvas.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class PortraitSceneEdges : MaskableGraphic
     {
         private Texture _scene;

@@ -171,6 +171,7 @@ namespace CapyMergeDefense.Core
                 tab.targetGraphic.color = active ? new Color32(66, 56, 128, 240) : new Color(0.14f, 0.11f, 0.25f, 0.35f);
                 _hubIndicators[i].enabled = active;
             }
+            UpdateHubNavActiveArch((int)page, _hubButtons.Length);
             _hubNav.gameObject.SetActive(true);
             _hubNav.SetAsLastSibling();
         }
@@ -206,6 +207,11 @@ namespace CapyMergeDefense.Core
 
         private bool BackFromHubOverlay()
         {
+            if (_purchasePrompt.gameObject.activeSelf)
+            {
+                CloseConfirmationPrompt();
+                return true;
+            }
             if (_logoutConfirmPanel != null && _logoutConfirmPanel.gameObject.activeSelf)
             {
                 _logoutConfirmPanel.gameObject.SetActive(false);

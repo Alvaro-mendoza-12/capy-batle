@@ -171,31 +171,13 @@ namespace CapyMergeDefense.Core
             bool show = activeTabIndex >= 0 && activeTabIndex < tabCount;
             _hubNavActiveArchV4.gameObject.SetActive(show);
             if (!show) return;
-            // Align with tab layout centered inside _hubNav
-            float span = _hubNav.sizeDelta.x - 48f;
-            float step = span / tabCount;
-            float x = -span * 0.5f + step * (activeTabIndex + 0.5f);
+            float x = ((RectTransform)_hubButtons[activeTabIndex].transform).anchoredPosition.x;
             _hubNavActiveArchV4.anchoredPosition = new Vector2(x, 54f);
         }
 
         private void TickStudioV4LobbyVisuals(float unscaledNow)
         {
-            if (_hubNav != null && _hubNav.gameObject.activeInHierarchy)
-            {
-                int activeIdx = -1;
-                int tabCount = 0;
-                for (int i = 0; i < _hubNav.childCount; i++)
-                {
-                    var btn = _hubNav.GetChild(i).GetComponent<Button>();
-                    if (btn == null) continue;
-                    var img = btn.targetGraphic as Image;
-                    bool isGold = img != null && img.sprite != null && img.sprite.name.IndexOf("BtnGold", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (isGold || !btn.interactable) activeIdx = tabCount;
-                    tabCount++;
-                }
-                if (tabCount > 0) UpdateHubNavActiveArch(activeIdx, tabCount);
-            }
-            if (_home == null || !_home.gameObject.activeInHierarchy) return;
+            if (!_pageStack.IsVisible(_home)) return;
             bool reduced = IsReducedMotionPreferred;
             for (int i = 0; i < _lobbyRaysV4.Length; i++)
             {

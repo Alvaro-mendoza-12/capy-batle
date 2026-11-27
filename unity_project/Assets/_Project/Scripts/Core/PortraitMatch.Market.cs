@@ -21,6 +21,7 @@ namespace CapyMergeDefense.Core
         private RectTransform FullHubPage(string name)
         {
             var page = HubThemeRoot(name);
+            _pageStack.Track(page);
             var bgTex = V2Tex("UI/HubBackdropV4") ?? V2Tex("UI/HubBackdrop");
             if (bgTex != null)
             {

@@ -43,17 +43,21 @@ namespace CapyMergeDefense.Core
         {
             _purchasePrompt = HubPanel("Confirmación", out var page, 655);
             Label("Título", page, "Confirmar", new Vector2(-25, 222), new Vector2(793, 83), 55, Cream, true);
-            AddClose("Cancelar acción del refugio", page, 427, 240,
-                () => { _pendingConfirmation = null; _purchasePrompt.gameObject.SetActive(false); });
+            AddClose("Cancelar acción del refugio", page, 427, 240, CloseConfirmationPrompt);
             _confirmBody = Label("Coste y efecto", page, "", new Vector2(0, 41), new Vector2(841, 189), 41, Cream);
             _confirmButton = MakeButton("Confirmar acción del refugio", page, new Vector2(0, -190), new Vector2(735, 103), Saffron,
                 () =>
                 {
                     Action confirm = _pendingConfirmation;
-                    _pendingConfirmation = null;
-                    _purchasePrompt.gameObject.SetActive(false);
+                    CloseConfirmationPrompt();
                     confirm?.Invoke();
                 }, out _confirmAction);
+        }
+
+        private void CloseConfirmationPrompt()
+        {
+            _pendingConfirmation = null;
+            _purchasePrompt.gameObject.SetActive(false);
         }
 
         private void OpenConfirmation(string title, string description, bool available, Action confirm)
@@ -528,7 +532,7 @@ namespace CapyMergeDefense.Core
         private void AnimateLocalContent(float now)
         {
             AnimateGardenTrail(now);
-            if (_wardrobe.gameObject.activeInHierarchy)
+            if (_pageStack.IsVisible(_wardrobe))
                 FrameStripLibrary.ApplyLoop(_skinPreview, _stripLib.Get(MoonSkin + "_attack"), now, 4.5f);
             if (!_petPark.gameObject.activeInHierarchy) return;
             DrawCel(_parkWaterfall, (int)(now * 14f));
@@ -550,8 +554,7 @@ namespace CapyMergeDefense.Core
 
         private bool BackFromLocalContent()
         {
-            if (_purchasePrompt.gameObject.activeSelf) { _pendingConfirmation = null; _purchasePrompt.gameObject.SetActive(false); }
-            else if (_journeyPet.gameObject.activeSelf) _journeyPet.gameObject.SetActive(false);
+            if (_journeyPet.gameObject.activeSelf) _journeyPet.gameObject.SetActive(false);
             else if (_wardrobe.gameObject.activeSelf) _wardrobe.gameObject.SetActive(false);
             else if (_inventory.gameObject.activeSelf) _inventory.gameObject.SetActive(false);
             else if (_jumpPanel.gameObject.activeSelf) CloseJuncoJump();
@@ -570,8 +573,7 @@ namespace CapyMergeDefense.Core
 
         private void CloseLocalOverlays()
         {
-            _pendingConfirmation = null;
-            _purchasePrompt.gameObject.SetActive(false);
+            CloseConfirmationPrompt();
             _wardrobe.gameObject.SetActive(false);
             _inventory.gameObject.SetActive(false);
             CloseJuncoJump();
