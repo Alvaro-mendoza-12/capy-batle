@@ -1086,6 +1086,109 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void BossSpritesStayAboveNewEscortsAndBelowHealthAndTheRoarWarning()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("This draw-order regression samples a rendered pixel and requires a graphics device.");
+            _game.StartModeForTest(PortraitMatch.DefenseMode.Horde);
+            _game.JumpToWaveForTest(10);
+            _game.ForceSpawnBossForTest();
+            _game.JumpToWaveForTest(15);
+            _game.ForceSpawnBossForTest();
+            var ring = _root.GetComponentsInChildren<RawImage>(true).Single(image => image.name == "Telegrafiado jefe");
+            for (int tick = 0; tick < 200 && !ring.gameObject.activeInHierarchy; tick++)
+                _game.AdvanceMatch(.05f);
+            _game.SendMessage("RefreshHud");
+            Canvas.ForceUpdateCanvases();
+
+            var stack = _root.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Enemigos");
+            var bosses = stack.Find("Jefes").GetComponentsInChildren<RawImage>();
+            var escorts = stack.Find("Invasores").GetComponentsInChildren<RawImage>();
+            Assert.AreEqual(2, bosses.Length);
+            Assert.IsTrue(bosses.Any(image => image.texture.name.Contains("ObsidianColossus")));
+            Assert.IsTrue(bosses.Any(image => image.texture.name.Contains("VenomHydra")));
+            Assert.Greater(escorts.Length, 0, "A newly spawned escort must share the scene with the bosses.");
+            var bars = stack.Find("Salud de invasores").GetComponentsInChildren<RawImage>();
+            Assert.AreEqual(bosses.Length + escorts.Length, bars.Count(image => image.name == "Salud"));
+            Assert.IsTrue(ring.gameObject.activeInHierarchy);
+            var meter = _root.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Indicador del caimán");
+            var viewport = _root.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Recorte de la arena");
+            Assert.AreSame(meter.parent, viewport.parent);
+            Assert.Greater(meter.GetSiblingIndex(), viewport.GetSiblingIndex());
+
+            // Opaque markers isolate drawing order from each frame's transparent margins.
+            var spot = new Vector2(0f, -170f);
+            var colossus = bosses.Single(image => image.texture.name.Contains("ObsidianColossus"));
+            var hydra = bosses.Single(image => image.texture.name.Contains("VenomHydra"));
+            foreach (var escort in escorts) PaintOrderMarker(escort, spot, Color.red);
+            PaintOrderMarker(colossus, spot, Color.blue);
+            PaintOrderMarker(hydra, spot, Color.green);
+            VisualVerificationPlaytest.WithPortraitCamera(_root.GetComponentInChildren<Canvas>(), (camera, target) =>
+            {
+                Vector2 pixel = RectTransformUtility.WorldToScreenPoint(camera, hydra.rectTransform.position);
+                AssertRenderedColor(camera, target, pixel, Color.green, "The active Hydra must cover its escorts and the earlier boss.");
+                hydra.enabled = false;
+                AssertRenderedColor(camera, target, pixel, Color.blue, "The earlier Colossus must also render above new escorts.");
+                colossus.enabled = false;
+                AssertRenderedColor(camera, target, pixel, Color.red, "The escorts must actually occupy the sampled pixel.");
+                colossus.enabled = hydra.enabled = true;
+
+                var bar = bars.First(image => image.name == "Salud");
+                ((RectTransform)bar.transform.parent).anchoredPosition = spot;
+                PaintOrderMarker(bar, Vector2.zero, Color.yellow);
+                AssertRenderedColor(camera, target, pixel, Color.yellow, "A health bar must remain visible over both bodies.");
+                PaintOrderMarker(ring, spot, Color.magenta);
+                AssertRenderedColor(camera, target, pixel, Color.magenta, "The roar warning must appear over bodies and health bars.");
+            });
+
+            _game.FinishMatchForTest(false);
+            Assert.IsEmpty(stack.Find("Salud de invasores").GetComponentsInChildren<RawImage>());
+            Press("Cerrar resultado");
+            _game.StartModeForTest(PortraitMatch.DefenseMode.Horde);
+            for (int tick = 0; tick < 150 && stack.Find("Invasores").GetComponentsInChildren<RawImage>().Length == 0; tick++)
+                _game.AdvanceMatch(.05f);
+            Assert.IsNotEmpty(stack.Find("Invasores").GetComponentsInChildren<RawImage>());
+            Assert.IsEmpty(stack.Find("Jefes").GetComponentsInChildren<RawImage>(), "Pooled enemies must draw in their current role.");
+        }
+
+        private static void PaintOrderMarker(RawImage graphic, Vector2 center, Color color)
+        {
+            graphic.texture = Texture2D.whiteTexture;
+            graphic.uvRect = new Rect(0f, 0f, 1f, 1f);
+            graphic.material = null;
+            graphic.color = color;
+            var rect = graphic.rectTransform;
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = center;
+            rect.sizeDelta = Vector2.one * 48f;
+            rect.localScale = Vector3.one;
+            rect.localRotation = Quaternion.identity;
+        }
+
+        private static void AssertRenderedColor(Camera camera, RenderTexture target, Vector2 point, Color expected, string description)
+        {
+            Canvas.ForceUpdateCanvases();
+            camera.Render();
+            var previous = RenderTexture.active;
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            try
+            {
+                RenderTexture.active = target;
+                pixel.ReadPixels(new Rect(Mathf.Floor(point.x), Mathf.Floor(point.y), 1, 1), 0, 0);
+                pixel.Apply();
+                Color actual = pixel.GetPixel(0, 0);
+                Assert.AreEqual(expected.r, actual.r, .12f, description + " red");
+                Assert.AreEqual(expected.g, actual.g, .12f, description + " green");
+                Assert.AreEqual(expected.b, actual.b, .12f, description + " blue");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(pixel);
+            }
+        }
+
+        [Test]
         public void TheTutorialCanBeSkippedAndCampaignStartsWithEmptyBoard()
         {
             Assert.IsTrue(_game.StartFirstPlayTutorial());

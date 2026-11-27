@@ -627,9 +627,20 @@ namespace CapyMergeDefense.Tests.PlayMode
             PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
         }
 
-        internal static void CaptureCanvas(Canvas canvas, string directory, string filename)
+        internal static void CaptureCanvas(Canvas canvas, string directory, string filename, RectTransform subject = null)
         {
             Directory.CreateDirectory(directory);
+            WithPortraitCamera(canvas, (camera, target) =>
+            {
+                Snap(camera, target, directory, filename);
+                if (subject == null) return;
+                Vector2 center = RectTransformUtility.WorldToScreenPoint(camera, subject.TransformPoint(subject.rect.center));
+                Debug.Log($"[CreatureCapture] {filename} {Mathf.RoundToInt(center.x)} {target.height - Mathf.RoundToInt(center.y)}");
+            });
+        }
+
+        internal static void WithPortraitCamera(Canvas canvas, Action<Camera, RenderTexture> inspect)
+        {
             var previousMode = canvas.renderMode;
             var previousCamera = canvas.worldCamera;
             float previousDistance = canvas.planeDistance;
@@ -656,7 +667,8 @@ namespace CapyMergeDefense.Tests.PlayMode
                 match.ApplyResponsiveLayoutForTest(new Vector2Int(target.width, target.height),
                     new Rect(0f, 0f, target.width, target.height));
                 match.SendMessage("RefreshHud");
-                Snap(camera, target, directory, filename);
+                Canvas.ForceUpdateCanvases();
+                inspect(camera, target);
             }
             finally
             {

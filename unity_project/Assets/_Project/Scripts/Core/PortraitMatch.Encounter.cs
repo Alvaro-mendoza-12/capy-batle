@@ -381,8 +381,7 @@ namespace CapyMergeDefense.Core
                     FrameStripLibrary.ApplyFrame(child.Art, child.WalkStrip, 0);
                     child.Art.rectTransform.sizeDelta = Vector2.one * 96f;
                     Vector2 uiStart = (Vector2)(req.WorldPos + offset) * 100f;
-                    child.Art.rectTransform.anchoredPosition = uiStart;
-                    child.Art.gameObject.SetActive(true);
+                    ShowEnemyArt(child, uiStart);
                     if (child.Shadow != null)
                     {
                         child.Shadow.rectTransform.sizeDelta = new Vector2(68f, 22f);

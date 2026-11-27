@@ -63,6 +63,7 @@ namespace CapyMergeDefense.Core
             public EnemyEntity Enemy;
             public RawImage Art;
             public RawImage Shadow;
+            public RectTransform HealthBar;
             public RectTransform Health;
             public RawImage HealthImage;
             public Color Tint;
@@ -111,7 +112,7 @@ namespace CapyMergeDefense.Core
         internal AuthoritativeClockGuard ClockGuard => _clockGuard;
         internal CloudSaveRetryCoordinator CloudSync => _cloudSync;
         private static readonly Vector2 ArenaCenter = new Vector2(0, -73);
-        private RectTransform _stage, _battle, _battleWorld, _enemyShadowLayer, _enemyLayer, _progress, _portal, _crystal;
+        private RectTransform _stage, _battle, _battleWorld, _enemyShadowLayer, _enemyLayer, _bossArtLayer, _enemyHealthLayer, _progress, _portal, _crystal;
         private Font _hubHeadingFont;
         private Font _font;
         private Font _displayFont;
@@ -339,7 +340,10 @@ namespace CapyMergeDefense.Core
 
             RectTransform seatsLayer = Rect("Piedras de colocación", _battleWorld, Vector2.zero, Vector2.zero);
             _enemyShadowLayer = Rect("Sombras de enemigos", _battleWorld, Vector2.zero, Vector2.zero);
-            _enemyLayer = Rect("Enemigos", _battleWorld, Vector2.zero, Vector2.zero);
+            var creatures = Rect("Enemigos", _battleWorld, Vector2.zero, Vector2.zero);
+            _enemyLayer = Rect("Invasores", creatures, Vector2.zero, Vector2.zero);
+            _bossArtLayer = Rect("Jefes", creatures, Vector2.zero, Vector2.zero);
+            _enemyHealthLayer = Rect("Salud de invasores", creatures, Vector2.zero, Vector2.zero);
             RectTransform dragLayer = Rect("Arrastre", _battleWorld, Vector2.zero, Vector2.zero);
             for (int i = 0; i < _units.Length; i++)
             {
@@ -832,7 +836,7 @@ namespace CapyMergeDefense.Core
                 Vector2 flyOffset = view.Enemy.isFlying
                     ? new Vector2(0f, 26f + Mathf.Sin(_matchClock * 6.5f + i) * 6f)
                     : Vector2.zero;
-                view.Art.rectTransform.anchoredPosition = next + flyOffset;
+                PositionEnemyArt(view, next + flyOffset);
                 if (view.Enemy.isBoss) UpdateStudioV4BossSpriteFx(view);
                 if (view.Shadow != null)
                     view.Shadow.rectTransform.anchoredPosition = next + new Vector2(0, -view.Art.rectTransform.sizeDelta.y * (view.Enemy.isFlying ? 0.44f : 0.34f));
@@ -962,8 +966,7 @@ namespace CapyMergeDefense.Core
             float artWidth = width * 1.06f;
             view.Art.rectTransform.sizeDelta = Vector2.one * artWidth;
             Vector2 startAt = (Vector2)route[0] * 100;
-            view.Art.rectTransform.anchoredPosition = startAt;
-            view.Art.gameObject.SetActive(true);
+            ShowEnemyArt(view, startAt);
             if (view.Shadow != null)
             {
                 view.Shadow.rectTransform.sizeDelta = new Vector2(artWidth * 0.68f, artWidth * 0.22f);
@@ -973,6 +976,25 @@ namespace CapyMergeDefense.Core
             if (view.HealthImage != null) view.HealthImage.color = Mint;
             _enemies.Add(view);
             _targets.Add(view.Enemy);
+        }
+
+        private void ShowEnemyArt(EnemyView view, Vector2 position)
+        {
+            var layer = view.Enemy.isBoss ? _bossArtLayer : _enemyLayer;
+            var sprite = view.Art.rectTransform;
+            if (sprite.parent != layer) sprite.SetParent(layer, false);
+            if (view.Enemy.isBoss) sprite.SetAsLastSibling();
+            PositionEnemyArt(view, position);
+            view.Health.localScale = Vector3.one;
+            view.HealthBar.gameObject.SetActive(true);
+            view.Art.gameObject.SetActive(true);
+        }
+
+        private static void PositionEnemyArt(EnemyView view, Vector2 position)
+        {
+            var sprite = view.Art.rectTransform;
+            sprite.anchoredPosition = position;
+            view.HealthBar.anchoredPosition = position + Vector2.down * (.45f * sprite.sizeDelta.y);
         }
 
         private EnemyView CreateEnemy()
@@ -988,12 +1010,12 @@ namespace CapyMergeDefense.Core
             shadow.color = new Color(0.11f, 0.07f, 0.19f, 0.56f);
             shadow.gameObject.SetActive(false);
             var image = AddArt(Rect("Mapache", _enemyLayer, Vector2.zero, Vector2.one * 114), null, Cream);
-            var hpBack = Rect("Marco salud", image.transform, new Vector2(0, -48), new Vector2(68, 10));
+            var hpBack = Rect("Marco salud", _enemyHealthLayer, Vector2.zero, new Vector2(68, 10));
             AddArt(hpBack, null, new Color32(22, 14, 34, 232));
             var health = Rect("Salud", hpBack, new Vector2(-31, 0), new Vector2(62, 6));
             health.pivot = new Vector2(0, 0.5f);
             var healthImg = AddArt(health, null, Mint);
-            return new EnemyView { Enemy = enemy, Art = image, Shadow = shadow, Health = health, HealthImage = healthImg };
+            return new EnemyView { Enemy = enemy, Art = image, Shadow = shadow, HealthBar = hpBack, Health = health, HealthImage = healthImg };
         }
 
         private void RecycleAt(int index)
@@ -1007,6 +1029,7 @@ namespace CapyMergeDefense.Core
                 view.Art.gameObject.SetActive(false);
             }
             if (view.Shadow != null) view.Shadow.gameObject.SetActive(false);
+            view.HealthBar.gameObject.SetActive(false);
             _enemies.RemoveAt(index);
             _targets.RemoveAt(index);
             _pool.Push(view);
