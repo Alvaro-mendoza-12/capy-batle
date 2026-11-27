@@ -4,8 +4,8 @@ using UnityEngine.Audio;
 
 namespace CapyMergeDefense.Audio
 {
-    public enum MusicTrack { None, Refuge, Battle, Boss, Lodge, Winter, Desert, Jungle, EventFestival }
-    public enum AmbienceTrack { None, ForestStream, Marsh, Fireplace, WinterWind, DesertWind, JungleNight }
+    public enum MusicTrack { None, Refuge, Battle, Boss, Lodge, Winter, Desert, Jungle, EventFestival, Basalt, Eclipse }
+    public enum AmbienceTrack { None, ForestStream, Marsh, Fireplace, WinterWind, DesertWind, JungleNight, Caldera, Astral }
 
     /// <summary>
     /// Full multi-channel studio audio manager with Master/Music/SFX/Ambience/UI buses,
@@ -27,13 +27,17 @@ namespace CapyMergeDefense.Audio
         private AudioMixer _mixer;
         private AudioSource _musicA;
         private AudioSource _musicB;
-        private AudioSource _ambience;
+        private AudioSource _ambienceA, _ambienceB, _biomeResponse;
         private readonly AudioSource[] _sfxPool = new AudioSource[10];
         private readonly AudioSource[] _uiPool = new AudioSource[3];
         private int _sfxCursor;
         private int _uiCursor;
         private bool _usingA = true;
+        private bool _usingAmbienceA = true;
         private float _crossfade = 1f;
+        private float _ambienceFade = 1f;
+        private bool _battlePaused, _inBackground;
+        private MusicTrack _battleTheme;
         private MusicTrack _currentMusic = MusicTrack.None;
         private AmbienceTrack _currentAmbience = AmbienceTrack.None;
 
@@ -68,7 +72,9 @@ namespace CapyMergeDefense.Audio
 
             _musicA = MakeChannel("BGM_A", true, musicGroup);
             _musicB = MakeChannel("BGM_B", true, musicGroup);
-            _ambience = MakeChannel("Ambience", true, ambienceGroup);
+            _ambienceA = MakeChannel("Ambience", true, ambienceGroup);
+            _ambienceB = MakeChannel("Ambience_B", true, ambienceGroup);
+            _biomeResponse = MakeChannel("Biome response", false, ambienceGroup);
             for (int i = 0; i < _sfxPool.Length; i++)
                 _sfxPool[i] = MakeChannel("SFX_" + i, false, sfxGroup);
             for (int i = 0; i < _uiPool.Length; i++)
@@ -103,18 +109,22 @@ namespace CapyMergeDefense.Audio
             return clip;
         }
 
-        private void Update()
+        private void Update() => AdvanceFades(Time.unscaledDeltaTime);
+
+        internal void AdvanceFades(float delta)
         {
+            if (_battlePaused || _inBackground || (_crossfade >= 1f && _ambienceFade >= 1f)) return;
             if (_crossfade < 1f)
             {
-                _crossfade = Mathf.Min(1f, _crossfade + Time.unscaledDeltaTime * 1.4f);
-                ApplyVolumes();
-                if (_crossfade >= 1f)
-                {
-                    AudioSource prev = _usingA ? _musicB : _musicA;
-                    if (prev.isPlaying) prev.Stop();
-                }
+                _crossfade = Mathf.Min(1f, _crossfade + delta * 1.4f);
+                if (_crossfade >= 1f) (_usingA ? _musicB : _musicA).Stop();
             }
+            if (_ambienceFade < 1f)
+            {
+                _ambienceFade = Mathf.Min(1f, _ambienceFade + delta * 2f);
+                if (_ambienceFade >= 1f) (_usingAmbienceA ? _ambienceB : _ambienceA).Stop();
+            }
+            ApplyVolumes();
         }
 
         public void SetMuted(bool muted)
@@ -147,7 +157,10 @@ namespace CapyMergeDefense.Audio
             AudioSource prev = _usingA ? _musicB : _musicA;
             if (active != null) active.volume = musicTarget * _crossfade;
             if (prev != null) prev.volume = musicTarget * (1f - _crossfade);
-            if (_ambience != null) _ambience.volume = master * AmbienceVolume;
+            float environment = master * AmbienceVolume;
+            if (_ambienceA != null) _ambienceA.volume = environment * (_usingAmbienceA ? _ambienceFade : 1f - _ambienceFade);
+            if (_ambienceB != null) _ambienceB.volume = environment * (_usingAmbienceA ? 1f - _ambienceFade : _ambienceFade);
+            if (_biomeResponse != null) _biomeResponse.volume = environment * .83f;
             foreach (AudioSource src in _sfxPool)
                 if (src != null) src.mute = Muted;
             foreach (AudioSource src in _uiPool)
@@ -168,6 +181,8 @@ namespace CapyMergeDefense.Audio
                 MusicTrack.Desert => "bgm_desert",
                 MusicTrack.Jungle => "bgm_jungle",
                 MusicTrack.EventFestival => "bgm_event_festival",
+                MusicTrack.Basalt => "bgm_basalt",
+                MusicTrack.Eclipse => "bgm_eclipse",
                 _ => null
             };
             if (clipName == null)
@@ -183,6 +198,7 @@ namespace CapyMergeDefense.Audio
             next.clip = clip;
             next.time = 0f;
             next.Play();
+            if (_battlePaused || _inBackground) next.Pause();
             _crossfade = 0f;
             ApplyVolumes();
         }
@@ -199,18 +215,94 @@ namespace CapyMergeDefense.Audio
                 AmbienceTrack.WinterWind => "amb_winter_wind",
                 AmbienceTrack.DesertWind => "amb_desert_wind",
                 AmbienceTrack.JungleNight => "amb_jungle_night",
+                AmbienceTrack.Caldera => "amb_caldera",
+                AmbienceTrack.Astral => "amb_astral",
                 _ => null
             };
             if (clipName == null)
             {
-                _ambience.Stop();
+                _ambienceA.Stop();
+                _ambienceB.Stop();
                 return;
             }
             AudioClip clip = Load(clipName);
             if (clip == null) return;
-            _ambience.clip = clip;
-            _ambience.Play();
+            _usingAmbienceA = !_usingAmbienceA;
+            AudioSource next = _usingAmbienceA ? _ambienceA : _ambienceB;
+            next.clip = clip;
+            next.Play();
+            if (_battlePaused || _inBackground) next.Pause();
+            _ambienceFade = 0f;
             ApplyVolumes();
+        }
+
+        internal void BeginBattle(MusicTrack music, AmbienceTrack environment)
+        {
+            _battleTheme = music;
+            SetBattlePaused(false);
+            SetMusic(music);
+            SetAmbience(environment);
+        }
+
+        internal void SetWaveMusic(bool boss)
+        {
+            if (_battleTheme != MusicTrack.None) SetMusic(boss ? MusicTrack.Boss : _battleTheme);
+        }
+
+        internal void EndBattle()
+        {
+            _battleTheme = MusicTrack.None;
+            _biomeResponse.Stop();
+            _biomeResponse.clip = null;
+            SetBattlePaused(false);
+        }
+
+        internal void SoundBiomeNode()
+        {
+            if (_battleTheme == MusicTrack.None || _battlePaused || _inBackground || Muted ||
+                MasterVolume <= .001f || AmbienceVolume <= .001f) return;
+            string name = _currentAmbience switch
+            {
+                AmbienceTrack.WinterWind => "node_glacier",
+                AmbienceTrack.JungleNight => "node_canopy",
+                AmbienceTrack.DesertWind or AmbienceTrack.Caldera => "node_basalt",
+                AmbienceTrack.Astral => "node_eclipse",
+                _ => "node_spring"
+            };
+            _biomeResponse.clip = Load(name);
+            if (_biomeResponse.clip != null) _biomeResponse.Play();
+        }
+
+        internal void SetBattlePaused(bool paused)
+        {
+            if (_battlePaused == paused) return;
+            _battlePaused = paused;
+            ApplyPlaybackPause();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            _inBackground = paused;
+            ApplyPlaybackPause();
+        }
+
+        private void ApplyPlaybackPause()
+        {
+            bool pause = _battlePaused || _inBackground;
+            PauseChannel(_musicA, pause);
+            PauseChannel(_musicB, pause);
+            PauseChannel(_ambienceA, pause);
+            PauseChannel(_ambienceB, pause);
+            PauseChannel(_biomeResponse, pause);
+            foreach (var source in _sfxPool) PauseChannel(source, pause);
+            foreach (var source in _uiPool) PauseChannel(source, _inBackground);
+        }
+
+        private static void PauseChannel(AudioSource source, bool pause)
+        {
+            if (source == null) return;
+            if (pause) source.Pause();
+            else source.UnPause();
         }
 
         private bool PassCooldown(string clipName, float minCooldown)
@@ -225,7 +317,7 @@ namespace CapyMergeDefense.Audio
 
         public void PlayUi(string clipName, float volumeScale = 0.72f, float pitchJitter = 0.03f)
         {
-            if (Muted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
+            if (_inBackground || Muted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
             if (!PassCooldown(clipName, 0.03f)) return;
             AudioClip clip = Load(clipName);
             if (clip == null) return;
@@ -237,7 +329,7 @@ namespace CapyMergeDefense.Audio
 
         public void PlaySfx(string clipName, float volumeScale = 1f, float pitchJitter = 0.05f, float minCooldown = 0.025f)
         {
-            if (Muted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
+            if (_inBackground || _battlePaused || Muted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
             if (!PassCooldown(clipName, minCooldown)) return;
             AudioClip clip = Load(clipName);
             if (clip == null) return;

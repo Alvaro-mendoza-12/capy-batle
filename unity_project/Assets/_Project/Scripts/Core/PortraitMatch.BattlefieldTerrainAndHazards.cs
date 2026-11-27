@@ -93,21 +93,16 @@ namespace CapyMergeDefense.Core
 
         private DefenseMode ActiveBiomeClimate()
         {
-            if (_mode == DefenseMode.Campaign)
-            {
-                int reg = Data.JourneyRules.Region(_routeLevel);
-                if (reg >= 5) return DefenseMode.EclipseTower;
-                if (reg == 4) return DefenseMode.Desert; // Basalt Crater handles volcano flag via _routeLevel >= 25
-                return CampaignClimate;
-            }
-            return _mode;
+            if (IsEclipseBiomeActive) return DefenseMode.EclipseTower;
+            return _mode == DefenseMode.Campaign ? CampaignClimate : _mode;
         }
 
         private bool IsVolcanoBiomeActive =>
-            _mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) == 4;
+            _mode == DefenseMode.Campaign && (Data.JourneyRules.Region(_routeLevel) - 1) % 5 == 3;
 
         private bool IsEclipseBiomeActive =>
-            _mode == DefenseMode.EclipseTower || (_mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) >= 5);
+            _mode == DefenseMode.EclipseTower ||
+            (_mode == DefenseMode.Campaign && (Data.JourneyRules.Region(_routeLevel) - 1) % 5 == 4);
 
         private string CurrentBiomeNodeTitle()
         {
@@ -289,7 +284,7 @@ namespace CapyMergeDefense.Core
             }
 
             SpawnRingBurst(new Vector2(0, 40), GoldStar, 320f, 0.42f);
-            _audioManager?.PlaySfx("sfx_merge_nova", 0.78f, 0.08f);
+            _audioManager?.SoundBiomeNode();
             TriggerHaptic(1);
             _status.text = $"{nodeTitle} activado sobre {hitCount} invasores.";
             RefreshBiomeInteractiveNodeUi();

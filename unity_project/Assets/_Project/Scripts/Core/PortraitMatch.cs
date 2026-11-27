@@ -566,23 +566,18 @@ namespace CapyMergeDefense.Core
                 AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: true, won: false, abandoned: false);
             ResetCombatDepthMatchState();
             GiveFirstCampaignArcher(BeginBattleLesson()); // Zero auto-deployed units on any mode!
-            DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
-            _audioManager?.SetMusic(climate switch
+            var (music, ambience) = ActiveBiomeClimate() switch
             {
-                DefenseMode.BossRush => MusicTrack.Boss,
-                DefenseMode.Frost => MusicTrack.Winter,
-                DefenseMode.Desert => MusicTrack.Desert,
-                DefenseMode.Jungle => MusicTrack.Jungle,
-                _ => MusicTrack.Battle
-            });
-            _audioManager?.SetAmbience(climate switch
-            {
-                DefenseMode.Campaign => AmbienceTrack.ForestStream,
-                DefenseMode.Frost => AmbienceTrack.WinterWind,
-                DefenseMode.Desert => AmbienceTrack.DesertWind,
-                DefenseMode.Jungle => AmbienceTrack.JungleNight,
-                _ => AmbienceTrack.Marsh
-            });
+                DefenseMode.Desert when IsVolcanoBiomeActive => (MusicTrack.Basalt, AmbienceTrack.Caldera),
+                DefenseMode.EclipseTower => (MusicTrack.Eclipse, AmbienceTrack.Astral),
+                DefenseMode.Frost => (MusicTrack.Winter, AmbienceTrack.WinterWind),
+                DefenseMode.Desert => (MusicTrack.Desert, AmbienceTrack.DesertWind),
+                DefenseMode.Jungle => (MusicTrack.Jungle, AmbienceTrack.JungleNight),
+                DefenseMode.Campaign => (MusicTrack.Battle, AmbienceTrack.ForestStream),
+                DefenseMode.BossRush => (MusicTrack.Boss, AmbienceTrack.Marsh),
+                _ => (MusicTrack.Battle, AmbienceTrack.Marsh)
+            };
+            _audioManager?.BeginBattle(music, ambience);
             _status.text = mode switch
             {
                 DefenseMode.Horde => "Resiste las oleadas. Un jefe llega cada cinco.",
@@ -625,9 +620,9 @@ namespace CapyMergeDefense.Core
                     : 10 + (wave - 1) * 2;
             _remainingToSpawn = _plannedEnemies;
             _spawnDelay = delay;
+            _audioManager?.SetWaveMusic(IsBossWave);
             if (IsBossWave)
             {
-                _audioManager?.SetMusic(MusicTrack.Boss);
                 _status.text = _mode == DefenseMode.Flood
                     ? "Guarda el Pulso termal para frenar al jefe."
                     : "Guarda el Pulso termal para interrumpir el rugido del jefe.";
@@ -1081,6 +1076,7 @@ namespace CapyMergeDefense.Core
             _playing = false;
             _guidedDrag?.CancelDrag();
             _matchPaused = false;
+            _audioManager?.EndBattle();
             ResetBattleSpeed();
             ClearTerrainHazardsState();
             _pendingSplitSpawns.Clear();

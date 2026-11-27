@@ -465,6 +465,7 @@ namespace CapyMergeDefense.Core
             if (_aiming) _status.text = "Pulso listo para usar.";
             CancelAim();
             _matchPaused = true;
+            _audioManager?.SetBattlePaused(true);
             SyncBattleTimeScale();
             _guidedDrag?.CancelDrag();
             RefreshBattleLessonVisibility();
@@ -477,6 +478,7 @@ namespace CapyMergeDefense.Core
         private void ResumeMatch()
         {
             _matchPaused = false;
+            _audioManager?.SetBattlePaused(false);
             SyncBattleTimeScale();
             RefreshBattleLessonVisibility();
             _pausePanel.gameObject.SetActive(false);
