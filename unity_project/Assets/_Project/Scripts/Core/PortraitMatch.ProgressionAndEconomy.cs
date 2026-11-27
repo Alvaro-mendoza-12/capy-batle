@@ -85,27 +85,21 @@ namespace CapyMergeDefense.Core
             {
                 int idx = i;
                 var spec = MissionsAndAlbumCatalog.MarketSupplyBundles[i];
-                float y = 212f - i * 234f;
-                var card = HubCard("Suministro_" + spec.Id, parent, new Vector2(0, y), new Vector2(931, 212),
+                float y = 178f - i * 335f;
+                var card = HubCard("Suministro_" + spec.Id, parent, new Vector2(0, y), new Vector2(931, 304),
                     HubSlate, spec.UsesGems ? HubAmber : HubAccent);
-                AddV2Icon(card, spec.IconKey, new Vector2(-378, 10), new Vector2(92, 92));
-
-                var tagLbl = Label("EtiquetaValor", card, spec.ValueTag, new Vector2(-106, 68), new Vector2(416, 30), 21,
+                AddV2Icon(card, spec.IconKey, new Vector2(-369, 65), Vector2.one * 111);
+                MarketLine("EtiquetaValor", card, spec.ValueTag, 55, 100, 678, 38, 27,
                     spec.UsesGems ? GoldStar : NovvinAqua, true);
-                tagLbl.alignment = TextAnchor.MiddleLeft;
-
-                var titleLbl = Label("TituloSuministro", card, spec.Title, new Vector2(-106, 30), new Vector2(416, 44), 31, Cream, true);
-                titleLbl.alignment = TextAnchor.MiddleLeft;
+                var titleLbl = MarketLine("TituloSuministro", card, spec.Title, 55, 42, 678, 64, 41, Cream, true);
                 AddLabelOutline(titleLbl, PlumInk, 2);
-
-                var descLbl = Label("ContenidoSuministro", card, spec.ContentsSummary, new Vector2(-106, -34), new Vector2(416, 76), 20, Parchment);
-                descLbl.alignment = TextAnchor.MiddleLeft;
-
-                _marketSupplyStockLabels[i] = Label("CupoDiario", card, "", new Vector2(292, 58), new Vector2(284, 32), 21, Mint, true);
-
-                _marketSupplyBtns[i] = MakeButton("ComprarSuministro_" + spec.Id, card, new Vector2(292, -18), new Vector2(284, 82),
+                // The catalog places the actual quantities on its first line and usage notes below.
+                string contents = spec.ContentsSummary.Split('\n')[0];
+                MarketLine("ContenidoSuministro", card, contents, 0, -29, 824, 65, 33, Parchment);
+                _marketSupplyStockLabels[i] = MarketLine("CupoDiario", card, "", -205, -99, 417, 55, 29, Mint, true);
+                _marketSupplyBtns[i] = MakeButton("ComprarSuministro_" + spec.Id, card, new Vector2(250, -99), new Vector2(338, 83),
                     spec.UsesGems ? Saffron : Moss, () => PromptPurchaseMarketSupplyBundle(idx), out _marketSupplyBtnLabels[i]);
-                _marketSupplyBtnLabels[i].fontSize = _marketSupplyBtnLabels[i].resizeTextMaxSize = 26;
+                _marketSupplyBtnLabels[i].fontSize = _marketSupplyBtnLabels[i].resizeTextMaxSize = 32;
             }
         }
 

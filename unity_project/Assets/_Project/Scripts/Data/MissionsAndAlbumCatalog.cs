@@ -299,7 +299,7 @@ namespace CapyMergeDefense.Data
             new MarketSupplyBundleSpec(
                 "supply_guardian_shards",
                 "Cofre de Fragmentos del Escuadrón",
-                "+25% VALOR · SIN AZAR",
+                "FRAGMENTOS DEL HÉROE",
                 "+6 Fragmentos para tu héroe seleccionado + 250 Oro + 4 Frutas\nProgreso directo garantizado sin cajas sorpresa.",
                 usesGems: true, price: 45, dailyLimit: 3,
                 grantGold: 250, grantFruits: 4, grantTickets: 0, grantEssences: 0, grantShards: 6,
@@ -307,7 +307,7 @@ namespace CapyMergeDefense.Data
             new MarketSupplyBundleSpec(
                 "supply_master_evolution",
                 "Kit de Evolución del Maestro",
-                "+35% VALOR · RECOMENDADO",
+                "MATERIALES DE EVOLUCIÓN",
                 "+3 Esencias + 12 Frutas Especiales + 8 Fragmentos + 600 Oro\nTodo lo necesario para acelerar tu próxima Evolución.",
                 usesGems: true, price: 95, dailyLimit: 2,
                 grantGold: 600, grantFruits: 12, grantTickets: 0, grantEssences: 3, grantShards: 8,
