@@ -1,0 +1,77 @@
+Archivo: CapyBattle-v44.apk
+Bytes: 110599902
+SHA-256: 3e32e85e1f056a4763540fcdb210dccddd6adc1cfd0aa16bf6311b877ed59655
+
+package: name='com.novvin.capybattle' versionCode='44' versionName='2.0.0-beta.21' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'25'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a' 'x86_64'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+APK Zip Alignment de 16 KB: aprobado
+Archivo: CapyBattle-Play-v44.aab
+Bytes: 90595365
+SHA-256: 45ce1b76bb679964d580b23c9f7ce0e32adc1336ddab34e4df179de9f6dbc912
+jar verified.
+Certificado AAB: coincide con la clave de carga de v40
+Módulos AAB: bundletool validate aprobado
+AAB: com.novvin.capybattle, v44, 2.0.0-beta.21, targetSdkVersion 36
+AAB: PAGE_ALIGNMENT_16K
+AndroidX Fragment: 1.6.2
+ELF ARM64 alineado a 16 KB: libAppUITextMateLib.so
+ELF ARM64 alineado a 16 KB: lib_burst_generated.so
+ELF ARM64 alineado a 16 KB: libc++_shared.so
+ELF ARM64 alineado a 16 KB: libil2cpp.so
+ELF ARM64 alineado a 16 KB: libmain.so
+ELF ARM64 alineado a 16 KB: libswappywrapper.so
+ELF ARM64 alineado a 16 KB: libunity.so
+
+Paquete com.novvin.capybattle
+Código 44 · 2.0.0-beta.21
+Google Play Billing 8.3.0 e Internet declarados
+Retorno registrado capybattle://auth/callback
+
+Moto G04 · Android 14 · arm64-v8a · ADB 5037
+Pruebas com.novvin.capybattle.qa versionCode=44 minSdk=25 targetSdk=36
+Google Play com.novvin.capybattle versionCode=37 minSdk=32 targetSdk=36
+SHA-256 idéntico en el teléfono y en la entrega eab231ec9386554c03e4f903b6c3ea04be803490b0d92525f15aa7e63b79cb51
+
+Android 16 API 36 · com.novvin.capybattle · código 44 · x86_64
+SHA-256 idéntico en el emulador y en la entrega 3e32e85e1f056a4763540fcdb210dccddd6adc1cfd0aa16bf6311b877ed59655
+
+Configuraciones simuladas con bundletool
+
+API 25 · ARM64 · en-US · 420 dpi
+base-arm64_v8a.apk · base-master.apk
+MIN,MAX
+89875536,89875536
+
+API 34 · ARM64 · es-PE · 320 dpi
+base-arm64_v8a_3.apk · base-master_3.apk
+MIN,MAX
+89891341,89891341
+
+Selección con la ficha real del Moto G04
+Android 34 (API) · 280 dpi
+splits/base-arm64_v8a.apk
+splits/base-master.apk
+MIN,MAX
+89891341,89891341
+
+Android 16 x86_64 · traducción ARM64 con libndk_translation.so
+Código 44 · primaryCpuAbi=arm64-v8a
+base-arm64_v8a_3.apk · 635bbe20b2517693ced4d4857a0ce17512991af3339dc37d3d85cbf856dbc61e
+base-master_3.apk · 67518e04135b62dc5f7cfd7c971f36a22b55b92d98b2ffe3a383c95e9f781e3a
+Starting: Intent { cmp=com.novvin.capybattle/com.unity3d.player.UnityPlayerActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.novvin.capybattle/com.unity3d.player.UnityPlayerActivity
+TotalTime: 3862
+WaitTime: 3883
+Complete
+
+Entradas del AAB y del APK ARM64 de pruebas
+bb0afd8c0e76b2ad8a0f3a6774f05e0766a37f6c172910ed8cf0ee19c4e5e7ed
+
+Entradas del APK de dos arquitecturas después de que Unity añadió 62 espacios en campos vacíos de catorce archivos .meta
+a6d95ae73ef6c8582ef5dab4ee4380e1cab8784096a4d70cdd3805ca8634d100
