@@ -1,6 +1,6 @@
 # Integración Drop-In con la Infraestructura Existente de NOVVIN (`conectate-local-fallback`)
 
-La validación de compras en producción y el catálogo activo se comprobaron el 27 de noviembre de 2026. El módulo exacto desplegado, las pruebas de PostgreSQL y la recuperación de la imagen quedan documentados en [Entrega de compras de Capy Battle](PURCHASE_FULFILLMENT.md).
+La validación de compras en producción, el catálogo y el consentimiento web de la beta se comprobaron el 27 de noviembre de 2026. El juego usa `conectate.tail9b267c.ts.net` para autenticación y facturación. La página principal del dominio de marca redirige al sitio de NOVVIN. [Entrega de compras de Capy Battle](PURCHASE_FULFILLMENT.md) · [Consentimiento web y rutas verificadas](NOVVIN_SSO_WEB.md)
 
 Esta carpeta (`backend/novvin-capy-service/`) **no duplica la infraestructura de NOVVIN**: extiende exactamente el mismo espacio de rutas (`/v1/games/capy-battle/*` y `/webhooks/google-play/rtdn`), el mismo esquema de sesiones de juego opacas (`cba_` / `cbr_`) y el mismo vínculo `capy_battle_player_links` ya desplegado en `https://novvinapp.com`.
 
