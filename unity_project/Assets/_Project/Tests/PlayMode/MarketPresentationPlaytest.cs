@@ -99,6 +99,19 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void WardrobeOpensRegionalPacksWithoutAdvertisingAFixedPrice()
+        {
+            Press("Abrir vestidor del mercado");
+            var entry = Button("Recargar gemas vestidor");
+            Assert.AreEqual("Ver recargas de gemas", entry.GetComponentInChildren<Text>().text);
+            entry.onClick.Invoke();
+            var pack = Button("Recarga gems_handful_099");
+            Assert.IsTrue(pack.gameObject.activeInHierarchy);
+            Assert.AreEqual("", pack.transform.parent.GetComponentsInChildren<Text>()
+                .Single(label => label.name == "Precio de Google Play").text);
+        }
+
+        [Test]
         public void CompareSixTiersThenLinkGuestWithoutChargingOrDuplicatingFirstBonus()
         {
             Capture("01-mercado");

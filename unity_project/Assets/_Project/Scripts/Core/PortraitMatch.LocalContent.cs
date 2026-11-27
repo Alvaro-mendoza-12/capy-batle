@@ -185,7 +185,7 @@ namespace CapyMergeDefense.Core
 
             MakeButton("Recargar gemas vestidor", page, new Vector2(0, -594), new Vector2(820, 82), DeepTeal,
                 () => { _wardrobe.gameObject.SetActive(false); OpenGemsRecharge(); }, out var topupLbl);
-            topupLbl.text = "Recargar gemas (desde S/ 3.00)";
+            topupLbl.text = "Ver recargas de gemas";
         }
 
         private void SwitchWardrobeTab(bool weapons)
