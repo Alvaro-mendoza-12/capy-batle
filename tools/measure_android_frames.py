@@ -3,10 +3,78 @@ import argparse
 import csv
 import json
 import math
+import os
 import re
+import shutil
+import sys
 import subprocess
 import time
 from pathlib import Path
+
+
+def adb_binary():
+    executable = "adb.exe" if sys.platform == "win32" else "adb"
+    roots = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT")]
+    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk")
+    for root in filter(None, roots):
+        binary = Path(root) / "platform-tools" / executable
+        if binary.is_file():
+            return str(binary)
+    found = shutil.which(executable)
+    if not found:
+        raise SystemExit("Android SDK Platform Tools could not be located.")
+    return found
+
+
+def local_server_ports():
+    """Reuse a running Windows adb server before starting a new one."""
+    default = os.environ.get("ANDROID_ADB_SERVER_PORT", "5037")
+    if not default.isdecimal() or not 0 < int(default) < 65536:
+        default = "5037"
+    if sys.platform == "win32":
+        query = ("Get-CimInstance Win32_Process -Filter \"Name='adb.exe'\" | "
+                 "ForEach-Object { if ($_.CommandLine -match '-L\\s+tcp:(?:localhost:|127\\.0\\.0\\.1:)?(\\d+)\\s+fork-server') { $Matches[1] } }")
+        try:
+            result = subprocess.run(["powershell.exe", "-NoProfile", "-Command", query],
+                                    capture_output=True, text=True, timeout=15)
+            ports = {p for p in result.stdout.splitlines() if p.isdecimal() and 0 < int(p) < 65536}
+            if ports:
+                return sorted(ports, key=lambda p: (p != default, int(p)))
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return [default]
+
+
+def device_port(serial, override=None, adb=None):
+    adb = adb or adb_binary()
+    ports = (override,) if override else local_server_ports()
+    for port in ports:
+        try:
+            devices = subprocess.run([adb, "-P", port, "devices"], capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired:
+            continue
+        if devices.returncode == 0 and any(row.split() == [serial, "device"] for row in devices.stdout.splitlines()):
+            return port
+    raise SystemExit("The requested device is not connected to a local adb server.")
+
+
+def require_game_foreground(shell, package):
+    if "mWakefulness=Awake" not in shell("dumpsys", "power"):
+        raise SystemExit("The device screen is asleep.")
+    component = r"\s" + re.escape(package) + r"/"
+    focus = shell("dumpsys", "window", "displays")
+    if re.search(r"mCurrentFocus=[^\n]*" + component, focus):
+        return
+    if re.search(r"mCurrentFocus=Window\{", focus):
+        raise SystemExit("Another window has focus on the device.")
+    # Some Android versions only expose the resumed activity. Require the
+    # keyguard to be down as that activity can also be resumed behind it.
+    policy = shell("dumpsys", "window", "policy")
+    visible = shell("dumpsys", "activity", "activities")
+    activity = re.search(r"(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*" + component, visible)
+    if not activity or re.search(r"^\s*showing=true\b", policy, re.MULTILINE):
+        raise SystemExit("The requested game is not in the foreground.")
 
 
 def main():
@@ -14,24 +82,22 @@ def main():
     parser.add_argument("output", type=Path, help="Output prefix for JSON and CSV")
     parser.add_argument("--package", default="com.novvin.capybattle")
     parser.add_argument("--serial", required=True)
-    parser.add_argument("--port", default="5037")
+    parser.add_argument("--port", help="ADB server port (default: locate the attached device)")
     parser.add_argument("--seconds", type=int, default=20)
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z][a-z0-9_.]+", args.package) or args.seconds < 3:
         parser.error("Supply an Android package and an interval of at least three seconds.")
 
+    adb = adb_binary()
+    port = device_port(args.serial, args.port, adb)
+
     def shell(*command):
         return subprocess.check_output(
-            ["adb", "-P", args.port, "-s", args.serial, "shell", *command],
+            [adb, "-P", port, "-s", args.serial, "shell", *command],
             encoding="utf-8", errors="replace", timeout=20,
         )
 
-    def check_foreground():
-        visible = shell("dumpsys", "activity", "activities")
-        if not re.search(r"(?:topResumedActivity|mResumedActivity)[^\n]*\s" + re.escape(args.package) + "/", visible):
-            raise SystemExit("The requested game is not in the foreground.")
-
-    check_foreground()
+    require_game_foreground(shell, args.package)
     layer_pattern = r"SurfaceView\[" + re.escape(args.package) + r"/[\w.]+\]\(BLAST\)#\d+"
     layer = next((l.strip() for l in shell("dumpsys", "SurfaceFlinger", "--list").splitlines()
                   if re.fullmatch(layer_pattern, l.strip())), None)
@@ -49,7 +115,7 @@ def main():
     while time.monotonic() - begin < args.seconds:
         time.sleep(.7)
         stamps.update(t for t in present_times() if t > cutoff)
-    check_foreground()
+    require_game_foreground(shell, args.package)
     ordered = sorted(stamps)
     if len(ordered) < 3:
         raise SystemExit("No usable presentation history.")
@@ -63,7 +129,7 @@ def main():
     mem = shell("dumpsys", "meminfo", args.package)
     battery = shell("dumpsys", "battery")
     summary = {
-        "package": args.package, "model": shell("getprop", "ro.product.model").strip(),
+        "adb_port": int(port), "package": args.package, "model": shell("getprop", "ro.product.model").strip(),
         "api": shell("getprop", "ro.build.version.sdk").strip(), "intervals": len(ms),
         "measured_seconds": round(sum(ms) / 1000, 2),
         "fps_presented": round(1000 * len(ms) / sum(ms), 2),
