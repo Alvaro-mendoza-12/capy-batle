@@ -19,6 +19,9 @@ namespace CapyMergeDefense.EditorTools
 
             var target = EditorUserBuildSettings.activeBuildTarget;
             bool playRelease = args.Contains("-capyPlayRelease");
+            bool deviceQa = args.Contains("-capyDeviceQa");
+            if (deviceQa && (target != BuildTarget.Android || playRelease || args.Contains("-capyPreviewBundle")))
+                throw new ArgumentException("A side-by-side device test requires an Android APK.");
             if (playRelease && target != BuildTarget.Android)
                 throw new ArgumentException("Play release builds require Android.");
             string output = Path.GetFullPath(args[flag + 1]);
@@ -44,9 +47,16 @@ namespace CapyMergeDefense.EditorTools
             AssignAppIcon();
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
             if (scenes.Length == 0) throw new InvalidOperationException("The project has no enabled scene.");
+            string productName = PlayerSettings.productName;
+            string packageId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             BuildReport report;
             try
             {
+                if (deviceQa)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, packageId + ".qa");
+                    PlayerSettings.productName = productName + " QA";
+                }
                 if (target == BuildTarget.Android) ConfigureAndroidSigning(playRelease);
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -58,6 +68,11 @@ namespace CapyMergeDefense.EditorTools
             }
             finally
             {
+                if (deviceQa)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, packageId);
+                    PlayerSettings.productName = productName;
+                }
                 if (playRelease)
                 {
                     PlayerSettings.Android.keystorePass = string.Empty;

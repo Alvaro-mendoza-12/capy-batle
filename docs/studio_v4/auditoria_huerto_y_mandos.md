@@ -26,6 +26,8 @@ La distribución de espacio, los gestos y el recibo se ensayaron en un [prototip
 
 ![Tablero de Acequias y los dos desenlaces del Cruce capturados en Unity](../../playtest/huerto_studio_v4/acequias_y_resultados.png)
 
+![Enlace de frutas, sectores de la tómbola y recibo de seis frutas en la candidata](../../playtest/huerto_studio_v4/taller_y_tombola.png)
+
 ## Reglas de los once juegos del huerto
 
 | Juego | Qué decide el jugador | Qué termina la partida y qué se guarda |
@@ -45,6 +47,8 @@ La distribución de espacio, los gestos y el recibo se ensayaron en un [prototip
 ## Verificación reproducible
 
 `OrchardTouchPlaytest` usa una cámara y una textura de destino para que Unity dibuje las superficies antes de obtener los raycasts de uGUI. Sus casos cubren el toque que empieza y termina entre dos pasos de simulación, el cambio de dirección con el dedo apoyado, dos contactos simultáneos, la pausa, el arrastre rápido del Taller, los dos desenlaces del río y los límites de sus premios. La prueba de Acequias entra por la última tarjeta de la lista, pausa, resuelve el tablero, repite, pierde y regresa al menú.
+
+Los siete casos de esta clase pasaron en Unity 6000.3.29f1 el 26 de noviembre de 2026. Las láminas se compusieron con los PNG de esa misma ejecución PlayMode. La textura del resultado cubre el campo anterior hasta los bordes y las dos capturas de cierre muestran una única X.
 
 Un solucionador independiente leyó las conexiones de 3.650 tableros diarios del modelo C#. Todos empezaron desconectados, tuvieron una solución dentro del número de giros, permitieron ensayar una derrota y presentaron configuraciones iniciales distintas en ese intervalo. Los presupuestos observados fueron de 9 a 29 giros. La solución encontrada requirió 13,9 giros de media. Una prueba PlayMode recorre un año completo con el mismo método.
 

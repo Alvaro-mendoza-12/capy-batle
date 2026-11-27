@@ -124,6 +124,63 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void AppSuspensionDropsOldFingersAndResumeKeepsNewContactsInJuncoAndRiver()
+        {
+            Press("Jugar Saltos del Junco");
+            var frog = Find("Rana jugable");
+            var left = Down("Caminar a la izquierda", 11);
+            var jump = Down("Saltar", 12);
+            _game.SendMessage("TickJuncoJump", .03f);
+            float beforePause = frog.anchoredPosition.x;
+            left.Receiver.SendMessage("OnApplicationPause", true);
+            jump.Receiver.SendMessage("OnApplicationPause", true);
+            left.Data.position = ScreenPoint(Find("Caminar a la derecha"));
+            ExecuteEvents.Execute(left.Receiver, left.Data, ExecuteEvents.dragHandler);
+            _game.SendMessage("TickJuncoJump", .04f);
+            Assert.AreEqual(beforePause, frog.anchoredPosition.x, .01f, "The suspended direction still moves Junco");
+
+            left.Receiver.SendMessage("OnApplicationPause", false);
+            jump.Receiver.SendMessage("OnApplicationPause", false);
+            var right = Down("Caminar a la derecha", 13);
+            ExecuteEvents.Execute(left.Receiver, left.Data, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(jump.Receiver, jump.Data, ExecuteEvents.pointerUpHandler);
+            right.Receiver.SendMessage("OnApplicationPause", false);
+            _game.SendMessage("TickJuncoJump", .04f);
+            Assert.Greater(frog.anchoredPosition.x, beforePause + 6f, "Resume or an old release cancelled the new direction");
+            ExecuteEvents.Execute(right.Receiver, right.Data, ExecuteEvents.pointerUpHandler);
+            Press("Cerrar Saltos del Junco");
+
+            Press("Jugar cruce de corrientes");
+            var lane = typeof(PortraitMatch).GetField("_currentLane", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(lane);
+            var first = Down("Cauce de tres carriles", 21);
+            var second = Down("Cauce de tres carriles", 22);
+            void DragTo((PointerEventData Data, GameObject Receiver) contact, int targetLane)
+            {
+                contact.Data.position = ScreenPoint(Find("Corriente " + (targetLane + 1)));
+                ExecuteEvents.Execute(contact.Receiver, contact.Data, ExecuteEvents.dragHandler);
+            }
+            DragTo(first, 0);
+            Assert.AreEqual(0, lane.GetValue(_game));
+            first.Receiver.SendMessage("OnApplicationPause", true);
+            DragTo(first, 2);
+            DragTo(second, 2);
+            Assert.AreEqual(0, lane.GetValue(_game), "A suspended contact still steers the river");
+            first.Receiver.SendMessage("OnApplicationPause", false);
+            DragTo(first, 2);
+            Assert.AreEqual(0, lane.GetValue(_game));
+
+            var fresh = Down("Cauce de tres carriles", 23);
+            Assert.AreEqual(1, lane.GetValue(_game));
+            ExecuteEvents.Execute(first.Receiver, first.Data, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(second.Receiver, second.Data, ExecuteEvents.pointerUpHandler);
+            fresh.Receiver.SendMessage("OnApplicationPause", false);
+            DragTo(fresh, 2);
+            Assert.AreEqual(2, lane.GetValue(_game), "A new river stroke was cancelled by resume or an old pointer-up");
+            ExecuteEvents.Execute(fresh.Receiver, fresh.Data, ExecuteEvents.pointerUpHandler);
+        }
+
+        [Test]
         public void RiverSteersDuringOneDragAndExplainsItsWinLossAndDailyPrize()
         {
             Press("Jugar cruce de corrientes");
