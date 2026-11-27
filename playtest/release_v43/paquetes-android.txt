@@ -1,0 +1,27 @@
+Archivo: CapyBattle-v43.apk
+Bytes: 110361657
+SHA-256: 2b36e63012be8b7867e02a024cfab1c457e30ac70aeeb0111798e3323dec8067
+
+package: name='com.novvin.capybattle' versionCode='43' versionName='2.0.0-beta.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'25'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a' 'x86_64'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+APK Zip Alignment de 16 KB: aprobado
+Archivo: CapyBattle-Play-v43.aab
+Bytes: 90415583
+SHA-256: 539599da6bbfd0791280e06a7d08127a686830c8600172562cdc98081e20ffc5
+jar verified.
+Certificado AAB: coincide con la clave de carga de v40
+Módulos AAB: bundletool validate aprobado
+AAB: com.novvin.capybattle, v43, 2.0.0-beta.20, targetSdkVersion 36
+AAB: PAGE_ALIGNMENT_16K
+AndroidX Fragment: 1.6.2
+ELF ARM64 alineado a 16 KB: libAppUITextMateLib.so
+ELF ARM64 alineado a 16 KB: lib_burst_generated.so
+ELF ARM64 alineado a 16 KB: libc++_shared.so
+ELF ARM64 alineado a 16 KB: libil2cpp.so
+ELF ARM64 alineado a 16 KB: libmain.so
+ELF ARM64 alineado a 16 KB: libswappywrapper.so
+ELF ARM64 alineado a 16 KB: libunity.so
