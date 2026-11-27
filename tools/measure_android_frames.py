@@ -77,6 +77,18 @@ def require_game_foreground(shell, package):
         raise SystemExit("The requested game is not in the foreground.")
 
 
+def unity_layer_name(listing, package):
+    pattern = re.compile(r"(?:[0-9a-fA-F]+ )?SurfaceView\[" + re.escape(package) + r"/[\w.]+\]\(BLAST\)#\d+")
+    for line in listing.splitlines():
+        name = line.strip()
+        # Android 16 wraps the actual layer name and its surface ID in debug metadata.
+        if name.startswith("RequestedLayerState{") and name.endswith("}"):
+            name = name[len("RequestedLayerState{"):-1].split(" parentId=", 1)[0]
+        if pattern.fullmatch(name):
+            return name
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Output prefix for JSON and CSV")
@@ -98,9 +110,7 @@ def main():
         )
 
     require_game_foreground(shell, args.package)
-    layer_pattern = r"SurfaceView\[" + re.escape(args.package) + r"/[\w.]+\]\(BLAST\)#\d+"
-    layer = next((l.strip() for l in shell("dumpsys", "SurfaceFlinger", "--list").splitlines()
-                  if re.fullmatch(layer_pattern, l.strip())), None)
+    layer = unity_layer_name(shell("dumpsys", "SurfaceFlinger", "--list"), args.package)
     if not layer:
         raise SystemExit("Android did not expose a Unity presentation layer.")
 

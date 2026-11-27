@@ -34,6 +34,16 @@ class AndroidFrameSamplingTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             frames.require_game_foreground(shell, "test.game")
 
+    def test_android16_keeps_surface_id_and_removes_hierarchy_metadata(self):
+        layer = "128998e SurfaceView[test.game/Game](BLAST)#135"
+        listing = "RequestedLayerState{Background for " + layer + " parentId=134}\nRequestedLayerState{" + layer + " parentId=134 z=0}"
+        self.assertEqual(layer, frames.unity_layer_name(listing, "test.game"))
+        self.assertIsNone(frames.unity_layer_name(listing, "another.game"))
+
+    def test_android14_surface_name_stays_intact(self):
+        layer = "SurfaceView[test.game/Game](BLAST)#135"
+        self.assertEqual(layer, frames.unity_layer_name(layer, "test.game"))
+
     def test_unlocked_android14_resumed_activity_format(self):
         answers = {
             ("dumpsys", "power"): "mWakefulness=Awake",
