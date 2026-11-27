@@ -126,8 +126,8 @@ namespace CapyMergeDefense.Core
                 Moss, PlayWheel, out _wheelButtonLabel);
             _wheelButtonLabel.resizeTextMaxSize = 35;
 
-            _wheelRewardPanel = HubPanel("Premio de la tómbola", out var panel, 940);
-            AddClose("Cerrar premio de tómbola", panel, 426, 389, CloseWheelReward);
+            _wheelRewardPanel = HubDestination("Premio de la tómbola", out var panel);
+            AddClose("Cerrar premio de tómbola", panel, 438, 803, CloseWheelReward);
             Label("Resultado", panel, "¡Ganaste!", new Vector2(0, 300), new Vector2(780, 107), 73, Cream, true);
             _wheelSpark = AddArt(Rect("Destello cuadro por cuadro", panel, new Vector2(0, 95), Vector2.one * 565), null, Color.white);
             _wheelRewardIcon = AddArt(Rect("Ilustración del premio", panel, new Vector2(0, 97), Vector2.one * 218), null, Color.white);
@@ -146,21 +146,40 @@ namespace CapyMergeDefense.Core
         {
             _wheelPhase = WheelPhase.Ready;
             _dailyWheel = false;
-            CloseWheelReward();
+            _wheelRewardPanel.gameObject.SetActive(false);
             DrawWheel(0, false);
             RefreshWheel();
         }
 
-        private void CloseWheelReward() => _wheelRewardPanel.gameObject.SetActive(false);
+        private void CloseWheelReward()
+        {
+            if (_wheelRewardPanel.gameObject.activeSelf && _profile.orchardWheel?.state == OrchardSpinState.Awarded)
+            {
+                _profile.orchardWheel.state = OrchardSpinState.Seen;
+                SaveProfile();
+            }
+            _wheelRewardPanel.gameObject.SetActive(false);
+            RefreshWheel();
+        }
+
+        private void RestoreWheelReceipt()
+        {
+            var receipt = _profile.orchardWheel;
+            if (receipt?.Unseen != true) return;
+            if (receipt.state == OrchardSpinState.Aiming) AwardWheelPrize(receipt.sector);
+            DrawWheel(receipt.sector * 60f, false);
+            FinishWheel();
+        }
 
         private void RefreshWheel()
         {
             var progress = _profile.journey;
             bool canPlayDaily = _profile.localContent.wheelFreeDay < UtcDay();
-            _dailyWheelButton.interactable = canPlayDaily && _wheelPhase == WheelPhase.Ready;
+            bool ready = _wheelPhase == WheelPhase.Ready && _profile.orchardWheel?.Unseen != true;
+            _dailyWheelButton.interactable = canPlayDaily && ready;
             _dailyWheelLabel.text = canPlayDaily ? "Giro gratis" : "Giro diario usado";
             _wheelButton.interactable = !_dailyWheel && (_wheelPhase == WheelPhase.Spinning ||
-                (_wheelPhase == WheelPhase.Ready && progress.tickets > 0));
+                (ready && progress.tickets > 0));
             _wheelButtonLabel.text = _wheelPhase == WheelPhase.Spinning ? "Detener rueda" : "Girar · 1 semilla";
             _wheelStatus.text = _wheelPhase switch
             {
@@ -176,11 +195,14 @@ namespace CapyMergeDefense.Core
             if (_wheelPhase == WheelPhase.Spinning)
             {
                 float sectorAngle = Mathf.Round(_wheelAngle / 60) * 60;
-                _wheelPrize = ((int)(sectorAngle / 60) % WheelPrizes.Length + WheelPrizes.Length) % WheelPrizes.Length;
+                _wheelPrize = SectorAt(sectorAngle);
+                if (!AwardWheelPrize(_wheelPrize)) return;
                 StartWheelSettlement(sectorAngle + (sectorAngle - _wheelAngle < 45 ? 360 : 0), 1.15f);
                 return;
             }
-            if (_profile.journey.tickets <= 0) return;
+            int automaticSector = SectorAt(_wheelAngle + SeedWheelTravel(7f));
+            if (!OrchardWheelReceipt.Reserve(_profile, 0, automaticSector)) return;
+            SaveProfile();
             _wheelPhase = WheelPhase.Spinning;
             _wheelFrom = _wheelAngle;
             _wheelStart = Time.unscaledTime;
@@ -189,9 +211,13 @@ namespace CapyMergeDefense.Core
 
         private void StartDailyWheel()
         {
-            if (_wheelPhase != WheelPhase.Ready || _profile.localContent.wheelFreeDay >= UtcDay()) return;
+            if (_wheelPhase != WheelPhase.Ready) return;
+            int day = UtcDay();
+            string owner = _profile.identity?.IsNovvinLinked == true ? _profile.identity.novvinAccountId : _profile.playerId;
+            _wheelPrize = OrchardWheelReceipt.DailySector(owner, day);
+            if (!OrchardWheelReceipt.Reserve(_profile, day, _wheelPrize)) return;
+            if (!AwardWheelPrize(_wheelPrize)) return;
             _dailyWheel = true;
-            _wheelPrize = UnityEngine.Random.Range(0, WheelPrizes.Length);
             float next = _wheelAngle + 1080 + Mathf.Repeat(_wheelPrize * 60 - _wheelAngle, 360);
             StartWheelSettlement(next, 2.7f);
         }
@@ -220,31 +246,9 @@ namespace CapyMergeDefense.Core
         private void FinishWheel()
         {
             _wheelPhase = WheelPhase.Ready;
-            var progress = _profile.journey;
-            if (_dailyWheel)
-            {
-                _dailyWheel = false;
-                if (_profile.localContent.wheelFreeDay >= UtcDay()) { RefreshWheel(); return; }
-                _profile.localContent.wheelFreeDay = UtcDay();
-            }
-            else
-            {
-                if (progress.tickets <= 0) { RefreshWheel(); return; }
-                progress.tickets--;
-            }
-            progress.orchardPlays++;
-            switch (_wheelPrize)
-            {
-                case 0: _economy.AddPermanentGold(35); break;
-                case 1: progress.food += 6; break;
-                case 2: PlayerProgression.AddFragments(_profile, "capi_archer", 2); break;
-                case 3: _profile.localContent.pantryChests++; break;
-                case 4: _profile.evolutionEssence++; break;
-                default: progress.experience += 30; break;
-            }
-            LocalContentRules.Record(_profile.localContent, $"Tómbola · {WheelPrizes[_wheelPrize]}");
-            SaveProfile();
-            RefreshHud();
+            _dailyWheel = false;
+            if (_profile.orchardWheel?.state != OrchardSpinState.Awarded) return;
+            _wheelPrize = _profile.orchardWheel.sector;
             RefreshWheel();
             _audioManager?.PlaySfx("sfx_wheel_win", .92f, .04f);
             _wheelRewardTitle.text = WheelPrizes[_wheelPrize];
@@ -255,6 +259,24 @@ namespace CapyMergeDefense.Core
             _wheelSpark.gameObject.SetActive(spark != null);
             _wheelRewardPanel.SetAsLastSibling();
             _wheelRewardPanel.gameObject.SetActive(true);
+        }
+
+        private static int SectorAt(float angle) => Mathf.RoundToInt(Mathf.Repeat(angle, 360f) / 60f) % WheelPrizes.Length;
+
+        private static float SeedWheelTravel(float age)
+        {
+            float ramp = Mathf.Min(age, .36f);
+            return 430f * ramp * ramp + Mathf.Max(0f, age - ramp) * 310f;
+        }
+
+        private bool AwardWheelPrize(int sector)
+        {
+            _profile.gold = _economy.permanentGold;
+            if (!OrchardWheelReceipt.Award(_profile, sector)) return false;
+            _economy.permanentGold = _profile.gold;
+            SaveProfile();
+            RefreshHud();
+            return true;
         }
 
         private void AnimateOrchardWheel(float now)
@@ -269,8 +291,7 @@ namespace CapyMergeDefense.Core
             float age = Mathf.Max(0, now - _wheelStart);
             if (_wheelPhase == WheelPhase.Spinning)
             {
-                float ramp = Mathf.Min(age, .36f);
-                DrawWheel(_wheelFrom + 430 * ramp * ramp + Mathf.Max(0, age - ramp) * 310, true);
+                DrawWheel(_wheelFrom + SeedWheelTravel(Mathf.Min(age, 7f)), true);
                 if (age >= 7) PlayWheel();
                 return;
             }

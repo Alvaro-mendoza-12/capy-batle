@@ -15,8 +15,7 @@ namespace CapyMergeDefense.Tests.PlayMode
 {
     /// <summary>
     /// Priority 2, 3, 6 & 7 Studio Verification Suite:
-    /// 1) Verifies ALL 10 redesigned minigames occupy the full usable center playfield (no tiny squares!),
-    ///    provide Pause overlays, organize thumb-zone controls at the bottom, and expose all 10 in Modos -> Huerto.
+    /// 1) Verifies the eleven orchard games expose their playfield, pause and navigation.
     /// 2) Mathematically audits Responsive Safe-Area Layout across 7 device profiles:
     ///    720x1280, 1080x1920, 1080x2340 (+notch), 1080x2400 (+notch), 720x1612 (real Moto G04 cutout),
     ///    1536x2048 (Tablet), and 1280x720 (Windows) — zero overlaps, zero safe-area breaches, >= 54px touch targets.
@@ -57,13 +56,13 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
-        public void All10MinigamesFillPlayfieldSupportPauseAndConnectToProgression()
+        public void OrchardMinigamesFillPlayfieldSupportPauseAndConnectToProgression()
         {
             BootGame();
             _game.ApplyResponsiveLayoutForTest(new Vector2Int(1080, 1920), new Rect(0, 0, 1080, 1920));
             Canvas.ForceUpdateCanvases();
 
-            // 1. Verify ALL 10 minigames are discoverable directly from Modos -> Huerto
+            // Check the list and each game through the orchard entrance.
             Press(_root, "Batallas");
             Press(_root, "Elegir juegos del huerto");
             string[] expectedHuertoButtons =
@@ -71,12 +70,12 @@ namespace CapyMergeDefense.Tests.PlayMode
                 "Jugar Saltos del Junco", "Jugar cruce de corrientes", "Jugar taller frutal",
                 "Jugar tómbola", "Jugar rescate de luciérnagas", "Jugar memoria desde Modos",
                 "Jugar sigilo en la mansión", "Jugar incursión vikinga",
-                "Jugar cosecha desde Huerto", "Jugar paseo desde Huerto"
+                "Jugar cosecha desde Huerto", "Jugar paseo desde Huerto", "Jugar acequias"
             };
             foreach (string btnName in expectedHuertoButtons)
                 Assert.IsNotNull(FindButton(_root, btnName), $"Modos -> Huerto missing minigame card '{btnName}'.");
 
-            // 2. Verify full-screen playfield dimensions + Pause modal across ALL 10 minigames!
+            // Check the playfield and pause actions.
             VerifyMinigame("Cosecha", "Jugar cosecha desde Huerto", "Tablero de cosecha",
                 "Pausar cosecha", "Continuar cosecha", "Cerrar cosecha", minW: 1000f, minH: 1100f);
 
@@ -106,6 +105,8 @@ namespace CapyMergeDefense.Tests.PlayMode
 
             VerifyMinigame("Paseo de huellas", "Jugar paseo desde Huerto", "Sendero",
                 "Pausar paseo", "Continuar paseo", "Cerrar paseo", minW: 1000f, minH: 1100f);
+            VerifyMinigame("Acequias del huerto", "Jugar acequias", "Acequias del día",
+                "Pausar acequias", "Continuar acequias", "Cerrar acequias", minW: 1000f, minH: 1100f);
 
             // 3. Verify Pause actually freezes Harvest countdown & drops!
             Press(_root, "Jugar cosecha desde Huerto");
@@ -172,7 +173,6 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Press(_root, "Elegir juegos del huerto");
                 AuditResponsiveScreen(dev.Name, "Modos -> Huerto");
 
-                // Audit all 10 redesigned minigames on EVERY resolution!
                 var minigameChecks = new (string Label, string OpenBtn, string CloseBtn, string BoardName)[]
                 {
                     ("Cosecha", "Jugar cosecha desde Huerto", "Cerrar cosecha", "Tablero de cosecha"),
@@ -184,7 +184,8 @@ namespace CapyMergeDefense.Tests.PlayMode
                     ("Memoria", "Jugar memoria desde Modos", "Cerrar memoria", "Mesa de memoria"),
                     ("Sigilo Mansión", "Jugar sigilo en la mansión", "Cerrar sigilo", "Tablero mansión"),
                     ("Incursión Vikinga", "Jugar incursión vikinga", "Cerrar incursión vikinga", "Fiordo nevado"),
-                    ("Paseo huellas", "Jugar paseo desde Huerto", "Cerrar paseo", "Sendero")
+                    ("Paseo huellas", "Jugar paseo desde Huerto", "Cerrar paseo", "Sendero"),
+                    ("Acequias", "Jugar acequias", "Cerrar acequias", "Acequias del día")
                 };
 
                 foreach (var mg in minigameChecks)
@@ -283,9 +284,18 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press(root, "Empezar receta");
             yield return null;
             Snap(cam, rt, outDir, "02_taller_frutal.png");
+            Press(root, "Fruta del taller 5");
+            Press(root, "Fruta del taller 6");
+            yield return null;
+            Snap(cam, rt, outDir, "19_taller_enlace.png");
             Press(root, "Pestaña tómbola");
             yield return null;
             Snap(cam, rt, outDir, "03_tombola.png");
+            Press(root, "Giro diario de tómbola");
+            game.SendMessage("AnimateJourneyGames", Time.unscaledTime + 3f);
+            yield return null;
+            Snap(cam, rt, outDir, "18_tombola_recibo.png");
+            Press(root, "Aceptar premio de tómbola");
             Press(root, "Cerrar huerto de juegos");
 
             // 04. Rescate de luciérnagas
@@ -308,7 +318,24 @@ namespace CapyMergeDefense.Tests.PlayMode
             game.SendMessage("TickRiverCrossing", 0.55f);
             yield return null;
             Snap(cam, rt, outDir, "06_cruce_de_corrientes.png");
-            Press(root, "Cerrar cruce");
+            foreach (string wrong in new[] { "Balsa a derecha", "Balsa a izquierda", "Balsa a izquierda" })
+            {
+                Press(root, wrong);
+                game.SendMessage("TickRiverCrossing", 1.95f);
+            }
+            yield return null;
+            Snap(cam, rt, outDir, "16_cruce_derrota.png");
+            Press(root, "Repetir cruce");
+            int[] route = { 0, 2, 1, 0, 2, 1, 2, 0, 1, 2, 0, 1, 2, 1, 0 };
+            string[] laneButtons = { "Balsa a izquierda", "Balsa a centro", "Balsa a derecha" };
+            for (int i = 0; i < route.Length; i++)
+            {
+                Press(root, laneButtons[route[i]]);
+                game.SendMessage("TickRiverCrossing", i < 5 ? 1.95f : i < 10 ? 1.55f : 1.18f);
+            }
+            yield return null;
+            Snap(cam, rt, outDir, "17_cruce_victoria.png");
+            Press(root, "Cerrar resultado Cruce");
 
             // 07. Memoria del refugio
             Press(root, "Jugar memoria desde Modos");
@@ -339,6 +366,11 @@ namespace CapyMergeDefense.Tests.PlayMode
             yield return null;
             Snap(cam, rt, outDir, "10_paseo_de_huellas.png");
             Press(root, "Cerrar paseo");
+
+            Press(root, "Jugar acequias");
+            yield return null;
+            Snap(cam, rt, outDir, "15_acequias_del_huerto.png");
+            Press(root, "Cerrar acequias");
 
             cam.targetTexture = null;
             rt.Release();

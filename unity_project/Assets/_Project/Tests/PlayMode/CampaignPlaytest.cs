@@ -1458,7 +1458,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Jugar tómbola");
             Press("Girar o parar tómbola");
             Press("Girar o parar tómbola");
-            Assert.AreEqual(trained.journey.tickets, _save.LoadLocal().journey.tickets);
+            Assert.AreEqual(trained.journey.tickets - 1, _save.LoadLocal().journey.tickets);
             _game.SendMessage("AnimateJourneyGames", Time.unscaledTime + 1.5f);
             var played = _save.LoadLocal();
             Assert.AreEqual(1, played.journey.orchardPlays);
@@ -1740,10 +1740,10 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
             Press("Juegos desde jardín");
             Assert.IsFalse(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
-            Assert.IsFalse(SceneButton("Fruta del taller 5").interactable);
+            Assert.IsTrue(SceneButton("Fruta del taller 5").interactable);
             Assert.IsFalse(SceneButton("Deshacer enlace del taller").interactable);
             Press("Empezar receta");
-            Assert.IsFalse(SceneButton("Fruta del taller 8").interactable);
+            Assert.IsTrue(SceneButton("Fruta del taller 8").interactable);
             for (int i = 5; i <= 8; i++)
             {
                 string tile = "Fruta del taller " + i;

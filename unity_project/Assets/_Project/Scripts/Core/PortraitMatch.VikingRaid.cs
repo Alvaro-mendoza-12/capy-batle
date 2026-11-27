@@ -55,7 +55,9 @@ namespace CapyMergeDefense.Core
         private RectTransform _vikingPanel, _vikingArena, _vikingWorld, _vikingHero, _vikingShoutRing, _vikingPausePanel;
         private RawImage _vikingHeroArt;
         private Text _vikingStatus, _vikingGuide, _vikingShoutLabel;
-        private Button _vikingShoutBtn, _vikingRetryBtn;
+        private Button _vikingShoutBtn;
+        private ArcadeDirectionPad _vikingPad;
+        private ArcadeRoundResult _vikingResult;
         private readonly List<VikingRaider> _vikingEnemies = new List<VikingRaider>(VikingMaxEnemies);
         private readonly List<VikingAxe> _vikingAxes = new List<VikingAxe>(VikingMaxAxes);
         private readonly List<VikingRune> _vikingRunes = new List<VikingRune>(VikingMaxRunes);
@@ -65,7 +67,6 @@ namespace CapyMergeDefense.Core
         private int _vikingHearts, _vikingKills, _vikingAxeCount;
         private float _vikingSpeedMult, _vikingDamageMult;
         private bool _vikingPlaying, _vikingFinished, _vikingBossSpawned, _vikingPaused;
-        private bool _vikingUp, _vikingDown, _vikingLeft, _vikingRight;
 
         private void CreateVikingRaid()
         {
@@ -81,7 +82,8 @@ namespace CapyMergeDefense.Core
                 out var bottomDock,
                 out _,
                 topHeight: 204f,
-                bottomHeight: 356f);
+                bottomHeight: 356f,
+                bottomInset: 56f);
 
             // Top Safe-Area HUD live timer / lives / kills / axes pill
             CreateHudPill(topHud, "Estado vikingo", new Vector2(0f, -44f), new Vector2(968f, 70f),
@@ -93,7 +95,7 @@ namespace CapyMergeDefense.Core
             _vikingArena = CreateFramedPlayfield(_vikingPanel, "Fiordo nevado", 1044f, 1280f,
                 frostTex != null ? new Color(0.86f, 0.94f, 1f, 1f) : new Color32(34, 58, 86, 255), frostTex);
             _vikingWorld = Rect("Mundo fiordo", _vikingArena, Vector2.zero, new Vector2(VikingArenaW, VikingArenaH));
-            StretchPortraitBand(_vikingArena, topReserved: 234f, bottomReserved: 384f, minHeight: 880f, maxHeight: 1600f,
+            StretchPortraitBand(_vikingArena, topReserved: 234f, bottomReserved: 429f, minHeight: 880f, maxHeight: 1600f,
                 scaledChild: _vikingWorld, designChildSize: new Vector2(VikingArenaW, VikingArenaH));
 
             // Storm Shout expanding ring
@@ -161,24 +163,12 @@ namespace CapyMergeDefense.Core
             _vikingGuide.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(_vikingGuide, PlumInk, 2);
 
-            BindStealthHold(ArcadeKey("Vikingo arriba", bottomDock, "▲", new Vector2(-224f, 34f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _vikingUp = held);
-            BindStealthHold(ArcadeKey("Vikingo abajo", bottomDock, "▼", new Vector2(-224f, -124f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _vikingDown = held);
-            BindStealthHold(ArcadeKey("Vikingo izquierda", bottomDock, "◀", new Vector2(-396f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _vikingLeft = held);
-            BindStealthHold(ArcadeKey("Vikingo derecha", bottomDock, "▶", new Vector2(-52f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _vikingRight = held);
+            _vikingPad = CreateArcadePad(bottomDock, "Vikingo", horizontal: false);
 
-            _vikingShoutBtn = MakeButton("Grito de tormenta", bottomDock, new Vector2(276f, -45f), new Vector2(396f, 162f),
+            _vikingShoutBtn = MakeButton("Grito de tormenta", bottomDock, new Vector2(276f, -22f), new Vector2(396f, 162f),
                 Clay, TriggerVikingStormShout, out _vikingShoutLabel);
             _vikingShoutLabel.text = "Grito de\ntormenta";
             _vikingShoutLabel.resizeTextMaxSize = 36;
-
-            _vikingRetryBtn = MakeButton("Repetir incursión vikinga", _vikingPanel, new Vector2(0f, 40f), new Vector2(520f, 114f),
-                Saffron, ResetVikingRaid, out var retryLbl);
-            retryLbl.text = "Luchar de nuevo";
-            _vikingRetryBtn.gameObject.SetActive(false);
 
             _vikingPausePanel = CreateMinigamePauseOverlay(
                 _vikingPanel,
@@ -195,7 +185,7 @@ namespace CapyMergeDefense.Core
         {
             if (_vikingPanel == null || !_vikingPanel.gameObject.activeSelf) return;
             _vikingPaused = !_vikingPaused;
-            if (_vikingPaused) _vikingUp = _vikingDown = _vikingLeft = _vikingRight = false;
+            if (_vikingPaused) _vikingPad.Cancel();
             if (_vikingPausePanel != null)
             {
                 _vikingPausePanel.SetAsLastSibling();
@@ -217,7 +207,7 @@ namespace CapyMergeDefense.Core
             if (_vikingPanel == null) return;
             _vikingPlaying = false;
             _vikingPaused = false;
-            _vikingUp = _vikingDown = _vikingLeft = _vikingRight = false;
+            _vikingPad.Cancel();
             if (_vikingPausePanel != null) _vikingPausePanel.gameObject.SetActive(false);
             _vikingPanel.gameObject.SetActive(false);
         }
@@ -240,13 +230,13 @@ namespace CapyMergeDefense.Core
             _vikingFinished = false;
             _vikingBossSpawned = false;
             _vikingPaused = false;
-            _vikingUp = _vikingDown = _vikingLeft = _vikingRight = false;
+            _vikingPad.Cancel();
 
             foreach (var e in _vikingEnemies) { e.Active = false; e.Rect.gameObject.SetActive(false); }
             foreach (var a in _vikingAxes) { a.Active = false; a.Rect.gameObject.SetActive(false); }
             foreach (var r in _vikingRunes) { r.Active = false; r.Rect.gameObject.SetActive(false); }
             _vikingShoutRing.gameObject.SetActive(false);
-            _vikingRetryBtn.gameObject.SetActive(false);
+            _vikingResult?.Hide();
             _vikingHero.anchoredPosition = Vector2.zero;
             _vikingGuide.text = "Muévete por el fiordo: las hachas apuntan solas. ¡Recoge runas!";
             RefreshVikingHud();
@@ -275,6 +265,7 @@ namespace CapyMergeDefense.Core
                     Vector2 push = d > 1f ? delta / d : Vector2.up;
                     e.Pos += push * (e.IsBoss ? 90f : 210f);
                     DamageVikingRaider(e, dmg);
+                    if (_vikingFinished) return;
                 }
             }
             RefreshVikingHud();
@@ -297,12 +288,7 @@ namespace CapyMergeDefense.Core
                 if (_vikingShoutAnim <= 0f) _vikingShoutRing.gameObject.SetActive(false);
             }
 
-            float mx = (_vikingRight || Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1f : 0f)
-                     - (_vikingLeft || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1f : 0f);
-            float my = (_vikingUp || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W) ? 1f : 0f)
-                     - (_vikingDown || Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S) ? 1f : 0f);
-            Vector2 move = new Vector2(mx, my);
-            if (move.sqrMagnitude > 1f) move.Normalize();
+            Vector2 move = ArcadeMove(_vikingPad, dt);
             _vikingPos += move * (330f * _vikingSpeedMult * dt);
             _vikingPos.x = Mathf.Clamp(_vikingPos.x, -VikingArenaW * 0.5f + 54f, VikingArenaW * 0.5f - 54f);
             _vikingPos.y = Mathf.Clamp(_vikingPos.y, -VikingArenaH * 0.5f + 54f, VikingArenaH * 0.5f - 54f);
@@ -359,6 +345,7 @@ namespace CapyMergeDefense.Core
                         DamageVikingRaider(e, axe.Damage);
                         axe.Active = false;
                         axe.Rect.gameObject.SetActive(false);
+                        if (_vikingFinished) return;
                         break;
                     }
                 }
@@ -549,6 +536,7 @@ namespace CapyMergeDefense.Core
 
         private void FinishVikingRaid(bool won)
         {
+            if (_vikingFinished) return;
             _vikingPlaying = false;
             _vikingFinished = true;
             bool fullDaily = won && MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "viking", 1);
@@ -574,8 +562,11 @@ namespace CapyMergeDefense.Core
             _vikingStatus.text = won
                 ? (fullDaily ? $"¡Fiordo defendido! +{gold} oro · +2 frag. Rayo · +{xp} EXP" : $"¡Fiordo defendido (práctica)! +{gold} oro · +{xp} EXP")
                 : $"Caíste tras {_vikingKills} invasores · +{gold} oro · +{xp} EXP";
-            _vikingGuide.text = "Pulsa Luchar de nuevo o cierra para volver al Huerto.";
-            _vikingRetryBtn.gameObject.SetActive(true);
+            _vikingPad.Cancel();
+            _vikingResult ??= CreateArcadeRoundResult(_vikingPanel, "Fiordo", "Repetir incursión vikinga", ResetVikingRaid, CloseVikingRaid);
+            _vikingResult.Show(won, won ? "¡Fiordo defendido!" : "El fiordo ha caído",
+                $"{_vikingKills} invasores vencidos · {Mathf.FloorToInt(_vikingElapsed)} s",
+                fullDaily ? $"+{gold} oro · +2 frag. Rayo · +{xp} EXP" : $"+{gold} oro · +{xp} EXP");
         }
 
         private void RefreshVikingHud()

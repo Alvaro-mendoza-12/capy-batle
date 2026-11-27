@@ -24,7 +24,8 @@ namespace CapyMergeDefense.Core
             out RectTransform bottomDock,
             out Text titleLabel,
             float topHeight = 200f,
-            float bottomHeight = 256f)
+            float bottomHeight = 256f,
+            float bottomInset = 16f)
         {
             var page = ArcadePage(pageName);
 
@@ -55,7 +56,7 @@ namespace CapyMergeDefense.Core
             AddClose(closeButtonName, topHud, 444f, topHeight * 0.5f - 52f, () => onClose?.Invoke());
 
             bottomDock = Rect("Mandos " + pageName, page,
-                new Vector2(0, -960f + bottomHeight * 0.5f + 16f),
+                new Vector2(0, -960f + bottomHeight * 0.5f + bottomInset),
                 new Vector2(1044f, bottomHeight));
             PinPortraitEdge(bottomDock, upper: false);
             var dockPlate = StyleBeveledSurface(bottomDock, new Color32(18, 24, 48, 238),

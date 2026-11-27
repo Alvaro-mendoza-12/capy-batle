@@ -272,6 +272,8 @@ namespace CapyMergeDefense.Data
             PlayerSavePayload winner = cloudScore > localScore ? cloud : local;
             PlayerSavePayload other = winner == cloud ? local : cloud;
 
+            OrchardWheelReceipt.Merge(winner, other);
+
             // 1. Campaign chapter, currencies & progression counters
             winner.chapter = Math.Max(winner.chapter, other.chapter);
             winner.evolutionEssence = Math.Max(winner.evolutionEssence, other.evolutionEssence);

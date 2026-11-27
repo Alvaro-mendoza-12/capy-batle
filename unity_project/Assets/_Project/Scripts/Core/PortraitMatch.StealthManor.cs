@@ -37,7 +37,9 @@ namespace CapyMergeDefense.Core
         private RectTransform _stealthPanel, _stealthBoard, _stealthWorld, _stealthPlayer, _stealthExit, _stealthPausePanel;
         private RawImage _stealthHeroArt, _stealthCloakAura;
         private Text _stealthStatus, _stealthGuide, _stealthCloakLabel;
-        private Button _stealthCloakBtn, _stealthRetryBtn;
+        private Button _stealthCloakBtn;
+        private ArcadeDirectionPad _stealthPad;
+        private ArcadeRoundResult _stealthResult;
         private readonly RectTransform[] _stealthPillars = new RectTransform[6];
         private readonly Rect[] _stealthPillarRects = new Rect[6];
         private int _stealthActivePillars;
@@ -50,7 +52,6 @@ namespace CapyMergeDefense.Core
         private int _stealthFloor, _stealthHearts, _stealthRelicsCollected;
         private float _stealthCloakLeft, _stealthCloakCd, _stealthInvuln;
         private bool _stealthPlaying, _stealthFinished, _stealthPaused;
-        private bool _stealthUp, _stealthDown, _stealthLeft, _stealthRight;
 
         private static readonly string[] StealthFloorNames =
         {
@@ -73,7 +74,8 @@ namespace CapyMergeDefense.Core
                 out var bottomDock,
                 out _,
                 topHeight: 204f,
-                bottomHeight: 356f);
+                bottomHeight: 356f,
+                bottomInset: 56f);
 
             // Top Safe-Area HUD status pill
             CreateHudPill(topHud, "Estado de sigilo", new Vector2(0f, -44f), new Vector2(968f, 70f),
@@ -84,7 +86,7 @@ namespace CapyMergeDefense.Core
             _stealthBoard = CreateFramedPlayfield(_stealthPanel, "Tablero mansión", 1044f, 1280f,
                 new Color32(24, 18, 38, 255));
             _stealthWorld = Rect("Sala de mansión", _stealthBoard, Vector2.zero, new Vector2(StealthBoardW, StealthBoardH));
-            StretchPortraitBand(_stealthBoard, topReserved: 234f, bottomReserved: 384f, minHeight: 880f, maxHeight: 1600f,
+            StretchPortraitBand(_stealthBoard, topReserved: 234f, bottomReserved: 429f, minHeight: 880f, maxHeight: 1600f,
                 scaledChild: _stealthWorld, designChildSize: new Vector2(StealthBoardW, StealthBoardH));
 
             // Ornate candlelit stone tiles
@@ -173,24 +175,12 @@ namespace CapyMergeDefense.Core
             _stealthGuide.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(_stealthGuide, PlumInk, 2);
 
-            BindStealthHold(ArcadeKey("Sigilo arriba", bottomDock, "▲", new Vector2(-224f, 34f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _stealthUp = held);
-            BindStealthHold(ArcadeKey("Sigilo abajo", bottomDock, "▼", new Vector2(-224f, -124f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _stealthDown = held);
-            BindStealthHold(ArcadeKey("Sigilo izquierda", bottomDock, "◀", new Vector2(-396f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _stealthLeft = held);
-            BindStealthHold(ArcadeKey("Sigilo derecha", bottomDock, "▶", new Vector2(-52f, -45f), new Vector2(166f, 82f), ArcadeGreen, null, out _),
-                held => _stealthRight = held);
+            _stealthPad = CreateArcadePad(bottomDock, "Sigilo", horizontal: false);
 
-            _stealthCloakBtn = MakeButton("Capa de sombra", bottomDock, new Vector2(276f, -45f), new Vector2(396f, 162f),
+            _stealthCloakBtn = MakeButton("Capa de sombra", bottomDock, new Vector2(276f, -22f), new Vector2(396f, 162f),
                 DeepTeal, ActivateStealthCloak, out _stealthCloakLabel);
             _stealthCloakLabel.text = "Capa de\nsombra";
             _stealthCloakLabel.resizeTextMaxSize = 36;
-
-            _stealthRetryBtn = MakeButton("Repetir sigilo", _stealthPanel, new Vector2(0f, 40f), new Vector2(520f, 114f),
-                Saffron, ResetStealthManor, out var retryLbl);
-            retryLbl.text = "Jugar de nuevo";
-            _stealthRetryBtn.gameObject.SetActive(false);
 
             _stealthPausePanel = CreateMinigamePauseOverlay(
                 _stealthPanel,
@@ -207,18 +197,12 @@ namespace CapyMergeDefense.Core
         {
             if (_stealthPanel == null || !_stealthPanel.gameObject.activeSelf) return;
             _stealthPaused = !_stealthPaused;
-            if (_stealthPaused) _stealthUp = _stealthDown = _stealthLeft = _stealthRight = false;
+            if (_stealthPaused) _stealthPad.Cancel();
             if (_stealthPausePanel != null)
             {
                 _stealthPausePanel.SetAsLastSibling();
                 _stealthPausePanel.gameObject.SetActive(_stealthPaused);
             }
-        }
-
-        private static void BindStealthHold(Button btn, System.Action<bool> onChanged)
-        {
-            var hold = btn.gameObject.AddComponent<ArcadeHold>();
-            hold.Changed = onChanged;
         }
 
         private void OpenStealthManor()
@@ -235,7 +219,7 @@ namespace CapyMergeDefense.Core
             if (_stealthPanel == null) return;
             _stealthPlaying = false;
             _stealthPaused = false;
-            _stealthUp = _stealthDown = _stealthLeft = _stealthRight = false;
+            _stealthPad.Cancel();
             if (_stealthPausePanel != null) _stealthPausePanel.gameObject.SetActive(false);
             _stealthPanel.gameObject.SetActive(false);
         }
@@ -250,8 +234,8 @@ namespace CapyMergeDefense.Core
             _stealthCloakLeft = 0f;
             _stealthCloakCd = 0f;
             _stealthInvuln = 0f;
-            _stealthUp = _stealthDown = _stealthLeft = _stealthRight = false;
-            _stealthRetryBtn.gameObject.SetActive(false);
+            _stealthPad.Cancel();
+            _stealthResult?.Hide();
             LoadStealthFloor(0);
         }
 
@@ -351,13 +335,7 @@ namespace CapyMergeDefense.Core
             if (_stealthCloakCd > 0f) _stealthCloakCd = Mathf.Max(0f, _stealthCloakCd - dt);
             if (_stealthInvuln > 0f) _stealthInvuln = Mathf.Max(0f, _stealthInvuln - dt);
 
-            float mx = (_stealthRight || Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1f : 0f)
-                     - (_stealthLeft || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1f : 0f);
-            float my = (_stealthUp || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W) ? 1f : 0f)
-                     - (_stealthDown || Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S) ? 1f : 0f);
-
-            Vector2 move = new Vector2(mx, my);
-            if (move.sqrMagnitude > 1f) move.Normalize();
+            Vector2 move = ArcadeMove(_stealthPad, dt);
             float spd = StealthPlayerSpeed * (_stealthCloakLeft > 0f ? 1.28f : 1f);
             Vector2 candidate = _stealthPlayerPos + move * (spd * dt);
             candidate.x = Mathf.Clamp(candidate.x, -StealthBoardW * 0.5f + 46f, StealthBoardW * 0.5f - 46f);
@@ -483,6 +461,7 @@ namespace CapyMergeDefense.Core
 
         private void FinishStealthManor(bool won)
         {
+            if (_stealthFinished) return;
             _stealthPlaying = false;
             _stealthFinished = true;
             bool fullReward = won && MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "stealth", 2);
@@ -505,8 +484,11 @@ namespace CapyMergeDefense.Core
             _stealthStatus.text = won
                 ? $"¡Mansión infiltrada! +{gold} oro · +{fruit} frutas · +{xp} EXP"
                 : $"¡Te descubrieron! Ganaste +{gold} oro · +{fruit} frutas";
-            _stealthGuide.text = "Pulsa Jugar de nuevo o cierra para volver al Huerto.";
-            _stealthRetryBtn.gameObject.SetActive(true);
+            _stealthPad.Cancel();
+            _stealthResult ??= CreateArcadeRoundResult(_stealthPanel, "Sigilo", "Repetir sigilo", ResetStealthManor, CloseStealthManor);
+            _stealthResult.Show(won, won ? "¡Mansión infiltrada!" : "¡Te descubrieron!",
+                $"Piso {reached}/{StealthFloors} · {_stealthRelicsCollected}/{StealthRelicsPerFloor} reliquias",
+                fruit > 0 ? $"+{gold} oro · +{fruit} frutas · +{xp} EXP" : $"+{gold} oro · +{xp} EXP");
         }
 
         private void RefreshStealthHud()

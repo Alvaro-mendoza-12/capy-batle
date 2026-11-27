@@ -556,6 +556,7 @@ namespace CapyMergeDefense.Core
             else if (_inventory.gameObject.activeSelf) _inventory.gameObject.SetActive(false);
             else if (_jumpPanel.gameObject.activeSelf) CloseJuncoJump();
             else if (_currentPanel.gameObject.activeSelf) CloseRiverCrossing();
+            else if (_canalPanel != null && _canalPanel.gameObject.activeSelf) CloseCanal();
             else if (_stealthPanel != null && _stealthPanel.gameObject.activeSelf) CloseStealthManor();
             else if (_vikingPanel != null && _vikingPanel.gameObject.activeSelf) CloseVikingRaid();
             else if (_gardenTrail.gameObject.activeSelf) CloseGardenTrail();
@@ -575,6 +576,7 @@ namespace CapyMergeDefense.Core
             _inventory.gameObject.SetActive(false);
             CloseJuncoJump();
             CloseRiverCrossing();
+            CloseCanal();
             CloseStealthManor();
             CloseVikingRaid();
             _petPark.gameObject.SetActive(false);

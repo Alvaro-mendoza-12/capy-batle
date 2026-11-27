@@ -65,7 +65,7 @@ namespace CapyMergeDefense.Core
             ApplyTabStyle(_orchardTab, false);
             _orchardModes = Rect("Modos del huerto", _routesPanel, Vector2.zero, Vector2.zero);
             _orchardList = VerticalHubList(_orchardModes, "Lista del huerto", new Vector2(0, -55),
-                new Vector2(960, 1179), 1620);
+                new Vector2(960, 1179), 1925);
             AddOrchardGame(0, "Saltos del Junco", "Plataformas · 3 niveles", "Jugar Saltos del Junco",
                 OpenJuncoJump, LoadJumpArt("Jump"));
             AddOrchardGame(1, "Cruce de corrientes", "Esquiva cajas · 3 tramos", "Jugar cruce de corrientes",
@@ -84,6 +84,8 @@ namespace CapyMergeDefense.Core
                 OpenHarvest, StoryImage("Lodge/OrchardFruit2") ?? StoryImage("Lodge/OrchardFruit0"));
             AddOrchardGame(9, "Paseo de huellas", "Recoge 3 frutas y vuelve a casa", "Jugar paseo desde Huerto",
                 OpenGardenTrail, StoryImage("Lodge/OrchardFruit1") ?? V2Tex("UI/IconMap"));
+            AddOrchardGame(10, "Acequias del huerto", "Gira los cauces y riega el brote", "Jugar acequias", OpenCanal,
+                V2Tex("UI/IconMana"));
             _orchardModes.gameObject.SetActive(false);
             MakeButton("Ver ruta de campaña", _routesPanel, new Vector2(0, -727), new Vector2(890, 100), Saffron,
                 OpenCampaignMap, out var trail);

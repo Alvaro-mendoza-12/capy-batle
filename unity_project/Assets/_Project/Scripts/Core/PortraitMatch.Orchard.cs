@@ -13,23 +13,26 @@ namespace CapyMergeDefense.Core
             new Color32(250, 193, 110, 255), new Color32(190, 223, 139, 255),
             new Color32(205, 187, 248, 255), new Color32(150, 208, 193, 255)
         };
-        private static readonly string[] WheelPrizes = { "35 oro", "6 frutas", "2 fragmentos", "1 cofre", "1 esencia", "30 EXP" };
+        private static readonly string[] WheelPrizes = OrchardWheelReceipt.Prizes;
 
         private const int OrchardRecipes = 3;
         private RectTransform _journeyArcade, _puzzleZone, _wheelZone, _arcadeOrigin, _orchardPausePanel;
         private RectTransform _puzzleBottomGroup, _wheelBottomGroup;
         private Text _puzzleStatus, _wheelStatus, _wheelButtonLabel;
-        private Button _wheelButton, _dailyWheelButton, _recipeTabBtn, _wheelTabBtn, _clearRecipeButton;
+        private Button _wheelButton, _dailyWheelButton, _recipeTabBtn, _wheelTabBtn, _clearRecipeButton, _startRecipeButton;
         private readonly Button[] _recipeTiles = new Button[16];
         private readonly Text[] _recipeLabels = new Text[16];
         private readonly RawImage[] _recipeImages = new RawImage[16];
         private readonly Image[] _recipeStarBadges = new Image[OrchardRecipes];
+        private readonly RectTransform[] _recipeLinks = new RectTransform[3];
         private readonly int[] _orchardBoard = new int[16];
         private readonly int[] _fruitChain = new int[16];
         private int _chainLength, _recipesMade, _recipeKind;
         private float _recipeEnd, _orchardPausedAt;
-        private bool _puzzlePlaying, _orchardPaused, _orchardOnWheel;
+        private bool _puzzlePlaying, _recipeReady, _orchardPaused, _orchardOnWheel;
         private RawImage _recipeTarget;
+        private ArcadeRecipeStroke _recipeStroke;
+        private ArcadeRoundResult _recipeResult;
 
         private void CreateOrchardArcade()
         {
@@ -97,6 +100,7 @@ namespace CapyMergeDefense.Core
                 return;
             }
             _orchardPaused = true;
+            _recipeStroke.Cancel();
             _orchardPausedAt = Time.unscaledTime;
             if (_orchardPausePanel != null)
             {
@@ -141,8 +145,11 @@ namespace CapyMergeDefense.Core
 
         private void SwitchArcade(bool wheel)
         {
+            _recipeStroke.Cancel();
+            _recipeResult?.Hide();
             _orchardOnWheel = wheel;
             _puzzlePlaying = false;
+            _recipeReady = !wheel;
             _orchardPaused = false;
             if (_orchardPausePanel != null) _orchardPausePanel.gameObject.SetActive(false);
             ResetWheel();
@@ -152,11 +159,12 @@ namespace CapyMergeDefense.Core
             if (_wheelBottomGroup != null) _wheelBottomGroup.gameObject.SetActive(wheel);
             ApplyTabStyle(_recipeTabBtn, !wheel);
             ApplyTabStyle(_wheelTabBtn, wheel);
+            if (wheel) RestoreWheelReceipt();
             if (!wheel)
             {
                 _recipesMade = 0;
                 PrepareRecipe();
-                _puzzleStatus.text = "Une 4 frutas vecinas del mismo tipo.\nCompleta 3 recetas. La primera es sin reloj.";
+                _puzzleStatus.text = "Une los cuatro yuzus de la segunda fila.\nDesliza el dedo o tócalos uno a uno.";
             }
         }
 
@@ -184,6 +192,16 @@ namespace CapyMergeDefense.Core
             // Spacious 4x4 Fruit Board occupying full center playfield! (228x220 tiles -> huge & crisp!)
             var boardPlate = Rect("Tablero frutal", puzzleInner, new Vector2(0f, -86f), new Vector2(972f, 980f));
             StyleBeveledSurface(boardPlate, new Color32(18, 30, 38, 212), new Color32(166, 212, 168, 200), shadowY: -6);
+            _recipeStroke = boardPlate.gameObject.AddComponent<ArcadeRecipeStroke>();
+            _recipeStroke.Initialize(_recipeTiles, StrokeRecipeFruit);
+
+            for (int i = 0; i < _recipeLinks.Length; i++)
+            {
+                var link = Rect("Enlace frutal " + (i + 1), boardPlate, Vector2.zero, new Vector2(120f, 22f));
+                Surface(link, GoldStar).raycastTarget = false;
+                link.gameObject.SetActive(false);
+                _recipeLinks[i] = link;
+            }
 
             for (int i = 0; i < _recipeTiles.Length; i++)
             {
@@ -214,7 +232,7 @@ namespace CapyMergeDefense.Core
             rewardLbl.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(rewardLbl, PlumInk, 2);
 
-            MakeButton("Empezar receta", bottomDock, new Vector2(-246f, -34f), new Vector2(468f, 108f), Saffron,
+            _startRecipeButton = MakeButton("Empezar receta", bottomDock, new Vector2(-246f, -34f), new Vector2(468f, 108f), Saffron,
                 StartRecipePuzzle, out var play);
             play.text = "Empezar receta";
             play.resizeTextMaxSize = 36;
@@ -227,6 +245,9 @@ namespace CapyMergeDefense.Core
 
         private void StartRecipePuzzle()
         {
+            if (_puzzlePlaying) return;
+            _recipeReady = false;
+            _recipeResult?.Hide();
             _puzzlePlaying = true;
             _orchardPaused = false;
             _recipesMade = 0;
@@ -238,6 +259,7 @@ namespace CapyMergeDefense.Core
         private void PrepareRecipe()
         {
             _chainLength = 0;
+            foreach (var link in _recipeLinks) link.gameObject.SetActive(false);
             _recipeKind = _recipesMade == 0 ? 0 : _visualRandom.Next(OrchardPlants.Length);
             _recipeTarget.texture = StoryImage("Lodge/OrchardFruit" + _recipeKind);
             _recipeTarget.gameObject.SetActive(true);
@@ -270,12 +292,14 @@ namespace CapyMergeDefense.Core
 
         private void HighlightRecipeChoices()
         {
+            _startRecipeButton.interactable = !_puzzlePlaying;
             _clearRecipeButton.interactable = _puzzlePlaying && _chainLength > 0;
             for (int i = 0; i < _recipeTiles.Length; i++)
             {
-                bool eligible = _puzzlePlaying && _orchardBoard[i] == _recipeKind && Array.IndexOf(_fruitChain, i, 0, _chainLength) < 0;
-                if (_recipesMade == 0) eligible &= i == 4 + _chainLength;
-                else if (_chainLength > 0)
+                bool eligible = (_puzzlePlaying || _recipeReady) && _orchardBoard[i] == _recipeKind && Array.IndexOf(_fruitChain, i, 0, _chainLength) < 0;
+                if (_recipesMade == 0)
+                    eligible &= _chainLength == 0 ? i == 4 || i == 7 : i >= 4 && i <= 7;
+                if (_chainLength > 0)
                 {
                     int tail = _fruitChain[_chainLength - 1];
                     eligible &= Mathf.Abs(tail % 4 - i % 4) + Mathf.Abs(tail / 4 - i / 4) == 1;
@@ -286,8 +310,22 @@ namespace CapyMergeDefense.Core
 
         private void PickRecipeFruit(int index)
         {
-            if (!_puzzlePlaying || _orchardPaused || Time.unscaledTime >= _recipeEnd || !_recipeTiles[index].interactable) return;
+            if (_orchardPaused || !_recipeTiles[index].interactable) return;
+            if (_recipeReady) StartRecipePuzzle();
+            if (!_puzzlePlaying || Time.unscaledTime >= _recipeEnd) return;
+            if (_chainLength > 0)
+            {
+                int tail = _fruitChain[_chainLength - 1];
+                Vector2 a = ((RectTransform)_recipeTiles[tail].transform).anchoredPosition;
+                Vector2 b = ((RectTransform)_recipeTiles[index].transform).anchoredPosition;
+                var link = _recipeLinks[_chainLength - 1];
+                link.anchoredPosition = (a + b) * .5f;
+                link.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
+                link.SetAsLastSibling();
+                link.gameObject.SetActive(true);
+            }
             _fruitChain[_chainLength++] = index;
+            _recipeLabels[index].text = _chainLength + " · " + OrchardPlants[_recipeKind];
             _recipeTiles[index].targetGraphic.color = Color.white;
             _recipeTiles[index].transform.localScale = Vector3.one * 1.05f;
             if (_chainLength < 4)
@@ -307,6 +345,13 @@ namespace CapyMergeDefense.Core
             CompleteRecipePuzzle();
         }
 
+        private bool StrokeRecipeFruit(int index)
+        {
+            int previousRecipe = _recipesMade;
+            PickRecipeFruit(index);
+            return _puzzlePlaying && _recipesMade == previousRecipe;
+        }
+
         private void ClearRecipeChain()
         {
             if (!_puzzlePlaying) return;
@@ -314,7 +359,9 @@ namespace CapyMergeDefense.Core
             {
                 _recipeTiles[_fruitChain[i]].targetGraphic.color = OrchardPlantColors[_recipeKind];
                 _recipeTiles[_fruitChain[i]].transform.localScale = Vector3.one;
+                _recipeLabels[_fruitChain[i]].text = OrchardPlants[_recipeKind];
             }
+            foreach (var link in _recipeLinks) link.gameObject.SetActive(false);
             _chainLength = 0;
             HighlightRecipeChoices();
         }
@@ -342,8 +389,15 @@ namespace CapyMergeDefense.Core
             SaveProfile();
             RefreshHud();
             _audioManager?.PlaySfx("sfx_victory", 0.90f, 0f);
-            string tag = fullReward ? $"+{fruitReward} frutas · +{goldReward} oro · +25 EXP" : $"Práctica diaria · +{fruitReward} fruta · +{goldReward} oro";
+            string tag = fullReward ? $"+{fruitReward} frutas · +{goldReward} oro · +25 EXP" : $"+{fruitReward} fruta · +{goldReward} oro · +10 EXP";
             _puzzleStatus.text = $"¡Serviste las tres recetas! · {score} pts{(best ? " ¡Récord!" : "")}\n{tag}";
+            ShowRecipeResult(true, "¡Mesa servida!", $"3 recetas · {score} puntos{(best ? " · Récord" : "")}", tag);
+        }
+
+        private void ShowRecipeResult(bool won, string title, string progress, string reward)
+        {
+            _recipeResult ??= CreateArcadeRoundResult(_journeyArcade, "Taller", "Repetir taller", StartRecipePuzzle, CloseArcade);
+            _recipeResult.Show(won, title, progress, reward);
         }
 
         private void UpdateRecipeLabels(float now)
@@ -354,10 +408,11 @@ namespace CapyMergeDefense.Core
                 _puzzlePlaying = false;
                 HighlightRecipeChoices();
                 _puzzleStatus.text = $"Tiempo agotado · {_recipesMade}/{OrchardRecipes} recetas";
+                ShowRecipeResult(false, "Se acabó el tiempo", $"{_recipesMade} de {OrchardRecipes} recetas servidas", "Sin premio en este intento");
                 return;
             }
             string time = _recipesMade == 0 ? "Práctica sin reloj" : $"{Mathf.CeilToInt(_recipeEnd - now)} s";
-            _puzzleStatus.text = $"Toca {OrchardPlants[_recipeKind]} · {_chainLength}/4\n{_recipesMade}/{OrchardRecipes} recetas · {time}";
+            _puzzleStatus.text = $"Une 4 de {OrchardPlants[_recipeKind]} · {_chainLength}/4\n{_recipesMade}/{OrchardRecipes} recetas · {time}";
         }
 
         private void AnimateJourneyGames(float now)

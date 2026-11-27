@@ -83,9 +83,11 @@ namespace CapyMergeDefense.Core
         private RawImage _jumpPlayer, _jumpBackdropFill;
         private PortraitArtwork _jumpDockArt;
         private Texture2D _jumpIdle, _jumpRun, _jumpAscent, _jumpFall;
-        private Text _jumpStatus, _jumpInstructions, _jumpLevelLabel, _jumpResultLabel;
-        private Button _jumpNormalButton, _jumpDoubleButton, _jumpRetry, _jumpPrev, _jumpNext;
-        private bool _jumpLeft, _jumpRight, _jumpGrounded, _jumpPlaying, _jumpDouble, _jumpFinished, _jumpPaused;
+        private Text _jumpStatus, _jumpInstructions, _jumpLevelLabel;
+        private Button _jumpNormalButton, _jumpDoubleButton, _jumpPrev, _jumpNext;
+        private ArcadeDirectionPad _jumpPad;
+        private ArcadeRoundResult _jumpResult;
+        private bool _jumpGrounded, _jumpPlaying, _jumpDouble, _jumpFinished, _jumpPaused;
         private Vector2 _jumpPosition;
         private float _jumpSpeedY, _jumpRemaining, _jumpFacing, _jumpBuffer, _jumpGroundGrace, _jumpImmune;
         private int _jumpCollected, _jumpLevel, _jumpHealth;
@@ -106,8 +108,9 @@ namespace CapyMergeDefense.Core
                 out var topHud,
                 out var bottomDock,
                 out _,
-                topHeight: 332f,
-                bottomHeight: 232f);
+                topHeight: 302f,
+                bottomHeight: 266f,
+                bottomInset: 56f);
 
             // Level selector & challenge switcher cleanly inside the pinned Top Safe-Area HUD!
             _jumpPrev = ArcadeKey("Nivel de salto anterior", topHud, "‹", new Vector2(-436f, 24f), new Vector2(104f, 68f), ArcadeInk,
@@ -140,26 +143,19 @@ namespace CapyMergeDefense.Core
             _jumpBackdropFill.rectTransform.offsetMin = _jumpBackdropFill.rectTransform.offsetMax = Vector2.zero;
             _jumpBackdropFill.uvRect = new Rect(0, 0, 12, 16);
 
-            StretchPortraitBand(_jumpBoard, topReserved: 362f, bottomReserved: 260f, minHeight: 880f, maxHeight: 1620f);
+            StretchPortraitBand(_jumpBoard, topReserved: 332f, bottomReserved: 338f, minHeight: 880f, maxHeight: 1620f);
 
             // Bottom Thumb-Zone Controls: Left / Right / Jump cleanly grounded
-            _jumpInstructions = Label("Cómo jugar Saltos", bottomDock, "", new Vector2(0f, 68f), new Vector2(980f, 68f), 28, Cream, true);
+            _jumpInstructions = Label("Cómo jugar Saltos", bottomDock, "", new Vector2(0f, 94f), new Vector2(980f, 50f), 30, Cream, true);
             _jumpInstructions.resizeTextMinSize = 18;
             _jumpInstructions.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(_jumpInstructions, PlumInk, 2);
 
-            var left = ArcadeKey("Caminar a la izquierda", bottomDock, "◀", new Vector2(-366f, -38f), new Vector2(228f, 108f),
-                ArcadeGreen, null, out _);
-            left.gameObject.AddComponent<ArcadeHold>().Changed = held => _jumpLeft = held;
-            var right = ArcadeKey("Caminar a la derecha", bottomDock, "▶", new Vector2(-114f, -38f), new Vector2(228f, 108f),
-                ArcadeGreen, null, out _);
-            right.gameObject.AddComponent<ArcadeHold>().Changed = held => _jumpRight = held;
-            var jump = ArcadeKey("Saltar", bottomDock, "Saltar", new Vector2(274f, -38f), new Vector2(416f, 108f),
-                Saffron, null, out _);
+            _jumpPad = CreateArcadePad(bottomDock, "Saltos", horizontal: true);
+            var jump = ArcadeKey("Saltar", bottomDock, "Saltar", new Vector2(280f, -12f), new Vector2(396f, 139f),
+                Saffron, null, out var jumpLabel);
+            jumpLabel.resizeTextMaxSize = 43;
             jump.gameObject.AddComponent<ArcadeHold>().Changed = held => { if (held) _jumpBuffer = .14f; };
-
-            _jumpRetry = ArcadeKey("Reintentar Saltos", _jumpPanel, "", new Vector2(0f, -40f), new Vector2(542f, 122f),
-                Saffron, () => ResetJuncoJump(), out _jumpResultLabel);
 
             _jumpPausePanel = CreateMinigamePauseOverlay(
                 _jumpPanel,
@@ -181,7 +177,7 @@ namespace CapyMergeDefense.Core
         {
             if (_jumpPanel == null || !_jumpPanel.gameObject.activeSelf) return;
             _jumpPaused = !_jumpPaused;
-            if (_jumpPaused) { _jumpLeft = _jumpRight = false; _jumpBuffer = 0f; }
+            if (_jumpPaused) { _jumpPad.Cancel(); _jumpBuffer = 0f; }
             if (_jumpPausePanel != null)
             {
                 _jumpPausePanel.SetAsLastSibling();
@@ -264,7 +260,8 @@ namespace CapyMergeDefense.Core
         private void CloseJuncoJump()
         {
             if (_jumpPanel == null) return;
-            _jumpPlaying = _jumpPaused = _jumpLeft = _jumpRight = false;
+            _jumpPlaying = _jumpPaused = false;
+            _jumpPad.Cancel();
             _jumpBuffer = 0;
             if (_jumpPausePanel != null) _jumpPausePanel.gameObject.SetActive(false);
             _jumpPanel.gameObject.SetActive(false);
@@ -303,29 +300,29 @@ namespace CapyMergeDefense.Core
             _jumpFacing = 1f;
             _jumpSpeedY = _jumpBuffer = _jumpGroundGrace = _jumpImmune = 0f;
             _jumpGrounded = true;
-            _jumpPlaying = _jumpFinished = _jumpPaused = _jumpLeft = _jumpRight = false;
+            _jumpPlaying = _jumpFinished = _jumpPaused = false;
+            _jumpPad.Cancel();
             _jumpCollected = 0;
             _jumpHealth = 3;
             _jumpRemaining = Course.TimeLimit * (_jumpDouble ? .65f : 1f);
             _lastJumpSeconds = -1;
-            _jumpRetry.gameObject.SetActive(false);
+            _jumpResult?.Hide();
             foreach (var fruit in _jumpFruits) fruit.gameObject.SetActive(true);
             UpdateJumpSelectors();
-            _jumpInstructions.text = $"Recoge {JumpGoal} frutas y alcanza el farol. Muévete para empezar.";
+            _jumpInstructions.text = $"Recoge {JumpGoal} frutas y llega al farol.";
             DrawJuncoJump(Time.unscaledTime, false);
         }
 
         private void TickJuncoJump(float delta)
         {
-            if (_jumpPanel == null || !_jumpPanel.gameObject.activeSelf || _jumpPaused) return;
-            float horizontal = (_jumpRight || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
-                             - (_jumpLeft || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            if (_jumpPanel == null || !_jumpPanel.gameObject.activeSelf || _jumpPaused || _jumpFinished) return;
+            float horizontal = ArcadeMove(_jumpPad, delta, horizontalOnly: true).x;
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow)) _jumpBuffer = .14f;
             if (!_jumpPlaying && !_jumpFinished && (horizontal != 0 || _jumpBuffer > 0))
             {
                 _jumpPlaying = true;
                 UpdateJumpSelectors();
-                _jumpInstructions.text = "Mantén una flecha para caminar. Salta para subir o esquivar.";
+                _jumpInstructions.text = "Mantén o desliza el pulgar sobre las flechas.";
             }
             if (_jumpPlaying)
             {
@@ -337,7 +334,7 @@ namespace CapyMergeDefense.Core
                 {
                     float step = Mathf.Min(.016f, remainingStep);
                     MoveJumpPlayer(step, horizontal);
-                    CheckJumpPickups();
+                    if (_jumpPlaying) CheckJumpPickups();
                     remainingStep -= step;
                 }
             }
@@ -462,10 +459,11 @@ namespace CapyMergeDefense.Core
 
         private void FinishJuncoJump(bool reachedDock, string failure = "")
         {
+            if (_jumpFinished) return;
             _jumpPlaying = false;
             _jumpFinished = true;
-            _jumpRetry.gameObject.SetActive(true);
-            _jumpResultLabel.text = reachedDock ? "Repetir nivel" : "Reintentar";
+            _jumpPad.Cancel();
+            string reward = "Sin premio en este intento";
             if (reachedDock)
             {
                 _profile.arcadeJumpBestLevel = Mathf.Max(_profile.arcadeJumpBestLevel,
@@ -477,15 +475,19 @@ namespace CapyMergeDefense.Core
                     _profile.arcadeFruitRewardDay = UtcDay();
                     _profile.journey.food += bonus;
                 }
-                string reward = bonus > 0 ? $" · +{bonus} frutas" : " · Premio diario ya recogido";
-                _jumpInstructions.text = "¡Farol encendido!" + reward;
-                LocalContentRules.Record(_profile.localContent, $"Saltos del Junco · Nivel {_jumpLevel + 1}" + (bonus > 0 ? reward : ""));
+                reward = bonus > 0 ? $"+{bonus} frutas para tu equipo" : "Premio de hoy ya recogido";
+                LocalContentRules.Record(_profile.localContent, $"Saltos del Junco · Nivel {_jumpLevel + 1}" + (bonus > 0 ? $" · +{bonus} frutas" : ""));
                 RecordMissionMinigameWin(5);
                 SaveProfile();
                 _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
                 PlayCue(2);
             }
-            else _jumpInstructions.text = failure;
+            else PlayCue(1);
+            _jumpResult ??= CreateArcadeRoundResult(_jumpPanel, "Saltos", "Reintentar Saltos", ResetJuncoJump,
+                CloseJuncoJump, () => SelectJumpLevel(_jumpLevel + 1));
+            _jumpResult.Show(reachedDock, reachedDock ? "¡Farol encendido!" : failure,
+                $"Nivel {_jumpLevel + 1} · {_jumpCollected}/{JumpGoal} frutas · {_jumpHealth}/3 vidas", reward,
+                canAdvance: reachedDock && _jumpLevel + 1 < JumpCourses.Length);
             UpdateJumpSelectors();
         }
     }
