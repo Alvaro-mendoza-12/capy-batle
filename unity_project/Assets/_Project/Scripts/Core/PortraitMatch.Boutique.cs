@@ -26,7 +26,7 @@ namespace CapyMergeDefense.Core
         private RectTransform _boutiquePreviewModal;
         private RawImage _previewBackdrop, _previewRingArt;
         private PortraitArtwork _previewBaseArt, _previewOverlayArt;
-        private Text _previewTitle, _previewMeta, _previewDesc, _previewEmoteText, _previewActionLabel, _previewEthicsNote;
+        private Text _previewTitle, _previewMeta, _previewDesc, _previewEmoteText, _previewActionLabel;
         private Button _previewActionBtn;
         private string _previewItemId = "";
 
@@ -118,16 +118,18 @@ namespace CapyMergeDefense.Core
 
         private void CreateBoutiquePreviewModal()
         {
-            _boutiquePreviewModal = HubPanel("Vista previa cosmético", out var shell, 1200f);
-            AddClose("Cerrar vista previa", shell, 428, 536, () => _boutiquePreviewModal.gameObject.SetActive(false));
-            _previewTitle = Label("Nombre vista previa", shell, "", new Vector2(-42, 534), new Vector2(780, 76), 46, GoldStar, true);
+            _boutiquePreviewModal = FullHubPage("Vista previa cosmético");
+            var shell = _boutiquePreviewModal;
+            AddPortraitShade(shell, new Color32(20, 18, 37, 214));
+            AddClose("Cerrar vista previa", shell, 448, 791, () => _boutiquePreviewModal.gameObject.SetActive(false));
+            _previewTitle = Label("Nombre vista previa", shell, "", new Vector2(-45, 781), new Vector2(820, 104), 55, GoldStar, true);
             _previewTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_previewTitle, PlumInk, 3);
-            _previewMeta = Label("Meta vista previa", shell, "", new Vector2(0, 464), new Vector2(880, 44), 28, NovvinAqua, true);
+            _previewMeta = Label("Meta vista previa", shell, "", new Vector2(0, 654), new Vector2(900, 56), 32, NovvinAqua, true);
 
             // Live interactive preview stage
-            var stageFrame = HubCard("Escenario vista previa", shell, new Vector2(0, 145), new Vector2(888, 530), HubSlate, HubAmber);
-            _previewBackdrop = ScenePreview(stageFrame, StoryImage("Refuge"), Vector2.zero, new Vector2(842, 484));
+            var stageFrame = HubCard("Escenario vista previa", shell, new Vector2(0, 185), new Vector2(950, 727), HubSlate, HubAmber);
+            _previewBackdrop = ScenePreview(stageFrame, StoryImage("Refuge"), Vector2.zero, new Vector2(908, 681));
             _previewBackdrop.color = new Color(0.76f, 0.84f, 0.86f, 1f);
             _previewRingArt = AddArt(Rect("Onda vista previa", stageFrame, Vector2.zero, Vector2.one * 320f),
                 _pulseTexture ?? CreateRingTexture(), Color.clear);
@@ -140,15 +142,16 @@ namespace CapyMergeDefense.Core
             _previewEmoteText = Label("Texto emote previa", stageFrame, "", new Vector2(0, 168), new Vector2(680, 76), 38, GoldStar, true);
             AddLabelOutline(_previewEmoteText, PlumInk, 3);
 
-            _previewDesc = Label("Descripción vista previa", shell, "", new Vector2(0, -196), new Vector2(860, 118), 30, Cream);
-            _previewEthicsNote = Label("Nota ética", shell, "100% cosmético y visible en vivo · Sin ventaja Pay-to-Win · Sin azar",
-                new Vector2(0, -296), new Vector2(860, 48), 24, Mint, true);
+            var description = HubCard("Detalle del cosmético", shell, new Vector2(0, -365), new Vector2(944, 260), HubSlate, HubAmber);
+            _previewDesc = Label("Descripción vista previa", description, "", new Vector2(0, 36), new Vector2(864, 136), 35, Cream);
+            Label("Nota ética", description, "Solo cambia la apariencia",
+                new Vector2(0, -72), new Vector2(864, 52), 30, Mint, true);
 
-            _previewActionBtn = MakeButton("Acción cosmético previa", shell, new Vector2(0, -408), new Vector2(780, 108),
+            _previewActionBtn = MakeButton("Acción cosmético previa", shell, new Vector2(0, -656), new Vector2(916, 112),
                 Saffron, OnBoutiquePreviewActionClick, out _previewActionLabel);
             _previewActionLabel.fontSize = _previewActionLabel.resizeTextMaxSize = 36;
 
-            var backBtn = MakeButton("Seguir explorando boutique", shell, new Vector2(0, -522), new Vector2(620, 72),
+            var backBtn = MakeButton("Seguir explorando boutique", shell, new Vector2(0, -818), new Vector2(720, 90),
                 DeepTeal, () => _boutiquePreviewModal.gameObject.SetActive(false), out var backLbl);
             backLbl.text = "Seguir explorando";
             backLbl.fontSize = backLbl.resizeTextMaxSize = 28;
@@ -612,7 +615,7 @@ namespace CapyMergeDefense.Core
 
         private void AnimateBoutiqueAndCosmetics(float now)
         {
-            // Animate Live Preview Modal
+            if (IsReducedMotionPreferred) now = 0f;
             if (_boutiquePreviewModal != null && _boutiquePreviewModal.gameObject.activeInHierarchy &&
                 CosmeticCatalog.TryGet(_previewItemId, out var spec))
             {

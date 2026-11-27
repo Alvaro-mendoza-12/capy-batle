@@ -300,13 +300,21 @@ namespace CapyMergeDefense.Combat
     public class WaveSpawnerAndPath : MonoBehaviour
     {
         public List<Vector3> waypoints = new List<Vector3>();
-        public int crystalLives = 10;
+        private const int BaseCrystalLives = 10;
+        public int crystalLives = BaseCrystalLives;
+        public int CrystalCapacity { get; private set; } = BaseCrystalLives;
         public int currentWave = 1;
         public int chapter = 1;
 
         public event Action<int> OnLivesChanged;
         public event Action OnGameOver;
         public event Action<EnemyEntity> OnEnemyKilled;
+
+        public void ResetCrystalLives(int bonus)
+        {
+            CrystalCapacity = BaseCrystalLives + Mathf.Max(0, bonus);
+            crystalLives = CrystalCapacity;
+        }
 
         public float ComputeEnemyHp(int wave, bool isBoss)
         {

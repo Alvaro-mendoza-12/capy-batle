@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capy Battle · Taller y resultado</title>
+<style>
+@font-face{font-family:Capy;src:url("../../unity_project/Assets/_Project/Resources/CapyStory/LilitaOne.ttf")}
+*{box-sizing:border-box}body{margin:0;background:#12101f;color:#fff4df;font:16px/1.35 system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:24px}
+article{max-width:485px;padding:clamp(16px,4vw,30px);background:linear-gradient(0deg,#161826f5,#27243cd6),url("../../unity_project/Assets/_Project/Resources/CapyV2/UI/HubBackdropV4.png") center/cover;border:1px solid #63526a;border-radius:20px}
+h1,h2,h3,p{margin:0}h1,h2,button,strong{font-family:Capy,system-ui,sans-serif;font-weight:400}h1{font-size:2rem}h2{font-size:1.35rem}small{color:#a6dfc9}header,nav,section,footer{margin-bottom:15px}header{display:flex;align-items:center;justify-content:space-between}header span{font-size:1.75rem}
+.hero{display:flex;gap:15px;align-items:center;padding:12px;background:#30263c;border-bottom:2px solid #b98c58}
+.hero img{width:34%;height:112px;object-fit:contain}.cols,nav,footer{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{border:1px solid #9a8068;border-radius:8px;padding:9px;background:#303044;color:#eee;font-size:1.04rem;cursor:pointer}button[aria-pressed=true],.primary{background:#ffc765;color:#2d2035}
+.cell,.reward{padding:9px 10px;background:#262739;border-bottom:2px solid #46685f}.cell small,.cell strong{display:block}.cell strong{font-size:1.25rem}.note{margin:12px 0;color:#f7dfb4}.cost{border-top:1px solid #655873;padding:10px 0}.result{text-align:center}.result img{display:block;margin:16px auto 8px;width:41%;height:148px;object-fit:contain}.result .cols{margin:18px 0}.result h1{color:#ffca66}.action{margin-top:14px;width:100%}button:focus-visible{outline:3px solid #71e2d7}
+.cell.primary{background:#ffc765;color:#2d2035}
+</style>
+<main>
+<article aria-label="Prototipo de la ficha del héroe">
+<header><h1>Entrenamiento</h1><span aria-label="Cerrar">×</span></header>
+<section class="hero"><img src="../../unity_project/Assets/_Project/Resources/CapyStory/Heroes/capi_archer.png" alt="Arquero de Bambú"><div><small>COMÚN · TIRADOR</small><h2>Arquero de Bambú</h2><p>Naturaleza · Nivel 3</p></div></section>
+<nav><button aria-pressed="true" data-mode="0">Subir nivel</button><button aria-pressed="false" data-mode="1">Evolucionar</button></nav>
+<section><h2 id="step"></h2><div class="cols" id="stats"></div></section>
+<p class="note" id="ability"></p><div class="cost"><h2>Coste</h2><p id="cost"></p></div>
+<div class="action primary cell" id="cta"></div>
+</article>
+<article class="result" aria-label="Prototipo de victoria">
+<header><small>AGUAS DE JUNCO</small><span aria-label="Cerrar">×</span></header>
+<img src="../../unity_project/Assets/_Project/Resources/CapyV2/UI/VictoryCrestV4.png" alt="Blasón de victoria">
+<h1>¡Cristal a salvo!</h1><p>Nivel 1-01 · 3 de 3 oleadas</p>
+<div class="cols"><div class="reward"><strong>+100</strong><p>Oro</p></div><div class="reward"><strong>+3</strong><p>Fragmentos</p></div></div>
+<h2>Tu defensa</h2><p>Arquero de Bambú · Mayor daño</p><p class="note">18 derrotados · 1 fusión · 0:52</p>
+<footer><div class="cell">Reintentar</div><div class="cell primary">Nivel 1-02</div></footer><p>Volver al refugio</p>
+</article></main>
+<script>
+const sample=[
+ {title:"Nivel 3 → 4",stats:[["Potencia","43 → 51"],["Vida","88 → 94"],["Daño","15 → 16"],["Ritmo","1,6/s"]],ability:"Flecha Doble de Bambú",cost:"Oro · Fragmentos · Frutas",action:"Subir a nivel 4"},
+ {title:"Forma I → II",stats:[["Potencia","43 → 68"],["Vida","88 → 106"],["Daño","15 → 18"],["Alcance","5,2 m"]],ability:"La nueva forma gana vida y daño contra jefes.",cost:"Nivel · Oro · Fragmentos · Frutas · Esencia",action:"Evolucionar a II"}];
+function draw(i){const row=sample[i];document.querySelector("#step").textContent=row.title;document.querySelector("#stats").replaceChildren(...row.stats.map(([name,value])=>{const box=document.createElement("div");box.className="cell";const a=document.createElement("small"),b=document.createElement("strong");a.textContent=name;b.textContent=value;box.append(a,b);return box}));document.querySelector("#ability").textContent=row.ability;document.querySelector("#cost").textContent=row.cost;document.querySelector("#cta").textContent=row.action;document.querySelectorAll("nav button").forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)))}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>draw(Number(b.dataset.mode)));draw(0);
+</script>
+</html>

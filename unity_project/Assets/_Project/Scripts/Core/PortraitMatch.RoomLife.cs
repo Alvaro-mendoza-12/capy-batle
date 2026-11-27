@@ -228,13 +228,16 @@ namespace CapyMergeDefense.Core
                 _portalCels[i + 1] = AddArt(Rect("Vórtice de torre", _gatePortals[i], Vector2.zero, Vector2.one * 114), _portalAtlas, Color.white);
             for (int i = 0; i < 3; i++)
                 _portalCels[i + 3] = AddArt(Rect("Vórtice frontal", _frontlinePortals[i], Vector2.zero, Vector2.one * 100), _portalAtlas, Color.white);
+            for (int i = 0; i < _portalCels.Length; i++)
+                DrawCel(_portalCels[i], i * 2);
         }
 
         private void AnimatePortalCels()
         {
             if (!_playing || _portalCels == null) return;
+            int frame = IsReducedMotionPreferred ? 0 : (int)(_matchClock * 12);
             for (int i = 0; i < _portalCels.Length; i++)
-                DrawCel(_portalCels[i], (int)(_matchClock * 12) + i * 2);
+                if (_portalCels[i].isActiveAndEnabled) DrawCel(_portalCels[i], frame + i * 2);
         }
     }
 }

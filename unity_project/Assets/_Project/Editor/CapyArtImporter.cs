@@ -29,7 +29,7 @@ namespace CapyMergeDefense.EditorTools
                 bool background = assetPath.EndsWith("/Interior.png") || assetPath.EndsWith("/Winter.png") ||
                     assetPath.EndsWith("/FrostArena.png") || assetPath.EndsWith("/Jungle.png") || assetPath.EndsWith("/Desert.png") ||
                     assetPath.EndsWith("/ArenaFrost.png") || assetPath.EndsWith("/ArenaJungle.png") || assetPath.EndsWith("/ArenaDesert.png") ||
-                    assetPath.EndsWith("/ArenaRuinsV4.png") || assetPath.EndsWith("/ArenaAstralV4.png") ||
+                    assetPath.EndsWith("/ArenaVolcano.png") || assetPath.EndsWith("/ArenaRuinsV4.png") || assetPath.EndsWith("/ArenaAstralV4.png") ||
                     assetPath.EndsWith("/TowersFrost.png") || assetPath.EndsWith("/TowersJungle.png");
                 texture.alphaIsTransparency = !background;
                 texture.maxTextureSize = background ? 2048 : 1024;

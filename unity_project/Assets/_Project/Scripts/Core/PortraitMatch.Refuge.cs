@@ -452,6 +452,7 @@ namespace CapyMergeDefense.Core
                 if (now >= _noticeUntil && _homeNotice.text.Length != 0) _homeNotice.text = "";
             }
             AnimateCollectionPreview(now);
+            AnimateHeroWorkshop(now);
             AnimateLodge(delta, now);
             AnimateRoomMemory(now);
             AnimateTutorial(now);
@@ -508,14 +509,16 @@ namespace CapyMergeDefense.Core
 
         private void RefreshHomeAndPulse()
         {
-            if (_home.gameObject.activeSelf)
-            {
-                _homeGold.text = $"{_economy.permanentGold:N0}";
-                _homeGems.text = $"{_economy.gems:N0}";
-                if (_homeLevel != null) _homeLevel.text = $"¡JUGAR!  ·  Nivel {Data.JourneyRules.StageName(_economy.currentChapter)}";
-                RefreshLobbyIdentityChip();
-            }
+            if (_home.gameObject.activeSelf) RefreshHomeBalance();
             RefreshPulse();
+        }
+
+        private void RefreshHomeBalance()
+        {
+            _homeGold.text = $"{_economy.permanentGold:N0}";
+            _homeGems.text = $"{_economy.gems:N0}";
+            if (_homeLevel != null) _homeLevel.text = $"¡JUGAR!  ·  Nivel {Data.JourneyRules.StageName(_economy.currentChapter)}";
+            RefreshLobbyIdentityChip();
         }
 
         private void CreateAudio()

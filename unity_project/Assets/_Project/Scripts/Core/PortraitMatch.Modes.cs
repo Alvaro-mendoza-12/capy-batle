@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CapyMergeDefense.Combat;
+using CapyMergeDefense.Data;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -100,6 +101,7 @@ namespace CapyMergeDefense.Core
                 "ArenaFrost" => (UnityEngine.Rect.MinMaxRect(.095f, .257f, .174f, .355f), .238f),
                 "ArenaJungle" => (UnityEngine.Rect.MinMaxRect(.091f, .257f, .187f, .371f), .238f),
                 "ArenaDesert" => (UnityEngine.Rect.MinMaxRect(.085f, .251f, .195f, .363f), .238f),
+                "ArenaVolcano" => (UnityEngine.Rect.MinMaxRect(.030f, .255f, .224f, .407f), .260f),
                 "ArenaRuinsV4" => (UnityEngine.Rect.MinMaxRect(.079f, .248f, .257f, .401f), .263f),
                 "ArenaAstralV4" => (UnityEngine.Rect.MinMaxRect(.050f, .251f, .243f, .402f), .231f),
                 _ => default
@@ -123,14 +125,16 @@ namespace CapyMergeDefense.Core
             _arenaTerrainFill.rectTransform.sizeDelta = Vector2.Scale(removal.size, size);
             _arenaTerrainFill.rectTransform.anchoredPosition = Vector2.Scale(
                 new Vector2(removal.center.x - .5f, .5f - removal.center.y), size);
-            _arenaTerrainFill.uvRect = new Rect(terrainX, 1f - removal.yMax, removal.width, removal.height);
+            Rect backdrop = _battleBackdrop.uvRect;
+            _arenaTerrainFill.uvRect = new Rect(backdrop.x + terrainX * backdrop.width,
+                backdrop.y + (1f - removal.yMax) * backdrop.height, removal.width * backdrop.width, removal.height * backdrop.height);
             _arenaTerrainFill.gameObject.SetActive(true);
         }
 
         private void ApplyArenaCrystalArtwork()
         {
             bool showCrystal = _crystal.gameObject.activeSelf &&
-                (_battleBackdrop.texture?.name is "ArenaRuinsV4" or "ArenaAstralV4");
+                (_battleBackdrop.texture?.name is "ArenaRuinsV4" or "ArenaAstralV4" or "ArenaVolcano");
             if (showCrystal && _arenaCrystalArt == null)
             {
                 Texture2D crystal = V2Tex("Props/PropNovvinCrystal");
@@ -158,11 +162,12 @@ namespace CapyMergeDefense.Core
 
             bool frontline = IsWaveCardsMode;
             DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
+            int regionTheme = (JourneyRules.Region(_routeLevel) - 1) % 5;
             Texture2D themed = mode switch
             {
-                DefenseMode.Campaign when _routeLevel >= 33 && !TwoTowers => StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
-                DefenseMode.Campaign when _routeLevel >= 29 && _routeLevel <= 32 && !TwoTowers => StoryImage("Lodge/ArenaVolcano") ?? StoryImage("Lodge/ArenaDesert"),
-                DefenseMode.Campaign when _routeLevel >= 21 && _routeLevel <= 24 && !TwoTowers => StoryImage("Lodge/ArenaRuinsV4") ?? StoryImage("Lodge/ArenaJungle"),
+                DefenseMode.Campaign when regionTheme == 4 && !TwoTowers => StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
+                DefenseMode.Campaign when regionTheme == 3 && !TwoTowers => StoryImage("Lodge/ArenaVolcano") ?? StoryImage("Lodge/ArenaDesert"),
+                DefenseMode.Campaign when regionTheme == 2 && JourneyRules.LocalStage(_routeLevel) >= 5 && !TwoTowers => StoryImage("Lodge/ArenaRuinsV4") ?? StoryImage("Lodge/ArenaJungle"),
                 DefenseMode.Campaign => climate switch
                 {
                     DefenseMode.Frost => StoryImage(TwoTowers ? "Lodge/TowersFrost" : "Lodge/ArenaFrost"),
@@ -182,6 +187,9 @@ namespace CapyMergeDefense.Core
             };
             _battleBackdrop.texture = themed ?? (frontline ? V2Tex("Arenas/ArenaOleada") :
                 TwoTowers ? StoryImage("Towers") : _campaignBackground) ?? _campaignBackground;
+            // The basalt causeway was painted inside a wider cliff. Align its centreline to StoryTrail.
+            _battleBackdrop.uvRect = _battleBackdrop.texture?.name == "ArenaVolcano"
+                ? new Rect(.08f, -.036f, .844f, .991f) : WholeImage;
             ApplyArenaRouteEnding();
             _battleTitle.text = mode switch
             {

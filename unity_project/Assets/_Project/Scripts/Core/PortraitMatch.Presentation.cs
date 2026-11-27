@@ -388,36 +388,45 @@ namespace CapyMergeDefense.Core
             pauseLabel.rectTransform.sizeDelta = new Vector2(106, 56);
             pauseLabel.resizeTextMaxSize = 30;
 
-            _pausePanel = HubPanel("Partida en pausa", out var menu, 820);
-            AddClose("Cerrar pausa", menu, 425, 324, ResumeMatch);
-            Label("Título", menu, "Partida en pausa", new Vector2(-30, 306), new Vector2(710, 82), 54, Cream, true);
+            _pausePanel = FullHubPage("Partida en pausa");
+            var menu = _pausePanel;
+            AddPortraitShade(menu, new Color32(22, 20, 40, 185));
+            AddHeaderRibbon(menu, "Partida en pausa", new Vector2(-42, 790), new Vector2(749, 120), 54);
+            AddClose("Cerrar pausa", menu, 450, 790, ResumeMatch);
 
-            var intelCard = HubCard("Intel táctica pausa", menu, new Vector2(0, 134), new Vector2(856, 206), HubSlate, NovvinAqua);
-            _pauseTacticalIntel = Label("Texto intel pausa", intelCard, "", Vector2.zero, new Vector2(804, 178), 22, Cream);
+            var intelCard = HubCard("Intel táctica pausa", menu, new Vector2(0, 298), new Vector2(912, 474), HubSlate, NovvinAqua);
+            Label("Información de batalla", intelCard, "Tu defensa", new Vector2(0, 155), new Vector2(790, 81), 47, GoldStar, true);
+            _pauseTacticalIntel = Label("Texto intel pausa", intelCard, "", new Vector2(0, -40), new Vector2(794, 268), 33, Cream);
             _pauseTacticalIntel.alignment = TextAnchor.MiddleLeft;
             _pauseTacticalIntel.resizeTextMinSize = 15;
 
-            MakeCombatButton("Alternar hápticos pausa", menu, new Vector2(0, -18), new Vector2(680, 78), DeepTeal, ToggleHapticsPreference, out _pauseHapticsLabel);
+            MakeCombatButton("Alternar hápticos pausa", menu, new Vector2(0, -81), new Vector2(680, 99), DeepTeal, ToggleHapticsPreference, out _pauseHapticsLabel);
             _pauseHapticsLabel.resizeTextMaxSize = 27;
-            MakeCombatButton("Continuar", menu, new Vector2(0, -124), new Vector2(680, 96), Moss, ResumeMatch, out var resume);
-            resume.text = "Continuar";
-            MakeCombatButton("Volver al refugio", menu, new Vector2(0, -234), new Vector2(680, 92), Clay, () => EndMatch(false, true), out var leave);
+            MakeCombatButton("Continuar", menu, new Vector2(0, -364), new Vector2(860, 115), Saffron, ResumeMatch, out var resume);
+            resume.text = "Continuar la partida";
+            MakeCombatButton("Volver al refugio", menu, new Vector2(0, -535), new Vector2(680, 99), DeepTeal, () => EndMatch(false, true), out var leave);
             leave.text = "Volver al refugio";
-            Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -328), new Vector2(760, 56), 25, Mint);
+            Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -666), new Vector2(810, 78), 29, Mint);
             _pausePanel.gameObject.SetActive(false);
 
-            _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 1120));
-            _resultHero = AddArt(Rect("Guardián", result, new Vector2(0, 384), Vector2.one * 224), null, Color.white);
+            _resultPanel = FullHubPage("Resultado de la defensa");
+            var result = _resultPanel;
+            AddPortraitShade(result, new Color32(22, 19, 38, 199));
+            AddHeaderRibbon(result, "Resultado", new Vector2(-43, 790), new Vector2(730, 119), 52);
+            AddClose("Salir del resultado", result, 448, 790, () => _resultPanel.gameObject.SetActive(false));
+            _resultHero = AddArt(Rect("Guardián", result, new Vector2(0, 384), Vector2.one * 288), null, Color.white);
             _resultHero.preserveAspect = true;
-            _resultTitle = Label("Título", result, "", new Vector2(0, 214), new Vector2(840, 88), 66, GoldStar, true);
+            _resultTitle = Label("Título", result, "", new Vector2(0, 161), new Vector2(928, 104), 71, GoldStar, true);
             AddLabelOutline(_resultTitle, PlumInk, 3);
-            _resultSummary = Label("Progreso", result, "", new Vector2(0, 108), new Vector2(840, 112), 32, Mint);
-            var breakdownCard = HubCard("Resumen táctico", result, new Vector2(0, -14), new Vector2(844, 108), new Color32(20, 32, 48, 245), NovvinAqua);
-            _resultBreakdown = Label("Métricas partida", breakdownCard, "", Vector2.zero, new Vector2(804, 92), 25, Cream);
-            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-220, -146), 354, Sigil.Coin, Saffron);
-            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(220, -146), 355, Sigil.Shield, Mint);
+            Surface(Rect("Fondo del progreso", result, new Vector2(0, 8), new Vector2(922, 184)),
+                new Color32(27, 25, 49, 243)).raycastTarget = false;
+            _resultSummary = Label("Progreso", result, "", new Vector2(0, 8), new Vector2(903, 186), 37, Mint);
+            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-232, -158), 430, Sigil.Coin, Saffron);
+            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(232, -158), 430, Sigil.Shield, Mint);
+            var breakdownCard = HubCard("Resumen táctico", result, new Vector2(0, -358), new Vector2(923, 229), HubSlate, HubAccent);
+            _resultBreakdown = Label("Métricas partida", breakdownCard, "", Vector2.zero, new Vector2(819, 170), 31, Cream);
 
-            MakeButton("Reintentar defensa", result, new Vector2(-216, -286), new Vector2(408, 92), Moss, () =>
+            MakeButton("Reintentar defensa", result, new Vector2(-233, -594), new Vector2(441, 109), Moss, () =>
             {
                 _resultPanel.gameObject.SetActive(false);
                 StartDefense(_mode, _mode == DefenseMode.Campaign ? _routeLevel : 0);
@@ -425,7 +434,7 @@ namespace CapyMergeDefense.Core
             retryLbl.text = "Reintentar";
             retryLbl.resizeTextMaxSize = 32;
 
-            _resultNextActionBtn = MakeButton("Acción táctica resultado", result, new Vector2(216, -286), new Vector2(408, 92), Saffron, () =>
+            _resultNextActionBtn = MakeButton("Acción táctica resultado", result, new Vector2(233, -594), new Vector2(441, 109), Saffron, () =>
             {
                 _resultPanel.gameObject.SetActive(false);
                 if (_resultNextIsCampaignAdvance && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter)
@@ -436,7 +445,7 @@ namespace CapyMergeDefense.Core
             _resultNextActionLabel.text = "Mejorar equipo";
             _resultNextActionLabel.resizeTextMaxSize = 30;
 
-            MakeButton("Cerrar resultado", result, new Vector2(0, -414), new Vector2(654, 90), Clay, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
+            MakeButton("Cerrar resultado", result, new Vector2(0, -767), new Vector2(663, 94), DeepTeal, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
             resultBack.text = "Volver al refugio";
             _resultPanel.gameObject.SetActive(false);
         }
@@ -590,7 +599,7 @@ namespace CapyMergeDefense.Core
                 won ? (_mode == DefenseMode.Frost ? "¡Valle nevado a salvo!" : TwoTowers ? "¡Las torres resisten!" : IsWaveCardsMode ? "¡Oleada completada!" : IsBossRushMode ? "¡Jefes vencidos!" : "¡Cristal a salvo!") :
                 abandoned ? "Defensa cerrada" :
                 _matchTimedOut ? (_mode == DefenseMode.TimeTrial ? "Faltaron invasores" : "Se acabó el tiempo") :
-                TwoTowers ? "Una torre cayó" : _wave.crystalLives == 0 ? "El cristal cayó" : "La reina rompió la defensa";
+                TwoTowers ? "Una torre cayó" : _wave.crystalLives == 0 ? "El cristal cayó" : "La defensa cedió";
 
             _resultTitle.color = won || record ? GoldStar : abandoned ? Cream : Peach;
 
@@ -608,20 +617,15 @@ namespace CapyMergeDefense.Core
                 _resultSummary.text += $"\n{LeagueNameFor(_profile.arenaTrophies)} · {(_duelTrophyDelta > 0 ? "+" : "")}{_duelTrophyDelta} trofeos";
             if (_duelEssenceEarned > 0)
                 _resultSummary.text += $"  ·  +{_duelEssenceEarned} Esencia de evolución";
-            _resultGold.text = $"+{_earnedGold:N0}";
-            _resultPieces.text = $"+{fragments}";
+            _resultGold.text = $"+{_earnedGold:N0} oro";
+            _resultPieces.text = $"+{fragments + _journeyBonusFragments} fragmentos";
             ResolveMatchMvpHero(out string mvpId, out string mvpName, out int mvpPct);
             if (_resultBreakdown != null)
             {
                 int secs = Mathf.Max(0, Mathf.RoundToInt(_matchClock));
-                string mvpLine = mvpPct > 0 ? $"★ MVP: {mvpName} ({mvpPct}% daño)  ·  " : "";
-                string metrics = $"{mvpLine}Bajas: {_matchDefeated}  ·  Combos: {_matchElementalCombos}  ·  R3+: {_matchSupremeMerges}  ·  {secs / 60}:{secs % 60:00}";
-                string tip = won || record
-                    ? "¡Buena estrategia! Aprovecha las runas del mapa para tu siguiente capítulo."
-                    : _economy.summonsInMatch < 2
-                        ? "Consejo: invoca dos capis al inicio sobre casillas con Runas y fusiónalos."
-                        : "Consejo: usa el Nodo del Bioma + Sobrecarga del Líder y esquiva al Hondista.";
-                _resultBreakdown.text = metrics + "\n" + tip;
+                string lead = mvpPct > 0 ? $"{mvpName} · {mvpPct} % del daño\n" : "";
+                _resultBreakdown.text = $"{lead}{_matchDefeated} derrotados · {secs / 60}:{secs % 60:00}\n" +
+                    $"{_matchElementalCombos} combos · {_matchSupremeMerges} fusiones de rango alto";
             }
             _resultNextIsCampaignAdvance = won && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter;
             if (_resultNextActionLabel != null)
@@ -631,6 +635,12 @@ namespace CapyMergeDefense.Core
             _resultHero.texture = HeroPortrait(mvpPct > 0 ? mvpId : (won || record ? "mascot" : "capi_frost"));
             _resultHero.color = _resultHero.texture != null ? Color.white : Color.clear;
             RefreshStudioV4ResultTheatre(won || record);
+            if (_studioV4ResultStarsRoot != null)
+            {
+                _studioV4ResultStarsRoot.gameObject.SetActive(_starsThisRun > 0);
+                for (int i = 0; i < _resultStarsV4.Length; i++)
+                    if (_resultStarsV4[i] != null) _resultStarsV4[i].gameObject.SetActive(i < _starsThisRun);
+            }
             _audioManager?.PlaySfx(won || record ? "sfx_victory" : "sfx_defeat", 0.92f, 0f);
             _resultPanel.SetAsLastSibling();
             _resultPanel.gameObject.SetActive(true);

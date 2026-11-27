@@ -887,9 +887,11 @@ namespace CapyMergeDefense.Tests.PlayMode
         [TestCase(17, "ArenaJungle", false)]
         [TestCase(20, "TowersJungle", true)]
         [TestCase(21, "ArenaRuinsV4", false)]
-        [TestCase(25, "ArenaDesert", false)]
+        [TestCase(25, "ArenaVolcano", false)]
         [TestCase(28, "Desert", true)]
         [TestCase(33, "ArenaAstralV4", false)]
+        [TestCase(41, "Arena", false)]
+        [TestCase(49, "ArenaFrost", false)]
         public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, string textureName, bool twoTowers)
         {
             var saved = _save.LoadLocal();
@@ -900,9 +902,16 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Jugar nivel del mapa");
 
             var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Defensa" && art.texture?.name == textureName);
-            Assert.AreEqual(stage == 1 ? 1054 : 1080, arena.texture.width);
-            Assert.AreEqual(stage == 1 ? 1493 : 1920, arena.texture.height);
+            Assert.AreEqual(textureName == "Arena" ? 1054 : 1080, arena.texture.width);
+            Assert.AreEqual(textureName == "Arena" ? 1493 : 1920, arena.texture.height);
             Assert.AreEqual(Color.white, arena.color);
+            var portals = _root.GetComponentsInChildren<RawImage>().Where(art => art.name.StartsWith("Vórtice")).ToList();
+            Assert.AreEqual(twoTowers ? 2 : 1, portals.Count);
+            foreach (var portal in portals)
+            {
+                Assert.That(portal.uvRect.width, Is.InRange(.23f, .25f));
+                Assert.That(portal.uvRect.height, Is.InRange(.31f, 1f / 3f));
+            }
             var landscapeBreak = _root.GetComponentsInChildren<ArenaTerrainFill>(false).SingleOrDefault();
             Assert.AreEqual(!twoTowers, landscapeBreak != null);
             if (landscapeBreak != null)
@@ -913,10 +922,11 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Assert.Greater(_wave.waypoints[1].x, _wave.waypoints[0].x);
                 Assert.Less(_wave.waypoints.Last().y, _wave.waypoints[0].y);
             }
-            bool usesCrystalArt = textureName is "ArenaRuinsV4" or "ArenaAstralV4";
+            bool usesCrystalArt = textureName is "ArenaRuinsV4" or "ArenaAstralV4" or "ArenaVolcano";
             var crystalArt = _root.GetComponentsInChildren<PortraitArtwork>(false)
                 .SingleOrDefault(art => art.name == "Cristal de defensa");
             Assert.AreEqual(usesCrystalArt, crystalArt != null);
+            if (textureName == "ArenaVolcano") CaptureJourneyScreen("crater-inicio.png");
             if (crystalArt != null)
             {
                 Vector2 finish = (Vector2)_wave.waypoints.Last() * 100f;
@@ -1031,7 +1041,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                 }
                 Assert.AreEqual(16, footsteps.Count, "All sixteen footsteps must be reachable at normal speed.");
                 if (!string.IsNullOrWhiteSpace(captureDir))
-                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_marcha.png");
+                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_marcha.png", art.rectTransform);
 
                 PortraitMatch.SetReducedMotionPreference(true);
                 _game.AdvanceMatch(.05f);
@@ -1042,7 +1052,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Assert.AreEqual(roar, art.texture.name, "Reduced motion must still show the boss preparing the attack.");
                 var quietTell = art.uvRect;
                 if (!string.IsNullOrWhiteSpace(captureDir))
-                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_carga.png");
+                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_carga.png", art.rectTransform);
                 _game.AdvanceMatch(.15f);
                 Assert.AreEqual(quietTell, art.uvRect);
 
@@ -1237,6 +1247,16 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.That(step.text, Does.Contain("defender"));
             Assert.IsTrue(_save.LoadLocal().tutorialSeen);
             Assert.IsFalse(_save.LoadLocal().starterPending);
+
+            int ticks = 0;
+            for (; ticks < JourneyRules.StageTimeLimit(1) * 20 && _game.IsPlaying; ticks++)
+            {
+                if (ticks % 20 == 0) PlayTurn();
+                _game.AdvanceMatch(.05f);
+            }
+            Assert.IsTrue(_game.LastMatchWon, "Following the lesson and reinforcing once per second should protect the opening crystal.");
+            Assert.AreEqual(2, _save.LoadLocal().chapter);
+            Debug.Log($"[CampaignLesson] seed={seed}, crystal={_wave.crystalLives}, furtherSeconds={ticks * .05f:F1}");
         }
 
         [Test]
@@ -1651,6 +1671,22 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(1, saved.masteryLevels[0]);
             Assert.AreEqual(0, saved.equippedRelic);
             Assert.Less(saved.gold, 500L);
+        }
+
+        [Test]
+        public void CrystalCounterKeepsTheMasteryCapacityAfterDamage()
+        {
+            var profile = _save.LoadLocal();
+            profile.masteryLevels[4] = 5;
+            _save.SaveLocal(profile);
+            _game.SendMessage("LoadProfile");
+            StartCampaign();
+            var counter = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Cristal");
+            Assert.AreEqual(11, _wave.crystalLives);
+            StringAssert.Contains("11/11", counter.text);
+            _wave.crystalLives--;
+            _game.SendMessage("RefreshHud");
+            StringAssert.Contains("10/11", counter.text);
         }
 
         [Test]
@@ -2150,7 +2186,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual("¡FELICIDADES!", _game.PurchaseCelebrationHeadline);
             Assert.That(_game.PurchaseCelebrationItemTitle, Does.Contain("120")); // First purchase x2 bonus (60 -> 120)
             Assert.AreEqual(120, _economy.gems);
-            _game.ClosePurchaseCelebration();
+            Press("Cerrar celebración");
             Assert.IsFalse(_game.IsPurchaseCelebrationVisible);
 
             // Duplicate receipt must NEVER re-trigger celebration or grant extra gems

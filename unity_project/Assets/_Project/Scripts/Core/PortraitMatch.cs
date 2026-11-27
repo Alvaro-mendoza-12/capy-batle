@@ -548,7 +548,7 @@ namespace CapyMergeDefense.Core
             SetDailyChallengeRules();
             _earnedGold = 0;
             _earnedFragments.Clear();
-            _wave.crystalLives = 10 + MasteryBonusCrystalLives();
+            _wave.ResetCrystalLives(MasteryBonusCrystalLives());
             _wave.chapter = mode == DefenseMode.Campaign ? _routeLevel : 1;
             _matchClock = 0f;
             _openingUnit = null;
@@ -676,20 +676,23 @@ namespace CapyMergeDefense.Core
             TickStealthManor(Time.unscaledDeltaTime);
             TickVikingRaid(Time.unscaledDeltaTime);
             SyncBattleTimeScale();
-            float pulse = 0.87f + 0.13f * Mathf.Sin(now * 3);
-            if (_playing && _matchClock < _portalVortexUntil)
+            if (_playing && !_matchPaused)
             {
-                float vortexT = 1f - (_portalVortexUntil - _matchClock) / 0.55f;
-                _portal.localScale = Vector3.one * (pulse + Mathf.Sin(vortexT * Mathf.PI) * 0.28f);
-                _portal.localRotation = Quaternion.Euler(0, 0, vortexT * 180f);
+                float pulse = 0.87f + 0.13f * Mathf.Sin(now * 3);
+                if (_matchClock < _portalVortexUntil)
+                {
+                    float vortexT = 1f - (_portalVortexUntil - _matchClock) / 0.55f;
+                    _portal.localScale = Vector3.one * (pulse + Mathf.Sin(vortexT * Mathf.PI) * 0.28f);
+                    _portal.localRotation = Quaternion.Euler(0, 0, vortexT * 180f);
+                }
+                else
+                {
+                    _portal.localScale = Vector3.one * pulse;
+                    _portal.localRotation = Quaternion.identity;
+                }
+                _crystal.localScale = Vector3.one * (0.94f + 0.07f * Mathf.Sin(now * 2));
+                RefreshModes(pulse);
             }
-            else
-            {
-                _portal.localScale = Vector3.one * pulse;
-                _portal.localRotation = Quaternion.identity;
-            }
-            _crystal.localScale = Vector3.one * (0.94f + 0.07f * Mathf.Sin(now * 2));
-            RefreshModes(pulse);
             AnimateEffects(now);
             AnimateBattleVfx(now);
             AnimateBiomeWeather(now);
@@ -707,8 +710,9 @@ namespace CapyMergeDefense.Core
             AnimatePortalCels();
             if (now >= _nextHudRefresh)
             {
-                _nextHudRefresh = now + 0.1f;
-                RefreshHud();
+                _nextHudRefresh = now + (_playing ? .1f : .5f);
+                if (_playing) RefreshHud();
+                else if (_home.gameObject.activeInHierarchy) RefreshHomeBalance();
             }
         }
 
@@ -1391,7 +1395,7 @@ namespace CapyMergeDefense.Core
 
         private void RefreshHud()
         {
-            _lifeLabel.text = $"Cristal  {_wave.crystalLives}/10";
+            _lifeLabel.text = $"Cristal  {_wave.crystalLives}/{_wave.CrystalCapacity}";
             _waveLabel.text = _mode == DefenseMode.Campaign ? $"NIVEL {JourneyRules.StageName(_routeLevel)}  ·  OLEADA {_wave.currentWave} / {WaveLimit}" :
                 $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (ShowsWaveLimit ? $" / {WaveLimit}" : "");
             if (IsBossWave) _waveLabel.text += "  ·  JEFE";
