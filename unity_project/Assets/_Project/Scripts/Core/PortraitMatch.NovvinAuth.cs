@@ -22,7 +22,6 @@ namespace CapyMergeDefense.Core
         private CancellationTokenSource _ssoCts;
         private TaskCompletionSource<string> _deepLinkTcs;
         private Task _activeNovvinTask;
-        private Task _activePurchaseSyncTask;
         internal int SsoStatusPollIntervalMs { get; set; } = 2500;
         internal string LastPurchaseVerificationStatus { get; private set; } = "";
 
@@ -81,7 +80,7 @@ namespace CapyMergeDefense.Core
         }
 
         internal Task WaitForPendingNovvinTaskAsync() => _activeNovvinTask ?? Task.CompletedTask;
-        internal Task WaitForPendingPurchaseSyncTaskAsync() => _activePurchaseSyncTask ?? Task.CompletedTask;
+        internal Task WaitForPendingPurchaseSyncTaskAsync() => _billing?.LastPurchaseTask ?? Task.CompletedTask;
 
         internal void PumpNovvinAuth()
         {
@@ -842,6 +841,7 @@ namespace CapyMergeDefense.Core
 
                 SaveProfile();
                 CacheCurrentAccountInRegistry();
+                _billing?.RestorePurchases();
 
                 _novvinAuthBusy = false;
                 _linkConflictPanel?.gameObject.SetActive(false);
@@ -975,6 +975,7 @@ namespace CapyMergeDefense.Core
                     if (purchasesRes.Ok && purchasesRes.Data?.entitlements != null)
                         ApplyServerPurchaseEntitlements(purchasesRes.Data.entitlements);
                     SaveProfile();
+                    _billing?.RestorePurchases();
                 }
                 string statusMsg = profRes.Ok && profRes.Data?.linked == true
                     ? "Sesión de NOVVIN restaurada y rotada correctamente."
@@ -1281,7 +1282,10 @@ namespace CapyMergeDefense.Core
                 };
             }
             var stored = _tokenVault?.Load();
-            if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
+            string accountId = _profile.identity?.novvinAccountId;
+            string playerId = _profile.playerId;
+            if (_profile.identity?.IsNovvinLinked != true || stored == null ||
+                stored.novvinAccountId != accountId || string.IsNullOrWhiteSpace(stored.accessToken))
             {
                 return new Economy.ServerBillingVerificationOutcome
                 {
@@ -1295,7 +1299,7 @@ namespace CapyMergeDefense.Core
                 !string.IsNullOrWhiteSpace(stored.refreshToken))
             {
                 var refRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
-                if (refRes.Ok && refRes.Data != null)
+                if (refRes.Ok && refRes.Data != null && _profile?.identity?.novvinAccountId == accountId)
                 {
                     access = refRes.Data.accessToken;
                     _tokenVault?.Save(new StoredAuthTokens
@@ -1309,7 +1313,7 @@ namespace CapyMergeDefense.Core
             }
 
             var verifyRes = await _novvinClient.VerifyGooglePlayPurchaseAsync(
-                access, _profile.playerId, sku, purchaseToken, orderId, CancellationToken.None);
+                access, playerId, sku, purchaseToken, orderId, CancellationToken.None);
 
             if (verifyRes.StatusCode == 503)
             {
@@ -1334,91 +1338,18 @@ namespace CapyMergeDefense.Core
                         : verifyRes.UserMessage
                 };
             }
-            bool serverOk = verifyRes.Data.verifiedByServer ||
-                            string.Equals(verifyRes.Data.status, "granted", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(verifyRes.Data.status, "already_granted", StringComparison.OrdinalIgnoreCase);
+            bool sameAccount = _profile?.playerId == playerId && _profile.identity?.IsNovvinLinked == true &&
+                               _profile.identity.novvinAccountId == accountId;
+            bool serverOk = sameAccount && verifyRes.Data.verifiedByServer &&
+                            (verifyRes.Data.status == "granted" || verifyRes.Data.status == "already_granted");
             LastPurchaseVerificationStatus = verifyRes.Data.status;
             return new Economy.ServerBillingVerificationOutcome
             {
                 Accepted = serverOk,
                 VerifiedByAuthoritativeServer = serverOk,
-                Reason = serverOk ? "Verificado por servidor NOVVIN." : "Estado de recibo no aprobado.",
+                Reason = serverOk ? "Verificado por NOVVIN." : "El pedido queda pendiente de confirmación en la cuenta que lo compró.",
                 ServerPayload = verifyRes.Data
             };
-        }
-
-        private void HandlePlayBillingPurchaseTokenDelivered(string sku, string purchaseToken, string orderId)
-        {
-            if (string.IsNullOrWhiteSpace(sku) || string.IsNullOrWhiteSpace(purchaseToken)) return;
-            if (_profile?.identity?.IsNovvinLinked != true) return;
-            if (Application.isBatchMode && !_novvinEndpointOverridden) return;
-            _activePurchaseSyncTask = VerifyAndRecordPurchaseWithNovvinAsync(sku, purchaseToken, orderId, _profile.playerId);
-        }
-
-        private async Task VerifyAndRecordPurchaseWithNovvinAsync(string sku, string purchaseToken, string orderId, string playerId)
-        {
-            try
-            {
-                var stored = _tokenVault?.Load();
-                if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
-                {
-                    LastPurchaseVerificationStatus = "local_only_no_session";
-                    return;
-                }
-
-                string access = stored.accessToken;
-                if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= stored.accessTokenExpiresAtUnixUtc - 30 &&
-                    !string.IsNullOrWhiteSpace(stored.refreshToken))
-                {
-                    var refRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
-                    if (refRes.Ok && refRes.Data != null)
-                    {
-                        access = refRes.Data.accessToken;
-                        _tokenVault?.Save(new StoredAuthTokens
-                        {
-                            accessToken = refRes.Data.accessToken,
-                            refreshToken = refRes.Data.refreshToken,
-                            novvinAccountId = stored.novvinAccountId,
-                            accessTokenExpiresAtUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Math.Max(60, refRes.Data.expiresIn)
-                        });
-                    }
-                }
-
-                var verifyRes = await _novvinClient.VerifyGooglePlayPurchaseAsync(
-                    access,
-                    playerId,
-                    sku,
-                    purchaseToken,
-                    orderId,
-                    CancellationToken.None);
-
-                EnqueueMainThread(() =>
-                {
-                    if (verifyRes.Ok && verifyRes.Data != null)
-                    {
-                        LastPurchaseVerificationStatus = string.IsNullOrWhiteSpace(verifyRes.Data.status)
-                            ? "verified"
-                            : verifyRes.Data.status;
-                        if (verifyRes.Data.noAdsUnlocked && _profile != null && !_profile.noAdsPassPurchased)
-                        {
-                            _profile.noAdsPassPurchased = true;
-                            SaveProfile();
-                            RefreshMarket();
-                        }
-                        if (_checkoutStatus != null && _recharge != null && _recharge.gameObject.activeInHierarchy)
-                            _checkoutStatus.text = "Compra verificada y registrada en tu cuenta NOVVIN.";
-                    }
-                    else
-                    {
-                        // Local purchase delivery remains preserved; server ledger will retry when deployed/online.
-                        LastPurchaseVerificationStatus = $"deferred_{verifyRes.StatusCode}";
-                    }
-                });
-            }
-            catch
-            {
-                LastPurchaseVerificationStatus = "deferred_error";
-            }
         }
 
         private void SetAuthStatus(AuthFailureReason reason, string message)

@@ -571,14 +571,15 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsNotNull(billing);
             int initialGems = _economy.gems;
 
-            // Verify tapping a gem pack opens explicit "¿Estás seguro de realizar esta compra?" confirmation before Play Billing!
+            // A guest can browse live prices and link a game account before Google Play opens.
             Press("Gemas disponible");
             billing.OnPlayBillingState("READY");
             billing.OnPlayBillingProductsJson("{\"items\":[{\"sku\":\"gems_handful_099\",\"price\":\"S/ 3.00\"}]}");
             Press("Recarga gems_handful_099");
             Assert.IsTrue(SceneButton("Confirmar acción del refugio").gameObject.activeInHierarchy);
             Assert.That(_root.GetComponentsInChildren<Text>(true).Single(t => t.name == "Coste y efecto").text,
-                Does.Contain("¿Estás seguro de realizar esta compra?"));
+                Does.Contain("Vincula tu cuenta"));
+            Assert.IsTrue(SceneButton("Confirmar acción del refugio").interactable);
             Press("Cancelar acción del refugio");
             Press("Política y reembolsos Google Play");
             Assert.That(_root.GetComponentsInChildren<Text>(true).Single(t => t.name == "Coste y efecto").text,
@@ -665,7 +666,8 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(_save.LoadLocal().identity.IsNovvinLinked);
 
             var billing = _root.GetComponent<GooglePlayBillingService>();
-            billing.SimulateVerifiedPurchaseForTest("gems_handful_099", "GPA.NOVVIN-0001");
+            int balanceBefore = _economy.gems;
+            billing.OnPlayBillingPurchaseReceived("gems_handful_099|test_token_GPA.NOVVIN-0001|GPA.NOVVIN-0001|false");
             float deadline = Time.realtimeSinceStartup + 4f;
             while (Time.realtimeSinceStartup < deadline && !_game.WaitForPendingPurchaseSyncTaskAsync().IsCompleted)
             {
@@ -674,7 +676,8 @@ namespace CapyMergeDefense.Tests.PlayMode
             }
             _game.PumpNovvinAuth();
             Assert.AreEqual(1, _server.VerifiedPurchasesCount, "Linked purchase must be recorded on NOVVIN server.");
-            Assert.AreEqual("verified", _game.LastPurchaseVerificationStatus);
+            Assert.AreEqual("granted", _game.LastPurchaseVerificationStatus);
+            Assert.AreEqual(balanceBefore + 120, _save.LoadLocal().gems);
 
             // 3. Pre-record No-Ads Pass on server for this account and verify relaunch restores entitlements automatically!
             _server.PreseedEntitlement("usr_buyer_novvin", noAds: true, welcomePack: false, firstRechargeSku: "gems_bag_499");
@@ -941,7 +944,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                 public bool WelcomePack;
                 public bool NoAds;
                 public readonly HashSet<string> FirstRechargeSkus = new HashSet<string>(StringComparer.Ordinal);
-                public readonly HashSet<string> Tokens = new HashSet<string>(StringComparer.Ordinal);
+                public readonly Dictionary<string, bool> TokenFirstRecharge = new Dictionary<string, bool>(StringComparer.Ordinal);
             }
 
             private sealed class GameSession
@@ -1341,15 +1344,21 @@ namespace CapyMergeDefense.Tests.PlayMode
                                 ent = new AccountEntitlements();
                                 _entitlementsByUser[activeSess.UserId] = ent;
                             }
-                            bool duplicate = !ent.Tokens.Add(dto.purchaseToken);
-                            if (!duplicate) VerifiedPurchasesCount++;
-                            bool firstRecharge = dto.sku.StartsWith("gems_", StringComparison.Ordinal) && ent.FirstRechargeSkus.Add(dto.sku);
+                            bool duplicate = ent.TokenFirstRecharge.TryGetValue(dto.purchaseToken, out bool firstRecharge);
+                            if (!duplicate)
+                            {
+                                VerifiedPurchasesCount++;
+                                firstRecharge = dto.sku.StartsWith("gems_", StringComparison.Ordinal) && ent.FirstRechargeSkus.Add(dto.sku);
+                                ent.TokenFirstRecharge.Add(dto.purchaseToken, firstRecharge);
+                            }
                             bool noAds = dto.sku == "pass_noads_299";
                             if (noAds) ent.NoAds = true;
                             if (dto.sku == "pack_welcome_099") ent.WelcomePack = true;
-                            string st = duplicate ? "already_verified" : "verified";
+                            string st = duplicate ? "already_granted" : "granted";
+                            int gems = dto.sku == "gems_handful_099" ? (firstRecharge ? 120 : 60) : 0;
                             WriteJson(ctx.Response, 200,
                                 $"{{\"status\":\"{st}\",\"sku\":\"{dto.sku}\",\"orderId\":\"{dto.orderId}\"," +
+                                $"\"verifiedByServer\":true,\"grantedGems\":{gems}," +
                                 $"\"noAdsUnlocked\":{(noAds ? "true" : "false")},\"isFirstRecharge\":{(firstRecharge ? "true" : "false")}}}");
                         }
                         return;

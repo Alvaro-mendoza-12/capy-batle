@@ -3,7 +3,10 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
 const { createNovvinCapyServer } = require('../src/server')
+const { CAPY_BATTLE_SKUS, getUserEntitlements } = require('../src/capy-battle-purchases')
 
 async function jsonReq(baseUrl, method, path, { token, body, headers = {} } = {}) {
   const reqHeaders = { Accept: 'application/json', ...headers }
@@ -28,6 +31,83 @@ function makeRtdnEnvelope(messageId, innerNotification) {
     },
   }
 }
+
+test('The eight storefront products and server grants use the same amounts and purchase types', () => {
+  const asset = path.join(__dirname, '../../../unity_project/Assets/_Project/Resources/CapyData/shop_and_gacha.json')
+  const { shop_products: products } = JSON.parse(fs.readFileSync(asset, 'utf8'))
+  assert.deepEqual(products.map(p => p.sku).sort(), [...CAPY_BATTLE_SKUS.keys()].sort())
+  for (const p of products) {
+    const spec = CAPY_BATTLE_SKUS.get(p.sku)
+    assert.equal(spec.baseGems, p.base_gems ?? p.gems ?? 0, p.sku)
+    assert.equal(spec.firstMultiplier, p.first_purchase_multiplier ?? 1, p.sku)
+    assert.equal(spec.gold, p.gold ?? 0, p.sku)
+    assert.equal(spec.unitId, p.guaranteed_unit_id ?? '', p.sku)
+    assert.equal(spec.oneTime, p.one_time_purchase ?? false, p.sku)
+    assert.equal(spec.noAds, p.removes_optional_ads ?? false, p.sku)
+  }
+})
+
+test('Concurrent purchase and restore return one grant, preserve the first bonus and enforce account ownership', { timeout: 7000 }, async () => {
+  const playerId = 'cb_1023456789abcdef'
+  const accountId = crypto.createHash('sha256').update('capy-battle:' + playerId).digest('hex')
+  let pair
+  const srv = createNovvinCapyServer({ env: {}, verifyGooglePlayPurchase: async () => {
+    if (pair) {
+      const waiting = pair
+      if (++waiting.arrivals === 2) { pair = null; waiting.release() }
+      await waiting.gate
+    }
+    return { ok: true, accountId, orderId: 'GPA.TEST', acknowledged: false }
+  } })
+  const { baseUrl } = await srv.listen()
+  try {
+    const user = srv.seedUserAndSession('buyer', 'Guardian', playerId)
+    const verify = (sku, receipt, session = user, id = playerId) => jsonReq(baseUrl, 'POST', '/v1/games/capy-battle/purchases/verify', {
+      token: session.accessToken, body: { playerId: id, sku, purchaseToken: receipt },
+    })
+    const deliverTogether = (sku, first, second) => {
+      let release
+      const gate = new Promise(resolve => { release = resolve })
+      pair = { arrivals: 0, gate, release }
+      return Promise.all([verify(sku, first), verify(sku, second)])
+    }
+
+    const same = await deliverTogether('gems_handful_099', 'test_purchase_100', 'test_purchase_100')
+    assert.deepEqual(same.map(r => r.body.status).sort(), ['already_granted', 'granted'])
+    assert.ok(same.every(r => r.status === 200 && r.body.grantedGems === 120))
+    const packs = await deliverTogether('pack_welcome_099', 'test_purchase_101', 'test_purchase_102')
+    assert.deepEqual(packs.map(r => r.status).sort(), [200, 409])
+    const gems = await deliverTogether('gems_bag_199', 'test_purchase_103', 'test_purchase_104')
+    assert.deepEqual(gems.map(r => r.body.grantedGems).sort((a, b) => a - b), [150, 300])
+    assert.equal((await verify('pass_noads_299', 'test_purchase_100')).body.error, 'PLAY_PRODUCT_MISMATCH')
+    const otherId = 'cb_eeddaa9988776655'
+    const other = srv.seedUserAndSession('second', 'Guardian', otherId)
+    assert.equal((await verify('gems_bag_499', 'test_purchase_105', other, otherId)).body.error, 'PLAY_ACCOUNT_MISMATCH')
+    assert.equal((await verify('gems_bag_499', 'test_purchase_105')).body.grantedGems, 840)
+  } finally {
+    if (pair) pair.release()
+    await srv.close()
+  }
+})
+
+test('History display limit preserves lifetime passes and spent introductory bonuses', () => {
+  const srv = createNovvinCapyServer({ env: {} })
+  try {
+    const insert = srv.store.db.prepare(`INSERT INTO capy_battle_purchases
+      (purchase_token_hash, novvin_user_id, player_id, sku, status, is_first_recharge, granted_at)
+      VALUES (?, 'history_user', 'cb_1023456789abcdef', ?, ?, ?, ?)`)
+    insert.run('pass', 'pass_noads_299', 'verified', 0, '2026-01-01')
+    insert.run('welcome', 'pack_welcome_099', 'verified', 0, '2026-01-01')
+    insert.run('first', 'gems_handful_099', 'refunded', 1, '2026-01-02')
+    for (let i = 0; i < 202; ++i) insert.run('gem-' + i, 'gems_bag_199', 'verified', 0, '2026-01-03')
+    const { purchases, entitlements } = getUserEntitlements(srv.store, 'history_user')
+    assert.equal(purchases.length, 200)
+    assert.ok(purchases.every(p => p.sku === 'gems_bag_199'))
+    assert.equal(entitlements.welcomePackPurchased, true)
+    assert.equal(entitlements.noAdsPassPurchased, true)
+    assert.deepEqual(entitlements.claimedFirstRechargeSkus, ['gems_handful_099'])
+  } finally { srv.store.close() }
+})
 
 test('P1 Google Play Billing Real: unconfigured SA returns honest 503, verified grants x2/1x, blocks replay & cross-account theft, processes RTDN refund & revocation', async () => {
   // 1. Honest 503 when no Google Service Account is configured

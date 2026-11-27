@@ -171,6 +171,7 @@ namespace CapyMergeDefense.Core
         private void ConfirmSelectedStoreBundlePurchase()
         {
             if (_selectedOffer == null || _billing?.IsProductAvailable(_selectedOffer.sku) != true) return;
+            if (!CanOpenPlayCheckout()) return;
             string price = _billing.GetDisplayPrice(_selectedOffer);
             var offer = _selectedOffer;
             OpenConfirmation(

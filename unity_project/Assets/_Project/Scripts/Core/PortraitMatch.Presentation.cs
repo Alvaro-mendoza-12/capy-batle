@@ -765,7 +765,7 @@ namespace CapyMergeDefense.Core
             archer.preserveAspect = true;
             var archTitle = Label("Título", fragment, "Arquero de Bambú", new Vector2(100, 40), new Vector2(495, 73), 39, Cream, true);
             AddLabelOutline(archTitle, PlumInk, 2);
-            Label("Recompensa", fragment, "1 fragmento · 250 de oro", new Vector2(100, -33), new Vector2(481, 66), 34, NovvinAqua);
+            Label("Recompensa", fragment, $"1 fragmento · {FragmentGold} de oro", new Vector2(100, -33), new Vector2(481, 66), 34, NovvinAqua);
 
             MakeButton("Abrir recargas del Santuario", _altarPanel, new Vector2(0, -510), new Vector2(780, 92),
                 Saffron, OpenGemsRecharge, out var rechargeLabel);

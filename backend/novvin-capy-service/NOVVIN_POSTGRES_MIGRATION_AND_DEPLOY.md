@@ -1,5 +1,7 @@
 # Integración Drop-In con la Infraestructura Existente de NOVVIN (`conectate-local-fallback`)
 
+La validación de compras en producción y el catálogo activo se comprobaron el 27 de noviembre de 2026. El módulo exacto desplegado, las pruebas de PostgreSQL y la recuperación de la imagen quedan documentados en [Entrega de compras de Capy Battle](PURCHASE_FULFILLMENT.md).
+
 Esta carpeta (`backend/novvin-capy-service/`) **no duplica la infraestructura de NOVVIN**: extiende exactamente el mismo espacio de rutas (`/v1/games/capy-battle/*` y `/webhooks/google-play/rtdn`), el mismo esquema de sesiones de juego opacas (`cba_` / `cbr_`) y el mismo vínculo `capy_battle_player_links` ya desplegado en `https://novvinapp.com`.
 
 ---
@@ -10,7 +12,7 @@ Esta carpeta (`backend/novvin-capy-service/`) **no duplica la infraestructura de
 | :--- | :--- | :--- |
 | **SSO PKCE S256 (`capy-battle-sso.js`)** | **Desplegado y activo** (`/v1/auth/app-sso/*`, `/v1/games/capy-battle/profile`) | Conservado sin duplicación. |
 | **Sesiones de Juego (`capy-battle-game-sessions.js`)** | **Desplegado y activo** (`cba_` 15 min / `cbr_` 30 días rotativo) | Conservado sin duplicación. |
-| **Compras Google Play (`capy-battle-purchases.js`)** | Desplegado `/v1/games/capy-battle/purchases*`, pendiente cargar `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE` en el servidor Ubuntu | Añadido manejo de estado `PENDING` (`409`), campo `acknowledged`, lista `revokedSkus` + `activeReceiptHashes` y reconciliación en cliente antes de entregar/consumir. |
+| **Compras Google Play (`capy-battle-purchases.js`)** | Desplegado `/v1/games/capy-battle/purchases*` y verificada la consulta autenticada a Google Play para los ocho productos de Capy Battle | Recibos vinculados al jugador, entrega transaccional, primera recarga por paquete y reconciliación de pedidos anteriores. |
 | **Webhook RTDN (`google-play-rtdn.js`)** | Desplegado para `conectate.com`, pero `server.js:4210` rechazaba `com.novvin.capybattle` por `packageName` único | Extendido para aceptar `com.novvin.capybattle`, revocar compras (`voided_purchase` y `one_time_product` tipo `2`) y actualizar `capy_battle_purchases.status = 'refunded'`. |
 | **Google Play Integrity API** | No existía en backend ni en `mainTemplate.gradle` | Implementado `/v1/games/capy-battle/integrity/challenge` + `/verify` con nonces de un solo uso, decodificación real contra `playintegrity.googleapis.com`, motor de riesgo (`ALLOW`/`WARN_STEP_UP`/`BLOCK`) y tabla `capy_battle_security_events`. |
 | **Cloud Save Completo + Reloj UTC** | `PUT /profile/sync` solo guardaba 8 campos resumen (sin personajes, niveles, frutas, reliquias, evoluciones, Torre Eclipse ni control de conflictos) | Implementado `GET /time`, `GET/PUT /cloud-save` (`capy-cloud-v1`), concurrencia optimista (`409 CLOUD_SAVE_CONFLICT`), archivo histórico, guarda anti-rollback y preservación/validación de compras. |

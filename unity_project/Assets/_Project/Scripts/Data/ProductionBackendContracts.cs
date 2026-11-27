@@ -419,13 +419,6 @@ namespace CapyMergeDefense.Data
                         profile.welcomePackPurchased = false;
                 }
             }
-            if (entitlements.activeReceiptHashes != null)
-            {
-                profile.deliveredPlayReceipts ??= new List<string>();
-                foreach (string hash in entitlements.activeReceiptHashes)
-                    if (!string.IsNullOrEmpty(hash) && !profile.deliveredPlayReceipts.Contains(hash))
-                        profile.deliveredPlayReceipts.Add(hash);
-            }
             return profile;
         }
 

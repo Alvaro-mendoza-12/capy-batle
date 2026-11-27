@@ -151,6 +151,7 @@ namespace CapyMergeDefense.Auth
         public bool noAdsUnlocked;
         public bool isFirstRecharge;
         public bool verifiedByServer;
+        [NonSerialized] internal bool restoringAcknowledgedEntitlement;
         public long serverUnixUtc;
         public string error = "";
         public string message = "";

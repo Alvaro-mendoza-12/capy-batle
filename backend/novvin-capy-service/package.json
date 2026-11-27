@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test tests/production-e2e-and-security.test.js"
+    "test": "node --test tests/production-e2e-and-security.test.js",
+    "test:postgres": "node --test tests/postgresql-purchase-fulfillment.test.js"
   }
 }

@@ -61,6 +61,7 @@ async function defaultVerifyGooglePlayPurchase({ packageName = PACKAGE_NAME, sku
     return {
       ok: true,
       orderId: String(payload.orderId || ''),
+      accountId: String(payload.obfuscatedExternalAccountId || ''),
       acknowledged,
       mode: 'google_play_product_v2',
     }
@@ -94,43 +95,27 @@ function getUserEntitlements(store, novvinUserId) {
            granted_unit_id, no_ads_unlocked, is_first_recharge, granted_at, refunded_at
     FROM capy_battle_purchases
     WHERE novvin_user_id = ?
-    ORDER BY granted_at DESC
+    ORDER BY granted_at DESC, purchase_token_hash
     LIMIT 200
   `).all(novvinUserId)
 
-  let welcomePackPurchased = false
-  let noAdsPassPurchased = false
-  const claimedFirstRechargeSkus = []
-  const revokedSkus = []
-  const activeReceiptHashes = []
-
-  for (const r of rows) {
-    if (r.status === 'verified') {
-      activeReceiptHashes.push(r.purchase_token_hash)
-      if (r.sku === 'pack_welcome_099') welcomePackPurchased = true
-      if (r.sku === 'pass_noads_299' || r.no_ads_unlocked) noAdsPassPurchased = true
-      if (r.is_first_recharge && !claimedFirstRechargeSkus.includes(r.sku)) {
-        claimedFirstRechargeSkus.push(r.sku)
-      }
-    } else if (r.status === 'refunded' || r.status === 'revoked') {
-      if (!revokedSkus.includes(r.sku)) revokedSkus.push(r.sku)
-    }
-  }
-
-  // Only list a one-time SKU as revoked if the user has NO remaining active verified purchase of it
-  const effectiveRevoked = revokedSkus.filter(sku => {
-    if (sku === 'pack_welcome_099' && welcomePackPurchased) return false
-    if (sku === 'pass_noads_299' && noAdsPassPurchased) return false
-    return true
-  })
+  // History is paged for display. Permanent ownership and the introductory bonus
+  // belong to the account for its entire lifetime, including older purchases.
+  const bySku = store.db.prepare(`
+    SELECT sku, MAX(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS active,
+           MAX(is_first_recharge) AS claimed_first,
+           MAX(CASE WHEN status IN ('refunded', 'revoked') THEN 1 ELSE 0 END) AS revoked
+    FROM capy_battle_purchases WHERE novvin_user_id = ? GROUP BY sku ORDER BY sku
+  `).all(novvinUserId)
+  const owns = sku => bySku.some(row => row.sku === sku && row.active)
 
   return {
     entitlements: {
-      welcomePackPurchased,
-      noAdsPassPurchased,
-      claimedFirstRechargeSkus,
-      revokedSkus: effectiveRevoked,
-      activeReceiptHashes,
+      welcomePackPurchased: owns('pack_welcome_099'),
+      noAdsPassPurchased: owns('pass_noads_299'),
+      claimedFirstRechargeSkus: bySku.filter(row => row.claimed_first).map(row => row.sku),
+      revokedSkus: bySku.filter(row => row.revoked && !(CAPY_BATTLE_SKUS.get(row.sku)?.oneTime && row.active)).map(row => row.sku),
+      activeReceiptHashes: rows.filter(row => row.status === 'verified').map(row => row.purchase_token_hash),
     },
     purchases: rows.map(r => ({
       sku: r.sku,
@@ -239,43 +224,8 @@ function createPurchasesHandlers({
     }
 
     const tokenHash = store.sha256Hex(purchaseToken)
-    const existing = store.db.prepare(
-      'SELECT * FROM capy_battle_purchases WHERE purchase_token_hash = ? LIMIT 1',
-    ).get(tokenHash)
-
-    if (existing) {
-      if (existing.novvin_user_id !== req.auth.sub) {
-        store.recordSecurityEvent('purchase_token_theft_attempt', 'high', req.auth.sub, playerId, { sku, tokenHashPrefix: tokenHash.slice(0, 12) })
-        return { status: 403, body: { error: 'PURCHASE_TOKEN_OWNED_BY_ANOTHER_ACCOUNT' } }
-      }
-      if (existing.status === 'refunded' || existing.status === 'revoked') {
-        return { status: 422, body: { error: 'PLAY_PURCHASE_REFUNDED' } }
-      }
-      return {
-        status: 200,
-        body: {
-          status: 'already_granted',
-          sku: existing.sku,
-          orderId: existing.order_id,
-          grantedGems: existing.granted_gems,
-          grantedGold: existing.granted_gold,
-          grantedUnitId: existing.granted_unit_id,
-          noAdsUnlocked: Boolean(existing.no_ads_unlocked),
-          isFirstRecharge: Boolean(existing.is_first_recharge),
-          verifiedByServer: true,
-          serverUnixUtc: Math.floor(Date.now() / 1000),
-        },
-      }
-    }
-
-    if (spec.oneTime) {
-      const owned = store.db.prepare(
-        "SELECT 1 FROM capy_battle_purchases WHERE novvin_user_id = ? AND sku = ? AND status = 'verified' LIMIT 1",
-      ).get(req.auth.sub, sku)
-      if (owned) {
-        return { status: 409, body: { error: 'ONE_TIME_SKU_ALREADY_OWNED' } }
-      }
-    }
+    const previous = previousPurchase(req.auth.sub, playerId, spec, tokenHash)
+    if (previous) return previous
 
     const verification = await verifyGooglePlayPurchase({ packageName: PACKAGE_NAME, sku, purchaseToken, env })
     if (!verification || !verification.ok) {
@@ -288,13 +238,59 @@ function createPurchasesHandlers({
         body: { error: verification?.error || 'PLAY_RECEIPT_INVALID', verifiedByServer: false },
       }
     }
+    // Older Play purchases predate account attribution; their stored owner still applies.
+    if (verification.accountId && !safeEqual(verification.accountId, store.sha256Hex('capy-battle:' + playerId))) {
+      return { status: 403, body: { error: 'PLAY_ACCOUNT_MISMATCH', verifiedByServer: false } }
+    }
 
+    // The lookup on Google can overlap another restore, even on one server.
+    // Reserve the writer only for the local read, bonus calculation and grant.
+    store.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = previousPurchase(req.auth.sub, playerId, spec, tokenHash)
+        || recordGrant(req.auth.sub, playerId, spec, tokenHash, verification)
+      store.db.exec('COMMIT')
+      return result
+    } catch (err) {
+      store.db.exec('ROLLBACK')
+      throw err
+    }
+  }
+
+  function previousPurchase(userId, playerId, spec, tokenHash) {
+    const existing = store.db.prepare('SELECT * FROM capy_battle_purchases WHERE purchase_token_hash = ?').get(tokenHash)
+    if (existing) {
+      if (existing.novvin_user_id !== userId || existing.player_id !== playerId) {
+        store.recordSecurityEvent('purchase_token_theft_attempt', 'high', userId, playerId, { sku: spec.sku, tokenHashPrefix: tokenHash.slice(0, 12) })
+        return { status: 403, body: { error: 'PURCHASE_TOKEN_OWNED_BY_ANOTHER_ACCOUNT' } }
+      }
+      if (existing.sku !== spec.sku) return { status: 422, body: { error: 'PLAY_PRODUCT_MISMATCH' } }
+      if (existing.status !== 'verified') return { status: 422, body: { error: 'PLAY_PURCHASE_REFUNDED' } }
+      return {
+        status: 200,
+        body: {
+          status: 'already_granted', sku: existing.sku, orderId: existing.order_id,
+          grantedGems: existing.granted_gems, grantedGold: existing.granted_gold,
+          grantedUnitId: existing.granted_unit_id, noAdsUnlocked: Boolean(existing.no_ads_unlocked),
+          isFirstRecharge: Boolean(existing.is_first_recharge), verifiedByServer: true,
+          serverUnixUtc: Math.floor(Date.now() / 1000),
+        },
+      }
+    }
+    if (spec.oneTime && store.db.prepare(
+      "SELECT 1 FROM capy_battle_purchases WHERE novvin_user_id = ? AND sku = ? AND status = 'verified' LIMIT 1",
+    ).get(userId, spec.sku)) return { status: 409, body: { error: 'ONE_TIME_SKU_ALREADY_OWNED' } }
+    return null
+  }
+
+  function recordGrant(userId, playerId, spec, tokenHash, verification) {
+    const sku = spec.sku
     let isFirstRecharge = false
     let grantedGems = spec.baseGems
     if (!spec.oneTime && spec.firstMultiplier > 1) {
       const prior = store.db.prepare(
         'SELECT 1 FROM capy_battle_purchases WHERE novvin_user_id = ? AND sku = ? LIMIT 1',
-      ).get(req.auth.sub, sku)
+      ).get(userId, sku)
       if (!prior) {
         isFirstRecharge = true
         grantedGems = Math.round(spec.baseGems * spec.firstMultiplier)
@@ -310,13 +306,13 @@ function createPurchasesHandlers({
         is_first_recharge, granted_at
       ) VALUES (?, ?, ?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      tokenHash, req.auth.sub, playerId, sku, orderId, mode,
+      tokenHash, userId, playerId, sku, orderId, mode,
       verification.acknowledged ? 1 : 0,
       grantedGems, spec.gold, spec.unitId, spec.noAds ? 1 : 0, isFirstRecharge ? 1 : 0,
       new Date().toISOString(),
     )
 
-    store.recordSecurityEvent('purchase_verified_and_granted', 'info', req.auth.sub, playerId, {
+    store.recordSecurityEvent('purchase_verified_and_granted', 'info', userId, playerId, {
       sku, orderId, grantedGems, grantedGold: spec.gold, isFirstRecharge, mode,
     })
 

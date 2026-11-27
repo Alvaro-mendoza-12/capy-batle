@@ -28,6 +28,52 @@ namespace CapyMergeDefense.Tests
         }
 
         [Test]
+        public void PlayCallbackRequiresAnExplicitServerGrantForTheRequestedProduct()
+        {
+            var billing = _root.AddComponent<GooglePlayBillingService>();
+            const string sku = "gems_handful_099";
+            const string callback = "gems_handful_099|unit_fixture_receipt|GPA.TEST|false";
+            int credited = 0;
+            billing.DeliverServerVerifiedPurchase = (id, digest, grant) =>
+            {
+                credited += grant.grantedGems;
+                return true;
+            };
+            billing.OnPlayBillingPurchaseReceived(callback);
+            Assert.AreEqual(0, credited);
+            Assert.IsFalse(billing.LastServerVerificationSucceeded);
+            var outcome = new ServerBillingVerificationOutcome { Accepted = true, VerifiedByAuthoritativeServer = true };
+            billing.ServerReceiptVerifierAsync = (_, _, _) => Task.FromResult(outcome);
+            billing.OnPlayBillingPurchaseReceived(callback);
+            Assert.AreEqual(0, credited, "Successful transport alone cannot deliver a purchase.");
+            outcome.ServerPayload = new NovvinPurchaseVerifyResponseDto
+            {
+                status = "granted", sku = "gems_bag_199", grantedGems = 300, verifiedByServer = true
+            };
+            billing.OnPlayBillingPurchaseReceived(callback);
+            Assert.AreEqual(0, credited);
+            outcome.ServerPayload.sku = sku;
+            outcome.ServerPayload.grantedGems = 120;
+            billing.OnPlayBillingPurchaseReceived(callback);
+            Assert.AreEqual(120, credited);
+            Assert.IsTrue(billing.LastServerVerificationSucceeded);
+        }
+
+        [Test]
+        public void ImportingAReceiptSummaryDoesNotPretendTheWalletHasReceivedTheCredit()
+        {
+            var profile = new PlayerSavePayload();
+            profile.deliveredPlayReceipts.Add("local-credit");
+            CloudSaveSyncCoordinator.ReconcileServerEntitlements(profile, new NovvinPurchaseEntitlementsDto
+            {
+                activeReceiptHashes = new[] { "server-saw-the-order" }, noAdsPassPurchased = true
+            });
+            CollectionAssert.AreEqual(new[] { "local-credit" }, profile.deliveredPlayReceipts);
+            Assert.Zero(profile.gems);
+            Assert.IsTrue(profile.noAdsPassPurchased);
+        }
+
+        [Test]
         public void CampaignStageCatalogProvidesTenHandcraftedStagesAndTwoDistinctBosses()
         {
             var titles = new HashSet<string>();
@@ -726,7 +772,6 @@ namespace CapyMergeDefense.Tests
 
             // 2. Server-First Google Play Billing Verification (rejects forged, accepts verified, delivers exact server gems!)
             int deliveredGems = 0;
-            billingSvc.RequireAuthoritativeServerVerification = true;
             billingSvc.DeliverServerVerifiedPurchase = (sku, digest, srvResp) =>
             {
                 deliveredGems += srvResp.grantedGems;

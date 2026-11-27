@@ -207,8 +207,11 @@ namespace CapyMergeDefense.Core
             if (_billing != null)
             {
                 _billing.OnCatalogUpdated -= RefreshBillingPricesUi;
-                _billing.DeliverPurchase = null;
-                _billing.OnPurchaseTokenDelivered -= HandlePlayBillingPurchaseTokenDelivered;
+                _billing.DeliverServerVerifiedPurchase = null;
+                _billing.ServerReceiptVerifierAsync = null;
+#if UNITY_EDITOR || UNITY_INCLUDE_TESTS
+                _billing.DeliverTestPurchase = null;
+#endif
                 _billing.OnPurchaseError -= HandlePlayBillingPurchaseError;
                 _billing.OnPurchasePending -= HandlePlayBillingPurchasePending;
                 _billing.OnPurchaseCanceled -= HandlePlayBillingPurchaseCanceled;

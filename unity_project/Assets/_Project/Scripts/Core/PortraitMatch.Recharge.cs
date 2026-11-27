@@ -26,10 +26,11 @@ namespace CapyMergeDefense.Core
             _billing = GetComponent<GooglePlayBillingService>();
             if (_billing == null) _billing = gameObject.AddComponent<GooglePlayBillingService>();
             _billing.OnCatalogUpdated += RefreshBillingPricesUi;
-            _billing.DeliverPurchase = HandlePlayBillingPurchaseGranted;
+#if UNITY_EDITOR || UNITY_INCLUDE_TESTS
+            _billing.DeliverTestPurchase = HandlePlayBillingPurchaseGranted;
+#endif
             _billing.DeliverServerVerifiedPurchase = HandleServerAuthorizedPurchaseGranted;
             _billing.ServerReceiptVerifierAsync = VerifyPurchaseAuthoritativelyBeforeDeliveryAsync;
-            _billing.OnPurchaseTokenDelivered += HandlePlayBillingPurchaseTokenDelivered;
             _billing.OnPurchaseError += HandlePlayBillingPurchaseError;
             _billing.OnPurchasePending += HandlePlayBillingPurchasePending;
             _billing.OnPurchaseCanceled += HandlePlayBillingPurchaseCanceled;
@@ -127,7 +128,6 @@ namespace CapyMergeDefense.Core
 
         private void OpenPlayRefundPolicyDialog()
         {
-            _billing?.RestorePurchases();
             OpenConfirmation(
                 "Abrir Google Play",
                 "Política de reembolsos y soporte\nTodas las compras se procesan con Google Play.\nPuedes pedir un reembolso desde tu historial de Google Play o escribiendo a soporte@novvinapp.com con tu ID de pedido (GPA).",
@@ -156,6 +156,7 @@ namespace CapyMergeDefense.Core
         private void PurchaseGemPack(PlayStoreProduct product)
         {
             if (product == null || _billing?.IsProductAvailable(product.sku) != true) return;
+            if (!CanOpenPlayCheckout()) return;
             AnalyticsAndRetentionTracker.RecordProductConsulted(_profile, product.sku);
             _selectedRechargeSku = product.sku;
             RefreshRechargeSelection();
@@ -173,15 +174,30 @@ namespace CapyMergeDefense.Core
                 () => ExecutePlayStorePurchase(product));
         }
 
+        private bool CanOpenPlayCheckout()
+        {
+            var identity = _profile?.identity;
+            var stored = _tokenVault?.Load();
+            if (identity?.IsNovvinLinked == true && identity.sessionState == "active" &&
+                stored != null && stored.novvinAccountId == identity.novvinAccountId &&
+                !string.IsNullOrWhiteSpace(stored.accessToken)) return true;
+
+            OpenConfirmation("Conectar con NOVVIN",
+                "Vincula tu cuenta para guardar el pedido y recuperar tus compras. Después podrás elegir el paquete y confirmar su precio en Google Play.",
+                !_novvinAuthBusy, () => BeginNovvinSignIn(isLinkingFromGuest: identity?.IsNovvinLinked != true));
+            return false;
+        }
+
         private void ExecutePlayStorePurchase(PlayStoreProduct product)
         {
             if (product == null || _billing?.IsProductAvailable(product.sku) != true) return;
+            if (!CanOpenPlayCheckout()) return;
             AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, product.sku, "initiated");
             string price = _billing.GetDisplayPrice(product);
             string status = $"Abriendo Google Play · {product.name} ({price})...";
             if (_checkoutStatus != null) _checkoutStatus.text = status;
             if (_productStatus != null) _productStatus.text = status;
-            _billing.Purchase(product.sku);
+            _billing.Purchase(product.sku, _profile.playerId);
         }
 
         private void RefreshBillingPricesUi()
@@ -207,6 +223,7 @@ namespace CapyMergeDefense.Core
             }
         }
 
+#if UNITY_EDITOR || UNITY_INCLUDE_TESTS
         internal bool HandlePlayBillingPurchaseGranted(string sku, string receipt)
         {
             if (_profile == null || !_shopProductsBySku.TryGetValue(sku, out var product) ||
@@ -325,6 +342,7 @@ namespace CapyMergeDefense.Core
             return true;
         }
 
+#endif
         private void HandlePlayBillingPurchaseError(string sku, string message)
         {
             AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "failed");
@@ -365,8 +383,6 @@ namespace CapyMergeDefense.Core
                 return true;
             }
             _profile.deliveredPlayReceipts.Add(receipt);
-            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, "completed");
-
             if (serverResp.noAdsUnlocked)
             {
                 _profile.noAdsPassPurchased = true;
@@ -374,15 +390,18 @@ namespace CapyMergeDefense.Core
             }
             if (sku == "pack_welcome_099")
                 _profile.welcomePackPurchased = true;
-            if (serverResp.grantedGems > 0)
+            // A settled permanent pack restores access on a new installation. Its
+            // consumable contents were credited before Play acknowledged the order.
+            bool restoring = serverResp.restoringAcknowledgedEntitlement;
+            if (!restoring && serverResp.grantedGems > 0)
                 _economy.AddGems(serverResp.grantedGems);
-            if (serverResp.grantedGold > 0)
+            if (!restoring && serverResp.grantedGold > 0)
                 _economy.AddPermanentGold(serverResp.grantedGold);
             if (!string.IsNullOrEmpty(serverResp.grantedUnitId))
             {
                 if (!_profile.journey.adopted.Contains(serverResp.grantedUnitId))
                     _profile.journey.adopted.Add(serverResp.grantedUnitId);
-                PlayerProgression.AddFragments(_profile, serverResp.grantedUnitId, 5);
+                if (!restoring) PlayerProgression.AddFragments(_profile, serverResp.grantedUnitId, 5);
             }
             if (serverResp.isFirstRecharge && _profile.localContent != null)
             {
@@ -390,7 +409,14 @@ namespace CapyMergeDefense.Core
                 if (tierIdx >= 0) _profile.localContent.firstRechargeMask |= 1 << tierIdx;
             }
 
+            AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, sku, restoring ? "restored" : "completed");
             SaveProfile();
+            if (restoring)
+            {
+                RefreshMarket();
+                RefreshHud();
+                return true;
+            }
             PlayCue(2);
             RefreshRechargeSelection();
             if (_rechargeBalance != null) _rechargeBalance.text = $"{_economy.gems:N0} gemas";
@@ -468,18 +494,8 @@ namespace CapyMergeDefense.Core
                     }
                 }
             }
-            if (entitlements.activeReceiptHashes != null)
-            {
-                _profile.deliveredPlayReceipts ??= new List<string>();
-                foreach (string hash in entitlements.activeReceiptHashes)
-                {
-                    if (!string.IsNullOrEmpty(hash) && !_profile.deliveredPlayReceipts.Contains(hash))
-                    {
-                        _profile.deliveredPlayReceipts.Add(hash);
-                        changed = true;
-                    }
-                }
-            }
+            // Only the wallet write records local delivery. The server can already
+            // know a receipt when an interrupted device still owes its credit.
             if (entitlements.claimedFirstRechargeSkus != null && _profile.localContent != null)
             {
                 foreach (string claimedSku in entitlements.claimedFirstRechargeSkus)
