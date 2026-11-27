@@ -34,6 +34,7 @@ namespace CapyMergeDefense.Combat
         public float tileAttackSpeedBonus;
         public float tileDamageBonus;
         public float tileRangeBonus;
+        public float momentumSpeedBonus;
         public float blizzardSelfSlowUntil = -1f;
         public TargetPriority targetPriority = TargetPriority.Closest;
         public float LastAttackTime => _unit?.LastAttackTime ?? float.NegativeInfinity;
@@ -74,7 +75,7 @@ namespace CapyMergeDefense.Combat
                 float mudPenalty = _unit != null && _unit.MudSlowUntil > Time.time ? -0.30f : 0f;
                 float frostPenalty = blizzardSelfSlowUntil > Time.time ? -0.22f : 0f;
                 float humBonus = unitId == "colibri" ? _humStacks * 0.05f : 0f;
-                return attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy + tileAttackSpeedBonus + humBonus + mudPenalty + frostPenalty);
+                return attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy + tileAttackSpeedBonus + momentumSpeedBonus + humBonus + mudPenalty + frostPenalty);
             }
         }
         internal float SquadDamageMultiplier { get; set; } = 1f;
@@ -123,6 +124,7 @@ namespace CapyMergeDefense.Combat
             tileAttackSpeedBonus = 0f;
             tileDamageBonus = 0f;
             tileRangeBonus = 0f;
+            momentumSpeedBonus = 0f;
         }
 
         public void CycleTargetPriority()

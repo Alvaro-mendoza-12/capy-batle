@@ -767,8 +767,13 @@ namespace CapyMergeDefense.Core
             }
             if (!_playing) return;
             AdvanceArcherArrows(delta);
+            float streakSpd = TacticalMomentumSpeedBonus;
             foreach (var slot in _units)
-                if (slot.Unit != null) slot.Combat.TickCombat(delta, _targets, _economy.AddMana);
+                if (slot.Unit != null)
+                {
+                    slot.Combat.momentumSpeedBonus = streakSpd;
+                    slot.Combat.TickCombat(delta, _targets, _economy.AddMana);
+                }
             FlushPendingSplitterSpawns();
             TickWaveCardsAi(delta);
             TickCompetitiveMode(delta);
@@ -1047,6 +1052,7 @@ namespace CapyMergeDefense.Core
                 _profile.commercial.tacticalSynergyBossKills++;
             }
             Vector2 pos = (Vector2)enemy.transform.position * 100;
+            RegisterStudioV4TacticalKill(pos, enemy.isBoss);
             FlashDefeatLight(pos, enemy.isBoss);
             StageBurst(pos, enemy.isBoss ? Saffron : NovvinAqua, enemy.isBoss ? 18 : 6);
             SpawnFloatingText(pos + Vector2.up * 26, $"+{manaGain} Maná", NovvinAqua, 25, 0.52f, 1.1f);

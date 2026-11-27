@@ -32,6 +32,8 @@ namespace CapyMergeDefense.Core
         private float _boardSynergyAoeBonus;
         private float _boardSynergySlowBonus;
         private float _boardSynergyManaKillMult = 1f;
+        private float _boardStoneMitigation;
+        private float _boardElementOverdriveMult = 1f;
         private string _activeSynergySummary = "";
         private int _matchElementalCombos;
         private int _matchSupremeMerges;
@@ -40,6 +42,7 @@ namespace CapyMergeDefense.Core
         internal string ActiveSynergySummary => _activeSynergySummary;
         internal int MatchElementalCombos => _matchElementalCombos;
         internal int MatchSupremeMerges => _matchSupremeMerges;
+        internal float BoardStoneMitigation => _boardStoneMitigation;
 
         private void CreateCombatDepthHud()
         {
@@ -84,6 +87,7 @@ namespace CapyMergeDefense.Core
             _matchSupremeMerges = 0;
             _matchShieldsBroken = 0;
             if (_bossShieldBack != null) _bossShieldBack.gameObject.SetActive(false);
+            ResetStudioV4TacticalState();
             RecalculateBoardSynergies();
         }
 
@@ -127,8 +131,10 @@ namespace CapyMergeDefense.Core
             _boardSynergyAoeBonus = 0f;
             _boardSynergySlowBonus = 0f;
             _boardSynergyManaKillMult = 1f;
+            _boardStoneMitigation = 0f;
+            _boardElementOverdriveMult = 1f;
 
-            var tags = new List<string>(4);
+            var tags = new List<string>(6);
             if (distinct >= 3)
             {
                 _boardSynergyDamageBonus += 0.12f;
@@ -150,6 +156,18 @@ namespace CapyMergeDefense.Core
             {
                 _boardSynergyManaKillMult = 1.15f;
                 tags.Add("Brote ×2: +15% maná");
+            }
+            if (lightning >= 2)
+            {
+                _boardSynergySpeedBonus += 0.14f;
+                _boardElementOverdriveMult = 1.10f;
+                tags.Add("Tormenta ×2: +14% vel.");
+            }
+            if (stone >= 2)
+            {
+                _boardSynergyDamageBonus += 0.15f;
+                _boardStoneMitigation = 0.16f;
+                tags.Add("Monolito ×2: +15% daño, -16% recib.");
             }
 
             ComputeClassBoardSynergies(out _boardClassCritChance, out _boardClassComboBonus,

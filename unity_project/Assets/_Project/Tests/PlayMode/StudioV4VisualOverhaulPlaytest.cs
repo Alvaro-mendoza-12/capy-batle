@@ -265,6 +265,66 @@ namespace CapyMergeDefense.Tests.PlayMode
             }
         }
 
+        [Test]
+        public void StudioV45SynergiesSmartMergeMomentumAndLandmarksVerified()
+        {
+            _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, 1);
+
+            // 1. Verify Crystal Sanctuary Altar & Illuminated Rune Path landmarks
+            var altar = _root.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Altar Sagrado del Cristal V4");
+            var pathLayer = _root.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "Sendero Rúnico V4");
+            Assert.IsNotNull(altar);
+            Assert.IsTrue(altar.gameObject.activeSelf, "Sacred Crystal Shrine must be visible in single-lane combat.");
+            Assert.IsNotNull(pathLayer);
+            Assert.IsTrue(pathLayer.gameObject.activeSelf, "Illuminated Rune Path guide must be visible in single-lane combat.");
+
+            // 2. Complete 5-element matrix: Tormenta x2 (Lightning) & Monolito x2 (Stone mitigation)
+            _grid.ClearGrid();
+            Assert.IsTrue(_grid.TrySpawnUnitAt(0, "capi_lightning", 1, out _));
+            Assert.IsTrue(_grid.TrySpawnUnitAt(1, "capi_lightning", 1, out _));
+            Assert.IsTrue(_grid.TrySpawnUnitAt(2, "capi_seismic_golem", 1, out _));
+            Assert.IsTrue(_grid.TrySpawnUnitAt(3, "capi_seismic_golem", 1, out _));
+            Assert.IsTrue(_game.ActiveSynergySummary.Contains("Tormenta"), $"Expected Tormenta synergy in '{_game.ActiveSynergySummary}'.");
+            Assert.IsTrue(_game.ActiveSynergySummary.Contains("Monolito"), $"Expected Monolito synergy in '{_game.ActiveSynergySummary}'.");
+            Assert.AreEqual(0.16f, _game.BoardStoneMitigation, 0.001f);
+
+            // 3. Rune-Aware Smart Merge Partner + Golden Halo Highlight
+            int runeSlot = -1;
+            int nonRuneSlot = -1;
+            for (int i = 0; i < MergeGridManager.TotalSlots; i++)
+            {
+                if (_game.SlotRuneAt(i) != PortraitMatch.TerrainRuneKind.None && runeSlot < 0) runeSlot = i;
+                else if (_game.SlotRuneAt(i) == PortraitMatch.TerrainRuneKind.None && nonRuneSlot < 0) nonRuneSlot = i;
+            }
+            Assert.GreaterOrEqual(runeSlot, 0);
+            Assert.GreaterOrEqual(nonRuneSlot, 0);
+
+            _grid.ClearGrid();
+            Assert.IsTrue(_grid.TrySpawnUnitAt(runeSlot, "capi_archer", 1, out _));
+            Assert.IsTrue(_grid.TrySpawnUnitAt(nonRuneSlot, "capi_archer", 1, out _));
+            _game.SelectSlotForTest(nonRuneSlot);
+            var halos = _root.GetComponentsInChildren<RawImage>(true).Where(r => r.name == "Anillo Par Fusión V4").ToArray();
+            Assert.AreEqual(12, halos.Length);
+            Assert.IsTrue(halos[runeSlot].gameObject.activeSelf, "Matching merge partner slot must show golden/emerald partner halo.");
+            Assert.IsFalse(halos[nonRuneSlot].gameObject.activeSelf);
+
+            Assert.AreEqual(runeSlot, _game.FindBestMergePartnerSlot(nonRuneSlot));
+            Assert.IsTrue(_game.TrySmartMergeSlot(nonRuneSlot));
+            Assert.AreEqual(2, _grid.GetUnitAt(runeSlot)?.rank, "Smart merge must preserve/prefer the tactical rune tile.");
+            Assert.IsNull(_grid.GetUnitAt(nonRuneSlot));
+
+            // 4. Tactical Kill-Chain Momentum (+Attack Speed & +3 Mana at x5 streak)
+            _game.AdvanceMatch(0.1f);
+            float manaBefore = _economy.currentMana;
+            for (int k = 0; k < 5; k++)
+                _game.RegisterStudioV4TacticalKill(Vector2.zero, false);
+            Assert.AreEqual(5, _game.CurrentTacticalStreak);
+            Assert.Greater(_game.TacticalMomentumSpeedBonus, 0f);
+            Assert.GreaterOrEqual(_economy.currentMana, manaBefore + 3f);
+
+            _game.FinishMatchForTest(true);
+        }
+
         private void Press(string buttonName)
         {
             var buttons = _root.GetComponentsInChildren<Button>(false);

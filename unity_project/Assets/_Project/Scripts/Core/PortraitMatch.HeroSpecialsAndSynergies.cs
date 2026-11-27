@@ -92,7 +92,7 @@ namespace CapyMergeDefense.Core
         internal void AddOverdriveCharge(float amount)
         {
             if (!_playing || _matchPaused || amount <= 0f) return;
-            _heroOverdriveCharge = Mathf.Min(100f, _heroOverdriveCharge + amount * _boardOverdriveChargeMult);
+            _heroOverdriveCharge = Mathf.Min(100f, _heroOverdriveCharge + amount * _boardOverdriveChargeMult * _boardElementOverdriveMult);
         }
 
         private void HandleUnitDamageAttributed(string unitId, float dmg)

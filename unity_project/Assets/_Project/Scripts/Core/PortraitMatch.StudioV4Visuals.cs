@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CapyMergeDefense.Animation;
+using CapyMergeDefense.Grid;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -57,6 +58,23 @@ namespace CapyMergeDefense.Core
         private Text _reducedMotionSettingLabel;
         private PortraitArtwork _inspClassBadge;
         private PortraitArtwork _collectionClassBadge;
+
+        // Studio V4.5 Battlefield Landmarks, Merge Guides & Tactical Momentum
+        private RectTransform _crystalAltarRootV4;
+        private RawImage _crystalAltarAuraV4;
+        private RectTransform _pathGuideLayerV4;
+        private readonly RawImage[] _pathGuideMarkersV4 = new RawImage[12];
+        private readonly RawImage[] _mergePartnerHalosV4 = new RawImage[MergeGridManager.TotalSlots];
+        private RectTransform _tacticalStreakPillV4;
+        private CanvasGroup _tacticalStreakFadeV4;
+        private Text _tacticalStreakLabelV4;
+        private int _tacticalStreakCount;
+        private float _tacticalStreakExpiresAt = -10f;
+        private int _matchBestStreak;
+
+        internal int CurrentTacticalStreak => _playing && _matchClock <= _tacticalStreakExpiresAt ? _tacticalStreakCount : 0;
+        internal int MatchBestTacticalStreak => _matchBestStreak;
+        internal float TacticalMomentumSpeedBonus => CurrentTacticalStreak >= 3 ? Mathf.Min(0.18f, (CurrentTacticalStreak - 2) * 0.03f) : 0f;
 
         internal void ToggleReducedMotionPreference()
         {
@@ -245,7 +263,228 @@ namespace CapyMergeDefense.Core
                 _bossHeraldV4.gameObject.SetActive(false);
             }
 
+            EnsureStudioV4BattlefieldLandmarks();
+            RefreshStudioV4BattlefieldLandmarks();
             AttachStudioV4ResultTheatre();
+        }
+
+        private void EnsureStudioV4BattlefieldLandmarks()
+        {
+            if (_battleWorld != null && _crystal != null && _crystalAltarRootV4 == null)
+            {
+                _crystalAltarRootV4 = Rect("Altar Sagrado del Cristal V4", _battleWorld, _crystal.anchoredPosition, new Vector2(180f, 150f));
+                _crystalAltarRootV4.SetSiblingIndex(_crystal.GetSiblingIndex());
+
+                Texture2D stoneTex = V2Tex("UI/PedestalStoneV4");
+                if (stoneTex != null)
+                {
+                    var plinth = AddArt(Rect("Pedestal Cristal V4", _crystalAltarRootV4, new Vector2(0f, -26f), new Vector2(158f, 114f)),
+                        stoneTex, new Color(0.92f, 0.96f, 1f, 0.92f));
+                    plinth.preserveAspect = true;
+                    plinth.raycastTarget = false;
+                }
+
+                Texture2D ringTex = V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture();
+                if (ringTex != null)
+                {
+                    _crystalAltarAuraV4 = AddArt(Rect("Aura Santuario Cristal V4", _crystalAltarRootV4, new Vector2(0f, -6f), new Vector2(174f, 138f)),
+                        ringTex, new Color(0.55f, 0.96f, 0.88f, 0.42f));
+                    _crystalAltarAuraV4.raycastTarget = false;
+                }
+            }
+
+            if (_battleWorld != null && _pathGuideLayerV4 == null)
+            {
+                _pathGuideLayerV4 = Rect("Sendero Rúnico V4", _battleWorld, Vector2.zero, Vector2.zero);
+                if (_enemyShadowLayer != null)
+                    _pathGuideLayerV4.SetSiblingIndex(_enemyShadowLayer.GetSiblingIndex());
+
+                Texture2D markerTex = V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture();
+                for (int i = 0; i < _pathGuideMarkersV4.Length; i++)
+                {
+                    var marker = AddArt(Rect("Hito Sendero " + i, _pathGuideLayerV4, Vector2.zero, new Vector2(44f, 32f)),
+                        markerTex, new Color(1f, 0.90f, 0.62f, 0.28f));
+                    marker.raycastTarget = false;
+                    marker.gameObject.SetActive(false);
+                    _pathGuideMarkersV4[i] = marker;
+                }
+            }
+
+            if (_units != null)
+            {
+                Texture2D haloTex = V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture();
+                for (int i = 0; i < _mergePartnerHalosV4.Length && i < _units.Length; i++)
+                {
+                    if (_mergePartnerHalosV4[i] != null || _units[i]?.Art == null) continue;
+                    Transform slotRoot = _units[i].Art.transform.parent;
+                    if (slotRoot == null) continue;
+                    var halo = AddArt(Rect("Anillo Par Fusión V4", slotRoot, Vector2.zero, new Vector2(158f, 136f)),
+                        haloTex, new Color(0.45f, 1f, 0.72f, 0.84f));
+                    halo.transform.SetAsFirstSibling();
+                    halo.raycastTarget = false;
+                    halo.gameObject.SetActive(false);
+                    _mergePartnerHalosV4[i] = halo;
+                }
+            }
+
+            if (_battle != null && _tacticalStreakPillV4 == null)
+            {
+                _tacticalStreakPillV4 = HubCard("Placa Racha Táctica V4", _battle, new Vector2(336f, 520f), new Vector2(288f, 40f),
+                    new Color32(24, 18, 42, 236), GoldStar);
+                _tacticalStreakFadeV4 = _tacticalStreakPillV4.gameObject.AddComponent<CanvasGroup>();
+                _tacticalStreakFadeV4.blocksRaycasts = false;
+                _tacticalStreakFadeV4.interactable = false;
+                _tacticalStreakLabelV4 = Label("Texto Racha V4", _tacticalStreakPillV4, "", Vector2.zero, new Vector2(268f, 34f),
+                    20, GoldStar, true);
+                _tacticalStreakLabelV4.resizeTextMinSize = 14;
+                AddLabelOutline(_tacticalStreakLabelV4, PlumInk, 2);
+                _tacticalStreakPillV4.gameObject.SetActive(false);
+            }
+        }
+
+        private void RefreshStudioV4BattlefieldLandmarks()
+        {
+            EnsureStudioV4BattlefieldLandmarks();
+            bool multiLane = TwoTowers || IsWaveCardsMode;
+
+            if (_crystalAltarRootV4 != null && _crystal != null)
+            {
+                bool showAltar = _playing && !multiLane;
+                _crystalAltarRootV4.gameObject.SetActive(showAltar);
+                if (showAltar)
+                    _crystalAltarRootV4.anchoredPosition = _crystal.anchoredPosition;
+            }
+
+            if (_pathGuideLayerV4 == null) return;
+            var waypoints = _wave != null ? _wave.waypoints : null;
+            bool showPath = _playing && !multiLane && waypoints != null && waypoints.Count >= 2;
+            _pathGuideLayerV4.gameObject.SetActive(showPath);
+            if (!showPath) return;
+
+            float totalLen = 0f;
+            for (int i = 1; i < waypoints.Count; i++)
+                totalLen += Vector3.Distance(waypoints[i - 1], waypoints[i]);
+            if (totalLen <= 0.01f)
+            {
+                _pathGuideLayerV4.gameObject.SetActive(false);
+                return;
+            }
+
+            for (int k = 0; k < _pathGuideMarkersV4.Length; k++)
+            {
+                var marker = _pathGuideMarkersV4[k];
+                if (marker == null) continue;
+                float t = Mathf.Lerp(0.10f, 0.90f, k / (float)(_pathGuideMarkersV4.Length - 1));
+                float targetDist = t * totalLen;
+                float accum = 0f;
+                Vector3 pt = waypoints[0];
+                for (int s = 1; s < waypoints.Count; s++)
+                {
+                    float segLen = Vector3.Distance(waypoints[s - 1], waypoints[s]);
+                    if (accum + segLen >= targetDist && segLen > 0.0001f)
+                    {
+                        pt = Vector3.Lerp(waypoints[s - 1], waypoints[s], (targetDist - accum) / segLen);
+                        break;
+                    }
+                    accum += segLen;
+                    pt = waypoints[s];
+                }
+                marker.rectTransform.anchoredPosition = (Vector2)pt * 100f;
+                marker.gameObject.SetActive(true);
+            }
+        }
+
+        private void RefreshStudioV4MergePartnerHalos()
+        {
+            bool canInspect = _playing && !_matchPaused && _selectedSlot >= 0 && _selectedSlot < _units.Length && _units[_selectedSlot]?.Unit != null;
+            for (int i = 0; i < _mergePartnerHalosV4.Length; i++)
+            {
+                var halo = _mergePartnerHalosV4[i];
+                if (halo == null) continue;
+                bool isPartner = canInspect && i != _selectedSlot && _grid.GetDropKind(_selectedSlot, i) == GridDropKind.Merge;
+                if (halo.gameObject.activeSelf != isPartner)
+                    halo.gameObject.SetActive(isPartner);
+            }
+        }
+
+        internal void ResetStudioV4TacticalState()
+        {
+            _tacticalStreakCount = 0;
+            _tacticalStreakExpiresAt = -10f;
+            _matchBestStreak = 0;
+            if (_tacticalStreakPillV4 != null) _tacticalStreakPillV4.gameObject.SetActive(false);
+            for (int i = 0; i < _mergePartnerHalosV4.Length; i++)
+                if (_mergePartnerHalosV4[i] != null) _mergePartnerHalosV4[i].gameObject.SetActive(false);
+        }
+
+        internal void HideStudioV4BattlefieldLandmarks()
+        {
+            if (_crystalAltarRootV4 != null) _crystalAltarRootV4.gameObject.SetActive(false);
+            if (_pathGuideLayerV4 != null) _pathGuideLayerV4.gameObject.SetActive(false);
+        }
+
+        internal void RegisterStudioV4TacticalKill(Vector2 uiPos, bool isBoss)
+        {
+            if (!_playing) return;
+            if (_matchClock <= _tacticalStreakExpiresAt) _tacticalStreakCount++;
+            else _tacticalStreakCount = 1;
+            _tacticalStreakExpiresAt = _matchClock + (isBoss ? 5.5f : 4.2f);
+            if (_tacticalStreakCount > _matchBestStreak)
+                _matchBestStreak = _tacticalStreakCount;
+
+            if (_tacticalStreakCount >= 5 && _tacticalStreakCount % 5 == 0)
+            {
+                _economy.AddMana(3);
+                RecordTelemetryManaGenerated(3);
+                AddOverdriveCharge(8f);
+                SpawnFloatingText(uiPos + Vector2.up * 52f, $"¡RACHA ×{_tacticalStreakCount}! +3 Maná", GoldStar, 30, 0.78f, 1.24f);
+            }
+        }
+
+        internal int FindBestMergePartnerSlot(int sourceSlot)
+        {
+            if (_grid == null || _units == null || sourceSlot < 0 || sourceSlot >= MergeGridManager.TotalSlots) return -1;
+            if (_units[sourceSlot]?.Unit == null) return -1;
+
+            int bestSlot = -1;
+            int bestScore = int.MinValue;
+            for (int j = 0; j < MergeGridManager.TotalSlots; j++)
+            {
+                if (j == sourceSlot || _grid.GetDropKind(sourceSlot, j) != GridDropKind.Merge) continue;
+                TerrainRuneKind rune = SlotRuneAt(j);
+                int score = rune switch
+                {
+                    TerrainRuneKind.SolarAltar => 30,
+                    TerrainRuneKind.ThermalVent => 25,
+                    TerrainRuneKind.SacredSprout => 20,
+                    _ => 0
+                };
+                foreach (int n in _grid.GetOrthogonalNeighbors(j))
+                    if (_grid.GetUnitAt(n) != null) score += 4;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestSlot = j;
+                }
+            }
+            return bestSlot;
+        }
+
+        internal bool TrySmartMergeSlot(int sourceSlot)
+        {
+            if (!_playing || _matchPaused) return false;
+            int partner = FindBestMergePartnerSlot(sourceSlot);
+            if (partner < 0) return false;
+
+            bool keepSourceTile = SlotRuneAt(sourceSlot) != TerrainRuneKind.None && SlotRuneAt(partner) == TerrainRuneKind.None;
+            bool merged = keepSourceTile
+                ? _grid.TryMoveOrMerge(partner, sourceSlot)
+                : _grid.TryMoveOrMerge(sourceSlot, partner);
+            if (!merged) return false;
+
+            ClearSelection();
+            RefreshHud();
+            return true;
         }
 
         private void AttachStudioV4ResultTheatre()
@@ -319,9 +558,11 @@ namespace CapyMergeDefense.Core
             if (view.Art.material != _bossSpriteFxMat)
                 view.Art.material = _bossSpriteFxMat;
             float hit = _matchClock < view.HitFlashUntil ? 0.60f : 0f;
-            Color rim = view.Raged ? Peach : NovvinViolet;
+            bool hasShield = view.Enemy.shieldHp > 0f;
+            Color rim = view.Raged ? Peach : hasShield ? NovvinAqua : NovvinViolet;
+            float rimStrength = view.Raged ? 0.48f : hasShield ? 0.42f : 0.28f;
             _bossSpriteFxMat.SetColor("_RimColor", new Color(rim.r, rim.g, rim.b, 1f));
-            _bossSpriteFxMat.SetFloat("_RimStrength", view.Raged ? 0.48f : 0.28f);
+            _bossSpriteFxMat.SetFloat("_RimStrength", rimStrength);
             _bossSpriteFxMat.SetFloat("_FlashAmount", hit);
         }
 
@@ -390,6 +631,49 @@ namespace CapyMergeDefense.Core
                     _selectionRange.rectTransform.localRotation = Quaternion.Euler(0f, 0f, unscaledNow * -22f);
                 else if (_selectionRange != null)
                     _selectionRange.rectTransform.localRotation = Quaternion.identity;
+
+                if (_crystalAltarAuraV4 != null && _crystalAltarRootV4 != null && _crystalAltarRootV4.gameObject.activeSelf)
+                {
+                    bool lowLives = _wave != null && _wave.crystalLives <= 4;
+                    Color baseC = lowLives ? new Color(1f, 0.56f, 0.38f, 1f) : new Color(0.55f, 0.96f, 0.88f, 1f);
+                    float pulse = reduced ? 0.38f : 0.30f + 0.16f * Mathf.Sin(unscaledNow * (lowLives ? 5.2f : 2.2f));
+                    _crystalAltarAuraV4.color = new Color(baseC.r, baseC.g, baseC.b, pulse);
+                    _crystalAltarAuraV4.rectTransform.localRotation = reduced
+                        ? Quaternion.identity
+                        : Quaternion.Euler(0f, 0f, unscaledNow * 14f);
+                }
+
+                if (_pathGuideLayerV4 != null && _pathGuideLayerV4.gameObject.activeSelf)
+                {
+                    for (int k = 0; k < _pathGuideMarkersV4.Length; k++)
+                    {
+                        var marker = _pathGuideMarkersV4[k];
+                        if (marker == null || !marker.gameObject.activeSelf) continue;
+                        float wave = reduced ? 0.28f : 0.20f + 0.20f * Mathf.Max(0f, Mathf.Sin(unscaledNow * 3.1f - k * 0.55f));
+                        marker.color = new Color(beamTint.r, beamTint.g, beamTint.b, wave);
+                    }
+                }
+
+                RefreshStudioV4MergePartnerHalos();
+                for (int i = 0; i < _mergePartnerHalosV4.Length; i++)
+                {
+                    var halo = _mergePartnerHalosV4[i];
+                    if (halo == null || !halo.gameObject.activeSelf) continue;
+                    float a = reduced ? 0.78f : 0.60f + 0.32f * (0.5f + 0.5f * Mathf.Sin(unscaledNow * 5f + i));
+                    float sc = reduced ? 1f : 1f + 0.05f * Mathf.Sin(unscaledNow * 4.5f);
+                    halo.color = new Color(0.45f, 1f, 0.72f, a);
+                    halo.rectTransform.localScale = Vector3.one * sc;
+                }
+
+                if (_tacticalStreakPillV4 != null)
+                {
+                    int streak = CurrentTacticalStreak;
+                    bool showStreak = streak >= 3 && !_matchPaused && _battle != null && _battle.gameObject.activeInHierarchy;
+                    if (_tacticalStreakPillV4.gameObject.activeSelf != showStreak)
+                        _tacticalStreakPillV4.gameObject.SetActive(showStreak);
+                    if (showStreak && _tacticalStreakLabelV4 != null)
+                        _tacticalStreakLabelV4.text = $"RACHA ×{streak} · +{Mathf.RoundToInt(TacticalMomentumSpeedBonus * 100f)}% VEL";
+                }
             }
 
             if (_bossHeraldV4 != null && _bossHeraldV4.gameObject.activeSelf)
@@ -512,6 +796,12 @@ namespace CapyMergeDefense.Core
                     return;
                 }
             }
+        }
+
+        internal void SelectSlotForTest(int slotIndex)
+        {
+            if (_playing && _units != null && slotIndex >= 0 && slotIndex < _units.Length && _units[slotIndex]?.Unit != null)
+                TapSlot(slotIndex);
         }
     }
 }

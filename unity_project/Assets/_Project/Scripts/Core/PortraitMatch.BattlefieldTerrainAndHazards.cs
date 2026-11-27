@@ -191,6 +191,7 @@ namespace CapyMergeDefense.Core
             ApplyTerrainRuneModifiersToBoard();
             RefreshBiomeInteractiveNodeUi();
             RefreshWaveThreatIntelUi();
+            RefreshStudioV4BattlefieldLandmarks();
         }
 
         private void ClearTerrainHazardsState()
@@ -200,6 +201,8 @@ namespace CapyMergeDefense.Core
             if (_meteorTelegraphRing != null) _meteorTelegraphRing.gameObject.SetActive(false);
             if (_biomeHazardNodeBtn != null) _biomeHazardNodeBtn.gameObject.SetActive(false);
             if (_waveThreatStrip != null) _waveThreatStrip.gameObject.SetActive(false);
+            ResetStudioV4TacticalState();
+            HideStudioV4BattlefieldLandmarks();
         }
 
         private void ApplyTerrainRuneModifiersToBoard()
