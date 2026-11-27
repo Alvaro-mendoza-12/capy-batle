@@ -319,8 +319,8 @@ namespace CapyMergeDefense.Core
                 if (colossusTex != null)
                 {
                     view.Animation = new[] { colossusTex };
-                    view.WalkStrip = null;
-                    view.RoarStrip = null;
+                    view.WalkStrip = _stripLib.Get("enemy_ObsidianColossus_walk");
+                    view.RoarStrip = _stripLib.Get("enemy_ObsidianColossus_roar");
                     view.Art.texture = colossusTex;
                     view.Art.uvRect = WholeImage;
                 }
@@ -338,7 +338,7 @@ namespace CapyMergeDefense.Core
                 {
                     view.Animation = new[] { hydraTex ?? StoryImage("Enemies/Queen") };
                     view.WalkStrip = hydraWalk;
-                    view.RoarStrip = null;
+                    view.RoarStrip = _stripLib.Get("enemy_VenomHydra_roar");
                     if (hydraWalk != null) FrameStripLibrary.ApplyFrame(view.Art, hydraWalk, 0);
                     else
                     {
@@ -367,7 +367,7 @@ namespace CapyMergeDefense.Core
                 {
                     view.Animation = new[] { magmaTex ?? StoryImage("Enemies/Queen") };
                     view.WalkStrip = magmaWalk;
-                    view.RoarStrip = null;
+                    view.RoarStrip = _stripLib.Get("enemy_MagmaEmperor_roar");
                     if (magmaWalk != null) FrameStripLibrary.ApplyFrame(view.Art, magmaWalk, 0);
                     else
                     {
@@ -400,7 +400,7 @@ namespace CapyMergeDefense.Core
                 {
                     view.Animation = new[] { eclipseTex ?? StoryImage("Enemies/Queen") };
                     view.WalkStrip = eclipseWalk;
-                    view.RoarStrip = null;
+                    view.RoarStrip = _stripLib.Get("enemy_EclipseSovereign_roar");
                     if (eclipseWalk != null) FrameStripLibrary.ApplyFrame(view.Art, eclipseWalk, 0);
                     else
                     {

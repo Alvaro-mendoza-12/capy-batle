@@ -507,6 +507,7 @@ namespace CapyMergeDefense.Core
                     // Execute telegraphed boss shockwave: delays nearby defenders slightly unless stunned!
                     if (_activeBoss.stunTimer <= 0f)
                     {
+                        ReleaseBossRoarPose();
                         int affected = 0;
                         Vector3 bossPos = _activeBoss.transform.position;
                         foreach (UnitView slot in _units)

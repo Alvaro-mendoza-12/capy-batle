@@ -1002,6 +1002,89 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(_root.GetComponentsInChildren<RawImage>().Any(t => t.name == "Arquero de bienvenida"));
         }
 
+        [TestCase(10, "ObsidianColossus")]
+        [TestCase(15, "VenomHydra")]
+        [TestCase(20, "MagmaEmperor")]
+        [TestCase(25, "EclipseSovereign")]
+        public void HordeBossCyclesItsOwnWalkWindupAndRecovery(int wave, string creature)
+        {
+            bool initialSetting = PortraitMatch.IsReducedMotionPreferred;
+            string captureDir = Environment.GetEnvironmentVariable("CAPY_CREATURE_CAPTURE_DIR");
+            try
+            {
+                PortraitMatch.SetReducedMotionPreference(false);
+                Press("Batallas");
+                Press("Elegir desafíos");
+                Press("Jugar horda");
+                _game.JumpToWaveForTest(wave);
+                _game.ForceSpawnBossForTest();
+
+                string walk = "enemy_" + creature + "_walk";
+                string roar = "enemy_" + creature + "_roar";
+                var art = _root.GetComponentsInChildren<RawImage>().Single(image => image.texture?.name == walk);
+                Assert.AreEqual(16, art.texture.width / art.texture.height);
+                var footsteps = new HashSet<float>();
+                for (int tick = 0; tick < 60; tick++)
+                {
+                    _game.AdvanceMatch(.025f);
+                    footsteps.Add(art.uvRect.x);
+                }
+                Assert.AreEqual(16, footsteps.Count, "All sixteen footsteps must be reachable at normal speed.");
+                if (!string.IsNullOrWhiteSpace(captureDir))
+                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_marcha.png");
+
+                PortraitMatch.SetReducedMotionPreference(true);
+                _game.AdvanceMatch(.05f);
+                var quietFootstep = art.uvRect;
+                _game.AdvanceMatch(.20f);
+                Assert.AreEqual(quietFootstep, art.uvRect);
+                for (int tick = 0; tick < 160 && art.texture.name != roar; tick++) _game.AdvanceMatch(.05f);
+                Assert.AreEqual(roar, art.texture.name, "Reduced motion must still show the boss preparing the attack.");
+                var quietTell = art.uvRect;
+                if (!string.IsNullOrWhiteSpace(captureDir))
+                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_carga.png");
+                _game.AdvanceMatch(.15f);
+                Assert.AreEqual(quietTell, art.uvRect);
+
+                PortraitMatch.SetReducedMotionPreference(false);
+                var gesture = new HashSet<int>();
+                for (int tick = 0; tick < 120; tick++)
+                {
+                    _game.AdvanceMatch(.025f);
+                    if (art.texture.name != roar) break;
+                    gesture.Add(Mathf.FloorToInt(art.uvRect.center.x * 16));
+                }
+                Assert.IsTrue(gesture.Contains(11), "The charged pose must be shown before release.");
+                for (int pose = 12; pose < 16; pose++)
+                    Assert.IsTrue(gesture.Contains(pose), $"Missing recovery pose {pose}.");
+                Assert.AreEqual(walk, art.texture.name, "The boss must return to its own gait after attacking.");
+            }
+            finally
+            {
+                PortraitMatch.SetReducedMotionPreference(initialSetting);
+            }
+        }
+
+        [Test]
+        public void InterruptedColossusSkipsTheReleaseEvenAcrossALongFrame()
+        {
+            Press("Batallas");
+            Press("Elegir desafíos");
+            Press("Jugar horda");
+            _game.JumpToWaveForTest(10);
+            _game.ForceSpawnBossForTest();
+            var boss = _root.GetComponentsInChildren<EnemyEntity>().Single(enemy => enemy.isBoss);
+            var art = _root.GetComponentsInChildren<RawImage>()
+                .Single(image => image.texture?.name == "enemy_ObsidianColossus_walk");
+            for (int tick = 0; tick < 170 && art.texture.name != "enemy_ObsidianColossus_roar"; tick++)
+                _game.AdvanceMatch(.05f);
+            Assert.AreEqual("enemy_ObsidianColossus_roar", art.texture.name);
+            Press("Pulso termal");
+            Assert.IsTrue(_game.CastPulse(boss.transform.localPosition));
+            _game.AdvanceMatch(.7f);
+            Assert.AreEqual("enemy_ObsidianColossus_walk", art.texture.name);
+        }
+
         [Test]
         public void TheTutorialCanBeSkippedAndCampaignStartsWithEmptyBoard()
         {

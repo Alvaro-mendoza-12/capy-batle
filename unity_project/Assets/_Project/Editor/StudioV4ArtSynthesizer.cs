@@ -13,7 +13,7 @@ namespace CapyMergeDefense.EditorTools
     ///    and saves mobile-sized PNGs into Resources/CapyV2/UI and Resources/CapyStory/Lodge.
     /// 2. Synthesizes 24 genuine 8-frame *_idle.png horizontal sprite strips (1024x128) so ALL 25 heroes breathe
     ///    and radiate class motes smoothly.
-    /// 3. Synthesizes 5 missing enemy/boss walk loops (AshShaman, VoidStalker, VenomHydra, MagmaEmperor, EclipseSovereign).
+    ///    Articulated creature strips are baked from their individual rigs by art_pipeline/bake_creature_motion.py.
     /// 4. Generates 6 crisp Tactical Class Heraldic Badges, LightRayBeamV4, VignetteFrameV4, and StarCrownGoldV4.
     /// 5. Triggers StudioMobileOptimizer to enforce Android ASTC_4x4 / ASTC_6x6 compression.
     /// </summary>
@@ -25,7 +25,6 @@ namespace CapyMergeDefense.EditorTools
         private static string AnimsDir => Path.Combine(ResDir, "CapyV2", "Anims");
         private static string LodgeDir => Path.Combine(ResDir, "CapyStory", "Lodge");
         private static string HeroesDir => Path.Combine(ResDir, "CapyStory", "Heroes");
-        private static string EnemiesDir => Path.Combine(ResDir, "CapyStory", "Enemies");
 
         [MenuItem("CAPY-BATTLE/Sintetizar Arte y Animaciones Studio V4")]
         public static void Run()
@@ -36,13 +35,12 @@ namespace CapyMergeDefense.EditorTools
 
             ImportAndMatteGeneratedAssets();
             GenerateMissingHeroIdleStrips();
-            GenerateMissingEnemyWalkStrips();
             GenerateTacticalClassBadges();
             GenerateLightingAndStarAssets();
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             AssetDatabase.SaveAssets();
-            Debug.Log("[StudioV4ArtSynthesizer] Complete! All V4 textures, 24 hero idles, 5 enemy strips, badges & lighting ready.");
+            Debug.Log("[StudioV4ArtSynthesizer] V4 textures, hero idles, badges and lighting ready.");
         }
 
         private static Texture2D LoadRawImage(string path)
@@ -278,46 +276,18 @@ namespace CapyMergeDefense.EditorTools
                 string heroFile = Path.Combine(HeroesDir, u.unit_id + ".png");
                 if (!File.Exists(heroFile)) continue;
                 using var heroSrc = new DisposableTex(LoadRawImage(heroFile));
-                Texture2D strip = SynthesizeStripFromPortrait(
+                Texture2D strip = SynthesizeIdleFromPortrait(
                     heroSrc.Tex,
                     frameCount: 8,
                     frameSize: 128,
-                    auraColor: ClassAuraColor(u.ResolvedHeroClass()),
-                    isWalk: false);
+                    auraColor: ClassAuraColor(u.ResolvedHeroClass()));
                 SaveTexturePng(strip, outIdle);
                 generated++;
             }
             Debug.Log($"[StudioV4ArtSynthesizer] Generated {generated} 8-frame hero *_idle.png strips.");
         }
 
-        private static void GenerateMissingEnemyWalkStrips()
-        {
-            var targets = new (string key, Color color)[]
-            {
-                ("AshShaman", new Color32(255, 128, 64, 255)),
-                ("VoidStalker", new Color32(174, 88, 255, 255)),
-                ("VenomHydra", new Color32(128, 238, 122, 255)),
-                ("MagmaEmperor", new Color32(255, 96, 48, 255)),
-                ("EclipseSovereign", new Color32(226, 152, 255, 255)),
-            };
-
-            foreach (var (key, color) in targets)
-            {
-                string srcPath = Path.Combine(EnemiesDir, key + ".png");
-                if (!File.Exists(srcPath)) continue;
-                string outWalk = Path.Combine(AnimsDir, $"enemy_{key}_walk.png");
-                using var enemySrc = new DisposableTex(LoadRawImage(srcPath));
-                Texture2D strip = SynthesizeStripFromPortrait(
-                    enemySrc.Tex,
-                    frameCount: 8,
-                    frameSize: 128,
-                    auraColor: color,
-                    isWalk: true);
-                SaveTexturePng(strip, outWalk);
-            }
-        }
-
-        private static Texture2D SynthesizeStripFromPortrait(Texture2D portrait, int frameCount, int frameSize, Color auraColor, bool isWalk)
+        private static Texture2D SynthesizeIdleFromPortrait(Texture2D portrait, int frameCount, int frameSize, Color auraColor)
         {
             using var resampled = new DisposableTex(ResampleBilinear(portrait, frameSize, frameSize));
             Color32[] src = resampled.Tex.GetPixels32();
@@ -331,15 +301,15 @@ namespace CapyMergeDefense.EditorTools
                 float breathe = Mathf.Sin(phase);
                 float sway = Mathf.Cos(phase);
 
-                float scaleY = (isWalk ? 0.90f + 0.036f * Mathf.Abs(breathe) : 0.96f + 0.035f * breathe);
-                float scaleX = (isWalk ? 0.90f - 0.025f * Mathf.Abs(breathe) : 0.96f - 0.022f * breathe);
-                float hopY = isWalk ? Mathf.Abs(breathe) * 4.2f : Mathf.Max(0f, breathe) * 2.0f;
-                float lean = isWalk ? sway * 0.075f : sway * 0.025f;
+                float scaleY = 0.96f + 0.035f * breathe;
+                float scaleX = 0.96f - 0.022f * breathe;
+                float hopY = Mathf.Max(0f, breathe) * 2.0f;
+                float lean = sway * 0.025f;
 
                 int xBase = f * frameSize;
 
                 // 1. Soft contact shadow + orbiting arcane motes behind/below figure
-                float shadowHalfW = frameSize * (isWalk ? 0.30f - 0.04f * Mathf.Abs(breathe) : 0.31f + 0.02f * breathe);
+                float shadowHalfW = frameSize * (0.31f + 0.02f * breathe);
                 float shadowHalfH = frameSize * 0.075f;
                 Vector2 shadowCenter = new Vector2(frameSize * 0.5f, frameSize * 0.11f);
 

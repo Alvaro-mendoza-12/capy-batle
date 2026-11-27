@@ -71,6 +71,7 @@ namespace CapyMergeDefense.Core
             public FrameStripLibrary.Strip WalkStrip;
             public FrameStripLibrary.Strip RoarStrip;
             public float WalkTime;
+            public float RoarRecoveryRemaining;
             public float LastHp;
             public float HitFlashUntil;
             public float Facing;
@@ -809,36 +810,9 @@ namespace CapyMergeDefense.Core
                 float sx = view.Facing * emergeScale * (1f + 0.12f * hitSquash);
                 float sy = emergeScale * (1f - 0.11f * hitSquash);
 
-                // TRUE FRAME-BY-FRAME ENEMY ANIMATION (no fake UV warping or image tilting!)
-                if (view.WalkStrip != null)
-                {
-                    if (view.RoarStrip != null && _bossTelegraphCountdown > 0f)
-                        FrameStripLibrary.ApplyNormalized(view.Art, view.RoarStrip, 1 - _bossTelegraphCountdown / BossRoarWindup);
-                    else if (view.Enemy.stunTimer <= 0f)
-                    {
-                        float fps = view.Kind switch
-                        {
-                            EnemyKind.Flyer => 10.5f,
-                            EnemyKind.Scout => 8.5f,
-                            EnemyKind.Bandit => 8.5f,
-                            EnemyKind.Tank => 5.5f,
-                            EnemyKind.Queen => view.Raged ? 11f : 8f,
-                            _ => 6.8f
-                        };
-                        view.WalkTime += delta;
-                        FrameStripLibrary.ApplyLoop(view.Art, view.WalkStrip, view.WalkTime, fps);
-                    }
-                    view.Art.rectTransform.localScale = new Vector3(sx, sy, 1f);
-                    view.Art.rectTransform.localRotation = Quaternion.identity;
-                }
-                else if (view.Animation[0] != null)
-                {
-                    int pose = (int)(_matchClock * (view.Enemy.isBoss ? 6 : 12) + i) % view.Animation.Length;
-                    if (view.Enemy.stunTimer <= 0 && view.Art.texture != view.Animation[pose])
-                        view.Art.texture = view.Animation[pose] ?? view.Animation[0];
-                    view.Art.rectTransform.localScale = new Vector3(sx, sy, 1f);
-                    view.Art.rectTransform.localRotation = Quaternion.identity;
-                }
+                AdvanceEnemyPose(view, delta, i);
+                view.Art.rectTransform.localScale = new Vector3(sx, sy, 1f);
+                view.Art.rectTransform.localRotation = Quaternion.identity;
 
                 // Clear portal-emerge, hit flash, slow frost, tether aura & stun feedback
                 view.Art.color = !view.Enemy.IsTargetable
@@ -951,6 +925,7 @@ namespace CapyMergeDefense.Core
             view.WalkStrip ??= _stripLib.Get($"enemy_{EnemyArtName(kind)}_walk");
             view.RoarStrip = boss ? _stripLib.Get("enemy_QueenStride_roar") : null;
             view.WalkTime = 0;
+            view.RoarRecoveryRemaining = 0;
             view.LastHp = hp;
             view.HitFlashUntil = -1f;
             view.Motion = StoryImage("Motion/Enemies/" + EnemyArtName(kind));

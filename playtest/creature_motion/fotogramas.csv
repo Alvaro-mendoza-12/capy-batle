@@ -1,0 +1,11 @@
+criatura,clip,poses_distintas,alfa_max_borde,margen_minimo_px_alfa_mayor_16
+ObsidianColossus,walk,16,0,8
+ObsidianColossus,roar,16,0,3
+VenomHydra,walk,16,0,11
+VenomHydra,roar,16,0,7
+MagmaEmperor,walk,16,0,7
+MagmaEmperor,roar,16,0,7
+EclipseSovereign,walk,16,0,9
+EclipseSovereign,roar,16,0,9
+AshShaman,walk,16,0,9
+VoidStalker,walk,16,0,4

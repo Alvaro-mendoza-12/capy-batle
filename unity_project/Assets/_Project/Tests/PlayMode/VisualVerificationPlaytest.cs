@@ -627,6 +627,51 @@ namespace CapyMergeDefense.Tests.PlayMode
             PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
         }
 
+        internal static void CaptureCanvas(Canvas canvas, string directory, string filename)
+        {
+            Directory.CreateDirectory(directory);
+            var previousMode = canvas.renderMode;
+            var previousCamera = canvas.worldCamera;
+            float previousDistance = canvas.planeDistance;
+            float previousScale = canvas.scaleFactor;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            bool previousScalerEnabled = scaler.enabled;
+            var match = canvas.GetComponentInParent<PortraitMatch>();
+            var cameraObject = new GameObject("Creature pose capture", typeof(Camera));
+            var camera = cameraObject.GetComponent<Camera>();
+            var target = RenderTexture.GetTemporary(1080, 1920, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color32(25, 18, 42, 255);
+                camera.orthographic = true;
+                camera.orthographicSize = 9.6f;
+                camera.transform.position = new Vector3(0, 0, -10f);
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 5f;
+                scaler.enabled = false;
+                canvas.scaleFactor = 1f;
+                match.ApplyResponsiveLayoutForTest(new Vector2Int(target.width, target.height),
+                    new Rect(0f, 0f, target.width, target.height));
+                match.SendMessage("RefreshHud");
+                Snap(camera, target, directory, filename);
+            }
+            finally
+            {
+                canvas.worldCamera = previousCamera;
+                canvas.planeDistance = previousDistance;
+                canvas.renderMode = previousMode;
+                canvas.scaleFactor = previousScale;
+                scaler.enabled = previousScalerEnabled;
+                match.ResetResponsiveLayoutForTest();
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.DestroyImmediate(cameraObject);
+            }
+        }
+
         private static void Snap(Camera cam, RenderTexture rt, string dir, string filename)
         {
             Canvas.ForceUpdateCanvases();
