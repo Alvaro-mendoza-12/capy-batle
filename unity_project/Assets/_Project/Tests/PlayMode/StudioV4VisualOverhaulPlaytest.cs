@@ -133,6 +133,17 @@ namespace CapyMergeDefense.Tests.PlayMode
                 _game.SendMessage("LoadProfile");
                 yield return null;
 
+                Text[] counters = _root.GetComponentsInChildren<Text>(false);
+                var goldCounter = counters.Single(text => text.name == "Saldo" && text.transform.parent.name == "Oro disponible");
+                var gemCounter = counters.Single(text => text.name == "Saldo" && text.transform.parent.name == "Gemas disponible");
+                string expectedGold = prof.gold.ToString("N0");
+                string expectedGems = prof.gems.ToString("N0");
+                float deadline = Time.realtimeSinceStartup + 3f;
+                while ((goldCounter.text != expectedGold || gemCounter.text != expectedGems) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.AreEqual(expectedGold, goldCounter.text, "The refuge must show this profile before its screenshot.");
+                Assert.AreEqual(expectedGems, gemCounter.text);
+
                 // 01. Lobby Santuario V4 (rays, vignette, sheen)
                 for (int f = 0; f < 12; f++) yield return null;
                 if (capture) Snap(cam, rt, capDir, "01_lobby_santuario_v4.png");

@@ -81,6 +81,33 @@ Las veinte vistas comparan capturas de cámara de Unity del mismo flujo en las d
 | Eventos, Ajustes, combate y Ruinas | [Comparación 4](../../playtest/release_v43/pantallas-4.jpg) |
 | Ciudadela, aviso de jefe, derrota y victoria | [Comparación 5](../../playtest/release_v43/pantallas-5.jpg) |
 
+## Revisión de las veinte pantallas
+
+| Pantalla | Observación en la candidata |
+| --- | --- |
+| Refugio | Los saldos ocupan el borde superior y el nivel jugable está en el botón inferior. El cofre y la cabaña tienen entradas separadas. |
+| Modos de defensa | Campaña, cartas, dos torres y asedio muestran una miniatura y un botón Jugar en la misma columna. El mapa sigue accesible bajo la lista. |
+| Desafíos | Cada tarjeta identifica su regla. El texto identifica al rival de Liga como IA y el cooperativo se juega en el mismo dispositivo. El emparejamiento entre teléfonos queda fuera de esta versión. |
+| Equipo | Las seis plazas de formación quedan por encima de las tarjetas. En el perfil avanzado de la prueba se ven ocupadas las seis. |
+| Colección | La selección mantiene a la vista el retrato, los fragmentos y la etapa de evolución mientras se recorre el álbum. |
+| Entrenamiento | El búho muestra el daño por golpe y la vida antes y después de entrenarlo. El coste y la acción principal tienen espacio propio. |
+| Santuario | El coste de las tiradas y la compra de fragmentos por oro se distinguen de la entrada a recargas. |
+| Perfil | La cabecera del guardián, los accesos a sus mascotas y la vinculación de cuenta tienen acciones separadas. La foto personal sigue pendiente de una comprobación con una cuenta real en Android. |
+| Mercado | Bienvenida y pase llevan a sus fichas. El acceso a recargas queda visible junto a los canjes. |
+| Boutique | Cada tarjeta muestra el aspecto y el precio. La compra requiere entrar primero al artículo. |
+| Vista previa de aspecto | La imagen de la prenda ganó espacio al pasar de ventana a página completa. La X y el precio quedan visibles a la vez. |
+| Celebración de compra | Se ve qué artículo se adquirió, dónde se guardó y cómo verlo equipado. El botón para seguir comprando queda separado. |
+| Temporada de cosecha | Los objetivos con progreso y los eventos jugables muestran acciones distintas. Las pestañas separan temporada, biomas y liga. |
+| Ajustes | El panel de pantalla reúne cadencia, detalle de efectos, vibración y reducción de movimiento. El valor se muestra dentro del control. |
+| Defensa y alcance | La tarjeta del defensor seleccionado convive con el tablero. Se distinguen el alcance, el coste de curar y el control del escuadrón. |
+| Ruinas | El reloj y el objetivo aparecen sobre la arena. El portal muestra una sola celda de animación desde el primer cuadro. |
+| Ciudadela astral | Los pedestales y el destino de los enemigos se distinguen sobre el suelo oscuro. El cristal muestra el máximo de vida efectivo. |
+| Aviso del jefe | El aviso mantiene su orden de dibujo cuando coinciden jefes, escoltas y barras de vida. La prueba además verificó la oclusión en la GPU. |
+| Derrota | El resultado ocupa la pantalla y distingue reintentar, mejorar el equipo y volver al refugio. |
+| Victoria | La ficha enseña las estrellas del intento, los recursos recibidos y el siguiente nivel. El mejor resultado histórico queda en el mapa. |
+
+Las láminas comparan los mismos estados preparados en Unity. Se repitió el ensayo de veinte pantallas y se verificó que la primera lámina mostrara 3600 de oro, 850 gemas y el nivel 3-08 en ambas versiones. Este ajuste se hizo en el ensayo de captura después de compilar el jugador. Los datos de un jugador nuevo y los de la colección avanzada se ejercitan por separado. [Capturas antes y después](../../playtest/release_v43/pantallas-1.jpg) · [Prototipo de entrenamiento y resultado](27_prototipo_entrenamiento_y_resultado.html)
+
 ## Medición inicial en un teléfono físico
 
 El Moto G04 tenía instalada la beta 37 desde Google Play, con Android 14 y pantalla de 720 por 1612. El inicio frío de la actividad tardó 1243 ms según Android. En el refugio, la memoria PSS fue de 215 002 KiB. Se obtuvieron 126 intervalos de presentación en una muestra de 2,33 segundos, con mediana de 16,68 ms y percentil 95 de 33,32 ms. Son medidas de la beta 37 y de ese menú. La estimación sobre autonomía y estabilidad sostenida de la candidata exige sesiones más largas en hardware comparable.
