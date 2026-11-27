@@ -147,9 +147,11 @@ namespace CapyMergeDefense.Core
             {
                 view.Raged = true;
                 view.Enemy.baseSpeed *= 1.23f;
-                view.Enemy.stunResistance = .30f;
+                view.Enemy.stunResistance = Mathf.Max(view.Enemy.stunResistance, .30f);
                 view.Tint = Peach;
-                BattleCue("¡La reina se enfureció!", "Avanza más rápido hacia el cristal", view.Animation[0]);
+                var boss = (CapyMergeDefense.Data.CampaignBossArchetype)(view.Enemy.bossArchetype + 1);
+                BattleCue(CapyMergeDefense.Data.CampaignStageCatalog.BossDisplayName(boss, _routeLevel),
+                    "Furia · Avanza un 23 % más rápido", view.Animation[0]);
                 StageBurst((Vector2)view.Enemy.transform.position * 100, Peach, 15);
                 PlayCue(1);
             }

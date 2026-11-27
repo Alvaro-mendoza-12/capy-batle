@@ -1201,9 +1201,12 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsFalse(_save.LoadLocal().starterPending);
         }
 
-        [Test]
-        public void InteractiveLessonWaitsForSummonMergeAndPulseHit()
+        [TestCase(12)]
+        [TestCase(29)]
+        [TestCase(61)]
+        public void InteractiveLessonWaitsForSummonMergeAndPulseHit(int seed)
         {
+            Random.InitState(seed);
             Assert.IsTrue(_game.StartFirstPlayTutorial());
             Press("Jugar primera defensa");
             Text step = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Paso de combate");
@@ -2199,6 +2202,93 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(6144L, parsed.TotalRamMb);
             Assert.AreEqual(34, parsed.AndroidSdkInt);
             Assert.AreEqual("arm64-v8a", parsed.PrimaryAbi);
+        }
+
+        [Test]
+        public void CampaignReplayShowsThisRunsStarsAndPaysItsTacticOnlyOnce()
+        {
+            var save = _save.LoadLocal();
+            save.chapter = 3;
+            save.journey.scores.Add(new StageScore { number = 2, waves = 4, stars = 3, bestSeconds = 84 });
+            _save.SaveLocal(save);
+            _game.SendMessage("LoadProfile");
+            _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, 2);
+            _wave.crystalLives = 3;
+            _game.FinishMatchForTest(true);
+            Assert.AreEqual(1, _root.GetComponentsInChildren<RawImage>().Count(x => x.name.StartsWith("Estrella Corona ")));
+            Assert.AreEqual(3, JourneyRules.Score(_save.LoadLocal().journey, 2).stars);
+            Assert.IsFalse(JourneyRules.Score(_save.LoadLocal().journey, 2).tacticRewardClaimed);
+            CaptureJourneyScreen("resultado-una-estrella.png");
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Press("Reintentar defensa");
+                Assert.IsTrue(_grid.TrySpawnUnit(1, out var first, preferredId: "capi_archer"));
+                Assert.IsTrue(_grid.TrySpawnUnit(1, out var second, preferredId: "capi_archer"));
+                Tap(first.slotIndex);
+                Tap(second.slotIndex);
+                _game.FinishMatchForTest(true);
+                string summary = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Progreso").text;
+                Assert.AreEqual(attempt == 0, summary.Contains("Objetivo táctico cumplido"));
+                Assert.IsTrue(JourneyRules.Score(_save.LoadLocal().journey, 2).tacticRewardClaimed);
+            }
+            Press("Salir del resultado");
+            Press("Ver niveles desde inicio");
+            Press("Nivel de la ruta 2");
+            var objective = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Objetivo táctico del nivel");
+            Assert.That(objective.text, Does.Contain("Fusiona dos").And.Contain("Premio cobrado"));
+            CaptureJourneyScreen("mapa-objetivo-cobrado.png");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HydraTacticRequiresPreventingAnActualHeal(bool interrupt)
+        {
+            var save = _save.LoadLocal();
+            save.chapter = 20;
+            _save.SaveLocal(save);
+            _game.SendMessage("LoadProfile");
+            _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, 20);
+            _game.ForceSpawnBossForTest();
+            var hydra = _root.GetComponentsInChildren<EnemyEntity>().Single(e => e.isBoss);
+            Assert.AreEqual(2, hydra.bossArchetype);
+            hydra.currentHp = hydra.maxHp * .85f;
+            if (interrupt) hydra.ApplySlow(.3f, 16f);
+            for (int i = 0; i < 110; i++) _game.AdvanceMatch(.05f);
+            _game.FinishMatchForTest(true);
+            Assert.AreEqual(interrupt, JourneyRules.Score(_save.LoadLocal().journey, 20).tacticRewardClaimed);
+        }
+
+        [Test]
+        public void WorkshopShowsEvolutionArtAndRoutesToTheFirstMissingMaterial()
+        {
+            var save = _save.LoadLocal();
+            save.journey.food = 0;
+            save.gold = 0;
+            PlayerProgression.AddFragments(save, "capi_archer", 1);
+            PlayerProgression.Find(save, "capi_archer").level = 2;
+            _save.SaveLocal(save);
+            _game.SendMessage("LoadProfile");
+            _game.OpenHeroUpgradePreviewModal("capi_archer");
+            Text ActiveText(string name) => _root.GetComponentsInChildren<Text>().Single(t => t.name == name);
+            Assert.That(ActiveText("Siguiente paso").text, Does.Contain("Frutas"));
+            Assert.That(SceneButton("Ir a conseguir recursos").GetComponentInChildren<Text>().text, Does.Contain("cosecha"));
+            CaptureJourneyScreen("entrenamiento.png");
+            Press("Ver evolución");
+            var portrait = _root.GetComponentsInChildren<RawImage>().Single(t => t.name == "Forma del guardián");
+            Assert.AreEqual("capi_archer_evo2", portrait.texture.name);
+            Assert.That(ActiveText("Cambio previsto").text, Does.Contain("II"));
+            Assert.IsTrue(SceneButton("Evolucionar desde inspector").gameObject.activeInHierarchy);
+            CaptureJourneyScreen("evolucion.png");
+            Press("Ver entrenamiento");
+            Press("Ir a conseguir recursos");
+            Assert.IsTrue(SceneButton("Cerrar cosecha").gameObject.activeInHierarchy);
+        }
+
+        private void CaptureJourneyScreen(string file)
+        {
+            string folder = Environment.GetEnvironmentVariable("CAPY_JOURNEY_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(folder))
+                VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), folder, file);
         }
 
         private Button SceneButton(string name) =>

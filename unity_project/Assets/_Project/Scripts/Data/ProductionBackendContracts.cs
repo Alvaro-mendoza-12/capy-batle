@@ -339,12 +339,13 @@ namespace CapyMergeDefense.Data
                         var dst = winner.journey.scores.Find(x => x != null && x.number == st.number);
                         if (dst == null)
                         {
-                            winner.journey.scores.Add(new StageScore { number = st.number, waves = st.waves, stars = st.stars, bestSeconds = st.bestSeconds });
+                            winner.journey.scores.Add(new StageScore { number = st.number, waves = st.waves, stars = st.stars, bestSeconds = st.bestSeconds, tacticRewardClaimed = st.tacticRewardClaimed });
                         }
                         else
                         {
                             dst.waves = Math.Max(dst.waves, st.waves);
                             dst.stars = Math.Max(dst.stars, st.stars);
+                            dst.tacticRewardClaimed |= st.tacticRewardClaimed;
                             if (st.bestSeconds > 0 && (dst.bestSeconds <= 0 || st.bestSeconds < dst.bestSeconds))
                                 dst.bestSeconds = st.bestSeconds;
                         }

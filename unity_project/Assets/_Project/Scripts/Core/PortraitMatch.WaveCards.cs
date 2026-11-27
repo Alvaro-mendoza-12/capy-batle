@@ -475,6 +475,7 @@ namespace CapyMergeDefense.Core
         private void InterruptRoar(EnemyEntity enemy)
         {
             if (enemy != _activeBoss || _bossTelegraphCountdown <= 0) return;
+            if (enemy.bossArchetype == 4) _campaignTactics.roarInterrupted = true;
             _bossTelegraphCountdown = 0;
             _bossSpecialTimer = 8.5f;
             _bossTelegraphRing.gameObject.SetActive(false);

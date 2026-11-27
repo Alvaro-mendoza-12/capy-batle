@@ -27,6 +27,24 @@ namespace CapyMergeDefense.Tests.EditMode
         }
 
         [Test]
+        public void LateWaveReplacementsRemainPurchasableWithAFullManaReserve()
+        {
+            var economy = _root.AddComponent<EconomyAndOfflineManager>();
+            economy.ResetMatchEconomy();
+            for (int paid = 0; paid < 18; paid++)
+            {
+                economy.AddMana(EconomyAndOfflineManager.MaxMatchMana);
+                float expected = Mathf.Min(10f + paid * 10 + Mathf.Max(0, paid - 3) * 5,
+                    EconomyAndOfflineManager.MaxMatchMana);
+                Assert.AreEqual(expected, economy.GetNextSummonManaCost());
+                Assert.IsTrue(economy.TrySpendManaForSummon(), $"Replacement {paid + 1} was unreachable at full mana.");
+                Assert.AreEqual(EconomyAndOfflineManager.MaxMatchMana - expected, economy.currentMana);
+            }
+            Assert.AreEqual(18, economy.summonsInMatch);
+            Assert.IsFalse(economy.TrySpendManaForSummon(), "The next replacement still costs a full reserve.");
+        }
+
+        [Test]
         public void OfflineGoldClampsAtEightHours()
         {
             var econ = _root.AddComponent<EconomyAndOfflineManager>();

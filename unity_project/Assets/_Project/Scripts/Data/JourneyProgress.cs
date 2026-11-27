@@ -34,6 +34,7 @@ namespace CapyMergeDefense.Data
         public int waves;
         public int stars;
         public int bestSeconds;
+        public bool tacticRewardClaimed;
     }
 
     [Serializable]

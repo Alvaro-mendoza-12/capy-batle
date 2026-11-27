@@ -220,6 +220,168 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(report.runs.Where(r => r.stage == 2).All(r => r.won), "Smoothed Stage 1-02 must be consistently winnable.");
         }
 
+        private enum DefenseStrategy { HoldFour, Reinforce, Tactical, StackLeft }
+        private static readonly int[] OuterLaneOrder = { 0, 2, 3, 5, 6, 8, 9, 11, 1, 4, 7, 10 };
+        private static readonly int[] LeftLaneOrder = { 0, 3, 6, 9 };
+
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(4)]
+        [TestCase(8)]
+        [TestCase(12)]
+        [TestCase(20)]
+        public void CampaignStrategyComparison(int stage)
+        {
+            const float tick = .05f;
+            var baseline = _save.LoadLocal();
+            baseline.chapter = stage;
+            baseline.starterPending = false;
+            baseline.tutorialSeen = true;
+            baseline.battleLineup.Clear();
+            int evolution = stage >= 16 ? 2 : stage >= 8 ? 1 : 0;
+            foreach (string hero in new[] { "capi_archer", "capi_pyro", "capi_frost", "capi_wind_totem", "capi_alchemist", "capi_lightning" })
+            {
+                if (JourneyRules.StarterRosterStage(hero) > stage) continue;
+                baseline.battleLineup.Add(hero);
+                var progress = PlayerProgression.Find(baseline, hero);
+                if (progress == null)
+                {
+                    progress = new UnitProgress { unitId = hero };
+                    baseline.units.Add(progress);
+                }
+                progress.level = 1;
+                progress.evolutionStage = evolution;
+            }
+
+            var catalog = JsonUtility.FromJson<UnitCatalog>(Resources.Load<TextAsset>("CapyData/units_catalog").text);
+            var team = catalog.units.Where(unit => baseline.battleLineup.Contains(unit.unit_id)).ToList();
+            int recommended = CampaignStageCatalog.Get(stage).RecommendedPower;
+            int level = 1;
+            int power = PlayerProgression.CalculateSquadPower(baseline, team);
+            while (stage >= 4 && power < recommended && level < PlayerProgression.MaxLevel)
+            {
+                level++;
+                foreach (var unit in team) PlayerProgression.Find(baseline, unit.unit_id).level = level;
+                power = PlayerProgression.CalculateSquadPower(baseline, team);
+            }
+            string savedBaseline = JsonUtility.ToJson(baseline);
+            var rows = new List<string> { "stage,level,evolution,roster,power,recommended,seed,strategy,won,cleared,total,crystal,seconds,summons,squad,pulses,next_summon_cost" };
+            int holdWins = 0, tacticalWins = 0, stackedWins = 0;
+            int holdWaves = 0, tacticalWaves = 0;
+            foreach (int seed in new[] { 12, 29, 61 })
+            foreach (DefenseStrategy strategy in Enum.GetValues(typeof(DefenseStrategy)))
+            {
+                if (strategy == DefenseStrategy.StackLeft && !JourneyRules.UsesTwoTowers(stage)) continue;
+                // Replays always start from an identical account, including the very first seed.
+                _save.SaveLocal(JsonUtility.FromJson<PlayerSavePayload>(savedBaseline));
+                _game.SendMessage("LoadProfile");
+                Random.InitState(seed);
+                _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, stage);
+                Assert.IsTrue(_game.IsPlaying, "A simulation must start through the campaign entry point.");
+                var summon = SceneButton("Invocar");
+                var levelUp = SceneButton("Mejorar");
+                var pulse = SceneButton("Pulso termal");
+                var cells = _root.GetComponentsInChildren<DragDropUnitController>().OrderBy(cell => cell.slotIndex).ToArray();
+                int steps = 0, pulses = 0;
+                int limit = Mathf.CeilToInt((JourneyRules.StageTimeLimit(stage) + 5) / tick);
+                for (; steps < limit && _game.IsPlaying; steps++)
+                {
+                    if (steps % 20 == 0)
+                        pulses += PlayStrategyTurn(strategy, summon, levelUp, pulse, cells);
+                    _game.AdvanceMatch(tick);
+                }
+
+                Assert.IsFalse(_game.IsPlaying, $"Stage {stage}, {strategy} and seed {seed} exceeded the time limit.");
+                int cleared = JourneyRules.Score(_save.LoadLocal().journey, stage)?.waves ?? 0;
+                if (strategy == DefenseStrategy.HoldFour)
+                {
+                    if (_game.LastMatchWon) holdWins++;
+                    holdWaves += cleared;
+                }
+                if (strategy == DefenseStrategy.Tactical)
+                {
+                    if (_game.LastMatchWon) tacticalWins++;
+                    tacticalWaves += cleared;
+                }
+                if (strategy == DefenseStrategy.StackLeft && _game.LastMatchWon) stackedWins++;
+                var row = FormattableString.Invariant($"{stage},{level},{evolution},{team.Count},{power},{recommended},{seed},{strategy},{(_game.LastMatchWon ? 1 : 0)},{cleared},{JourneyRules.StageWaves(stage)},{_wave.crystalLives},{steps * tick:F1},{_economy.summonsInMatch},{_economy.matchSummonLevel},{pulses},{_economy.GetNextSummonManaCost():F0}");
+                rows.Add(row);
+                Debug.Log("[CampaignStrategy] " + row);
+                Press("Cerrar resultado");
+            }
+
+            string output = Environment.GetEnvironmentVariable("CAPY_BALANCE_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(output))
+            {
+                Directory.CreateDirectory(output);
+                File.WriteAllLines(Path.Combine(output, $"stage-{stage:00}.csv"), rows);
+            }
+            if (stage <= 2)
+            {
+                Assert.AreEqual(3, holdWins, "Level-one starter cards should handle both opening stages without advanced actions.");
+                Assert.AreEqual(3, tacticalWins, "An actively defended opening should be reliably winnable.");
+            }
+            if (stage >= 8)
+            {
+                if (JourneyRules.UsesTwoTowers(stage))
+                    Assert.Less(stackedWins, 3, "Leaving a tower's lane open must carry a risk.");
+                if (stage != 12)
+                    Assert.Less(holdWins, 3, "Four stationary units must not clear the entire region unaided.");
+                Assert.AreEqual(3, tacticalWins, "An actively defended team at the map's recommended power must be able to win.");
+                Assert.GreaterOrEqual(tacticalWaves, holdWaves, "Active decisions should help clear waves.");
+            }
+        }
+
+        private int PlayStrategyTurn(DefenseStrategy strategy, Button summon, Button levelUp, Button pulse,
+            DragDropUnitController[] cells)
+        {
+            int empty = _grid.FindFirstEmptySlot();
+            bool fourUnits = strategy is DefenseStrategy.HoldFour or DefenseStrategy.StackLeft;
+            if (!fourUnits && empty < 0)
+                empty = FreeSlotByMerging(cells);
+
+            int maxSquad = strategy == DefenseStrategy.Tactical ? 4 : 2;
+            if (_economy.summonsInMatch >= 4 && _economy.matchSummonLevel < maxSquad &&
+                _economy.currentMana >= _economy.NextUpgradeCost)
+                levelUp.onClick.Invoke();
+            bool summonAllowed = !fourUnits || _economy.summonsInMatch < 4;
+            if (summonAllowed && empty >= 0 && _economy.currentMana >= _economy.GetNextSummonManaCost())
+            {
+                summon.onClick.Invoke();
+                if ((strategy is DefenseStrategy.Tactical or DefenseStrategy.StackLeft) && _grid.GetUnitAt(empty) != null)
+                {
+                    int[] order = strategy == DefenseStrategy.StackLeft ? LeftLaneOrder : OuterLaneOrder;
+                    foreach (int dest in order)
+                    {
+                        if (dest == empty) break;
+                        if (_grid.GetUnitAt(dest) != null) continue;
+                        cells[empty].OnPointerClick(new PointerEventData(EventSystem.current));
+                        cells[dest].OnPointerClick(new PointerEventData(EventSystem.current));
+                        break;
+                    }
+                }
+            }
+            if (strategy != DefenseStrategy.Tactical || !pulse.interactable) return 0;
+            var threat = _root.GetComponentsInChildren<EnemyEntity>().Where(e => e.IsTargetable)
+                .OrderByDescending(e => e.isBoss).ThenByDescending(e => e.PathProgress).FirstOrDefault();
+            if (threat == null) return 0;
+            pulse.onClick.Invoke();
+            return _game.CastPulse(threat.transform.localPosition) ? 1 : 0;
+        }
+
+        private int FreeSlotByMerging(DragDropUnitController[] cells)
+        {
+            for (int left = 0; left < cells.Length; left++)
+            for (int right = left + 1; right < cells.Length; right++)
+            {
+                if (!_grid.CanMerge(right, left)) continue;
+                cells[right].OnPointerClick(new PointerEventData(EventSystem.current));
+                cells[left].OnPointerClick(new PointerEventData(EventSystem.current));
+                return _grid.FindFirstEmptySlot();
+            }
+            return -1;
+        }
+
         [Serializable]
         private sealed class PerfBenchmarkReport
         {
@@ -341,8 +503,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             if (empty >= 0 && _economy.currentMana >= _economy.GetNextSummonManaCost())
             {
                 Press("Invocar");
-                int[] priority = { 0, 2, 3, 5, 6, 8, 9, 11, 1, 4, 7, 10 };
-                foreach (int target in priority)
+                foreach (int target in OuterLaneOrder)
                 {
                     if (target == empty) break;
                     if (_grid.GetUnitAt(target) != null) continue;

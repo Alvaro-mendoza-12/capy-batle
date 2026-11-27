@@ -585,7 +585,7 @@ namespace CapyMergeDefense.Core
             });
             _status.text = mode switch
             {
-                DefenseMode.Horde => "Sobrevive. La Reina del Fango llega cada 5 oleadas.",
+                DefenseMode.Horde => "Resiste las oleadas. Un jefe llega cada cinco.",
                 DefenseMode.Towers => "Defiende ambas torres · Coloca tus primeros capis.",
                 DefenseMode.LocalCoop => "J1 coloca capis · J2 da apoyo con el botón, R o A en el mando.",
                 DefenseMode.TimeTrial => "Elimina a 16 invasores y protege el cristal hasta que acabe el tiempo.",
@@ -616,7 +616,7 @@ namespace CapyMergeDefense.Core
                 : _horde ? Mathf.Min(10 + (wave - 1) * 2, 46)
                 : _mode == DefenseMode.Campaign && _routeLevel == 1 ? 4 + wave * 2
                 : _mode == DefenseMode.Campaign && _routeLevel == 2 ? 6 + wave * 2
-                : FirstTowerDefense ? 6 + wave
+                : FirstTowerDefense ? 6 + wave + (FirstTowerFinale ? 3 : 0)
                 : _mode == DefenseMode.Campaign && TwoTowers ? 7 + wave + JourneyRules.CampaignExtraEnemies(_routeLevel)
                 : TwoTowers ? 8 + wave
                 : IsWaveCardsMode ? 9 + wave * 2
@@ -631,7 +631,7 @@ namespace CapyMergeDefense.Core
                 _status.text = _mode == DefenseMode.Flood
                     ? "Guarda el Pulso termal para frenar al jefe."
                     : "Guarda el Pulso termal para interrumpir el rugido del jefe.";
-                BattleCue(IsBossRushMode ? $"Jefe {wave} de {BossRushWaves}" : "Se acerca la reina",
+                BattleCue(IsBossRushMode ? $"Jefe {wave} de {BossRushWaves}" : CampaignStageCatalog.BossDisplayName(ResolveBossArchetypeForMatch(), _routeLevel),
                     _mode == DefenseMode.Flood ? "Último enemigo de la oleada" : _mode == DefenseMode.Campaign
                         ? "Viene con escolta · Interrumpe su rugido" : "Prepárate para su rugido", null);
             }
@@ -725,8 +725,12 @@ namespace CapyMergeDefense.Core
             return true;
         }
 
+        private bool FirstTowerFinale => FirstTowerDefense && _wave.currentWave == WaveLimit;
+
         private float ComputeWaveDirectorSpawnDelay(int spawnedCount)
         {
+            if (FirstTowerFinale)
+                return spawnedCount % 3 == 0 ? 1.56f : .77f;
             if (FirstTowerDefense)
                 return spawnedCount % 3 == 0 ? 2.10f : 1.15f;
             float waveT = Mathf.Clamp01((_wave.currentWave - 1) / (float)Mathf.Max(1, WavesPerMatch - 1));
@@ -796,7 +800,7 @@ namespace CapyMergeDefense.Core
                     continue;
                 }
                 AdvanceEnemyAction(view, delta);
-                AdvanceMultiPhaseBoss(view);
+                AdvanceMultiPhaseBoss(view, delta);
                 TickEnemyCounterattack(view);
                 if (view.Enemy.currentHp < view.LastHp - 0.1f)
                 {
@@ -876,7 +880,8 @@ namespace CapyMergeDefense.Core
             if (_mode == DefenseMode.Campaign && _routeLevel == 1 && _wave.currentWave <= 3) hp *= .80f;
             if (TwoTowers)
             {
-                hp *= FirstTowerDefense ? (boss ? .36f : .42f)
+                hp *= FirstTowerFinale ? .65f
+                    : FirstTowerDefense ? (boss ? .36f : .42f)
                     : _mode == DefenseMode.Flood ? (boss ? .56f : .66f)
                     : (boss ? .60f : .66f);
                 if (_mode == DefenseMode.Campaign) speed *= .88f;

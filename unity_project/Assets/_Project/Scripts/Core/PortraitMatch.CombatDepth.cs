@@ -38,6 +38,7 @@ namespace CapyMergeDefense.Core
         private int _matchElementalCombos;
         private int _matchSupremeMerges;
         private int _matchShieldsBroken;
+        private CampaignTacticProgress _campaignTactics;
 
         internal string ActiveSynergySummary => _activeSynergySummary;
         internal int MatchElementalCombos => _matchElementalCombos;
@@ -86,6 +87,7 @@ namespace CapyMergeDefense.Core
             _matchElementalCombos = 0;
             _matchSupremeMerges = 0;
             _matchShieldsBroken = 0;
+            _campaignTactics = default;
             if (_bossShieldBack != null) _bossShieldBack.gameObject.SetActive(false);
             ResetStudioV4TacticalState();
             RecalculateBoardSynergies();
@@ -195,6 +197,7 @@ namespace CapyMergeDefense.Core
             string combined = _activeClassSynergySummary.Length > 0 && tags.Count > 0
                 ? $"{string.Join("  ·  ", tags)}  ·  {_activeClassSynergySummary}"
                 : tags.Count > 0 ? string.Join("  ·  ", tags) : _activeClassSynergySummary;
+            if (combined.Length > 0) _campaignTactics.synergy = true;
             _activeSynergySummary = combined;
             RefreshSynergyBannerVisibility();
             RefreshWaveThreatIntelUi();
@@ -231,6 +234,7 @@ namespace CapyMergeDefense.Core
         private void HandleElementalCombo(Vector3 worldPos, string label, Color color)
         {
             _matchElementalCombos++;
+            _campaignTactics.synergy = true;
             AddOverdriveCharge(12f);
             Vector2 pos = (Vector2)worldPos * 100f;
             SpawnFloatingText(pos + Vector2.up * 36f, label, color, 34, 0.85f, 1.38f);
@@ -242,6 +246,7 @@ namespace CapyMergeDefense.Core
         private void TriggerMergeOverdrive(GridUnitInstance merged)
         {
             if (!_playing || merged == null) return;
+            if (merged.rank >= 2) _campaignTactics.merged = true;
             AddOverdriveCharge(merged.rank >= 3 ? 40f : 28f);
             RefreshHeroOverdriveUi();
             if (merged.rank < 3) return;
@@ -429,6 +434,7 @@ namespace CapyMergeDefense.Core
         {
             if (boss == null) return;
             _matchShieldsBroken++;
+            if (boss.isBoss && boss.bossArchetype is 1 or 4) _campaignTactics.shieldBroken = true;
             boss.ApplyStun(1.25f);
             Vector2 pos = (Vector2)boss.transform.localPosition * 100f;
             SpawnRingBurst(pos, NovvinAqua, 320f, 0.45f);
@@ -436,11 +442,11 @@ namespace CapyMergeDefense.Core
             SpawnFloatingText(pos + Vector2.up * 52f, "¡ESCUDO ROTO!", NovvinAqua, 40, 1.05f, 1.45f);
             TriggerScreenShake(0.22f, 12f);
             _audioManager?.PlaySfx("sfx_boss_shield_break", 0.95f, 0.04f);
-            BattleCue("¡Escudo de Obsidiana destrozado!", "El Coloso queda aturdido y expuesto", null);
+            if (boss.isBoss) BattleCue("¡Escudo roto!", "El jefe queda expuesto", null);
             RefreshBossShieldHud();
         }
 
-        private void AdvanceMultiPhaseBoss(EnemyView view)
+        private void AdvanceMultiPhaseBoss(EnemyView view, float delta)
         {
             if (!view.Enemy.isBoss) return;
             float hpPct = view.Enemy.maxHp > 0f ? view.Enemy.currentHp / view.Enemy.maxHp : 0f;
@@ -448,11 +454,13 @@ namespace CapyMergeDefense.Core
             if (view.Enemy.bossArchetype == 2)
             {
                 // BOSS 3: Hidra del Manglar — regenerates 3.5% HP every 4.5s unless Burning or Frosted!
-                view.ActionDelay -= Time.deltaTime;
+                view.ActionDelay -= delta;
                 if (view.ActionDelay <= 0f)
                 {
                     view.ActionDelay = 4.5f;
-                    if (!view.Enemy.IsBurning && !view.Enemy.IsWetOrFrosted && view.Enemy.stunTimer <= 0f)
+                    if (hpPct < 1f && (view.Enemy.IsBurning || view.Enemy.IsWetOrFrosted))
+                        _campaignTactics.regenerationStopped = true;
+                    else if (hpPct < 1f && view.Enemy.stunTimer <= 0f)
                     {
                         float heal = view.Enemy.maxHp * 0.035f;
                         view.Enemy.currentHp = Mathf.Min(view.Enemy.maxHp, view.Enemy.currentHp + heal);
@@ -481,6 +489,7 @@ namespace CapyMergeDefense.Core
 
             if (view.Enemy.bossArchetype == 3)
             {
+                if (view.Enemy.shieldHp > 0f && view.Enemy.IsWetOrFrosted) _campaignTactics.armorChilled = true;
                 // BOSS 4: Emperador Magma — Phase 2 (<= 65%): Refreshes 15% Magma Shell + Escorts
                 if (view.Enemy.bossPhase < 1 && hpPct <= 0.65f)
                 {

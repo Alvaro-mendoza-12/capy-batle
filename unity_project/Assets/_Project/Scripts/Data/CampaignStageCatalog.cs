@@ -13,6 +13,25 @@ namespace CapyMergeDefense.Data
         EclipseSovereign = 5
     }
 
+    internal enum CampaignTactic { FirstDefense, Merge, Combo, DefeatBoss, Obsidian, Hydra, Magma, Eclipse }
+
+    internal struct CampaignTacticProgress
+    {
+        internal bool merged, synergy, shieldBroken, regenerationStopped, armorChilled, roarInterrupted;
+
+        internal bool Achieved(CampaignTactic tactic, int crystalLives, bool defeatedBoss) => tactic switch
+        {
+            CampaignTactic.Merge => merged && crystalLives >= 7,
+            CampaignTactic.Combo => synergy,
+            CampaignTactic.DefeatBoss => defeatedBoss && crystalLives >= 6,
+            CampaignTactic.Obsidian => shieldBroken && crystalLives >= 5,
+            CampaignTactic.Hydra => regenerationStopped,
+            CampaignTactic.Magma => armorChilled && crystalLives >= 5,
+            CampaignTactic.Eclipse => shieldBroken && roarInterrupted,
+            _ => false
+        };
+    }
+
     public readonly struct CampaignStageSpec
     {
         public readonly int Stage;
@@ -31,6 +50,7 @@ namespace CapyMergeDefense.Data
         public readonly string FeaturedShardUnitId;
         public readonly int FirstClearShards;
         public readonly string SecondaryObjective;
+        internal readonly CampaignTactic Tactic;
 
         public CampaignStageSpec(int stage, string code, string title, string modifier, string tip,
             CampaignBossArchetype boss, float speedMult, float hpMult, float manaKillMult,
@@ -53,27 +73,32 @@ namespace CapyMergeDefense.Data
             RecommendedPower = recommendedPower;
             FeaturedShardUnitId = featuredShardUnitId;
             FirstClearShards = firstClearShards;
+            Tactic = stage == 1 ? CampaignTactic.FirstDefense : boss switch
+            {
+                CampaignBossArchetype.EclipseSovereign => CampaignTactic.Eclipse,
+                CampaignBossArchetype.MagmaEmperor => CampaignTactic.Magma,
+                CampaignBossArchetype.VenomHydra => CampaignTactic.Hydra,
+                CampaignBossArchetype.ObsidianColossus => CampaignTactic.Obsidian,
+                _ when stage % 4 == 0 => CampaignTactic.DefeatBoss,
+                _ when stage % 3 == 0 => CampaignTactic.Combo,
+                _ => CampaignTactic.Merge
+            };
             SecondaryObjective = string.IsNullOrEmpty(secondaryObjective)
-                ? ResolveDefaultSecondaryObjective(stage, boss)
+                ? DescribeTactic(Tactic)
                 : secondaryObjective;
         }
 
-        private static string ResolveDefaultSecondaryObjective(int stage, CampaignBossArchetype boss)
+        private static string DescribeTactic(CampaignTactic tactic) => tactic switch
         {
-            if (boss == CampaignBossArchetype.EclipseSovereign)
-                return "Obj. 2.º: Rompe el Escudo Astral e interrumpe el Eclipse (+2 frutas)";
-            if (boss == CampaignBossArchetype.MagmaEmperor)
-                return "Obj. 2.º: Enfria su Coraza de Magma con Hielo y conserva 5+ vidas (+2 frutas)";
-            if (boss == CampaignBossArchetype.VenomHydra)
-                return "Obj. 2.º: Corta la regeneración de la Hidra con Fuego/Hielo (+2 frutas)";
-            if (boss == CampaignBossArchetype.ObsidianColossus)
-                return "Obj. 2.º: Rompe el Escudo Obsidiana y conserva 5+ vidas (+2 frutas)";
-            if (stage % 4 == 0)
-                return "Obj. 2.º: Vence al Jefe de fase conservando 6+ vidas (+2 frutas)";
-            if (stage % 3 == 0)
-                return "Obj. 2.º: Activa 1+ Combo Elemental o Sinergia (+2 frutas)";
-            return "Obj. 2.º: Despliega un defensor Rango 2+ y conserva 7+ vidas (+2 frutas)";
-        }
+            CampaignTactic.Eclipse => "Rompe el escudo del Soberano e interrumpe su rugido.",
+            CampaignTactic.Magma => "Frena al Emperador con su coraza activa y conserva 5 vidas.",
+            CampaignTactic.Hydra => "Corta una regeneración de la Hidra con quemadura o escarcha.",
+            CampaignTactic.Obsidian => "Rompe el escudo del Coloso y conserva 5 vidas.",
+            CampaignTactic.DefeatBoss => "Vence al jefe y conserva 6 vidas del cristal.",
+            CampaignTactic.Combo => "Activa un combo elemental o una sinergia de formación.",
+            CampaignTactic.Merge => "Fusiona dos defensores y conserva 7 vidas del cristal.",
+            _ => "Protege el cristal hasta vencer a la Reina del Fango."
+        };
     }
 
     /// <summary>
@@ -128,7 +153,7 @@ namespace CapyMergeDefense.Data
                 "Aplica Escarcha (+15% daño recibido) antes de golpear con Piromante.",
                 CampaignBossArchetype.MudQueen, 1.05f, 1.08f, 1.10f, 0.05f, 20, false, 860, "capi_frost", 5),
             new CampaignStageSpec(12, "2-04", "Torres del Glaciar", "Dos rutas · Defiende ambas torres glaciares",
-                "Reparte atacantes en las columnas izquierda y derecha y usa al Bardo en el centro.",
+                "Cubre las dos columnas exteriores. En la última oleada la escolta se acerca en grupos. Guarda el Pulso.",
                 CampaignBossArchetype.MudQueen, 1.00f, 1.00f, 1.12f, 0.08f, 25, false, 960, "capi_wind_totem", 5),
             new CampaignStageSpec(13, "2-05", "Enjambre Boreal", "Oleadas aéreas rápidas (+10% vel.)",
                 "Usa Foco «Avanzado» en tus Arqueros y Rayos para frenar voladores.",
