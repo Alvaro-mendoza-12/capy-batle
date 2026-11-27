@@ -121,7 +121,7 @@ namespace CapyMergeDefense.Core
                 bool linked = _profile?.identity?.IsNovvinLinked == true;
                 _avatarDescription.text = !linked
                     ? "Vincula tu cuenta NOVVIN para sincronizar tu foto de perfil (solo lectura)."
-                    : _novvinAvatarTexture != null
+                    : HasCurrentNovvinPhoto
                         ? "Foto oficial de NOVVIN (solo lectura). Cambiarla aquí nunca modifica tu cuenta NOVVIN."
                         : "Cuenta NOVVIN conectada. Sincroniza en Ajustes > Cuenta si deseas descargar tu foto.";
             }
@@ -147,8 +147,9 @@ namespace CapyMergeDefense.Core
                 if (option.UnitId == NovvinPhotoAvatarId)
                 {
                     bool linked = _profile?.identity?.IsNovvinLinked == true;
-                    option.State.text = IsUsingNovvinPhoto ? "Equipado" : linked ? "Sincronizada" : "Requiere NOVVIN";
-                    Texture2D novTex = _novvinAvatarTexture != null ? _novvinAvatarTexture : StoryImage("Brand/NovvinMark");
+                    option.State.text = HasCurrentNovvinPhoto ? (IsUsingNovvinPhoto ? "Equipado" : "Disponible") :
+                        linked ? "Sin foto" : "Requiere NOVVIN";
+                    Texture2D novTex = HasCurrentNovvinPhoto ? _novvinAvatarTexture : HeroPortrait(CapyPlayerIdentity.DefaultAvatar);
                     if (option.Portrait != null && option.Portrait.texture != novTex) option.Portrait.texture = novTex;
                     continue;
                 }
@@ -212,7 +213,7 @@ namespace CapyMergeDefense.Core
 
         private void UpdateActivePlayerAvatar(RawImage image, float now)
         {
-            if (IsUsingNovvinPhoto)
+            if (IsUsingNovvinPhoto && HasCurrentNovvinPhoto)
             {
                 UpdateAvatarArt(image, NovvinPhotoAvatarId, 0, now);
                 return;
@@ -227,7 +228,7 @@ namespace CapyMergeDefense.Core
         {
             if (id == NovvinPhotoAvatarId)
             {
-                Texture2D novTex = _novvinAvatarTexture != null ? _novvinAvatarTexture : StoryImage("Brand/NovvinMark");
+                Texture2D novTex = HasCurrentNovvinPhoto ? _novvinAvatarTexture : HeroPortrait(CapyPlayerIdentity.DefaultAvatar);
                 if (image.texture != novTex) image.texture = novTex;
                 if (image.uvRect != WholeImage) image.uvRect = WholeImage;
                 if (image.color != Color.white) image.color = Color.white;

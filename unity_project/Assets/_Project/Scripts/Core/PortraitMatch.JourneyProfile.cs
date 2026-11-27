@@ -240,7 +240,8 @@ namespace CapyMergeDefense.Core
                 else if (_catalog.TryGetValue(_profile.avatarUnitId ?? "", out var avUnit)) _profileAvatarRim.color = RarityColor(avUnit.rarity);
                 else _profileAvatarRim.color = GoldStar;
             }
-            _profileAccountStatus.text = linked ? (offline ? "NOVVIN · Sin conexión" : "Cuenta NOVVIN vinculada") : "Invitado · Progreso local";
+            _profileAccountStatus.supportRichText = false;
+            _profileAccountStatus.text = linked ? (offline ? "NOVVIN sin conexión · " : "NOVVIN · ") + NovvinDisplayName : "Invitado · Progreso local";
             _profileAccountStatus.color = linked && !offline ? NovvinAqua : GoldStar;
             long earnedXp = journey.experience - minimumXp;
             long requiredXp = nextLevelXp - minimumXp;

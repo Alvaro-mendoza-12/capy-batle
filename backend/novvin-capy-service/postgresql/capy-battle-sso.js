@@ -1,4 +1,5 @@
 const crypto = require('crypto')
+const { avatarRoute, storedAvatarPath, gameAvatarUrl, gamePresentationScopes, readGamePortrait } = require('./capy-battle-avatar')
 const { createCapyGameSessions, ensureCapyGameSessionTable } = require('./capy-battle-game-sessions')
 const { ensureCapyBattlePurchaseTable, registerCapyBattlePurchaseRoutes } = require('./capy-battle-purchases')
 const { ensureCapyBattleIntegrityTables, registerCapyBattleIntegrityRoutes } = require('./capy-battle-integrity')
@@ -76,7 +77,7 @@ function sanitizeGameUser(user, scopes) {
   return {
     novvinAccountId: String(user.id || ''),
     displayName: scopes.includes('profile:read') ? String(user.displayName || user.username || 'Guardián') : null,
-    avatarUrl: scopes.includes('avatar:read') ? user.avatarUrl || null : null,
+    avatarUrl: scopes.includes('avatar:read') ? gameAvatarUrl(user.avatarUrl) : null,
   }
 }
 
@@ -434,6 +435,19 @@ function registerCapyBattleSsoRoutes(app, deps) {
   })
 
   // 6. Retrieve linked CAPY-BATTLE profile strictly for authenticated NOVVIN user
+  app.get(avatarRoute, gameSessions.requireGameSession, async (req, res, next) => {
+    try {
+      const scopes = await gamePresentationScopes(pool, req)
+      if (!scopes.includes('avatar:read')) return res.status(403).end()
+      const user = await loadUserById(req.auth.sub)
+      const object = storedAvatarPath(user?.avatarUrl)
+      if (!object) return res.status(404).end()
+      const portrait = await (deps.readGamePortrait || readGamePortrait)(object)
+      if (!portrait) return res.status(404).end()
+      return res.set('Cache-Control', 'private, no-store').set('X-Content-Type-Options', 'nosniff')
+        .vary('Authorization').type('png').send(portrait)
+    } catch (error) { return next(error) }
+  })
   app.get('/v1/games/capy-battle/profile', gameSessions.requireGameSession, async (req, res, next) => {
     try {
       const { rows } = await pool.query(
@@ -441,11 +455,14 @@ function registerCapyBattleSsoRoutes(app, deps) {
         [req.auth.sub],
       )
       const row = rows[0]
+      const [owner, scopes] = await Promise.all([loadUserById(req.auth.sub), gamePresentationScopes(pool, req)])
+      const user = owner ? sanitizeGameUser(owner, scopes) : null
+      res.set('Cache-Control', 'private, no-store').vary('Authorization')
       if (!row) {
-        return res.json({ linked: false, profile: null })
+        return res.json({ linked: false, profile: null, user })
       }
       return res.json({
-        linked: true,
+        linked: true, user,
         profile: {
           playerId: row.player_id,
           novvinAccountId: row.novvin_user_id,

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -41,8 +43,21 @@ namespace CapyMergeDefense.Auth
 
         public string CanonicalAccountId => (novvinAccountId ?? "").Trim();
 
-        public string BestDisplayName =>
-            !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim() : "Guardián NOVVIN";
+        public string NameForDisplay
+        {
+            get
+            {
+                var name = new StringBuilder();
+                var words = StringInfo.GetTextElementEnumerator((displayName ?? "").Trim());
+                for (int i = 0; i < 40 && words.MoveNext(); i++)
+                {
+                    string symbol = words.GetTextElement();
+                    if (!char.IsControl(symbol, 0) && symbol != "<" && symbol != ">") name.Append(symbol);
+                }
+                return name.ToString().Trim();
+            }
+        }
+        public string BestDisplayName => NameForDisplay.Length == 0 ? "Guardián NOVVIN" : NameForDisplay;
     }
 
     [Serializable]
@@ -114,6 +129,7 @@ namespace CapyMergeDefense.Auth
     {
         public bool linked;
         public LinkedGameProfileDto profile;
+        public NovvinUserDto user;
         public string error = "";
         public string message = "";
     }
@@ -763,22 +779,39 @@ namespace CapyMergeDefense.Auth
                 if (!Uri.TryCreate(resolved, UriKind.Absolute, out Uri uri) || !string.IsNullOrEmpty(uri.UserInfo) ||
                     (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
                     return AuthResult<byte[]>.Fail(AuthFailureReason.InvalidToken, "URL de foto de NOVVIN inválida.");
+                bool sameOrigin = string.Equals(uri.GetLeftPart(UriPartial.Authority), baseUri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+                bool googlePhoto = uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && string.IsNullOrEmpty(uri.Query) &&
+                    string.IsNullOrEmpty(uri.Fragment) && uri.IdnHost.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase);
+                if (!sameOrigin && !googlePhoto)
+                    return AuthResult<byte[]>.Fail(AuthFailureReason.InvalidToken, "Origen de foto de NOVVIN no admitido.");
                 using (var req = new HttpRequestMessage(HttpMethod.Get, uri))
                 {
-                    if (!string.IsNullOrWhiteSpace(accessToken) &&
-                        string.Equals(uri.GetLeftPart(UriPartial.Authority), baseUri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+                    if (!string.IsNullOrWhiteSpace(accessToken) && sameOrigin && uri.AbsolutePath == "/v1/games/capy-battle/profile/avatar")
                     {
                         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
                     }
 
-                    using (var resp = await _http.SendAsync(req, ct))
+                    using (var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
                     {
                         if (!resp.IsSuccessStatusCode)
                             return AuthResult<byte[]>.Fail(AuthFailureReason.ServerUnavailable, "No se pudo descargar la foto de NOVVIN.", (int)resp.StatusCode);
 
-                        byte[] bytes = await resp.Content.ReadAsByteArrayAsync();
-                        if (bytes == null || bytes.Length == 0 || bytes.Length > 2 * 1024 * 1024)
+                        const int max = 2 * 1024 * 1024;
+                        if (resp.Content == null || resp.Content.Headers.ContentLength > max)
                             return AuthResult<byte[]>.Fail(AuthFailureReason.ServerUnavailable, "Foto de NOVVIN vacía o demasiado grande.");
+                        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        bounded.CancelAfter(TimeSpan.FromSeconds(8));
+                        using var input = await resp.Content.ReadAsStreamAsync();
+                        using var output = new MemoryStream();
+                        byte[] buffer = new byte[16 * 1024];
+                        int read;
+                        while ((read = await input.ReadAsync(buffer, 0, buffer.Length, bounded.Token)) > 0)
+                        {
+                            if (output.Length + read > max) return AuthResult<byte[]>.Fail(AuthFailureReason.ServerUnavailable, "La foto supera el tamaño admitido.");
+                            output.Write(buffer, 0, read);
+                        }
+                        byte[] bytes = output.ToArray();
+                        if (!SupportedPortrait(bytes)) return AuthResult<byte[]>.Fail(AuthFailureReason.ServerUnavailable, "La foto aún no tiene una vista previa disponible.");
                         return AuthResult<byte[]>.Success(bytes, (int)resp.StatusCode);
                     }
                 }
@@ -791,6 +824,39 @@ namespace CapyMergeDefense.Auth
             {
                 return AuthResult<byte[]>.Fail(AuthFailureReason.NoInternet, "Sin conexión para sincronizar la foto de NOVVIN.");
             }
+            catch (IOException) { return AuthResult<byte[]>.Fail(AuthFailureReason.NoInternet, "La descarga de la foto se interrumpió."); }
+        }
+
+        internal static bool SupportedPortrait(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 24) return false;
+            if (bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff)
+            {
+                int p = 2;
+                while (p + 4 <= bytes.Length && bytes[p] == 0xff)
+                {
+                    while (p < bytes.Length && bytes[p] == 0xff) p++;
+                    if (p + 3 > bytes.Length) return false;
+                    byte marker = bytes[p++];
+                    if (marker == 0xda || marker == 0xd9) return false;
+                    int segment = bytes[p] << 8 | bytes[p + 1];
+                    if (segment < 2 || p + segment > bytes.Length) return false;
+                    if (marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc)
+                    {
+                        if (segment < 8) return false;
+                        int h = bytes[p + 3] << 8 | bytes[p + 4];
+                        int w = bytes[p + 5] << 8 | bytes[p + 6];
+                        return w > 0 && h > 0 && (long)w * h <= 4194304;
+                    }
+                    p += segment;
+                }
+                return false;
+            }
+            if (bytes[0] != 137 || bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71 ||
+                bytes[4] != 13 || bytes[5] != 10 || bytes[6] != 26 || bytes[7] != 10) return false;
+            uint width = (uint)(bytes[16] << 24 | bytes[17] << 16 | bytes[18] << 8 | bytes[19]);
+            uint height = (uint)(bytes[20] << 24 | bytes[21] << 16 | bytes[22] << 8 | bytes[23]);
+            return width > 0 && height > 0 && (ulong)width * height <= 4194304;
         }
 
         private async Task<AuthResult<string>> SendJsonAsync(

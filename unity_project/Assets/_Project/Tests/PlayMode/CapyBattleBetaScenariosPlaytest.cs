@@ -555,6 +555,47 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual("novvin", _save.LoadLocal().identity.avatarSource);
         }
 
+        [UnityTest]
+        public IEnumerator NovvinPortraitAndNameRefreshInBothViewsAndClearAtLogout()
+        {
+            const string account = "usr_portrait_fixture";
+            SpawnGameInstance(externalUrlOpener: url =>
+            {
+                var cb = _server.ApproveRequest(ExtractQueryParam(url, "requestId"), account, "Luna del río", "/avatars/novvin_user.png");
+                Task.Run(async () => { using (var http = new HttpClient()) await http.GetAsync(cb); });
+            });
+            CompleteIntroToAccessOrLobby();
+            Press("Iniciar sesión con NOVVIN");
+            yield return WaitAuthTask(8f);
+            yield return null;
+            var homeName = FindObj("Nombre jugador inicio").GetComponent<Text>();
+            var homePortrait = FindObj("Avatar activo inicio").GetComponentInChildren<RawImage>(true);
+            Assert.That(homeName.text, Is.EqualTo("Luna del río"));
+            Assert.That(homePortrait.texture?.name, Is.EqualTo("NOVVIN_Synced_Avatar"));
+            Press("Perfil");
+            yield return null;
+            var profileName = FindObj("Estado de cuenta").GetComponent<Text>();
+            var profilePortrait = FindObj("Avatar de CAPY-BATTLE").GetComponentInChildren<RawImage>(true);
+            Assert.That(profileName.text, Does.Contain("Luna del río"));
+            Assert.That(profilePortrait.texture, Is.SameAs(homePortrait.texture));
+
+            _server.ChangePresentation(account, "Luna de otoño", "");
+            _ = _game.RestoreNovvinSessionAsync();
+            yield return WaitAuthTask(8f);
+            yield return null;
+            Assert.That(homeName.text, Is.EqualTo("Luna de otoño"));
+            Assert.That(profileName.text, Does.Contain("Luna de otoño"));
+            Assert.That(_game.HasNovvinAvatarTexture, Is.False);
+            Assert.That(profilePortrait.texture?.name, Is.Not.EqualTo("NOVVIN_Synced_Avatar"));
+
+            var logout = _game.ConfirmNovvinLogoutAsync();
+            yield return WaitAuthTask(8f);
+            Assert.That(_save.LoadLocal().identity.novvinDisplayName, Is.Empty);
+            Assert.That(homeName.text, Does.Not.Contain("Luna"));
+            Assert.That(profileName.text, Does.Not.Contain("Luna"));
+            yield return new WaitUntil(() => logout.IsCompleted);
+        }
+
         // =========================================================================
         // BILLING + SKINS + WEAPONS QA: Real Play Billing SKU grants (S/ 3 -> S/ 30),
         // deduplication, 1st-purchase 2x bonus, Skin & Weapon gem purchases + combat perks
@@ -1036,6 +1077,16 @@ namespace CapyMergeDefense.Tests.PlayMode
                 }
             }
 
+            public void ChangePresentation(string userId, string displayName, string avatarUrl)
+            {
+                lock (_lock)
+                {
+                    var owner = _requests.Values.First(r => r.UserId == userId && r.Consumed);
+                    owner.DisplayName = displayName;
+                    owner.AvatarUrl = avatarUrl;
+                }
+            }
+
             public void RejectRequest(string requestId)
             {
                 lock (_lock)
@@ -1246,12 +1297,15 @@ namespace CapyMergeDefense.Tests.PlayMode
                     {
                         lock (_lock)
                         {
+                            var owner = _requests.Values.FirstOrDefault(r => r.UserId == activeSess.UserId && r.Consumed);
+                            string user = owner == null ? "null" : JsonUtility.ToJson(new NovvinUserDto {
+                                novvinAccountId = owner.UserId, displayName = owner.DisplayName, avatarUrl = owner.AvatarUrl });
                             if (!_profilesByUser.TryGetValue(activeSess.UserId, out var prof))
                             {
-                                WriteJson(ctx.Response, 200, "{\"linked\":false,\"profile\":null}");
+                                WriteJson(ctx.Response, 200, $"{{\"linked\":false,\"profile\":null,\"user\":{user}}}");
                                 return;
                             }
-                            WriteJson(ctx.Response, 200, $"{{\"linked\":true,\"profile\":{SerializeLinked(prof)}}}");
+                            WriteJson(ctx.Response, 200, $"{{\"linked\":true,\"profile\":{SerializeLinked(prof)},\"user\":{user}}}");
                         }
                         return;
                     }

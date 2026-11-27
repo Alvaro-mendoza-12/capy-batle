@@ -17,14 +17,14 @@ test('Web consent, existing NOVVIN session and one-time Android PKCE', { timeout
   const { Pool } = dependencies('pg')
   const express = dependencies('express')
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'capy-consent-test-'))
-  const files = ['sso', 'purchases', 'google-oauth', 'game-sessions', 'integrity', 'cloud-save', 'analytics']
+  const files = ['sso', 'avatar', 'purchases', 'google-oauth', 'game-sessions', 'integrity', 'cloud-save', 'analytics']
   t.after(async () => {
     for (const name of files) await fs.rm(path.join(dir, 'capy-battle-' + name + '.js'), { force: true })
     await fs.rmdir(dir)
   })
   for (const name of files) {
     const file = 'capy-battle-' + name + '.js'
-    const root = ['sso', 'purchases'].includes(name) ? path.join(__dirname, '../postgresql') : path.join(api, 'src')
+    const root = ['sso', 'avatar', 'purchases'].includes(name) ? path.join(__dirname, '../postgresql') : path.join(api, 'src')
     await fs.copyFile(path.join(root, file), path.join(dir, file))
   }
   const routes = require(path.join(dir, 'capy-battle-sso.js'))
@@ -44,8 +44,25 @@ test('Web consent, existing NOVVIN session and one-time Android PKCE', { timeout
   const app = express()
   app.use(express.json())
   const id = 'synthetic-consent-player'
+  let accountDetails = { id, displayName:'QA', avatarUrl:'/storage/v1/object/public/avatars/example/splash.mp4' }
+  const avatar = require(path.join(dir, 'capy-battle-avatar.js'))
+  const sharp = dependencies('sharp')
+  const original = await sharp({create:{width: 60, height: 40, channels: 3, background:'#228c72'}}).webp().toBuffer()
+  let avatarReads = 0
+  async function readPoster(source) {
+    return avatar.readGamePortrait(source, { port:3001, image:sharp, fetchImpl:async (url, init) => {
+      assert.equal(url.origin, 'http://127.0.0.1:3001')
+      assert.equal(url.pathname, '/storage/v1/object/public/avatars/example/splash.mp4')
+      assert.equal(url.searchParams.get('poster'), '1')
+      assert.equal(init.redirect, 'error')
+      assert.equal(init.headers, undefined)
+      avatarReads++
+      return new Response(original, { headers:{'Content-Type':'image/webp'} })
+    } })
+  }
   routes.registerCapyBattleSsoRoutes(app, {
-    pool: scope, publicWebOrigin: 'https://novvinapp.com', loadUserById: async uid => uid === id ? {id, displayName: 'QA'} : null,
+    pool: scope, publicWebOrigin: 'https://novvinapp.com', loadUserById: async uid => uid === id ? accountDetails : null,
+    readGamePortrait: readPoster,
     authRequired(req, res, next) {
       if (req.get('authorization') !== 'Bearer isolated-web-session') return res.sendStatus(401)
       req.auth = { sub: id }; next()
@@ -63,10 +80,10 @@ test('Web consent, existing NOVVIN session and one-time Android PKCE', { timeout
   }
   const random = () => randomBytes(32).toString('base64url')
   const redirectUri = 'capybattle://auth/callback'
-  async function begin() {
+  async function begin(scopes) {
     const state = random(), nonce = random(), verifier = random()
     const result = await postApi('authorize', {clientId: 'capy-battle', redirectUri, state, nonce,
-      codeChallenge: createHash('sha256').update(verifier).digest('base64url'), codeChallengeMethod: 'S256' })
+      codeChallenge: createHash('sha256').update(verifier).digest('base64url'), codeChallengeMethod: 'S256', scopes })
     assert.equal(result.status, 200)
     const web = new URL(result.data.webAuthorizeUrl)
     const requestId = readRequest(web.search)
@@ -78,6 +95,47 @@ test('Web consent, existing NOVVIN session and one-time Android PKCE', { timeout
   const request = rid => fetch(host + '/v1/auth/app-sso/status/' + rid).then(response => response.json())
   const realSession = { user: { id, displayName: 'QA' }, accessToken: 'isolated-web-session' }
   const decide = async (rid, allow, token) => (await postApi(allow ? 'approve' : 'reject', {requestId: rid}, token)).data
+  async function signedIn(scopes) {
+    const flow = await begin(scopes)
+    const approved = await decide(flow.requestId, true, realSession.accessToken)
+    const result = await postApi('token', {clientId:'capy-battle', redirectUri, code:approved.code, codeVerifier:flow.verifier})
+    assert.equal(result.status, 200)
+    return result.data
+  }
+
+  await t.test('approved owner sees a current name and a Unity PNG preview of the video avatar', async () => {
+    const credentials = await signedIn()
+    const headers = {Authorization:'Bearer ' + credentials.accessToken}
+    assert.match(credentials.user.avatarUrl, /^\/v1\/games\/capy-battle\/profile\/avatar\?v=[0-9a-f]{20}$/)
+    const response = await fetch(host + credentials.user.avatarUrl, {headers})
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('cache-control'), /no-store/)
+    const meta = await sharp(Buffer.from(await response.arrayBuffer())).metadata()
+    assert.equal(meta.format, 'png'); assert.equal(meta.width, 256); assert.equal(meta.height, 256)
+    assert.equal(avatarReads, 1)
+    accountDetails = {...accountDetails, displayName:'Nuevo nombre', avatarUrl:null}
+    const update = await (await fetch(host + '/v1/games/capy-battle/profile', {headers})).json()
+    assert.equal(update.user.displayName, 'Nuevo nombre'); assert.equal(update.user.avatarUrl, null)
+    assert.equal((await fetch(host + credentials.user.avatarUrl, {headers})).status, 404)
+    assert.equal((await fetch(host + credentials.user.avatarUrl)).status, 401)
+  })
+  await t.test('scope and object publication limit portrait access', async () => {
+    accountDetails = {...accountDetails, displayName:'QA', avatarUrl:'/storage/v1/object/public/avatars/example/splash.mp4'}
+    const credentials = await signedIn(['game:capy_battle'])
+    const headers = {Authorization:'Bearer ' + credentials.accessToken}
+    const profile = await (await fetch(host + '/v1/games/capy-battle/profile', {headers})).json()
+    assert.equal(profile.user.displayName, null); assert.equal(profile.user.avatarUrl, null)
+    assert.equal((await fetch(host + avatar.avatarRoute, {headers})).status, 403)
+    for (const url of ['https://example.invalid/storage/v1/object/public/avatars/a', '/storage/v1/object/sign/avatars/a',
+      '/storage/v1/object/public/other/a', '/storage/v1/object/public/avatars/a%2fb', '/storage/v1/object/public/avatars/a%252fb']) {
+      assert.equal(avatar.storedAvatarPath(url), null); assert.equal(avatar.gameAvatarUrl(url), null)
+    }
+    const source = '/storage/v1/object/public/avatars/example/splash.mp4'
+    const failed = await avatar.readGamePortrait(source, {fetchImpl:async () => new Response('private', {status:403})})
+    assert.equal(failed, null)
+    const raw = await avatar.readGamePortrait(source, {fetchImpl:async () => new Response('video', {headers:{'Content-Type':'video/mp4'}})})
+    assert.equal(raw, null)
+  })
 
   await t.test('login opens standard session and user approves before Android receives the code', async () => {
     const flow = await begin()

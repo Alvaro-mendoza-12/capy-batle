@@ -22,11 +22,35 @@ La API usa HTTPS en el puerto 443 de `conectate.tail9b267c.ts.net`. Si falla, la
 
 La comprobación de un regreso al juego desde una cuenta real en Android y la compra con instrumento de licencia de Play siguen pendientes. No se realizó ningún cargo.
 
+## Nombre y retrato en Inicio y Perfil
+
+El 27 de noviembre de 2026 a las 03:40 UTC se desplegó el retrato de NOVVIN para Capy Battle. El almacenamiento de NOVVIN admite fotos, GIF y vídeos. Unity necesita una imagen estática que pueda decodificar. El servicio de Capy solicita al lector de almacenamiento la vista previa publicada y la convierte en un PNG de 256 × 256. [Conversión del retrato](postgresql/capy-battle-avatar.js)
+
+`GET /v1/games/capy-battle/profile` conserva `linked` y `profile` e incluye `user` con los valores actuales. Los permisos `profile:read` y `avatar:read` gobiernan por separado el nombre y la foto. `GET /v1/games/capy-battle/profile/avatar` obtiene el retrato del propietario de la sesión de juego. Una sesión ausente recibe 401, la falta de permiso de foto recibe 403 y una foto retirada recibe 404. El PNG lleva `Cache-Control: private, no-store`. La API sigue aceptando clientes v43, que ya envían su sesión al descargar una ruta relativa del mismo origen.
+
+El cliente v44 consulta el perfil al reanudar. Un cambio de referencia o la retirada de la foto se aplica al recibir el perfil. Si NOVVIN sustituye el contenido de una misma URL, se vuelve a descargar a partir de diez minutos o al sincronizar manualmente. Al cerrar sesión se desvinculan la textura y el nombre de Inicio, Perfil y la galería. El jugador conserva su apodo editable y puede elegir un retrato de personaje.
+
+| Verificación del 27 de noviembre | Resultado |
+| --- | --- |
+| PostgreSQL 17, Express y Sharp | Diez pruebas aprobadas al ejecutar ambas suites. Incluyen autorización de un propietario sintético, retiro y actualización de la foto, falta de permiso, rechazo de almacenamiento privado y regresión de compras. |
+| Imagen de servicio candidata | FFmpeg generó un MP4 sintético y extrajo una vista previa WebP. El conversor de producción la entregó como PNG 256 × 256. |
+| HTTPS por las dos IP públicas del Funnel | Ambas IP en 443 y 8443 presentaron certificado válido. El reloj respondió 200. El perfil y el retrato sin credenciales respondieron 401. El consentimiento y el login respondieron 200 en 443. |
+| Cliente de Unity en Mono | Ocho pruebas aprobadas. Se comprobaron el límite de dimensiones, los orígenes permitidos, el uso del token solo en la ruta privada, el nombre y las seis regresiones del transporte. |
+
+En Unity Test Runner, `NovvinPortraitAndNameRefreshInBothViewsAndClearAtLogout` recorre Inicio y Perfil, cambia el nombre y retira el retrato en el servidor local de pruebas, reanuda y cierra la sesión. La confirmación en un Android con la identidad de un tester de NOVVIN requiere su consentimiento en navegador. Para validar una compra de extremo a extremo falta instalar la candidata desde la pista de Play con una cuenta de tester de licencia, elegir el instrumento de prueba y comprobar la acreditación al jugador. El catálogo y las pruebas del pedido se documentan en [Verificación de compras](PURCHASE_FULFILLMENT.md).
+
 ## Instalación y recuperación
 
-La implementación del servidor está en [capy-battle-sso.js](postgresql/capy-battle-sso.js). El módulo desplegado tiene el SHA-256 `c6744bce1681af1d7b53098a50333cd89495c6cc1fa63ac4d5a8f9b1fc6b9064`. Su imagen `novvin-api:capy-consent-20261127-c6744bce` deriva de la revisión anterior de compras. La web sirve los archivos de [web](web/) desde `/capy-sso/`. Una entrada exacta del mapa de Nginx asocia `/app/capy-battle/authorize` a su HTML. Se conservan copias privadas de la configuración y de la imagen previa en el mini PC.
+La imagen en servicio es `novvin-api:capy-portrait-20261127-bfe3040a`. Deriva de `novvin-api:capy-consent-20261127-c6744bce`. El SHA-256 del módulo de SSO es `bfe3040a750dbf87ce61f50edf37201f7b0e5bf1b9873ad74f377bf3ba26f4be` y el de `capy-battle-avatar.js` es `3bd9f7f8857ef88095a38e28acf2fd5b6c53193ab16e33b2a6cf36e05ed21585`. La web sirve el consentimiento desde `/app/capy-battle/authorize`. [Servidor](postgresql/capy-battle-sso.js) · [Página de consentimiento](web/)
 
-Para revertir solo esta entrega, primero se restaura el módulo Capy en la API y después la página de consentimiento. Los scripts conservan el contenido si detectan cambios de otra entrega.
+Para revertir la entrega del retrato, el siguiente script restaura la imagen anterior y comprueba la salud de la API. Verifica las huellas antes de reemplazar los archivos.
+
+```sh
+cd /home/alvaro/novvin-capy-releases/20261127T-portrait-bfe3040a
+bash release.sh rollback
+```
+
+La entrega anterior del consentimiento tiene su propia recuperación. Para revertir ambas entregas, ejecuta primero la recuperación del retrato y después la del consentimiento.
 
 ```sh
 cd /home/alvaro/novvin-capy-releases/20261127T0230Z-consent-c6744bce
