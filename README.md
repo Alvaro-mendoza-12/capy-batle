@@ -2,6 +2,8 @@
 
 Proyecto de desarrollo de Unity para Windows y móvil. El cliente parte de la beta 15 que conserva santuario, colección y defensa por oleadas. **Castillos del Cielo** añade una arena local en tercera persona con 15 bots. La partida se calcula en el dispositivo y se puede iniciar como invitado.
 
+![Partida real de Castillos del Cielo en Unity con cámara horizontal](docs/Castillos-Atalaya.jpg)
+
 ## Jugar desde Unity
 
 1. Abre `unity_project` con Unity 6000.3.29f1. Deja que se importen las texturas y los shaders.
