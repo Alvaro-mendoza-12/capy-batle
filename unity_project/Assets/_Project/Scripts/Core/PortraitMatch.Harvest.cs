@@ -38,8 +38,8 @@ namespace CapyMergeDefense.Core
         private void CreateHarvestEvent(Transform events)
         {
             var card = HubCard("Evento de cosecha", events, new Vector2(0, 384), new Vector2(944, 292), HubSlate, HubAmber);
-            FlightPanorama(card, "Port", new Vector2(-310, 0), new Vector2(289, 260), .54f, FlightWeather.Sky.Meadow);
-            _harvestEventFruit = AddArt(Rect("Fruta del evento", card, new Vector2(-308, 0), Vector2.one * 229),
+            Postcard(card,"Tradewinds",2,3,4,new Vector2(-310,0),new Vector2(293,249),FlightWeather.Sky.Meadow);
+            _harvestEventFruit = AddArt(Rect("Fruta del evento", card, new Vector2(-200, -71), Vector2.one * 128),
                 Resources.Load<Texture2D>(HarvestArt("Apple")), Color.white);
             _harvestEventFruit.uvRect = new Rect(0, 0, 1f / 17, 1);
             PostcardActor(_harvestEventFruit, null, 13).columns = 17;

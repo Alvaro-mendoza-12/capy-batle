@@ -150,13 +150,16 @@ namespace CapyMergeDefense.Core
                     {
                         float dx = (x + .5f) / (size * .5f) - 1;
                         float dy = (y + .5f) / (size * .5f) - 1;
-                        float height = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy) + Mathf.Abs(dx)*.46f);
-                        paint[y * size + x] = height switch
+                        float radius = Mathf.Sqrt(dx*dx + dy*dy);
+                        bool rune = Mathf.Cos(Mathf.Atan2(dy,dx)*12) > .78f;
+                        paint[y * size + x] = radius switch
                         {
-                            > .96f => new Color32(0, 0, 0, 0),
-                            > .91f => border,
-                            > .82f => dy > -.36f ? rim : shade,
-                            _ => surface
+                            > .98f => new Color32(0,0,0,0),
+                            > .93f => border,
+                            > .86f => dy>-.38f ? new Color32(248,211,128,255) : shade,
+                            > .72f => rune ? rim : surface,
+                            > .68f => rim,
+                            _ => new Color32(15,57,74,189)
                         };
                     }
                 }
@@ -164,7 +167,7 @@ namespace CapyMergeDefense.Core
                 _runeStone.SetPixels32(paint);
                 _runeStone.Apply(false, true);
             }
-            var stoneImg = AddArt(Rect("Piedra de colocación", slot, new Vector2(0, -8), new Vector2(153, 106)), _runeStone, new Color(1f, 1f, 1f, 0.92f));
+            var stoneImg = AddArt(Rect("Piedra de colocación", slot, new Vector2(0, -8), new Vector2(142, 105)), _runeStone, new Color(1f, 1f, 1f, 0.92f));
             _seatStones.Add(stoneImg);
             Label("Puesto",slot,"+", new Vector2(0,-10), new Vector2(54,58),38,new Color(1,1,1,.52f),true);
         }

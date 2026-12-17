@@ -6,7 +6,10 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        private RawImage _flightIsland;
+        private RawImage _flightIsland, _airMailBird;
+        private RectTransform _airMail;
+        private float _deliveryStart;
+        private bool _collectedDelivery;
         private AirLaneGraphic _lanes;
         private RectTransform _windRing;
         private Text _windHint, _contractLabel;
@@ -17,17 +20,63 @@ namespace CapyMergeDefense.Core
 
         private void CreateAirfield()
         {
-            _flightIsland = AddArt(Rect("Isla", _battleWorld, new Vector2(0,73), Vector2.one * 1082), FlightArt("Meadow"), Color.white);
+            _flightIsland = AddArt(Rect("Isla", _battleWorld, new Vector2(0,73), Vector2.one * 1082), FlightArt("Battlegrounds"), Color.white);
             _lanes = Rect("Rutas de vuelo", _battleWorld, Vector2.zero, Vector2.one * 1080).gameObject.AddComponent<AirLaneGraphic>();
+        }
+
+        // A single optional delivery passes above the formation, outside all twelve drag targets.
+        private void CreateDelivery()
+        {
+            _airMail=Rect("Correo de maná",_battleWorld,Vector2.zero,new Vector2(143,108));
+            var hit=_airMail.gameObject.AddComponent<Image>();
+            hit.color=Color.clear;
+            var catchMail=_airMail.gameObject.AddComponent<Button>();
+            catchMail.targetGraphic=hit;
+            catchMail.onClick.AddListener(CatchDelivery);
+            _airMailBird=FlightIcon(_airMail,0,new Vector2(0,20),125);
+            var note=Rect("Paquete",_airMail,new Vector2(0,-33),new Vector2(148,47));
+            Plaque(note,Finish.Hull);
+            Label("Recoger",note,"+6 maná",Vector2.zero,new Vector2(131,45),26,FlightSun,true);
+            _airMail.gameObject.SetActive(false);
+        }
+
+        private void TickDelivery()
+        {
+            if (_mode!=DefenseMode.Campaign || TwoTowers || _collectedDelivery) return;
+            float age=_matchClock-_deliveryStart;
+            bool visible=age>=0 && age<7f;
+            if (_airMail.gameObject.activeSelf != visible) _airMail.gameObject.SetActive(visible);
+            if (!visible) return;
+            float dir=(_routeLevel + _wave.currentWave)%2==0 ? 1 : -1;
+            _airMail.anchoredPosition=new Vector2(dir*Mathf.Lerp(-301,301,age/7f),409+9*Mathf.Sin(age*4));
+            _airMailBird.rectTransform.localScale=new Vector3(dir,1,1);
+            RewardCel(_airMailBird,3,(int)(age*12));
+        }
+
+        private void CatchDelivery()
+        {
+            if (!_playing || _matchPaused || _paused || _collectedDelivery || !_airMail.gameObject.activeInHierarchy) return;
+            _collectedDelivery=true;
+            _airMail.gameObject.SetActive(false);
+            float before=_economy.currentMana;
+            _economy.AddMana(6);
+            int gain=Mathf.RoundToInt(_economy.currentMana-before);
+            RecordTelemetryManaGenerated(gain);
+            StageBurst(_airMail.anchoredPosition,NovvinAqua,12);
+            SpawnFloatingText(_airMail.anchoredPosition,gain==0 ? "Maná lleno" : $"+{gain} maná",Cream,40,.8f,1.2f);
+            PlayCue(0);
+            RefreshHud();
         }
 
         private void CreateWeatherVane(Transform seats)
         {
             _windRing = Rect("Corriente ascendente", seats, Vector2.zero, new Vector2(175,129));
             var beacon = Surface(_windRing, FlightSun);
+            beacon.sprite=HarborSeal(); beacon.type=Image.Type.Simple;
             beacon.raycastTarget = false;
             var core = Rect("Núcleo",_windRing,Vector2.zero,new Vector2(159,113));
-            Surface(core,new Color32(25,115,124,255));
+            var well=Surface(core,new Color32(25,115,124,255));
+            well.sprite=HarborSeal(); well.type=Image.Type.Simple;
             _islandMill = FlightIcon(core, 9, Vector2.zero, 85);
             _islandMill.rectTransform.anchoredPosition = new Vector2(0, -2);
             var hint = Rect("Parte meteorológico", _battleWorld, new Vector2(0,-425),new Vector2(820,56));
@@ -49,15 +98,19 @@ namespace CapyMergeDefense.Core
             _battleBackdrop.texture = FlightArt("Sky");
             _battleBackdrop.color = new Color32(76,108,142,255);
             int region = mode == DefenseMode.Campaign ? JourneyRules.Region(_routeLevel) : 0;
-            _flightIsland.texture = FlightArt(region >= 4 || mode == DefenseMode.EclipseTower || mode == DefenseMode.BossRush
-                ? "Eclipse" : climate == DefenseMode.Frost ? "Ice" : "Meadow");
+            int biome = region>0 ? (region-1)%5 : 0;
+            bool volcanic = biome >= 3 || mode == DefenseMode.EclipseTower || mode == DefenseMode.BossRush || mode == DefenseMode.LaneSiege;
+            bool cold = !volcanic && climate == DefenseMode.Frost;
+            bool jungle = climate == DefenseMode.Jungle || mode == DefenseMode.Flood;
+            _flightIsland.uvRect = new Rect(volcanic || cold ? .504f : .004f,
+                volcanic || jungle ? .004f : .529f, .492f, volcanic || jungle ? .515f : .467f);
             _flightWeather.sky = _stormActive ? FlightWeather.Sky.Gale
-                : region >= 4 || mode == DefenseMode.EclipseTower ? FlightWeather.Sky.Cinders
-                : climate == DefenseMode.Frost ? FlightWeather.Sky.Alpine
-                : climate == DefenseMode.Jungle ? FlightWeather.Sky.Canopy : FlightWeather.Sky.Meadow;
+                : volcanic ? FlightWeather.Sky.Cinders : cold ? FlightWeather.Sky.Alpine
+                : jungle ? FlightWeather.Sky.Canopy : FlightWeather.Sky.Meadow;
             _flightIsland.color = _stormActive ? new Color32(183,183,237,255)
                 : mode == DefenseMode.Campaign ? CampaignPalette(climate)
                 : climate == DefenseMode.Desert ? new Color32(255,199,144,255) : Color.white;
+            _airMail.gameObject.SetActive(false);
             _wave.waypoints = FlightRoute.Build(_routeLevel);
             _portal.anchoredPosition = _wave.waypoints[0]*100;
             _crystal.anchoredPosition = _wave.waypoints[_wave.waypoints.Count-1]*100;
@@ -69,6 +122,9 @@ namespace CapyMergeDefense.Core
         private void StartWind(int wave)
         {
             if (_mode != DefenseMode.Campaign) return;
+            _deliveryStart=_matchClock + 3f;
+            _collectedDelivery=false;
+            _airMail.gameObject.SetActive(false);
             _windSlot = FlightRoute.WindSlot(_routeLevel, wave);
             _windUsed = false;
             _windRing.anchoredPosition = SlotCenter(_windSlot) + Vector2.down * 8;

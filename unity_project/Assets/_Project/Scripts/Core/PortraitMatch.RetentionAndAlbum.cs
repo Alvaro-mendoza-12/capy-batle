@@ -17,7 +17,10 @@ namespace CapyMergeDefense.Core
     public sealed partial class PortraitMatch
     {
         // Lobby Quick Bar
-        private Text _lobbyMissionsBtnLabel;
+        private Text _lobbyMissionsBtnLabel, _readyCount;
+        private int _boardDay = -1, _boardMinute = -1;
+        private float _nextBoardCheck;
+        private bool _deckRewardReady;
 
         // Missions & Achievements Panel
         private RectTransform _missionsPanel;
@@ -58,6 +61,9 @@ namespace CapyMergeDefense.Core
             MakeButton("Misiones desde inicio", _home, new Vector2(-412, 516), new Vector2(175, 108),
                 DeepTeal, () => OpenMissionsPanel(0), out _lobbyMissionsBtnLabel);
             DeckShortcut(_lobbyMissionsBtnLabel, "Misiones", 8);
+            var badge = Rect("Premios pendientes",_lobbyMissionsBtnLabel.transform.parent,new Vector2(94,42),new Vector2(61,49));
+            Plaque(badge, Finish.Coral);
+            _readyCount = Label("Cantidad",badge,"",Vector2.zero,new Vector2(53,44),28,Cream,true);
             var shop = MakeButton("Boutique desde inicio", _home, new Vector2(-215, -684), new Vector2(175, 126),
                 DeepTeal, OpenBoutique, out var boutLbl);
             PinPortraitEdge((RectTransform)shop.transform, false);
@@ -111,17 +117,17 @@ namespace CapyMergeDefense.Core
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
-                _missionsTabs[i] = MakeButton("TabMisiones_" + i, tabsBar, new Vector2((i - 1.5f) * 244f, 0), new Vector2(232, 72),
+                _missionsTabs[i] = MakeButton("TabMisiones_" + i, tabsBar, new Vector2((i - 1.5f) * 244f, 0), new Vector2(232, 80),
                     DeepTeal, () => SelectMissionsTab(idx), out var lbl);
                 lbl.text = tabNames[i];
-                lbl.fontSize = lbl.resizeTextMaxSize = 25;
+                lbl.fontSize = lbl.resizeTextMaxSize = 29;
             }
 
             // Stretched Scrollable Content Band
             var listHost = Rect("Contenedor misiones", _missionsPanel, new Vector2(0, -180), new Vector2(990, 1080));
-            StretchPortraitBand(listHost, 524f, 64f);
+            StretchPortraitBand(listHost, 526f, 64f);
             _missionsListContent = VerticalHubList(listHost, "Lista misiones", Vector2.zero, new Vector2(980, 1060), 1200f);
-            var scrollRt = (RectTransform)_missionsListContent.parent.parent;
+            var scrollRt = (RectTransform)_missionsListContent.parent;
             scrollRt.anchorMin = Vector2.zero;
             scrollRt.anchorMax = Vector2.one;
             scrollRt.offsetMin = Vector2.zero;
@@ -157,21 +163,63 @@ namespace CapyMergeDefense.Core
                 _missionsTabs[i].interactable = !active;
                 ApplyTabStyle(_missionsTabs[i], active);
             }
+            var scroll = _missionsListContent.GetComponentInParent<ScrollRect>(true);
+            scroll.StopMovement();
+            _missionsListContent.anchoredPosition = Vector2.zero;
             RebuildMissionsList();
+        }
+
+        private void RefreshDeckReward()
+        {
+            if (_offlineAmount == null) return;
+            _deckRewardReady = DailyChestAvailable || _offlineClaimable > 0;
+            _offlineAmount.text = _offlineClaimable > 0 ? $"+{_offlineClaimable:N0} oro" :
+                DailyChestAvailable ? "Regalo listo" : "Recogido";
+            _offlineAmount.color = _deckRewardReady ? FlightSun : HubAccent;
+        }
+
+        private void UpdateMissionClock(DateTime utc)
+        {
+            _boardMinute = utc.Hour*60 + utc.Minute;
+            _boardDay = UtcDay();
+            int minutes = 1440 - _boardMinute;
+            int days = JourneyRules.DaysLeft(_boardDay);
+            _missionsClockLabel.text = $"Nuevo día en {minutes/60:00} h {minutes%60:00} min     /     Nueva semana en {days} d";
+        }
+
+        private void CheckDailyReset(float now)
+        {
+            if (now < _nextBoardCheck || _missionsPanel == null || _playing) return;
+            _nextBoardCheck = now + 1;
+            var utc = DateTime.UtcNow;
+            if (_boardDay != UtcDay())
+            {
+                MissionsAndAlbumCatalog.RollCounters(_profile,UtcDay());
+                UpdateMissionClock(utc);
+                RefreshLobbyMissionsBadge();
+                RefreshDeckReward();
+                if (_missionsPanel.gameObject.activeInHierarchy) RebuildMissionsList();
+                if (_festivalPanel.gameObject.activeInHierarchy) { RollFestivalDay(); RefreshFestival(); }
+                if (_chestPanel.gameObject.activeInHierarchy) RefreshChest();
+                if (_lodge.gameObject.activeInHierarchy) RefreshLodge();
+            }
+            else if (_missionsPanel.gameObject.activeInHierarchy && _boardMinute != utc.Hour*60 + utc.Minute)
+                UpdateMissionClock(utc);
         }
 
         private void RebuildMissionsList()
         {
             for (int i = 0; i < _missionsSpawnedRows.Count; i++)
-                if (_missionsSpawnedRows[i] != null) Destroy(_missionsSpawnedRows[i]);
+                if (_missionsSpawnedRows[i] != null)
+                {
+                    _missionsSpawnedRows[i].SetActive(false);
+                    Destroy(_missionsSpawnedRows[i]);
+                }
             _missionsSpawnedRows.Clear();
 
             int today = UtcDay();
             MissionsAndAlbumCatalog.RollCounters(_profile, today);
-            DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-            TimeSpan toMidnight = nowUtc.UtcDateTime.Date.AddDays(1) - nowUtc.UtcDateTime;
-            int daysLeft = JourneyRules.DaysLeft(today);
-            _missionsClockLabel.text = $"Reinicio diario en {(int)toMidnight.TotalHours:00}h {toMidnight.Minutes:00}m  ·  Semana termina en {daysLeft} d";
+            UpdateMissionClock(DateTime.UtcNow);
 
             var ev = MissionsAndAlbumCatalog.ActiveSpecialEvent(today);
             _missionsEventTitle.text = ev.Title;
@@ -188,7 +236,7 @@ namespace CapyMergeDefense.Core
                     int prog = MissionsAndAlbumCatalog.DailyProgress(_profile, i);
                     bool claimed = (_profile.commercial.dailyMissionsClaimedMask & (1 << m.BitIndex)) != 0;
                     AddMissionRow(i, m.Title, m.Detail, prog, m.Target, FormatMissionReward(m), claimed,
-                        () => ClaimDailyMissionAction(idx), "CobrarDiaria_" + i);
+                        () => ClaimDailyMissionAction(idx), "CobrarDiaria_" + i, i == 2 ? MissionStop.Modes : MissionStop.Map);
                 }
             }
             else if (_missionsTabIndex == 1)
@@ -201,13 +249,13 @@ namespace CapyMergeDefense.Core
                     int prog = MissionsAndAlbumCatalog.WeeklyProgress(_profile, i);
                     bool claimed = (_profile.commercial.weeklyMissionsClaimedMask & (1 << m.BitIndex)) != 0;
                     AddMissionRow(i, m.Title, m.Detail, prog, m.Target, FormatMissionReward(m), claimed,
-                        () => ClaimWeeklyMissionAction(idx), "CobrarSemanal_" + i);
+                        () => ClaimWeeklyMissionAction(idx), "CobrarSemanal_" + i, i == 2 ? MissionStop.Orchard : i == 1 ? MissionStop.Team : MissionStop.Map);
                 }
             }
             else if (_missionsTabIndex == 2)
             {
                 int count = MissionsAndAlbumCatalog.Achievements.Length;
-                _missionsListContent.sizeDelta = new Vector2(_missionsListContent.sizeDelta.x, count * 212f + 40f);
+                _missionsListContent.sizeDelta = new Vector2(_missionsListContent.sizeDelta.x, count * 239f + 16f);
                 for (int i = 0; i < count; i++)
                 {
                     var ach = MissionsAndAlbumCatalog.Achievements[i];
@@ -217,7 +265,7 @@ namespace CapyMergeDefense.Core
                     string rew = $"+{ach.RewardGems} gemas" + (ach.RewardEssences > 0 ? $" · +{ach.RewardEssences} esenc." : "") +
                                  (ach.RewardFruits > 0 ? $" · +{ach.RewardFruits} frutas" : "");
                     AddMissionRow(i, ach.Title, ach.Requirement, prog, ach.Target, rew, claimed,
-                        () => ClaimAchievementAction(capturedId), "CobrarLogro_" + ach.Id);
+                        () => ClaimAchievementAction(capturedId), "CobrarLogro_" + ach.Id, GoalLocation(ach.Id));
                 }
             }
             else
@@ -226,41 +274,85 @@ namespace CapyMergeDefense.Core
             }
         }
 
-        private void AddMissionRow(int rowIndex, string title, string detail, int progress, int target,
-            string rewardText, bool claimed, UnityEngine.Events.UnityAction onClaim, string btnName)
+        private enum MissionStop { Map, Modes, Team, Challenges, Orchard, Boutique, Events, Mastery }
+        private static MissionStop GoalLocation(string id) => id switch
         {
-            float y = -104f - rowIndex * 208f;
+            "ach_collector_8" or "rm_short_upgrade" or "rm_mid_evolve2" or "rm_mid_lineup6"
+                or "rm_long_collector" or "rm_end_evo5" => MissionStop.Team,
+            "rm_long_master3" or "rm_end_relic5" => MissionStop.Mastery,
+            "ach_boss_slayer" or "ach_horde_8" => MissionStop.Challenges,
+            "ach_apple_harvester" or "rm_short_fruits" => MissionStop.Events,
+            "ach_stylist" or "rm_short_cosmetic" => MissionStop.Boutique,
+            "ach_minigame_fan" => MissionStop.Orchard,
+            "rm_end_eclipse" => MissionStop.Modes,
+            _ => MissionStop.Map
+        };
+
+        private void FollowMission(MissionStop stop)
+        {
+            _missionsPanel.gameObject.SetActive(false);
+            switch (stop)
+            {
+                case MissionStop.Map: OpenCampaignMap(); break;
+                case MissionStop.Events: ShowHubPage(HubPage.Events); break;
+                case MissionStop.Team: ShowHubPage(HubPage.Team); break;
+                case MissionStop.Mastery: ShowHubPage(HubPage.Team); SelectCampTabIndex(3); break;
+                case MissionStop.Boutique: OpenBoutique(); break;
+                default:
+                    ShowHubPage(HubPage.Battles);
+                    if (stop == MissionStop.Orchard) ShowOrchardModes();
+                    if (stop == MissionStop.Challenges) SwitchBattleList(true);
+                    break;
+            }
+        }
+
+        private void AddMissionRow(int rowIndex, string title, string detail, int progress, int target,
+            string rewardText, bool claimed, UnityEngine.Events.UnityAction onClaim, string btnName, MissionStop stop)
+        {
+            float y = -119f - rowIndex * 239f;
             bool ready = !claimed && progress >= target;
-            var card = HubCard("FilaMision_" + rowIndex, _missionsListContent, new Vector2(0, y), new Vector2(944, 192),
+            var card = HubCard("FilaMision_" + rowIndex, _missionsListContent, new Vector2(0, y), new Vector2(944, 221),
                 HubSlate, ready ? HubAmber : HubAccent);
             card.anchorMin = card.anchorMax = new Vector2(0.5f, 1f);
             card.anchoredPosition = new Vector2(0, y);
             _missionsSpawnedRows.Add(card.gameObject);
 
-            var tLbl = Label("Titulo", card, title, new Vector2(-132, 54), new Vector2(616, 44), 32, GoldStar, true);
+            var tLbl = Label("Titulo", card, title, new Vector2(-132, 72), new Vector2(616, 53), 40, GoldStar, true);
             tLbl.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(tLbl, PlumInk, 2);
             var dLbl = Label("Detalle", card, $"{detail}  ({Mathf.Min(progress, target)}/{target})",
-                new Vector2(-132, 8), new Vector2(616, 40), 24, Cream);
+                new Vector2(-132, 12), new Vector2(616, 65), 28, Cream);
             dLbl.alignment = TextAnchor.MiddleLeft;
-            var rLbl = Label("Premio", card, "Recompensa: " + rewardText, new Vector2(-132, -32), new Vector2(616, 36), 23, Mint, true);
+            var rLbl = Label("Premio", card, rewardText, new Vector2(-132, -47), new Vector2(616, 41), 26, Mint, true);
             rLbl.alignment = TextAnchor.MiddleLeft;
 
             // Progress rail
-            var rail = Rect("BarraProgreso", card, new Vector2(-132, -68), new Vector2(610, 14));
+            var rail = Rect("BarraProgreso", card, new Vector2(-132, -82), new Vector2(610, 14));
             AddArt(rail, null, new Color32(22, 18, 42, 235));
             var fill = Rect("RellenoProgreso", rail, new Vector2(-303, 0), new Vector2(606, 10));
             fill.pivot = new Vector2(0f, 0.5f);
             fill.localScale = new Vector3(Mathf.Clamp01((float)progress / Mathf.Max(1, target)), 1f, 1f);
             AddArt(fill, null, claimed ? Mint : ready ? GoldStar : NovvinAqua);
 
-            var btn = MakeButton(btnName, card, new Vector2(316, 0), new Vector2(246, 86),
+            if (!ready && !claimed)
+            {
+                MakeButton("Ir a " + btnName, card, new Vector2(316, 0), new Vector2(246, 97),
+                    Moss, () => FollowMission(stop), out var go);
+                go.text = stop switch
+                {
+                    MissionStop.Team => "Equipo", MissionStop.Orchard => "Huerto", MissionStop.Challenges => "Desafíos",
+                    MissionStop.Events => "Eventos", MissionStop.Boutique => "Boutique", MissionStop.Mastery => "Maestría",
+                    MissionStop.Modes => "Modos", _ => "Campaña"
+                };
+                go.fontSize = go.resizeTextMaxSize = 33;
+                return;
+            }
+            var btn = MakeButton(btnName, card, new Vector2(316, 0), new Vector2(246, 97),
                 ready ? Saffron : DeepTeal, onClaim, out var btnLbl);
             btn.interactable = ready;
-            ApplyButtonSkin(btn, claimed ? "BtnJade" : ready ? "BtnGold" : "TabInactive",
-                ready || claimed ? Color.white : new Color32(180, 184, 210, 220), darkText: ready);
-            btnLbl.text = claimed ? "Cobrado ✓" : ready ? "Cobrar" : $"{Mathf.Min(progress, target)}/{target}";
-            btnLbl.fontSize = btnLbl.resizeTextMaxSize = 27;
+            ApplyButtonSkin(btn, claimed ? "TabInactive" : "BtnGold", darkText: ready);
+            btnLbl.text = claimed ? "Cobrado" : "Cobrar";
+            btnLbl.fontSize = btnLbl.resizeTextMaxSize = 36;
         }
 
         private static string FormatMissionReward(MissionSpec m)
@@ -319,7 +411,8 @@ namespace CapyMergeDefense.Core
         {
             if (_lobbyMissionsBtnLabel == null || _profile == null) return;
             int ready = MissionsAndAlbumCatalog.TotalClaimableCount(_profile, _catalogOrder, UtcDay());
-            _lobbyMissionsBtnLabel.text = ready > 0 ? $"Misiones ({ready})" : "Misiones";
+            _readyCount.text = ready.ToString();
+            _readyCount.transform.parent.gameObject.SetActive(ready > 0);
         }
 
         // Gameplay progression hooks for Missions & Achievements
@@ -406,7 +499,7 @@ namespace CapyMergeDefense.Core
             var aHost = Rect("Contenedor álbum", _albumPanel, new Vector2(0, -60), new Vector2(990, 1340));
             StretchPortraitBand(aHost, 200f, 64f);
             _albumListContent = VerticalHubList(aHost, "Lista álbum", Vector2.zero, new Vector2(980, 1320), 1520f);
-            var aScroll = (RectTransform)_albumListContent.parent.parent;
+            var aScroll = (RectTransform)_albumListContent.parent;
             aScroll.anchorMin = Vector2.zero;
             aScroll.anchorMax = Vector2.one;
             aScroll.offsetMin = Vector2.zero;

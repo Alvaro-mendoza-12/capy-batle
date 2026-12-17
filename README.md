@@ -2,13 +2,21 @@
 
 Proyecto de desarrollo de Unity para Windows y móvil. El cliente parte de la beta 15 que conserva santuario, colección y defensa por oleadas. **Castillos del Cielo** añade una arena local en tercera persona con 15 bots. La partida se calcula en el dispositivo y se puede iniciar como invitado.
 
-![Partida real de Castillos del Cielo en Unity con cámara horizontal](docs/Castillos-Atalaya.jpg)
+![Recorrido de la campaña y los menús en Unity](docs/Travesia.jpg)
+
+## Campaña y vida a bordo
+
+Entra como invitado y pulsa **Campaña** en cubierta para elegir una región y un nivel. El sello naranja indica la etapa seleccionada. Las estrellas guardan tu mejor resultado. En **1-01** invoca dos arqueros y toca uno y después el otro para fusionarlos. También puedes arrastrarlos. Prueba a fusionarlos sobre el molino. La primera fusión allí en cada oleada frena al grupo y devuelve 8 de maná. Toca el pájaro que lleva un paquete para recibir hasta 6 de maná una vez por oleada en los niveles de una sola ruta.
+
+Las misiones sin completar incluyen un acceso a la actividad correspondiente. Al cumplir el objetivo, el mismo espacio permite recoger el premio. **Cofre** distingue el oro acumulado durante tu ausencia del regalo diario. La **Boutique** permite probar cosméticos y el **Mercado** reúne los paquetes y canjes. Las compras con dinero requieren la plataforma de facturación correspondiente.
+
+En Windows conserva el ejecutable, sus bibliotecas y la carpeta de datos juntos. Elige **Iniciar partida** para acceder al prototipo de Castillos, separado de la campaña. La nueva versión de ese modo se integrará más adelante.
 
 ## Jugar desde Unity
 
 1. Abre `unity_project` con Unity 6000.3.29f1. Deja que se importen las texturas y los shaders.
 2. Abre [ThermalGrove](unity_project/Assets/_Project/Scenes/ThermalGrove.unity) y pulsa Play con una vista vertical 9:16.
-3. Entra como invitado. En cubierta, elige **Iniciar partida** y selecciona Brasa, Escarcha o Céfiro. La partida cambia a **horizontal**. En el editor elige una vista 16:9 al entrar en la arena. Windows cambia las dimensiones si la ventana era vertical y las recupera al salir. En pantalla táctil aparecen dos palancas. Para la campaña usa **Mapa**. El selector **Modos** conserva los desafíos anteriores.
+3. Entra como invitado. Para probar la arena local elige **Iniciar partida** y selecciona Brasa, Escarcha o Céfiro. La partida cambia a **horizontal**. En el editor elige una vista 16:9 al entrar en la arena. Windows cambia las dimensiones si la ventana era vertical y las recupera al salir. En pantalla táctil aparecen dos palancas. El selector **Modos** conserva los desafíos anteriores.
 
 | Acción en Castillos | Windows | Pantalla táctil |
 | --- | --- | --- |

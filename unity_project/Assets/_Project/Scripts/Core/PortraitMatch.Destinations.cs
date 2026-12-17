@@ -36,20 +36,20 @@ namespace CapyMergeDefense.Core
         private void CreateRefugeDestinations()
         {
             _destinationPanel = HubDestination("Paisajes del refugio", out var panel);
-            Label("Título", panel, "Paisajes del refugio", new Vector2(-32, 530), new Vector2(826, 100), 63, Cream, true);
-            AddClose("Cerrar paisajes", panel, 423, 539, () => _destinationPanel.gameObject.SetActive(false));
-
+            AddHeaderRibbon(panel, "Paisajes", new Vector2(-41, 736), new Vector2(827, 105), 62);
+            AddClose("Cerrar paisajes", panel, 432, 736, () => _destinationPanel.gameObject.SetActive(false));
+            var climates = new[]{FlightWeather.Sky.Deck,FlightWeather.Sky.Alpine,FlightWeather.Sky.Gale};
             for (int i = 0; i < RefugeNames.Length; i++)
             {
                 int destination = i;
-                var card = HubCard(RefugeNames[i], panel, new Vector2(0, 306 - i * 302), new Vector2(910, 257), HubSlate, HubAmber);
-                ScenePreview(card, i == 0 ? FlightArt("Port") : StoryImage(RefugeArt[i]), new Vector2(-255, 0), new Vector2(330, 216));
-                Label("Paisaje", card, RefugeNames[i], new Vector2(170, 55), new Vector2(455, 72), 43, Cream, true);
-                _destinationButtons[i] = MakeButton("Ir a " + RefugeNames[i], card, new Vector2(170, -55),
-                    new Vector2(412, 94), Moss, () => SelectRefugeDestination(destination), out var entry);
+                var card = HubCard(RefugeNames[i], panel, new Vector2(0, 411 - i * 426), new Vector2(950, 396), HubSlate, HubAmber);
+                Postcard(card,"Harbors",1,4,i,new Vector2(0,62),new Vector2(906,226),climates[i]);
+                FlightDispatchLabel(card, RefugeNames[i],new Vector2(-153,-111),new Vector2(532,78),54,Cream);
+                _destinationButtons[i] = MakeButton("Ir a " + RefugeNames[i], card, new Vector2(289, -111),
+                    new Vector2(287, 99), Moss, () => SelectRefugeDestination(destination), out var entry);
                 entry.text = "Visitar";
             }
-            _destinationCaption = Label("Paisaje actual", panel, "", new Vector2(0, -519), new Vector2(876, 79), 36, HubAccent, true);
+            _destinationCaption = Label("Paisaje actual", panel, "", new Vector2(0, -738), new Vector2(901, 77), 34, NovvinAqua, true);
             int preference = _profile.journey.homeScene;
             _refugeDestination = Mathf.Clamp(preference >= 0 ? preference :
                 PlayerPrefs.GetInt("CAPY_REFUGE_DESTINATION", 0), 0, RefugeNames.Length - 1);
@@ -82,7 +82,7 @@ namespace CapyMergeDefense.Core
             _juncoScenery.gameObject.SetActive(junco);
             if (!junco) _seasonalLandscape.texture = StoryImage(RefugeArt[_refugeDestination]);
             _lodgeDoor.gameObject.SetActive(false);
-            _enterHouse.GetComponent<RectTransform>().anchoredPosition = new Vector2(-412, 245);
+            _enterHouse.GetComponent<RectTransform>().anchoredPosition = new Vector2(-385, 245);
             _refugeTitle.text = RefugeNames[_refugeDestination].ToUpperInvariant();
             _destinationCaption.text = $"Paisaje actual · {RefugeNames[_refugeDestination]}";
             _beachPlayer.gameObject.SetActive(beach);
@@ -94,7 +94,13 @@ namespace CapyMergeDefense.Core
                 if (camper.Shadow != null) camper.Shadow.gameObject.SetActive(!beach);
             }
             for (int i = 0; i < _destinationButtons.Length; i++)
-                _destinationButtons[i].interactable = i != _refugeDestination;
+            {
+                var button = _destinationButtons[i];
+                bool here = i == _refugeDestination;
+                button.interactable = !here;
+                ApplyButtonSkin(button,here ? "BtnGold" : "BtnJade");
+                button.GetComponentInChildren<Text>(true).text = here ? "Estás aquí" : "Visitar";
+            }
             ApplyEquippedSkinVisual();
         }
 

@@ -58,11 +58,24 @@ namespace CapyMergeDefense.Core
         private void DeckShortcut(Text caption, string title, int icon)
         {
             var node = (RectTransform)caption.transform.parent;
-            node.GetComponent<Image>().color = FlightInk;
-            FlightIcon(node, icon, new Vector2(0, 17), 71);
-            caption.rectTransform.anchoredPosition = new Vector2(0, -32);
-            caption.rectTransform.sizeDelta = new Vector2(165, 37);
-            caption.fontSize = caption.resizeTextMaxSize = 26;
+            bool dock = node.anchoredPosition.y < -500;
+            Glaze(node.GetComponent<Image>(),dock ? Finish.Brass : Finish.Glass);
+            if (dock)
+            {
+                FlightIcon(node, icon, new Vector2(0,22),92);
+                caption.rectTransform.anchoredPosition = new Vector2(0,-34);
+                caption.rectTransform.sizeDelta = new Vector2(160,45);
+            }
+            else
+            {
+                node.sizeDelta = new Vector2(228,102);
+                node.anchoredPosition = new Vector2(-385,node.anchoredPosition.y);
+                FlightIcon(node,icon,new Vector2(-69,0),79);
+                caption.rectTransform.anchoredPosition = new Vector2(36,2);
+                caption.rectTransform.sizeDelta = new Vector2(139,66);
+                caption.alignment = TextAnchor.MiddleLeft;
+            }
+            caption.fontSize = caption.resizeTextMaxSize = 31;
             caption.text = title;
         }
 
@@ -84,7 +97,8 @@ namespace CapyMergeDefense.Core
             _homeGems = MakeCurrencyButton("Gemas", new Vector2(251, 877), Sigil.Gem, HubAccent, () => OpenWallet(true));
             var gear = MakeButton("Ajustes", _home, new Vector2(443,877), new Vector2(108,90), DeepTeal, OpenSettings, out _);
             PinPortraitEdge((RectTransform)gear.transform, true);
-            FlightIcon(gear.transform, 6, Vector2.zero, 75);
+            Glaze((Image)gear.targetGraphic, Finish.Glass);
+            FlightIcon(gear.transform, 6, Vector2.zero, 82);
             CreateLobbyIdentityChip();
 
             _homeBrand = Rect("Marca del refugio", _home, Vector2.zero, Vector2.zero).gameObject.AddComponent<CanvasGroup>();
@@ -98,7 +112,7 @@ namespace CapyMergeDefense.Core
                 OpenRefugeDestinations, out var change);
             DeckShortcut(change,"Paisajes",1);
             _offline = MakeButton("Cofre", _home, new Vector2(394,601), new Vector2(188,148), DeepTeal, OpenChest, out _offlineLabel);
-            _offline.targetGraphic.color = FlightInk;
+            Glaze((Image)_offline.targetGraphic, Finish.Hull);
             _deckChest = FlightIcon(_offline.transform, 7, new Vector2(0,34), 97);
             _offlineLabel.text = "Cofre";
             _offlineLabel.rectTransform.anchoredPosition = new Vector2(0,-15);
@@ -119,7 +133,7 @@ namespace CapyMergeDefense.Core
             }
             if (!_home.gameObject.activeInHierarchy || _hubPage != HubPage.Home) return;
             float cycle = time % 4f;
-            RewardCel(_deckChest,0,_offlineClaimable > 0 ? Mathf.Clamp((int)(cycle*6),0,3) : (cycle<.3f ? 1 : 0));
+            RewardCel(_deckChest,0,_deckRewardReady ? Mathf.Clamp((int)(cycle*6),0,3) : (cycle<.3f ? 1 : 0));
             if (_refugeDestination!=0) return;
             int pose = PilotSequence[(int)(time*6)%PilotSequence.Length];
             _pilot.uvRect = new Rect((pose%3)/3f+.001f,(1-pose/3)*.5f+.001f,1f/3f-.002f,.498f);

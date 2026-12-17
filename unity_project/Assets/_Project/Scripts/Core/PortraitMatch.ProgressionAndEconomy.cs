@@ -415,7 +415,7 @@ namespace CapyMergeDefense.Core
         private void RebuildRoadmapTabRows()
         {
             int count = MissionsAndAlbumCatalog.RoadmapGoals.Length;
-            _missionsListContent.sizeDelta = new Vector2(_missionsListContent.sizeDelta.x, count * 214f + 40f);
+            _missionsListContent.sizeDelta = new Vector2(_missionsListContent.sizeDelta.x, count * 239f + 16f);
             for (int i = 0; i < count; i++)
             {
                 int idx = i;
@@ -431,7 +431,7 @@ namespace CapyMergeDefense.Core
                 string detail = $"{goal.HowToAchieve} · {goal.UnlockBenefit}";
                 string rew = FormatRoadmapReward(goal);
                 AddMissionRow(i, $"{horizonTag} {goal.Title}", detail, prog, goal.Target, rew, claimed,
-                    () => ClaimRoadmapGoalAction(idx), "CobrarRuta_" + goal.Id);
+                    () => ClaimRoadmapGoalAction(idx), "CobrarRuta_" + goal.Id, GoalLocation(goal.Id));
             }
         }
 

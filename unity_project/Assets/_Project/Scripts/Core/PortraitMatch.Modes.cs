@@ -266,9 +266,8 @@ namespace CapyMergeDefense.Core
                 int sequence = panel.childCount;
                 var origin = new Vector2(sequence%2==0 ? -239 : 239, sequence<2 ? 287 : -234);
                 var tile = HubCard(title,panel,origin,new Vector2(451,493),HubSlate,HubAccent);
-                string cover = sequence switch { 0=>"Cover", 1=>"Sky", 2=>"Ice", _=>"Eclipse" };
-                var scene = AddArt(Rect("Vista de misión",tile,new Vector2(0,117),new Vector2(430,227)),FlightArt(cover),Color.white);
-                scene.uvRect = new UnityEngine.Rect(0,sequence==0?.31f:.38f,1,sequence<2?.30f:.53f);
+                Postcard(tile,"Quests",3,3,sequence,new Vector2(0,117),new Vector2(410,218),
+                    sequence == 3 ? FlightWeather.Sky.Cinders : FlightWeather.Sky.Meadow);
                 Label("Modo",tile,title,new Vector2(0,-32),new Vector2(422,69),49,Cream,true);
                 var rules = Label("Reglas",tile,desc,new Vector2(0,-103),new Vector2(405,78),27,Parchment);
                 MakeButton(buttonName,tile,new Vector2(0,-186),new Vector2(368,83),sequence==0?Saffron:Moss,onClick,out var action);
@@ -277,16 +276,11 @@ namespace CapyMergeDefense.Core
             }
             RectTransform card = HubCard(title, panel, new Vector2(0, y), new Vector2(946, 218), HubSlate,
                 tint == Clay || tint == Saffron ? HubAmber : HubAccent);
-            var emblem = icon switch
-            {
-                "UI/IconCards" => 5, "UI/IconFestival" => 3, "UI/IconCoin" => 12, "UI/IconMap" => 1,
-                "UI/IconHeart" => 14, "UI/IconMana" => 15, "UI/IconBoss" => 2, _ => 0
-            };
-            FlightIcon(card, emblem, new Vector2(-353, 0), 184);
-            var heading = Label("Modo", card, title, new Vector2(-37, 45), new Vector2(410, 74), 51, Cream, true);
+            Postcard(card,"Quests",3,3,3 + panel.childCount,new Vector2(-338,0),new Vector2(230,172));
+            var heading = Label("Modo", card, title, new Vector2(-7, 45), new Vector2(399, 74), 51, Cream, true);
             heading.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(heading, PlumInk, 2);
-            var description = Label("Reglas", card, desc, new Vector2(-37, -39), new Vector2(410, 88), 29, Parchment);
+            var description = Label("Reglas", card, desc, new Vector2(-7, -39), new Vector2(399, 88), 29, Parchment);
             description.alignment = TextAnchor.MiddleLeft;
             MakeButton(buttonName, card, new Vector2(312, 0), new Vector2(218, 98), Saffron, onClick, out Text play);
             SetHubAction(play, "Jugar");

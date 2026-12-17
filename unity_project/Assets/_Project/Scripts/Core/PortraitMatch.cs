@@ -362,6 +362,7 @@ namespace CapyMergeDefense.Core
                 CreateDefenderLifeBar(_units[i], slot);
             }
             CreateWeatherVane(seatsLayer);
+            CreateDelivery();
             dragLayer.SetAsLastSibling();
 
             FramedPlate("Encabezado", _battle, new Vector2(0, 789), new Vector2(1048, 298), Ink, NovvinAqua);
@@ -403,7 +404,7 @@ namespace CapyMergeDefense.Core
             _earlyWaveLabel.color = SummonReadyInk;
             var earlyOutline = _earlyWaveLabel.GetComponent<Outline>();
             if (earlyOutline != null) earlyOutline.enabled = false;
-            _earlyWaveBtn.targetGraphic.color = SummonReadyFill;
+            Glaze((Image)_earlyWaveBtn.targetGraphic,Finish.Sun);
             _earlyWaveBtn.gameObject.SetActive(false);
             _status = Label("Estado", _battle, "", new Vector2(0, -878), new Vector2(929, 56), 31, Cream);
             CreateDragGuideCaption();
@@ -689,6 +690,7 @@ namespace CapyMergeDefense.Core
         {
             if (!_playing || _matchPaused || _paused || BattleLessonHoldsWaves || delta <= 0f) return;
             _matchClock += delta;
+            TickDelivery();
             if (_matchClock >= MatchTimeLimit)
             {
                 bool won = _mode == DefenseMode.TimeTrial && _trialKills >= TrialKillTarget;
@@ -1346,7 +1348,7 @@ namespace CapyMergeDefense.Core
             _upgradeLabel.text = upgrade > 0 ? $"Escuadrón\nNv. {_economy.matchSummonLevel} · {upgrade}" : "Escuadrón\nNv. 4 · Máximo";
             RefreshBattleReadout();
             _upgrade.interactable = _playing && !_matchPaused && upgrade > 0 && _economy.currentMana >= upgrade;
-            _offlineAmount.text = _offlineClaimable > 0 ? $"+{_offlineClaimable:N0} oro" : "Ver estado";
+            RefreshDeckReward();
             _pauseButton.gameObject.SetActive(_playing);
             float progress = _plannedEnemies > 0 ? (_plannedEnemies - _remainingToSpawn - _enemies.Count) / (float)_plannedEnemies : 0;
             _progress.sizeDelta = new Vector2(886 * Mathf.Clamp01(progress), 0);

@@ -16,7 +16,6 @@ namespace CapyMergeDefense.Core
         private readonly Text[] _productBenefits = new Text[3];
         private readonly Text[] _productDescriptions = new Text[3];
         private readonly PortraitArtwork[] _productIcons = new PortraitArtwork[3];
-        private readonly List<RawImage> _offerArtwork = new List<RawImage>(6);
 
         private RectTransform FullHubPage(string name)
         {
@@ -30,9 +29,11 @@ namespace CapyMergeDefense.Core
             });
             if (bgTex != null)
             {
-                var bg = AddArt(Rect("Ilustración de sección", page, Vector2.zero, _stage.sizeDelta), bgTex, new Color32(82,113,142,255));
+                var bg = AddArt(Rect("Ilustración de sección", page, Vector2.zero, _stage.sizeDelta), bgTex, new Color32(136,162,188,255));
                 FillPortraitViewport(bg.rectTransform, bg);
                 bg.raycastTarget = true;
+                var haze = AddArt(Rect("Sombra ambiental", page, Vector2.zero, _stage.sizeDelta),null,new Color32(3,18,41,86));
+                FillPortraitViewport(haze.rectTransform, haze);
                 if (name == "Catálogo de la tienda" || name == "Boutique del Santuario")
                     Weather(page,FlightWeather.Sky.Meadow);
             }
@@ -99,13 +100,10 @@ namespace CapyMergeDefense.Core
                     int row = i / 2;
                     var card = HubCard(product.sku, _offersGroup, new Vector2(column == 0 ? -236 : 236, 356 - 412 * row),
                         new Vector2(449, 383), HubSlate, i == 0 ? HubAmber : HubAccent);
-                    var art = AddArt(Rect("Ilustración", card, new Vector2(0, 88), new Vector2(235, 149)),
-                        OfferArtwork(product), Color.white);
-                    art.preserveAspect = true;
-                    _offerArtwork.Add(art);
-                    var offerTitle = Label("Nombre", card, OfferTitle(product), new Vector2(0, -3), new Vector2(410, 57), 38, Cream, true);
+                    Postcard(card,"Tradewinds",2,3,column,new Vector2(0,99),new Vector2(407,148),FlightWeather.Sky.Deck);
+                    var offerTitle = Label("Nombre", card, OfferTitle(product), new Vector2(0, -5), new Vector2(410, 57), 41, Cream, true);
                     AddLabelOutline(offerTitle, PlumInk, 2);
-                    Label("Contenido", card, OfferContents(product), new Vector2(0, -64), new Vector2(367, 78), 24, Parchment);
+                    Label("Contenido", card, OfferContents(product), new Vector2(0, -64), new Vector2(390, 72), 26, Parchment);
                     MakeButton("Ver " + product.sku, card, new Vector2(0, -141), new Vector2(339, 73), i == 0 ? Saffron : Moss,
                         () => ShowProduct(product), out var view);
                     SetHubAction(view, "Ver paquete");
@@ -262,14 +260,6 @@ namespace CapyMergeDefense.Core
         {
             if (!_storePanel.gameObject.activeSelf) return;
             float amplitude = _effectsQuality == 0 ? 0 : 8;
-            for (int i = 0; i < _offerArtwork.Count; i++)
-            {
-                var image = _offerArtwork[i];
-                if (!image.gameObject.activeInHierarchy) continue;
-                float t = now * 1.8f + i * 1.6f;
-                image.rectTransform.anchoredPosition = new Vector2(0, 88 + Mathf.Sin(t) * amplitude);
-                image.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * .76f) * amplitude * .38f);
-            }
             if (_productPanel.gameObject.activeSelf && _productArtwork != null)
                 _productArtwork.rectTransform.anchoredPosition = new Vector2(0, 315 + Mathf.Sin(now * 2) * amplitude);
         }

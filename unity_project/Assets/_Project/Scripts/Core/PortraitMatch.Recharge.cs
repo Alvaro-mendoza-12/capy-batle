@@ -523,33 +523,13 @@ namespace CapyMergeDefense.Core
                 body.anchoredPosition = new Vector2(0, 837f - y);
                 PinPortraitEdge(body, upper: true);
             }
-            if (!UsesHubTheme(panel))
-            {
-                CedarButton(name, panel, new Vector2(x, y), new Vector2(85, 77), Cedar, close, out var woodMark);
-                woodMark.text = "×";
-                woodMark.fontSize = woodMark.resizeTextMaxSize = 52;
-                return;
-            }
-            Texture2D closeTex = V2Tex("UI/BtnClose");
-            if (closeTex != null)
-            {
-                var frame = Rect(name, panel, new Vector2(x, y), new Vector2(88, 88));
-                var img = frame.gameObject.AddComponent<Image>();
-                img.sprite = Sprite.Create(closeTex, new Rect(0, 0, closeTex.width, closeTex.height), Vector2.one * 0.5f, 100f);
-                img.preserveAspect = true;
-                img.raycastTarget = true;
-                var sh = frame.gameObject.AddComponent<Shadow>();
-                sh.effectColor = new Color(0.08f, 0.04f, 0.14f, 0.58f);
-                sh.effectDistance = new Vector2(0, -5);
-                var btn = frame.gameObject.AddComponent<Button>();
-                btn.targetGraphic = img;
-                frame.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(btn);
-                btn.onClick.AddListener(() => { _audioManager?.PlayUi("sfx_btn_back", 0.72f); close(); });
-                return;
-            }
-            MakeButton(name, panel, new Vector2(x, y), new Vector2(94, 94), Clay, close, out var mark);
+            var back = MakeButton(name, panel, new Vector2(x,y), new Vector2(90,86), DeepTeal, close, out var mark);
+            Glaze((Image)back.targetGraphic,Finish.Hull);
             mark.text = "×";
-            mark.fontSize = mark.resizeTextMaxSize = 52;
+            mark.color = FlightSun;
+            mark.font = _hubHeadingFont;
+            mark.rectTransform.anchoredPosition = new Vector2(0,6);
+            mark.fontSize = mark.resizeTextMaxSize = 57;
         }
 
         private void CreateAltarFragment(Transform altar)

@@ -323,7 +323,11 @@ namespace CapyMergeDefense.Core
             AddClose("Cerrar pausa", menu, 412, 385, ResumeMatch);
             Label("Título", menu, "Partida en pausa", new Vector2(0, 19), new Vector2(887, 111), 85, Cream, true);
             var standby = Label("Situación actual", menu, "", new Vector2(0, -71), new Vector2(882, 57), 32, NovvinAqua, true);
-            sleep.onShow = () => standby.text = $"{_battleTitle.text}    /    Oleada {_wave.currentWave}    /    {_matchDefeated} derrotados";
+            sleep.onShow = () =>
+            {
+                int left = Mathf.CeilToInt(Mathf.Max(0,MatchTimeLimit-_matchClock));
+                standby.text = $"{_battleTitle.text}   ·   Oleada {_wave.currentWave}   ·   {left/60}:{left%60:00} restantes   ·   {_matchDefeated} derrotados";
+            };
             MakeButton("Continuar", menu, new Vector2(0, -195), new Vector2(852, 127), Saffron, ResumeMatch, out var resume);
             resume.text = "Continuar";
             MakeButton("Volver al refugio", menu, new Vector2(225, -361), new Vector2(404, 96), DeepTeal, () => EndMatch(false, true), out var leave);

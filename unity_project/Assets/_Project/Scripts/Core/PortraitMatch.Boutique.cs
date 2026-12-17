@@ -55,7 +55,7 @@ namespace CapyMergeDefense.Core
         {
             // Full-screen safe-area Boutique
             _boutiquePanel = FullHubPage("Boutique del Santuario");
-            var topBar = CreateBoutiqueHeader(_boutiquePanel);
+            CreateBoutiqueHeader(_boutiquePanel);
 
             // 6 Category Filter Pills (2 crisp rows of 3 pills inside safe top area!)
             var tabsRoot = Rect("Filtros boutique", _boutiquePanel, new Vector2(0, 622), new Vector2(1010, 154));
@@ -76,9 +76,9 @@ namespace CapyMergeDefense.Core
 
             // Scrollable 2-column rich item grid stretched cleanly in the middle band!
             var listHost = Rect("Contenedor boutique", _boutiquePanel, new Vector2(0, -104), new Vector2(1000, 1140));
-            StretchPortraitBand(listHost, 404f, 152f);
+            StretchPortraitBand(listHost, 425f, 176f);
             _boutiqueGridContent = VerticalHubList(listHost, "Lista boutique", Vector2.zero, new Vector2(990, 1120), 1200f);
-            var scrollRt = (RectTransform)_boutiqueGridContent.parent.parent;
+            var scrollRt = (RectTransform)_boutiqueGridContent.parent;
             scrollRt.anchorMin = Vector2.zero;
             scrollRt.anchorMax = Vector2.one;
             scrollRt.offsetMin = Vector2.zero;
@@ -158,10 +158,7 @@ namespace CapyMergeDefense.Core
         {
             if (_offersGroup == null) return;
             var card = HubCard("Boutique comercial destacada", _offersGroup, new Vector2(0, -462), new Vector2(925, 372), HubSlate, HubAmber);
-            AddArt(Rect("Mini Samurái", card, new Vector2(-362, 54), Vector2.one * 134),
-                CosmeticTex("CapyV2/Cosmetics/skin_samurai") ?? HeroPortrait("mascot"), Color.white).preserveAspect = true;
-            AddArt(Rect("Mini Corona", card, new Vector2(-240, 54), Vector2.one * 102),
-                CosmeticTex("CapyV2/Cosmetics/hat_yuzu_crown") ?? V2Tex("UI/IconShop"), Color.white).preserveAspect = true;
+            Postcard(card,"Tradewinds",2,3,5,new Vector2(-308,57),new Vector2(256,186));
             var badge = Label("Etiqueta personalizacion", card, "PERSONALIZACIÓN Y ARMERÍA",
                 new Vector2(124, 120), new Vector2(600, 34), 21, NovvinAqua, true);
             badge.alignment = TextAnchor.MiddleLeft;
@@ -170,7 +167,7 @@ namespace CapyMergeDefense.Core
                 new Vector2(124, 72), new Vector2(600, 56), 34, GoldStar, true);
             t.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(t, PlumInk, 2);
-            var sub = Label("Sub boutique card", card, "18 cosméticos con vista previa en vivo + Skins del Santuario y 4 Armas de combate.",
+            var sub = Label("Sub boutique card", card, "Prueba 18 accesorios, combina atuendos y elige entre 4 armas.",
                 new Vector2(124, 2), new Vector2(600, 72), 24, Parchment);
             sub.alignment = TextAnchor.MiddleLeft;
             MakeButton("Abrir boutique comercial", card, new Vector2(-214, -108), new Vector2(408, 86),
@@ -179,7 +176,7 @@ namespace CapyMergeDefense.Core
             btnLbl.fontSize = btnLbl.resizeTextMaxSize = 30;
             MakeButton("Abrir vestidor del mercado", card, new Vector2(214, -108), new Vector2(408, 86),
                 Moss, OpenWardrobe, out var wardLbl);
-            wardLbl.text = "Skins y Armas";
+            wardLbl.text = "Trajes y armas";
             wardLbl.fontSize = wardLbl.resizeTextMaxSize = 30;
         }
 
@@ -222,7 +219,11 @@ namespace CapyMergeDefense.Core
         private void RebuildBoutiqueCategoryCards()
         {
             for (int i = 0; i < _boutiqueSpawnedCards.Count; i++)
-                if (_boutiqueSpawnedCards[i] != null) Destroy(_boutiqueSpawnedCards[i]);
+                if (_boutiqueSpawnedCards[i] != null)
+                {
+                    _boutiqueSpawnedCards[i].SetActive(false);
+                    Destroy(_boutiqueSpawnedCards[i]);
+                }
             _boutiqueSpawnedCards.Clear();
 
             var items = CosmeticCatalog.ByCategory(_boutiqueActiveCategory);
@@ -646,9 +647,11 @@ namespace CapyMergeDefense.Core
                 }
                 else
                 {
-                    Vector2 cPos = _livingCampers[0].Position;
+                    Vector2 cPos = _refugeDestination == 0 ? new Vector2(100,200) : _livingCampers[0].Position;
                     float floatUp = Mathf.Sin((_lobbyEmoteUntil - now) * 3.5f) * 5f;
                     _lobbyEmoteBubble.anchoredPosition = new Vector2(Mathf.Clamp(cPos.x, -300f, 300f), cPos.y + 178f + floatUp);
+                    float t = Mathf.Clamp01((2.6f - (_lobbyEmoteUntil - now)) * 4);
+                    _lobbyEmoteBubble.localScale = Vector3.one * (.75f + .25f*t + .18f*Mathf.Sin(Mathf.PI*t));
                 }
             }
 

@@ -79,10 +79,8 @@ namespace CapyMergeDefense.Core
         {
             float x = snow ? -242 : 242;
             var tile = HubCard(title, parent, new Vector2(x, -31), new Vector2(460, 486), HubSlate, HubAccent);
-            FlightPanorama(tile, snow ? "Ice" : "Port", new Vector2(0, 132), new Vector2(430, 190),
-                snow ? .82f : .59f, snow ? FlightWeather.Sky.Alpine : FlightWeather.Sky.Gale);
-            var actor = AddArt(Rect("Explorador", tile, new Vector2(0, 139), Vector2.one * 191), null, Color.white);
-            PostcardActor(actor, snow ? "enemy_GlacierFox_walk" : "capi_alchemist_walk");
+            Postcard(tile,"Tradewinds",2,3,snow ? 2 : 3,new Vector2(0,129),new Vector2(416,186),
+                snow ? FlightWeather.Sky.Alpine : FlightWeather.Sky.Gale);
             Label("Nombre", tile, title, new Vector2(0, 4), new Vector2(418, 65), 50, Cream, true);
             var details = Label("Reglas", tile, "", new Vector2(0, -75), new Vector2(419, 99), 28, Parchment);
             MakeButton(action, tile, new Vector2(0, -182), new Vector2(398, 84), Moss,

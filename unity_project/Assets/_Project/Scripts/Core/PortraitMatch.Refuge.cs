@@ -312,8 +312,11 @@ namespace CapyMergeDefense.Core
             _festivalStatus.text = $"Fusiona {FestivalGoal} pares · {_profile.festivalMerges}/{FestivalGoal}";
             _winterEventDetail.text = "5 oleadas · Tres carriles\nCartas con +2 de maná\n" +
                 (_profile.frostEventDay >= UtcDay() ? "Premio diario recogido" : $"+{FrostEventGold} oro al ganar");
-            _festivalRewardLabel.text = _profile.festivalClaimed ? "Premio recogido" : $"Recoger {FestivalGold} oro";
-            _festivalReward.interactable = !_profile.festivalClaimed && _profile.festivalMerges >= FestivalGoal;
+            bool available = !_profile.festivalClaimed && _profile.festivalMerges >= FestivalGoal;
+            _festivalReward.interactable = available;
+            ApplyButtonSkin(_festivalReward, available ? "BtnGold" : "TabInactive");
+            _festivalRewardLabel.text = _profile.festivalClaimed ? "Cobrado" :
+                available ? $"Cobrar {FestivalGold} oro" : $"Premio · {FestivalGold} oro";
             _floodLabel.text = _profile.floodRewardDay >= UtcDay()
                 ? "4 oleadas rápidas · Premio de hoy recogido"
                 : $"4 oleadas rápidas\n+{FloodGold} oro en la primera victoria del día";
@@ -400,6 +403,8 @@ namespace CapyMergeDefense.Core
             AnimateChestReveal(now);
             AnimateFireflyRescue(now);
             AnimateDefeatLights();
+            AnimateChart(now);
+            CheckDailyReset(now);
             AnimateAirMail(now);
             AnimatePresentationNovvinHook();
             AdvanceIntro(delta);
@@ -446,7 +451,7 @@ namespace CapyMergeDefense.Core
             {
                 _homeGold.text = $"{_economy.permanentGold:N0}";
                 _homeGems.text = $"{_economy.gems:N0}";
-                if (_homeLevel != null) _homeLevel.text = $"MAPA   {Data.JourneyRules.StageName(_economy.currentChapter)}";
+                if (_homeLevel != null) _homeLevel.text = $"Mapa   {Data.JourneyRules.StageName(_economy.currentChapter)}";
                 RefreshLobbyIdentityChip();
             }
             RefreshPulse();
@@ -483,6 +488,8 @@ namespace CapyMergeDefense.Core
 
         private void ReleasePresentationAssets()
         {
+            ReleaseEnamel();
+            if (_sealSprite != null) { Destroy(_sealSprite.texture); Destroy(_sealSprite); }
             Destroy(_surface);
             Destroy(_surfaceTexture);
             Destroy(_pulseTexture);

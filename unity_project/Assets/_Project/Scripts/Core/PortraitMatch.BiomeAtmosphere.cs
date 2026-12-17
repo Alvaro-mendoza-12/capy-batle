@@ -79,8 +79,9 @@ namespace CapyMergeDefense.Core
             EnsureBiomeWeatherLayer();
 
             bool isFrost = mode == DefenseMode.Frost;
-            bool isVolcano = _mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) == 4;
-            bool isEclipse = (_mode == DefenseMode.Campaign && Data.JourneyRules.Region(_routeLevel) >= 5) || _mode == DefenseMode.EclipseTower;
+            int biome = _mode == DefenseMode.Campaign ? (Data.JourneyRules.Region(_routeLevel)-1)%5 : -1;
+            bool isVolcano = biome == 3;
+            bool isEclipse = biome == 4 || _mode == DefenseMode.EclipseTower;
             bool isDesert = mode == DefenseMode.Desert && !isVolcano && !isEclipse;
             bool isJungle = mode == DefenseMode.Jungle;
 

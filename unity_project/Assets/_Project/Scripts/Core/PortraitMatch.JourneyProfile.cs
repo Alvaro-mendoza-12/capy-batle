@@ -278,7 +278,8 @@ namespace CapyMergeDefense.Core
                 int evolution = PlayerProgression.EvolutionStage(_profile, pet.Unit.unit_id);
                 bool owned = IsUnitUnlocked(pet.Unit);
                 pet.Card.anchoredPosition = new Vector2(-317 + i % 3 * 317, -107 - i / 3 * 222);
-                pet.Card.GetComponent<Image>().color = owned ? Color.white : new Color32(142, 146, 178, 210);
+                Glaze(pet.Card.GetComponent<Image>(), owned ? Finish.Brass : Finish.Tile);
+                pet.State.color = owned ? NovvinAqua : new Color32(192,216,230,255);
                 pet.State.text = !owned ? "Por descubrir" : evolution > 0 ? $"Nivel {level} · Evo. {evolution}" : $"Nivel {level}";
             }
         }

@@ -131,6 +131,29 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void FirstLevelAirMailCanOnlyBeClaimedOnceAndRespectsPause()
+        {
+            Press("Ver niveles desde inicio");
+            Press("Jugar nivel del mapa");
+            Press("Invocar");
+            Press("Invocar");
+            Tap(0);
+            Tap(1);
+            for (int i = 0; i < 70; i++) _game.AdvanceMatch(.05f);
+            var delivery=SceneButton("Correo de maná");
+            Assert.IsTrue(delivery.gameObject.activeInHierarchy);
+            float before=_economy.currentMana;
+            Press("Pausa");
+            delivery.onClick.Invoke();
+            Assert.AreEqual(before,_economy.currentMana);
+            Press("Continuar");
+            delivery.onClick.Invoke();
+            delivery.onClick.Invoke();
+            Assert.AreEqual(before+6,_economy.currentMana);
+            Assert.IsFalse(delivery.gameObject.activeSelf);
+        }
+
+        [Test]
         public void TwoTapsFuseOpeningPairAndPauseStopsCombat()
         {
             StartCampaign();
@@ -750,6 +773,29 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void MissionShortcutsLeadToTheirActualActivitiesWithoutStartingOrClaiming()
+        {
+            Press("Misiones desde inicio");
+            Press("Ir a CobrarDiaria_0");
+            Press("Cerrar mapa");
+            Press("Misiones desde inicio");
+            Press("TabMisiones_1");
+            Press("Ir a CobrarSemanal_1");
+            Press("Coleccion");
+            Press("Inicio");
+            Press("Misiones desde inicio");
+            Press("TabMisiones_1");
+            _root.GetComponentsInChildren<Button>().Single(b => b.name == "Ir a CobrarSemanal_2").onClick.Invoke();
+            Assert.IsTrue(SceneButton("Jugar taller frutal").gameObject.activeInHierarchy);
+            Press("Inicio");
+            Press("Misiones desde inicio");
+            Press("TabMisiones_2");
+            Press("Ir a CobrarLogro_ach_stylist");
+            Press("Cerrar boutique");
+            Assert.AreEqual(0, _economy.permanentGold);
+        }
+
+        [Test]
         public void DailyGiftPersistsAcrossAVisitAndCanOnlyBeClaimedOnce()
         {
             Press("Cofre");
@@ -881,14 +927,17 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(SceneButton("Iniciar ronda de cosecha").interactable);
         }
 
-        [TestCase(1, "Meadow", false)]
-        [TestCase(9, "Ice", false)]
-        [TestCase(12, "Ice", true)]
-        [TestCase(17, "Meadow", false)]
-        [TestCase(20, "Meadow", true)]
-        [TestCase(25, "Eclipse", false)]
-        [TestCase(28, "Eclipse", true)]
-        public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, string textureName, bool twoTowers)
+        // Pixel regions in Battlegrounds, read in row-major order from the top left.
+        [TestCase(1, 0, false)]
+        [TestCase(9, 1, false)]
+        [TestCase(12, 1, true)]
+        [TestCase(17, 2, false)]
+        [TestCase(20, 2, true)]
+        [TestCase(25, 3, false)]
+        [TestCase(28, 3, true)]
+        [TestCase(33, 3, false)]
+        [TestCase(41, 0, false)]
+        public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, int cell, bool twoTowers)
         {
             var saved = _save.LoadLocal();
             saved.chapter = stage;
@@ -897,7 +946,10 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Ver niveles desde inicio");
             Press("Jugar nivel del mapa");
             var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Isla");
-            Assert.AreEqual(textureName, arena.texture.name);
+            Assert.AreEqual("Battlegrounds", arena.texture.name);
+            Assert.IsTrue(arena.uvRect.Contains(new Vector2(cell % 2 == 0 ? .25f : .75f, cell < 2 ? .75f : .25f)));
+            Assert.Less(arena.uvRect.width, .50f);
+            Assert.Less(arena.uvRect.height, .525f);
             Assert.AreEqual(arena.texture.width,arena.texture.height);
             Assert.IsFalse(_root.GetComponentsInChildren<AirLaneGraphic>().Single().raycastTarget);
             Assert.AreEqual(twoTowers ? 0 : -1,_game.SpawnLane(1,0));
@@ -1175,7 +1227,9 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(FlightWeather.Sky.Alpine,weather.sky);
             Assert.IsFalse(weather.raycastTarget);
             Assert.IsFalse(mask.GetComponentsInChildren<RawImage>().Any(r=>r.name=="PropMushrooms"));
-            Assert.AreEqual("Ice",mask.GetComponentsInChildren<RawImage>().Single(r=>r.name=="Isla").texture.name);
+            var board=mask.GetComponentsInChildren<RawImage>().Single(r=>r.name=="Isla");
+            Assert.AreEqual("Battlegrounds",board.texture.name);
+            Assert.IsTrue(board.uvRect.Contains(new Vector2(.75f,.75f)));
         }
 
         [Test]

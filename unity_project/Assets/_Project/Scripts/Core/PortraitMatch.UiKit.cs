@@ -75,12 +75,11 @@ namespace CapyMergeDefense.Core
         };
 
         private Image IllustratedPanel(RectTransform frame, bool wooden)
-            => Surface(frame, wooden ? new Color32(34, 69, 86, 255) : FlightInk);
+            => Plaque(frame, wooden ? Finish.Brass : Finish.Hull);
 
         private Image IllustratedCardSurface(RectTransform frame, bool featured, bool indigoModal = false)
         {
-            var face = Surface(frame, indigoModal ? FlightInk : featured
-                ? new Color32(23, 76, 96, 251) : new Color32(19, 53, 76, 246));
+            var face = Plaque(frame, indigoModal ? Finish.Glass : featured ? Finish.Brass : Finish.Tile);
             var shadow = frame.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color32(2,19,38,115);
             shadow.effectDistance = new Vector2(0,-5);
@@ -95,18 +94,9 @@ namespace CapyMergeDefense.Core
             return "BtnMagic";
         }
 
-        private static Color FlightTint(string key) => key switch
-        {
-            "BtnGold" => FlightSun,
-            "BtnJade" => new Color32(0, 119, 120, 255),
-            "BtnCoral" => new Color32(209, 66, 38, 255),
-            "TabInactive" => new Color32(31, 59, 82, 255),
-            _ => new Color32(23, 89, 128, 255)
-        };
-
         private Image IllustratedButtonSurface(RectTransform frame, Color tint)
         {
-            var face = Surface(frame, FlightTint(ButtonSkinFor(tint)));
+            var face = Plaque(frame, FinishFor(ButtonSkinFor(tint)));
             var shadow = frame.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color32(3, 24, 39, 164);
             shadow.effectDistance = new Vector2(0, -5);
@@ -120,9 +110,8 @@ namespace CapyMergeDefense.Core
             button.transition = Selectable.Transition.None;
             if (button.targetGraphic is Image img)
             {
-                img.sprite = RoundedSurface();
-                img.type = Image.Type.Sliced;
-                img.color = FlightTint(uiKey) * (tint ?? Color.white);
+                Glaze(img, FinishFor(uiKey));
+                img.color = tint ?? Color.white;
                 img.CrossFadeColor(Color.white, 0f, true, true);
             }
             var label = button.GetComponentInChildren<Text>(true);
@@ -157,7 +146,9 @@ namespace CapyMergeDefense.Core
         private RectTransform AddHeaderRibbon(Transform parent, string title, Vector2 at, Vector2 size, int fontSize = 52)
         {
             var holder = Rect("Cinta " + title, parent, at, size);
-            Surface(Rect("Distintivo", holder, new Vector2(-size.x * .46f,0),new Vector2(12,size.y*.58f)), FlightSun);
+            CompassMark(holder, new Vector2(-size.x * .46f,0), Mathf.Min(39, size.y * .32f));
+            Surface(Rect("Filete", holder,new Vector2(-size.x*.46f,-size.y*.30f),new Vector2(5, size.y*.13f)),FlightSun);
+            Surface(Rect("Filete", holder,new Vector2(-size.x*.46f,size.y*.30f),new Vector2(5, size.y*.13f)),FlightSun);
             var lbl = Label("Título", holder, title.ToUpperInvariant(), new Vector2(size.x*.04f, 0),
                 new Vector2(size.x * .9f, size.y), fontSize + 14, Cream, true);
             lbl.font = _flightFont;
@@ -380,7 +371,7 @@ namespace CapyMergeDefense.Core
         private void Update()
         {
             bool interactable = _button != null && _button.interactable;
-            float target = !interactable ? 0.985f : _pressed ? 0.935f : _hovered ? 1.035f : 1f;
+            float target = !interactable ? 0.985f : _pressed ? 0.948f : _hovered ? 1.018f : 1f;
             if (Mathf.Abs(_scale - target) < 0.001f && Mathf.Abs(_velocity)<.01f) return;
             float dt = Mathf.Min(.033f,Time.unscaledDeltaTime);
             _velocity += (target - _scale)*540*dt;

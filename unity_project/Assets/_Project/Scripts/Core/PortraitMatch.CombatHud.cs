@@ -4,47 +4,10 @@ using UnityEngine.UI;
 
 namespace CapyMergeDefense.Core
 {
-    [RequireComponent(typeof(CanvasRenderer))]
-    internal sealed class CombatPlateGraphic : MaskableGraphic
-    {
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear();
-            Rect rect = GetPixelAdjustedRect();
-            float cut = Mathf.Min(22,rect.height*.20f);
-            float l = rect.xMin, r = rect.xMax, b = rect.yMin, t = rect.yMax;
-            AddQuad(mesh,l+cut,b,r-cut,t,color);
-            AddQuad(mesh,l,b,l+cut,t-cut,color);
-            AddQuad(mesh,r-cut,b+cut,r,t,color);
-            int start = mesh.currentVertCount;
-            mesh.AddVert(new Vector2(l,t-cut),color,Vector2.zero);
-            mesh.AddVert(new Vector2(l+cut,t),color,Vector2.zero);
-            mesh.AddVert(new Vector2(l+cut,t-cut),color,Vector2.zero);
-            mesh.AddVert(new Vector2(r-cut,b),color,Vector2.zero);
-            mesh.AddVert(new Vector2(r-cut,b+cut),color,Vector2.zero);
-            mesh.AddVert(new Vector2(r,b+cut),color,Vector2.zero);
-            mesh.AddTriangle(start,start+1,start+2);
-            mesh.AddTriangle(start+3,start+4,start+5);
-        }
-
-        private static void AddQuad(VertexHelper mesh, float left, float bottom, float right, float top, Color shade)
-        {
-            int vertex = mesh.currentVertCount;
-            mesh.AddVert(new Vector2(left, bottom), shade, Vector2.zero);
-            mesh.AddVert(new Vector2(left, top), shade, Vector2.zero);
-            mesh.AddVert(new Vector2(right, top), shade, Vector2.zero);
-            mesh.AddVert(new Vector2(right, bottom), shade, Vector2.zero);
-            mesh.AddTriangle(vertex, vertex + 1, vertex + 2);
-            mesh.AddTriangle(vertex + 2, vertex + 3, vertex);
-        }
-    }
-
     public sealed partial class PortraitMatch
     {
         private Text _summonCostCaption, _summonAvailabilityCaption;
-        private static readonly Color SummonReadyFill = new Color32(246, 186, 58, 255);
         private static readonly Color SummonReadyInk = new Color32(44, 26, 56, 255);
-        private static readonly Color SummonBlockedFill = new Color32(28, 65, 86, 255);
         private static readonly Color SummonBlockedHint = new Color32(255, 212, 118, 255);
 
         private Button MakeClassicSummonButton(Transform parent)
@@ -83,7 +46,9 @@ namespace CapyMergeDefense.Core
             bool hasSpace = readyToAct && _grid.FindFirstEmptySlot() >= 0;
             bool available = readyToAct && canAfford && hasSpace;
             _summon.interactable = available;
-            _summon.targetGraphic.color = available ? SummonReadyFill : SummonBlockedFill;
+            var face=(Image)_summon.targetGraphic;
+            var finish=available ? Finish.Sun : Finish.Tile;
+            if (face.sprite!=Enamel(finish)) Glaze(face,finish);
             _summonLabel.color = available ? SummonReadyInk : Cream;
             _summonCostCaption.color = available ? SummonReadyInk : NovvinAqua;
             _summonAvailabilityCaption.color = available ? SummonReadyInk : SummonBlockedHint;
@@ -100,9 +65,7 @@ namespace CapyMergeDefense.Core
         private void AddCombatPanel(string name, Transform parent, Vector2 position, Vector2 size)
         {
             var node = Rect(name, parent, position, size);
-            var plate = node.gameObject.AddComponent<CombatPlateGraphic>();
-            plate.color = new Color32(8, 32, 53, 239);
-            plate.raycastTarget = false;
+            Plaque(node,Finish.Hull);
             var sh = node.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0.04f, 0.02f, 0.10f, 0.62f);
             sh.effectDistance = new Vector2(0, -8);
@@ -112,10 +75,8 @@ namespace CapyMergeDefense.Core
             Color action, UnityAction click, out Text label)
         {
             var node = Rect(name, parent, position, size);
-            var plate = node.gameObject.AddComponent<CombatPlateGraphic>();
-            plate.color = action == Moss ? new Color32(36, 134, 98, 255)
-                : action == Clay ? new Color32(198, 68, 39, 255)
-                : new Color32(16, 116, 133, 255);
+            var plate = Plaque(node,FinishFor(ButtonSkinFor(action)));
+            plate.raycastTarget=true;
             var sh = node.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0.05f, 0.03f, 0.12f, 0.56f);
             sh.effectDistance = new Vector2(0, -5);

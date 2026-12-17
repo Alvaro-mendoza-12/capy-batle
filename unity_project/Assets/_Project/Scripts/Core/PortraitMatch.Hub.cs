@@ -27,6 +27,7 @@ namespace CapyMergeDefense.Core
         private Text _dailyClaimLabel, _dailyInfo;
         private long _lastChestClaim;
         private RawImage _chestPreview;
+        private RectTransform _chestFill;
         private float _chestOpenedAt;
         private HubPage _hubPage;
 
@@ -116,29 +117,30 @@ namespace CapyMergeDefense.Core
         private void CreateHubNavigation()
         {
             _hubNav = FramedPlate("Navegación principal", _stage, new Vector2(0, -879),
-                new Vector2(1032, 138), Ink, NovvinAqua);
+                new Vector2(1032, 150), Ink, NovvinAqua);
             PinPortraitEdge(_hubNav, upper: false);
-            AddHubTab(HubPage.Home, "Inicio", "UI/IconHeart");
-            AddHubTab(HubPage.Battles, "Modos", "UI/IconMap");
-            AddHubTab(HubPage.Team, "Equipo", "UI/IconTeam");
-            AddHubTab(HubPage.Events, "Eventos", "UI/IconFestival");
-            AddHubTab(HubPage.Market, "Mercado", "UI/IconShop");
-            AddHubTab(HubPage.Profile, "Perfil", "UI/IconCards");
+            AddHubTab(HubPage.Team, "Equipo");
+            AddHubTab(HubPage.Battles, "Modos");
+            AddHubTab(HubPage.Home, "Inicio");
+            AddHubTab(HubPage.Market, "Mercado");
+            AddHubTab(HubPage.Events, "Eventos");
+            AddHubTab(HubPage.Profile, "Perfil");
         }
 
-        private void AddHubTab(HubPage page, string title, string icon)
+        private readonly RawImage[] _navIcons = new RawImage[6];
+        private readonly Text[] _navNames = new Text[6];
+
+        private void AddHubTab(HubPage page, string title)
         {
             int index = (int)page;
-            int order = page switch { HubPage.Team => 0, HubPage.Battles => 1, HubPage.Home => 2,
-                HubPage.Market => 3, HubPage.Events => 4, _ => 5 };
-            float x = (order - 2.5f) * 168;
-            var tab = Rect(page == HubPage.Battles ? "Batallas" : title, _hubNav, new Vector2(x, 2), new Vector2(159, 120));
-            var face = Surface(tab, new Color32(46, 36, 84, 215));
+            float x = (_hubNav.childCount - 2.5f) * 166;
+            var tab = Rect(page == HubPage.Battles ? "Batallas" : title, _hubNav, new Vector2(x, 2), new Vector2(162, 122));
+            var face = Plaque(tab,Finish.Brass);
             face.raycastTarget = true;
-            _hubIndicators[index] = Surface(Rect("Sección seleccionada", tab, new Vector2(0, -49), new Vector2(114, 7)), NovvinAqua);
-            FlightIcon(tab, index, new Vector2(0, 20), 72);
-            var lbl = Label("Nombre", tab, title, new Vector2(0, -28), new Vector2(155, 40), 30, Cream, true);
-            AddLabelOutline(lbl, PlumInk, 2);
+            _hubIndicators[index] = Surface(Rect("Sección seleccionada", tab, new Vector2(0, -52), new Vector2(69, 5)), FlightSun);
+            _navIcons[index] = FlightIcon(tab, index, new Vector2(0, 23), 85);
+            _navNames[index] = Label("Nombre", tab, title, new Vector2(0, -26), new Vector2(155, 44), 29, Cream, true);
+            AddLabelOutline(_navNames[index], PlumInk, 2);
             var button = tab.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
             button.transition = Selectable.Transition.None;
@@ -159,7 +161,7 @@ namespace CapyMergeDefense.Core
             CloseHubOverlays();
             switch (page)
             {
-                case HubPage.Home: _audioManager?.SetMusic(Audio.MusicTrack.Refuge); break;
+                case HubPage.Home: RefreshLobbyMissionsBadge(); _audioManager?.SetMusic(Audio.MusicTrack.Refuge); break;
                 case HubPage.Battles: SwitchBattleList(false); RefreshBattleMenu(); break;
                 case HubPage.Team: SelectCampTabIndex(0); break;
                 case HubPage.Events: SelectEventTab(false); RollFestivalDay(); RefreshFestival(); _audioManager?.SetMusic(Audio.MusicTrack.EventFestival); break;
@@ -170,7 +172,10 @@ namespace CapyMergeDefense.Core
             {
                 var tab = _hubButtons[i];
                 var active = i == (int)page;
-                tab.targetGraphic.color = active ? new Color32(12, 112, 125, 255) : Color.clear;
+                tab.targetGraphic.color = active ? Color.white : Color.clear;
+                _navNames[i].color = active ? FlightSun : Cream;
+                _navIcons[i].rectTransform.anchoredPosition = new Vector2(0, active ? 43 : 23);
+                _navIcons[i].rectTransform.sizeDelta = Vector2.one * (active ? 110 : 78);
                 _hubIndicators[i].enabled = active;
             }
             _hubNav.gameObject.SetActive(true);
@@ -297,13 +302,17 @@ namespace CapyMergeDefense.Core
         private void CreateHubOverlays()
         {
             _chestPanel = HubDestination("Cofre del refugio", out var chest);
-            _chestPreview = AddV2Icon(chest, "Props/PropChest", new Vector2(0, 446), Vector2.one * 214);
-            var cTitle = Label("Título", chest, "Cofre del refugio", new Vector2(0, 315), new Vector2(880, 85), 61, GoldStar, true);
-            AddLabelOutline(cTitle, PlumInk, 3);
-            _chestTotal = Label("Saldo del cofre", chest, "", new Vector2(0, 212), new Vector2(868, 105), 73, NovvinAqua, true);
-            AddLabelOutline(_chestTotal, PlumInk, 3);
-            _chestInfo = Label("Estado del cofre", chest, "", new Vector2(0, 112), new Vector2(825, 97), 34, Parchment);
-            _chestClaim = MakeButton("Recoger el cofre", chest, new Vector2(0, -9), new Vector2(754, 100), Moss,
+            AddHeaderRibbon(chest, "Cofre del refugio", new Vector2(-43, 728), new Vector2(832,122),58);
+            var vault = HubCard("Tesoro de la bahía",chest,new Vector2(0,209),new Vector2(951,795),HubSlate,HubAmber);
+            Postcard(vault,"Harbors",1,4,3,new Vector2(0,256),new Vector2(904,231),FlightWeather.Sky.Meadow);
+            _chestPreview = FlightIcon(vault,7,new Vector2(-316,49),242);
+            _chestTotal = Label("Saldo del cofre", vault, "", new Vector2(116, 71), new Vector2(566, 105), 77, GoldStar, true);
+            _chestInfo = Label("Estado del cofre",vault,"",new Vector2(111,-39),new Vector2(621,109),34,Parchment);
+            Surface(Rect("Capacidad de la bodega", vault, new Vector2(0,-158),new Vector2(810,28)),FlightInk);
+            _chestFill = Rect("Oro almacenado", vault,new Vector2(-400,-158),new Vector2(800,18));
+            _chestFill.pivot = new Vector2(0,.5f);
+            Surface(_chestFill,FlightSun);
+            _chestClaim = MakeButton("Recoger el cofre", vault, new Vector2(0, -274), new Vector2(816, 108), Moss,
                 () =>
                 {
                     if (!ClaimOffline()) return;
@@ -311,14 +320,17 @@ namespace CapyMergeDefense.Core
                     RefreshChest();
                 }, out _chestClaimLabel);
             SetHubAction(_chestClaimLabel, "Recoger");
-            var daily = HubCard("Regalo diario", chest, new Vector2(0, -293), new Vector2(852, 377), HubSlate, HubAmber);
+            var daily = HubCard("Regalo diario", chest, new Vector2(0, -438), new Vector2(951, 403), HubSlate, HubAmber);
             AddV2Icon(daily, "UI/IconCoin", new Vector2(-285, 96), new Vector2(77, 78));
             var dTitle = Label("Título", daily, "Regalo diario", new Vector2(34, 101), new Vector2(602, 72), 48, GoldStar, true);
             AddLabelOutline(dTitle, PlumInk, 2);
             _dailyInfo = Label("Contenido", daily, "", new Vector2(0, 11), new Vector2(793, 83), 34, Parchment);
             _dailyClaim = MakeButton("Recoger regalo diario", daily, new Vector2(0, -106), new Vector2(727, 94), Saffron,
                 ClaimDailyChest, out _dailyClaimLabel);
-            AddClose("Cerrar cofre", chest, 426, 541, () => _chestPanel.gameObject.SetActive(false));
+            MakeButton("Misiones del cofre",chest,new Vector2(0,-744),new Vector2(820,103),DeepTeal,
+                () => { _chestPanel.gameObject.SetActive(false); OpenMissionsPanel(); },out var more);
+            more.text = "Ver misiones y recompensas";
+            AddClose("Cerrar cofre", chest, 426, 728, () => _chestPanel.gameObject.SetActive(false));
 
             _walletPanel = HubDestination("Monedas del refugio", out var wallet);
             _walletIcon = AddV2Icon(wallet, "UI/IconCoin", new Vector2(0, 393), new Vector2(125, 125));
@@ -373,6 +385,7 @@ namespace CapyMergeDefense.Core
             _dailyInfo.text = dailyReady ? "Disponible hoy · 5 frutas y 1 semilla extra" : "Vuelve mañana para otro regalo.";
             long amount = _offlineClaimable;
             _chestTotal.text = $"{amount:N0} oro";
+            _chestFill.sizeDelta = new Vector2(800 * Mathf.Clamp01(amount / (8f*_economy.OfflineGoldPerHour)),18);
             string rate = $"{_economy.OfflineGoldPerHour:N0} oro por hora · Máximo de 8 h";
             _chestInfo.text = _lastChestClaim > 0 ? $"Recogiste {_lastChestClaim:N0} de oro.\n{rate}"
                 : amount > 0 ? $"Acumulado en tu ausencia\n{rate}" : $"Se llena mientras estás fuera.\n{rate}";

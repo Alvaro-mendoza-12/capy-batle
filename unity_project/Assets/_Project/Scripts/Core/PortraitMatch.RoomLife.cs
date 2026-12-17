@@ -38,11 +38,12 @@ namespace CapyMergeDefense.Core
             UnityEngine.Events.UnityAction click, out Text title)
         {
             var rim = Rect(name, parent, at, size);
-            var edge = Surface(rim, Brass);
+            var edge = Plaque(rim, Finish.Hull);
             edge.raycastTarget = true;
-            var face = Surface(Rect("Cara", rim, Vector2.zero, size - new Vector2(6, 7)), color);
+            var face = Plaque(Rect("Cara", rim, Vector2.zero, size - new Vector2(8, 8)), color == Fern ? Finish.Lagoon : Finish.Glass);
             var button = rim.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
+            rim.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(button);
             button.onClick.AddListener(() => { PlayCue(0); click(); });
             title = Label("Texto", rim, "", Vector2.zero, size - new Vector2(24, 10), 35, Linen, true);
             return button;
@@ -51,8 +52,7 @@ namespace CapyMergeDefense.Core
         private RectTransform CedarCard(string name, Transform parent, Vector2 at, Vector2 size)
         {
             RectTransform panel = Rect(name, parent, at, size);
-            Surface(panel, Brass);
-            Surface(Rect("Fondo de madera", panel, Vector2.zero, size - new Vector2(7, 7)), Cedar);
+            Plaque(panel, Finish.Hull);
             return panel;
         }
 
@@ -150,8 +150,8 @@ namespace CapyMergeDefense.Core
         {
             _petControls.gameObject.SetActive(!decorate);
             _decorControls.gameObject.SetActive(decorate);
-            _petTabFace.color = decorate ? Cedar : Fern;
-            _decorTabFace.color = decorate ? Fern : Cedar;
+            Glaze(_petTabFace, decorate ? Finish.Glass : Finish.Lagoon);
+            Glaze(_decorTabFace, decorate ? Finish.Lagoon : Finish.Glass);
         }
 
         private void SaveRoom()

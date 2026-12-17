@@ -72,6 +72,23 @@ namespace CapyMergeDefense.Tests.PlayMode
             // Advance ~1.2s of real frames so living capybaras walk/play/sleep & grass/water move!
             for (int f = 0; f < 35; f++) yield return null;
             Snap(cam, rt, outDir, "03_lobby_living_t2.png");
+            Press(root, "Saludar en refugio");
+            yield return new WaitForSecondsRealtime(.3f);
+            Snap(cam, rt, outDir, "75_saludo.png");
+            Press(root, "Misiones desde inicio");
+            yield return null;
+            Snap(cam, rt, outDir, "76_misiones.png");
+            Press(root, "TabMisiones_2");
+            yield return null;
+            Snap(cam, rt, outDir, "77_logros.png");
+            Press(root, "TabMisiones_3");
+            yield return null;
+            Snap(cam, rt, outDir, "78_objetivos.png");
+            Press(root, "Cerrar misiones");
+            Press(root, "Boutique desde inicio");
+            yield return null;
+            Snap(cam, rt, outDir, "79_boutique.png");
+            Press(root, "Cerrar boutique");
 
 
             Press(root, "Eventos");
@@ -656,8 +673,12 @@ namespace CapyMergeDefense.Tests.PlayMode
                 canvas.worldCamera = cam;
                 canvas.planeDistance = 5;
                 for(int i=0;i<36;i++) { game.AdvanceIntro(.10f); yield return null; }
-                for(int f=0;f<720;f++)
+                bool tour=Environment.GetEnvironmentVariable("CAPY_HUB_TOUR")=="1";
+                for(int f=0;f<(tour ? 996 : 720);f++)
                 {
+                    if(tour) TourStep(root, f);
+                    else
+                    {
                     if(f==34) Press(root,"Continuar como invitado");
                     if(f==127) Press(root,"Ver niveles desde inicio");
                     if(f==158) Press(root,"Contrato de vuelo");
@@ -699,6 +720,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                         Vector2 drive=(targetPos-me.Pos).normalized;
                         game.AdvanceCup(.025f,drive,Vector2.zero,true,f==502);
                     }
+                    }
                     yield return null;
                     Canvas.ForceUpdateCanvases();
                     cam.Render();
@@ -720,6 +742,37 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Object.DestroyImmediate(cameraRoot);
                 PlayerPrefs.DeleteKey(id);
                 PlayerPrefs.DeleteKey(id+"_backup");
+            }
+        }
+
+        private static void TourStep(GameObject root, int frame)
+        {
+            switch(frame)
+            {
+                case 8: Press(root,"Continuar como invitado"); break;
+                case 39: Press(root,"Saludar en refugio"); break;
+                case 81: Press(root,"Elegir paisaje"); break;
+                case 122: Press(root,"Cerrar paisajes"); Press(root,"Cofre"); break;
+                case 143: Press(root,"Recoger regalo diario"); break;
+                case 174: Press(root,"Misiones del cofre"); break;
+                case 215: Press(root,"TabMisiones_1"); break;
+                case 249: Press(root,"Ir a CobrarSemanal_1"); break;
+                case 293: Press(root,"Perfil"); break;
+                case 338: Press(root,"Mercado"); break;
+                case 386: Press(root,"Abrir boutique comercial"); break;
+                case 426: Press(root,"Cerrar boutique"); Press(root,"Eventos"); break;
+                case 474: Press(root,"Batallas"); break;
+                case 519: Press(root,"Elegir desafíos"); break;
+                case 557: Press(root,"Ver ruta de campaña"); break;
+                case 605: Press(root,"Región siguiente"); break;
+                case 647: Press(root,"Región anterior"); break;
+                case 672: Press(root,"Jugar nivel del mapa"); break;
+                case 686: case 704: Press(root,"Invocar"); break;
+                case 730: root.GetComponent<CapyMergeDefense.Grid.MergeGridManager>().TryMoveOrMerge(0,2); break;
+                case 752: root.GetComponent<CapyMergeDefense.Grid.MergeGridManager>().TryMoveOrMerge(1,2); break;
+                case 837: Press(root,"Correo de maná"); break;
+                case 905: Press(root,"Pausa"); break;
+                case 945: Press(root,"Continuar"); break;
             }
         }
 

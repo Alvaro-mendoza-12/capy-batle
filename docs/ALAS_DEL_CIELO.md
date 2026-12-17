@@ -22,6 +22,10 @@ El cliente se encuentra en desarrollo. El acceso, el menú y la campaña usan il
 
 ## Verificación reproducible
 
+Para grabar solo el juego principal, define `CAPY_HUB_TOUR=1` y `CAPY_REEL_DIR` al ejecutar la prueba de vídeo. Cubre el saludo, los destinos, el regalo diario, el paso de misiones a equipo, el perfil, el mercado, la boutique, eventos, modos, dos regiones de campaña y la defensa 1-01 con pausa y reanudación. La prueba `FirstDefenseCanBeWonWithTwoArchersAndNoPermanentUpgrades` comprueba la primera victoria por separado.
+
+El botón de cubierta `Iniciar partida` sigue enlazado a `OpenRoyale`. La futura transición de sala de espera, dirigible y salto pertenece a esa entrada. La campaña vertical y sus guardados funcionan independientemente. Los recursos de navegación están en `Resources/Flight`. Los atlas `Quests`, `Harbors` y `Tradewinds` contienen las ilustraciones del menú. `Estuary` y `Realms` corresponden al mapa regional. `Battlegrounds` agrupa los cuatro terrenos de combate. Para cambiar el trazado de la selección de regiones edita `ChartTrail.SetCourse`. Los caminos que siguen los invasores se calculan en `FlightRoute.Build`.
+
 Usa Test Runner en Unity, primero EditMode y después PlayMode. Revisa `SkyRoyaleTests`, `CampaignPacingTests`, `CampaignPlaytest.LocalCupPausesAndReturnsToDeck` y `StudioBalanceAndPerformancePlaytest`. Para capturas define `CAPY_CAPTURE_DIR` en un directorio local y para la secuencia de juego `CAPY_REEL_DIR`. `VisualVerificationPlaytest.FlightReel` usa un perfil temporal y control automatizado. Mantén estas carpetas fuera de Assets.
 
 Para Windows selecciona StandaloneWindows64. La herramienta [BuildPlaytest](../unity_project/Assets/_Project/Editor/BuildPlaytest.cs) acepta `-executeMethod CapyMergeDefense.EditorTools.BuildPlaytest.Run` y `-capyBuildOutput` seguido de una ruta absoluta al ejecutable de destino. Conserva juntos el ejecutable, la carpeta de datos y las bibliotecas.

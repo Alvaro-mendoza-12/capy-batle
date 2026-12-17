@@ -100,7 +100,9 @@ namespace CapyMergeDefense.Core
             MakeButton("Ver niveles desde inicio", _home, new Vector2(29, -684), new Vector2(273, 126), Saffron,
                 OpenCampaignMap, out _homeLevel);
             _homeLevel.font = _flightFont;
-            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 41;
+            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 39;
+            _homeLevel.rectTransform.anchoredPosition = new Vector2(0,-14);
+            Label("Acceso a la ruta",_homeLevel.transform.parent,"C A M P A Ñ A",new Vector2(0,28),new Vector2(244,36),22,PlumInk,true);
             PinPortraitEdge((RectTransform)arcade.transform.parent, upper: false);
             PinPortraitEdge((RectTransform)_homeLevel.transform.parent, upper: false);
         }
@@ -216,40 +218,16 @@ namespace CapyMergeDefense.Core
         private void CreateCampaignMap()
         {
             _journeyMap = HubDestination("Mapa de campaña", out var page);
-            _mapLandscape = AddArt(Rect("Archipiélago",page,Vector2.zero,_stage.sizeDelta), FlightArt("Sky"),Color.white);
-            FillPortraitViewport(_mapLandscape.rectTransform,_mapLandscape);
-            Weather(page, FlightWeather.Sky.Archipelago);
-            Surface(Rect("Cabecera de ruta",page,new Vector2(0,766),new Vector2(1010,239)),FlightInk);
+            _mapLandscape = AddArt(Rect("Archipiélago",page,Vector2.zero,_stage.sizeDelta),FlightArt("Estuary"),Color.white);
+            _mapWeather = Weather(page, FlightWeather.Sky.Archipelago);
+            Plaque(Rect("Cabecera de ruta",page,new Vector2(0,771),new Vector2(1010,219)),Finish.Hull);
             _mapTitle = Label("Región", page, "", new Vector2(-43, 807), new Vector2(803, 92), 60, GoldStar, true);
             AddLabelOutline(_mapTitle, PlumInk, 3);
             AddClose("Cerrar mapa", page, 431, 811, () => { ChooseContract(false); _journeyMap.gameObject.SetActive(false); });
             _mapReward = Label("Premio de región", page, "", new Vector2(0, 706), new Vector2(920, 74), 29, Cream, true);
             AddLabelOutline(_mapReward, PlumInk, 2);
 
-            Vector2[] points =
-            {
-                new Vector2(-318, -365), new Vector2(-105, -175), new Vector2(220, -286), new Vector2(349, -22),
-                new Vector2(32, 96), new Vector2(-305, 154), new Vector2(-116, 400), new Vector2(224, 487)
-            };
-            for (int i = 1; i < points.Length; i++)
-            {
-                Vector2 start = points[i - 1], end = points[i], line = end - start;
-                var trail = Rect("Tramo", page, (start + end) * .5f, new Vector2(line.magnitude, 6));
-                Surface(trail, new Color32(252, 212, 112, 235));
-                var trailRim = trail.gameObject.AddComponent<Outline>();
-                trailRim.effectColor = PlumInk;
-                trailRim.effectDistance = new Vector2(2, -2);
-                trail.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(line.y, line.x) * Mathf.Rad2Deg);
-            }
-            for (int i = 0; i < points.Length; i++)
-            {
-                int index = i;
-                _mapNodes[i] = MakeButton("Nivel de la ruta " + (i + 1), page, points[i], new Vector2(191, 118), Moss,
-                    () => SelectMapStage(StageFromNode(index)), out _mapNodeLabels[i]);
-                _mapNodes[i].transition = Selectable.Transition.None;
-                _mapNodeLabels[i].fontSize = _mapNodeLabels[i].resizeTextMaxSize = 29;
-            }
-
+            CreateChartStops(page);
             _contract = MakeButton("Contrato de vuelo",page,new Vector2(0,-521),new Vector2(963,90),DeepTeal,
                 () => ChooseContract(!_stormSelected), out _contractLabel);
             _contractLabel.resizeTextMaxSize = 28;
@@ -291,7 +269,17 @@ namespace CapyMergeDefense.Core
             _mapRegion = Mathf.Clamp(region, 1, regionCount);
             _mapPrev.interactable = _mapRegion > 1;
             _mapNext.interactable = _mapRegion < regionCount;
-            _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.52f,.62f,.72f) : Color.white;
+            int biome = (_mapRegion - 1) % 5;
+            _mapLandscape.texture = FlightArt(biome == 0 ? "Estuary" : "Realms");
+            _mapLandscape.uvRect = biome == 0 ? WholeImage : new Rect(.064f + (biome-1)%2*.5f,
+                .005f + (1-(biome-1)/2)*.5f, .372f, .49f);
+            _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.79f,.82f,.90f) : Color.white;
+            _mapWeather.sky = biome switch
+            {
+                1 => FlightWeather.Sky.Alpine, 2 => FlightWeather.Sky.Canopy,
+                3 => FlightWeather.Sky.Cinders, 4 => FlightWeather.Sky.Meadow, _ => FlightWeather.Sky.Archipelago
+            };
+            _chart.SetCourse(biome,Mathf.Clamp(_economy.currentChapter - StageFromNode(0),0,7));
             _mapTitle.text = JourneyRules.RegionName(StageFromNode(0));
             string regionStatus = _mapRegion > unlockedRegion ? $"Completa la región {_mapRegion - 1} para entrar"
                 : _mapRegion < unlockedRegion ? "Región completada" : "450 oro · 22 frutas · 3 semillas · 2 esencias";
@@ -305,7 +293,7 @@ namespace CapyMergeDefense.Core
             _mapPlay.interactable = stage <= _economy.currentChapter;
             _mapPlay.transition = Selectable.Transition.None;
             ApplyButtonSkin(_mapPlay, _mapPlay.interactable ? "BtnCoral" : "TabInactive", Color.white);
-            _mapPlayLabel.text = _mapPlay.interactable ? "Jugar nivel" :
+            _mapPlayLabel.text = _mapPlay.interactable ? $"Jugar {JourneyRules.StageName(stage)}" :
                 _mapRegion > JourneyRules.Region(_economy.currentChapter) ? "Región bloqueada" : "Nivel bloqueado";
             for (int i = 0; i < _mapNodes.Length; i++)
             {
@@ -313,13 +301,7 @@ namespace CapyMergeDefense.Core
                 var score = JourneyRules.Score(_profile.journey, number);
                 bool unlocked = number <= _economy.currentChapter;
                 bool selected = number == stage;
-                string mark = !unlocked ? "Bloqueado"
-                    : score?.stars > 0 ? $"{score.stars}★"
-                    : number < _economy.currentChapter ? "Superado" : "Disponible";
-                _mapNodeLabels[i].text = $"{JourneyRules.StageName(number)}\n{mark}";
-                _mapNodes[i].interactable = unlocked;
-                ApplyButtonSkin(_mapNodes[i], !unlocked ? "TabInactive" : selected ? "BtnCoral" : "BtnJade",
-                    unlocked ? Color.white : new Color32(205, 198, 224, 255), darkText: false);
+                PaintStop(i,selected,unlocked,score?.stars ?? 0,number);
             }
             var best = JourneyRules.Score(_profile.journey, stage);
             int waves = JourneyRules.StageWaves(stage);
@@ -332,9 +314,9 @@ namespace CapyMergeDefense.Core
             string gemReward = spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
             int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
             string pwrHint = squadPwr >= spec.RecommendedPower
-                ? $"PWR {squadPwr}/{spec.RecommendedPower}"
-                : $"PWR {squadPwr}/{spec.RecommendedPower} (Mejora recomendada)";
-            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
+                ? $"Poder {squadPwr}/{spec.RecommendedPower}"
+                : $"Poder {squadPwr}/{spec.RecommendedPower} · Mejora el equipo";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText}\n+{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
         }
 
         private static string CampaignEncounterHint(int stage)
