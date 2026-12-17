@@ -2,7 +2,7 @@
 
 Proyecto de desarrollo de Unity para Windows y móvil. El cliente parte de la beta 15 que conserva santuario, colección y defensa por oleadas. **Castillos del Cielo** añade una arena local en tercera persona con 15 bots. La partida se calcula en el dispositivo y se puede iniciar como invitado.
 
-![Modos, mapa de campaña, mercado, recargas y perfil en Unity](docs/Puerto.jpg)
+![Modos, campaña, eventos, logros y ruta de los guardianes en Unity](docs/Festival.jpg)
 
 ## Campaña y vida a bordo
 
@@ -10,22 +10,40 @@ Entra como invitado y pulsa **Campaña** en cubierta para elegir una región y u
 
 En **1-01** invoca dos arqueros y toca uno y después el otro para fusionarlos. También puedes arrastrarlos. Prueba a fusionarlos sobre el molino. La primera fusión allí en cada oleada frena al grupo y devuelve 8 de maná. En las defensas de una sola ruta pasa un mensajero por oleada. Tócalo para recibir hasta 6 de maná. Desde **1-02**, si esperas a que pase entre los dos sellos recibes hasta 10 en total y el Pulso se recarga dos segundos antes.
 
-| Victoria | Nuevo modo | Retrato para el perfil |
-| --- | --- | --- |
-| 1-01 | Dos torres | |
-| 1-02 | Asedio solar | Capitán del Alba |
-| 1-03 | Contrarreloj | |
-| 1-04 | Asalto de jefes | |
-| 1-05 | Sigilo en la Mansión | |
-| 1-06 | Incursión Vikinga | |
-| 1-08 | | Hechicero de Bruma |
-| 2-08 | | Reina del Sol |
+| Victoria | Oleadas | Oro base al ganar por primera vez | Objetivo para ganar 2 frutas extra | Nuevo modo o retrato |
+| --- | ---: | ---: | --- | --- |
+| 1-01 | 3 | 226 | Tutorial | Dos torres |
+| 1-02 | 4 | 240 | Conserva al menos 6 vidas | Asedio solar y Capitán del Alba |
+| 1-03 | 5 | 261 | Activa el molino | Contrarreloj |
+| 1-04 | 6 | 284 | Atrapa el correo entre los sellos | Asalto de jefes |
+| 1-05 | 7 | 335 | Logra un combo elemental | Sigilo en la Mansión |
+| 1-06 | 8 | 389 | Realiza una fusión de rango 3 o superior | Incursión Vikinga |
+| 1-07 | 9 | 446 | Activa el molino en dos oleadas | |
+| 1-08 | 10 | 946 | Conserva al menos 8 vidas | Hechicero de Bruma |
+| 2-08 | 10 | 1 146 | Conserva al menos 8 vidas | Reina del Sol |
 
 En **Perfil → Avatares → Capi de Junco** puedes probar cada retrato antes de conseguirlo. Elige **Solo las mías** en la colección para ver las mascotas que puedes entrenar. Durante el combate y en los minijuegos, **Pausa → Sonido y pantalla** permite cambiar el volumen, la fluidez y los efectos con el reloj detenido.
 
 Las misiones sin completar incluyen un acceso a la actividad correspondiente. Al cumplir el objetivo, el mismo espacio permite recoger el premio. **Cofre** distingue el oro acumulado durante tu ausencia del regalo diario. La **Boutique** permite probar cosméticos y el **Mercado** reúne los paquetes y canjes. Las compras con dinero requieren la plataforma de facturación correspondiente.
 
 En Windows conserva el ejecutable, sus bibliotecas y la carpeta de datos juntos. Elige **Iniciar partida** para acceder al prototipo de Castillos, separado de la campaña. La nueva versión de ese modo se integrará más adelante.
+
+## Botín y entrenamiento
+
+**Mapa de campaña** muestra la recompensa de la victoria según la etapa, la semana, la maestría y el contrato de Tempestad. En una semana sin bonificación, con maestría inicial y sin Tempestad, la primera victoria de 1-01 da 226 de oro. Son 46 de las tres oleadas y 180 del estreno. Al repetirla se reciben 46 de oro, o 17 al pasar al ritmo de práctica. El oro por oleada deja de crecer después de la oleada 30.
+
+| Actividad | Recompensa |
+| --- | --- |
+| Primera victoria de una etapa | Oro de oleadas, bono de estreno y 4 frutas. Los finales de región dan 350 de oro extra, 22 frutas en total, 3 semillas y 2 esencias. |
+| Objetivo opcional desde 1-02 | 2 frutas adicionales al superar por primera vez la etapa cumpliendo el objetivo. Consúltalo en el mapa y en la pausa. |
+| Repeticiones de campaña | 3 victorias completas al día entre todas las etapas. Cada una da oro de oleadas y 3 frutas. Después se obtiene el 35 % del oro de oleadas, 1 fruta y hasta 1 fragmento. |
+| Defensas fuera de la campaña | 4 partidas diarias con botín completo entre todos los modos. Se cuenta una partida al acabar con una oleada superada o ganar. Los premios propios del evento se calculan aparte. |
+| Ruta de los guardianes | Juega en 4 días distintos de la semana para cobrar 24 frutas y 2 esencias. |
+| Expedición semanal | Suma 5 victorias o rondas del Taller para cobrar 240 de oro, 12 frutas y 2 semillas. |
+
+**Equipo** muestra cuántos entrenamientos quedan. Subir un nivel o reforzar un atributo usa un entrenamiento compartido además de los recursos indicados. El cupo diario crece de 4 en la primera región a 8 en la quinta. Intenta mejorar a tu atacante principal y reserva fruta para los acompañantes. El Arquero puede subir a nivel 2 con 50 de oro y 2 fragmentos. Al comienzo tiene un límite de nivel 3 y el de cada atributo es 1. Avanzar en la campaña eleva ambos límites.
+
+Los personajes pendientes muestran su etapa mínima. Los capibaras básicos se unen por campaña. Para otros animales, después de alcanzar su etapa, completa su reto, reúne 5 fragmentos o adopta con gemas. Los fragmentos tempranos se guardan y los integrantes ya adquiridos se conservan. El formato de guardado 23 incorpora los contadores nuevos y permite importar versiones anteriores.
 
 ## Jugar desde Unity
 

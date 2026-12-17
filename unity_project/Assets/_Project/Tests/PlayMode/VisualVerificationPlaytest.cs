@@ -760,17 +760,14 @@ namespace CapyMergeDefense.Tests.PlayMode
             {
                 case 8: Press(root,"Continuar como invitado"); break;
                 case 39: Press(root,"Saludar en refugio"); break;
-                case 81: Press(root,"Elegir paisaje"); break;
-                case 122: Press(root,"Cerrar paisajes"); Press(root,"Cofre"); break;
-                case 143: Press(root,"Recoger regalo diario"); break;
-                case 174: Press(root,"Misiones del cofre"); break;
-                case 215: Press(root,"TabMisiones_1"); break;
-                case 249: Press(root,"Ir a CobrarSemanal_1"); break;
-                case 281: Press(root,"Perfil"); break;
-                case 318: Press(root,"Mercado"); break;
-                case 351: Press(root,"Recargas del mercado"); break;
-                case 399: Press(root,"Cerrar recarga"); Press(root,"Abrir boutique comercial"); break;
-                case 433: Press(root,"Cerrar boutique"); Press(root,"Eventos"); break;
+                case 76: Press(root,"Misiones desde inicio"); break;
+                case 121: Press(root,"TabMisiones_2"); break;
+                case 177: Press(root,"TabMisiones_3"); break;
+                case 232: Press(root,"Cerrar misiones"); Press(root,"Equipo"); break;
+                case 289: Press(root,"Eventos"); break;
+                case 342: Press(root,"Ver ruta de guardianes"); break;
+                case 392: Press(root,"Cerrar ruta semanal"); Press(root,"Ver evento semanal"); break;
+                case 438: Press(root,"Cerrar expedición"); Press(root,"Elegir biomas"); break;
                 case 474: Press(root,"Batallas"); break;
                 case 504: Press(root,"Elegir desafíos"); break;
                 case 533: Press(root,"Elegir juegos del huerto"); break;

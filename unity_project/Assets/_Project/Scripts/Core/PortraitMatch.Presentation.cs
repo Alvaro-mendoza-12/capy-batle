@@ -28,7 +28,7 @@ namespace CapyMergeDefense.Core
         private Rect _portraitArtBounds;
         private PortraitSceneEdges _portraitSceneEdges;
         private readonly List<RawImage> _portraitScenes = new List<RawImage>();
-        private readonly List<(RectTransform element, Vector2 designPosition, bool upper)> _portraitPins = new();
+        private readonly List<(RectTransform element, Vector2 designPosition, float weight)> _portraitPins = new();
         private readonly List<(RectTransform element, RawImage art)> _portraitCovers = new();
         private readonly List<PortraitBand> _portraitBands = new();
         private bool _responsiveTestOverride;
@@ -196,8 +196,9 @@ namespace CapyMergeDefense.Core
             _stage.localScale = Vector3.one * scale;
             Vector2 artSize = _stage.sizeDelta * scale;
             _portraitArtBounds = new Rect(_stage.anchoredPosition - artSize * .5f, artSize);
-            foreach (var (element, designPosition, upper) in _portraitPins)
-                PositionAtPortraitEdge(element, designPosition, upper);
+            foreach (var (element, designPosition, weight) in _portraitPins)
+                PositionAtPortraitEdge(element, designPosition, weight);
+            FitChartToDevice();
             foreach (var band in _portraitBands)
                 ResizePortraitBand(band);
             foreach (var (element, art) in _portraitCovers)
@@ -291,19 +292,21 @@ namespace CapyMergeDefense.Core
             FillPortraitViewport(backdrop);
         }
 
-        private void PinPortraitEdge(RectTransform element, bool upper)
+        private void PinPortraitEdge(RectTransform element, bool upper) => PlaceBetweenEdges(element, upper ? 1 : -1);
+
+        private void PlaceBetweenEdges(RectTransform element, float weight)
         {
             Vector2 designPosition = element.anchoredPosition;
-            _portraitPins.Add((element, designPosition, upper));
-            PositionAtPortraitEdge(element, designPosition, upper);
+            _portraitPins.Add((element, designPosition, weight));
+            PositionAtPortraitEdge(element, designPosition, weight);
         }
 
-        private void PositionAtPortraitEdge(RectTransform element, Vector2 designPosition, bool upper)
+        private void PositionAtPortraitEdge(RectTransform element, Vector2 designPosition, float weight)
         {
             if (_lastScreenSize.y == 0 || _stage.localScale.y <= 0) return;
             float safeHeight = _lastSafeArea.height * _lastCanvasSize.y / _lastScreenSize.y / _stage.localScale.y;
             float extra = Mathf.Max(0, (safeHeight - _stage.sizeDelta.y) * .5f);
-            element.anchoredPosition = designPosition + Vector2.up * (upper ? extra : -extra);
+            element.anchoredPosition = designPosition + Vector2.up * (weight * extra);
         }
 
         private void CreateBattleControls()
@@ -326,18 +329,20 @@ namespace CapyMergeDefense.Core
             optionsLabel.text = "Sonido y pantalla";
             optionsLabel.resizeTextMaxSize = 35;
             Label("Título", menu, "Partida en pausa", new Vector2(0, 19), new Vector2(887, 111), 85, Cream, true);
-            var standby = Label("Situación actual", menu, "", new Vector2(0, -71), new Vector2(882, 57), 32, NovvinAqua, true);
+            var standby = Label("Situación actual", menu, "", new Vector2(0, -77), new Vector2(895, 89), 31, NovvinAqua, true);
             sleep.onShow = () =>
             {
                 int left = Mathf.CeilToInt(Mathf.Max(0,MatchTimeLimit-_matchClock));
                 standby.text = $"{_battleTitle.text}   ·   Oleada {_wave.currentWave}   ·   {left/60}:{left%60:00} restantes   ·   {_matchDefeated} derrotados";
+                if (_mode == DefenseMode.Campaign && _routeLevel == _economy.currentChapter && _routeLevel >= 2)
+                    standby.text += $"\n{JourneyRules.ObjectiveTitle(_routeLevel)}  ·  {FlightObjectiveProgress}/{JourneyRules.ObjectiveTarget(_routeLevel)}  ·  +2 frutas";
             };
             MakeButton("Continuar", menu, new Vector2(0, -195), new Vector2(852, 127), Saffron, ResumeMatch, out var resume);
             resume.text = "Continuar";
             MakeButton("Volver al refugio", menu, new Vector2(225, -361), new Vector2(404, 96), DeepTeal, () => EndMatch(false, true), out var leave);
             leave.text = "Volver al refugio";
             leave.resizeTextMaxSize = 32;
-            Label("Aviso", menu, "Al salir conservas las recompensas de las oleadas superadas.", new Vector2(-215, -361), new Vector2(420, 122), 27, Mint);
+            Label("Aviso", menu, "Si sales, conservas el 35% del oro de oleadas y hasta 1 fragmento.", new Vector2(-215, -361), new Vector2(420, 122), 27, Mint);
             _pausePanel.gameObject.SetActive(false);
 
             _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 1420));
@@ -728,7 +733,7 @@ namespace CapyMergeDefense.Core
             int prevLv = PlayerProgression.Level(_profile, id);
             long goldSpent = PlayerProgression.GoldCost(prevLv, rarity);
             int fruitsSpent = PlayerProgression.FruitCost(prevLv, rarity);
-            if (!PlayerProgression.TryUpgrade(_profile, id, rarity)) return false;
+            if (!JourneyRules.TryTrainHero(_profile, entry, UtcDay())) return false;
             _economy.permanentGold = _profile.gold;
             RecordMissionUpgrade();
             RecordTelemetryUpgrade(goldSpent, fruitsSpent, isEvolution: false);
@@ -764,7 +769,7 @@ namespace CapyMergeDefense.Core
             _profile.gems = _economy.gems;
             RefreshLineup();
             int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
-            _campBalance.text = $"Oro {_profile.gold:N0} · Gemas {_profile.gems:N0} · Frutas {_profile.journey.food:N0} · PWR {squadPwr}";
+            _campBalance.text = $"Oro {_profile.gold:N0} · Gemas {_profile.gems:N0} · Frutas {_profile.journey.food:N0} · PWR {squadPwr} · Entrenos {JourneyRules.TrainingLeft(_profile, UtcDay())}/{JourneyRules.TrainingBudget(_profile.chapter)}";
             _altarBalance.text = $"{_profile.gems:N0} gemas";
             _pity.text = $"Legendaria garantizada en {Gacha.GachaSystem.PityLimit - _gacha.pullsWithoutLegendary} tiradas o antes";
             _buyFragment.interactable = _economy.permanentGold >= FragmentGold;
@@ -782,10 +787,12 @@ namespace CapyMergeDefense.Core
                 int pieces = PlayerProgression.FragmentCost(level, item.rarity);
                 int fruits = PlayerProgression.FruitCost(level, item.rarity);
                 bool unlocked = IsUnitUnlocked(item);
-                bool canUpgrade = unlocked && !capped && PlayerProgression.CanUpgrade(_profile, item.unit_id, item.rarity);
+                string gate = JourneyRules.TrainingGate(_profile, level, UtcDay());
+                bool canUpgrade = unlocked && !capped && gate.Length == 0 && PlayerProgression.CanUpgrade(_profile, item.unit_id, item.rarity);
                 string fruitPart = fruits > 0 ? $" + {fruits} frut." : "";
-                _rosterCosts[i].text = !unlocked ? $"Ver requisitos · {JourneyRules.DiscoveryHint(item.unit_id)}"
+                _rosterCosts[i].text = !unlocked ? $"Ver requisitos · {JourneyRules.DiscoveryPath(_profile, item.unit_id)}"
                     : capped ? "Nivel máximo · Ver ficha"
+                    : gate.Length > 0 ? gate
                     : canUpgrade ? $"Mejorar · {gold:N0} oro + {pieces} frag.{fruitPart}"
                     : $"Requisitos · {gold:N0} oro + {pieces} frag.{fruitPart}";
                 _rosterButtons[i].interactable = true;

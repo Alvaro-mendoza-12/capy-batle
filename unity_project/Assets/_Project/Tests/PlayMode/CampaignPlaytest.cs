@@ -1450,6 +1450,43 @@ namespace CapyMergeDefense.Tests.PlayMode
                 combat.name == "Combate de la casilla " + (slot + 1));
 
         [Test]
+        public void CampaignPreviewMatchesWalletAfterFullAndReducedReplays()
+        {
+            for (int run = 0; run < 5; ++run)
+            {
+                var before = _save.LoadLocal();
+                Press("Batallas");
+                Press("Ver ruta de campaña");
+                Press("Nivel de la ruta 1");
+                if (run == 1 || run == 4) Press("Contrato de vuelo");
+                string info = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Desempeño").text;
+                Press("Jugar nivel del mapa");
+                for (int step=0; step<4900 && _game.IsPlaying; step++)
+                {
+                    _game.AdvanceMatch(.05f);
+                    foreach (var enemy in _root.GetComponentsInChildren<EnemyEntity>(false))
+                        enemy.TakeDamage(enemy.maxHp);
+                }
+                Assert.IsTrue(_game.LastMatchWon, $"Run {run}");
+                var after = _save.LoadLocal();
+                long gold = after.gold - before.gold;
+                int fruits = after.journey.food - before.journey.food;
+                Assert.AreEqual(2, after.chapter);
+                Assert.That(info, Does.Contain($"+{gold:N0} oro"), info);
+                Assert.That(info, Does.Contain($"{fruits} frutas"), info);
+                Assert.AreEqual(run == 0 ? 4 : run == 4 ? 1 : 3, fruits);
+                Assert.AreEqual(Mathf.Min(3,run),after.commercial.dailyCampaignReplayRuns);
+                if(run == 4)
+                {
+                    Assert.AreEqual(1,after.units.Sum(u => u.fragments) - before.units.Sum(u => u.fragments));
+                    Assert.That(info,Does.Contain("35%"));
+                }
+                Press("Cerrar resultado");
+                _game.SendMessage("LoadProfile");
+            }
+        }
+
+        [Test]
         public void ReplayingAnEarlierStageStoresPerformanceWithoutAdvancingCampaign()
         {
             var profile = _save.LoadLocal();

@@ -88,8 +88,88 @@ namespace CapyMergeDefense.Data
             _ => 480
         };
 
+        internal enum Bonus { Guard, Courier, Wind, Combo, Merge }
+        internal static Bonus Objective(int stage)
+        {
+            if (UsesTwoTowers(stage)) return Bonus.Guard;
+            return LocalStage(stage) switch
+            {
+                2 when stage > 2 => Bonus.Courier,
+                3 or 7 => Bonus.Wind,
+                4 => Bonus.Courier,
+                5 => Bonus.Combo,
+                6 => Bonus.Merge,
+                _ => Bonus.Guard
+            };
+        }
+        internal static int ObjectiveTarget(int stage) => Objective(stage) switch
+        {
+            Bonus.Guard => LocalStage(stage) == 8 ? 8 : 6,
+            Bonus.Wind when LocalStage(stage) == 7 => 2,
+            Bonus.Combo or Bonus.Merge => Mathf.Min(3, Region(stage)),
+            _ => 1
+        };
+        internal static string ObjectiveTitle(int stage)
+        {
+            int count = ObjectiveTarget(stage);
+            return Objective(stage) switch
+            {
+                Bonus.Guard => $"Conserva al menos {count} vidas",
+                Bonus.Courier => "Atrapa el correo entre sellos",
+                Bonus.Wind => count == 1 ? "Activa el molino" : $"Activa el molino {count} veces",
+                Bonus.Combo => $"Combos elementales ×{count}",
+                _ => $"Fusiones de rango 3+ ×{count}"
+            };
+        }
+
+        internal const int FullReplays = 3;
+        internal const int FullDefenses = 4;
+        internal const int RegionBonus = 350;
+
+        // Long survival runs still pay per wave, with no exponential payout after wave ten.
+        internal static int WaveGold(int wave) =>
+            Mathf.FloorToInt(14f * Mathf.Pow(1.11f, Mathf.Clamp(wave - 1, 0, 9))) + Mathf.Clamp(wave - 10, 0, 20);
+
+        internal static int WavePurse(int waves)
+        {
+            int gold = 0;
+            for (int i = 1; i <= waves; ++i) gold += WaveGold(i);
+            return gold;
+        }
+
+        internal static long PracticeGold(long gold) => (long)Math.Ceiling(gold * .35);
+        internal static bool Finale(int stage) => LocalStage(stage) == StagesPerRegion;
+        internal static int VictoryFruit(bool first, bool full, bool finale) =>
+            first ? (finale ? 22 : 4) : full ? 3 : 1;
+
+        internal static long VictoryGold(long gold, int day, float mastery)
+        {
+            if (Mathf.Abs(Week(day)) % 5 == 0) gold = (long)Math.Ceiling(gold * 1.20);
+            return mastery > 1f ? (long)Math.Ceiling(gold * mastery) : gold;
+        }
+
+        internal static long CampaignGold(int stage, bool first, bool full, bool storm, int day, float mastery)
+        {
+            long value = WavePurse(StageWaves(stage));
+            if (first) value += FirstClearGold(stage) + (Finale(stage) ? RegionBonus : 0);
+            else if (!full) value = PracticeGold(value);
+            if (storm) value += Mathf.CeilToInt(value * .30f);
+            return VictoryGold(value, day, mastery);
+        }
+
+        internal static int RemainingDefenses(PlayerSavePayload p, int today) =>
+            Mathf.Max(0, FullDefenses - (today > p.defenseRewardDay ? 0 : Mathf.Max(0, p.defenseRewardRuns)));
+
+        internal static bool TakeDefenseReward(PlayerSavePayload p, int today)
+        {
+            if (today <= 0 || RemainingDefenses(p, today) == 0) return false;
+            if (today > p.defenseRewardDay) { p.defenseRewardDay = today; p.defenseRewardRuns = 0; }
+            p.defenseRewardRuns++;
+            return true;
+        }
+
         internal static int FirstClearGold(int number) =>
-            number <= 1 ? 180 : 100 + Mathf.Min(number - 1, 25) * 25 + (LocalStage(number) == StagesPerRegion ? 90 : 0);
+            number <= 1 ? 180 : Mathf.Max(175, 100 + Mathf.Min(number - 1, 25) * 25) + (Finale(number) ? 90 : 0);
 
         internal static bool UsesTwoTowers(int number) => Region(number) > 1 && LocalStage(number) == 4;
 
@@ -141,6 +221,58 @@ namespace CapyMergeDefense.Data
             _ => 1
         };
 
+        // A route milestone introduces the species. Its own challenge, shards or gems can then recruit it.
+        internal static int DiscoveryStage(string id) => id switch
+        {
+            "nutria_marina" => 1, "fenec" => 2, "panda_rojo" => 3, "mapache" => 4,
+            "colibri" => 5, "armadillo" => 6, "tejon" => 7, "coati" => 8,
+            "tortuga" => 9, "liebre_artica" => 10, "iguana" => 11, "buho_nival" => 12,
+            "bisonte" => 13, "erizo" => 14, "ajolote" => 15, "lince" => 16, "panda_gigante" => 17,
+            _ => StarterRosterStage(id)
+        };
+
+        internal static bool CanDiscover(PlayerSavePayload profile, string id) =>
+            Mathf.Max(1, profile.chapter) >= DiscoveryStage(id);
+
+        internal static string DiscoveryPath(PlayerSavePayload profile, string id) =>
+            !CanDiscover(profile, id) ? $"Llega al nivel {StageName(DiscoveryStage(id))}" : DiscoveryHint(id);
+
+        internal static int HeroCeiling(int chapter) =>
+            Mathf.Min(PlayerProgression.MaxLevel, 3 + 2 * (Mathf.Clamp(chapter, 1, 41) - 1) + Mathf.Clamp(chapter - 20, 0, 21));
+        internal static int TrainingCeiling(int chapter) => Mathf.Clamp(1 + (chapter - 1) / 2, 1, AttributeLimit);
+        internal static int TrainingBudget(int chapter) => 3 + Mathf.Min(Region(chapter), 5);
+
+        internal static int TrainingLeft(PlayerSavePayload p, int today) =>
+            Mathf.Max(0, TrainingBudget(p.chapter) - (today > p.trainingDay ? 0 : Mathf.Max(0, p.trainingSpent)));
+
+        internal static string TrainingGate(PlayerSavePayload p, int level, int today)
+        {
+            if (level >= HeroCeiling(p.chapter)) return $"Supera {StageName(p.chapter)} para mejorar";
+            return TrainingLeft(p, today) == 0 ? "Entrenamientos agotados por hoy" : "";
+        }
+
+        internal static bool TryTrainHero(PlayerSavePayload p, UnitCatalogEntry unit, int today)
+        {
+            if (today <= 0 || unit == null || !Owns(p, unit) ||
+                TrainingGate(p, PlayerProgression.Level(p, unit.unit_id), today).Length != 0 ||
+                !PlayerProgression.TryUpgrade(p, unit.unit_id, unit.rarity)) return false;
+            SpendTraining(p, today);
+            return true;
+        }
+
+        private static void SpendTraining(PlayerSavePayload p, int today)
+        {
+            if (today > p.trainingDay) { p.trainingDay = today; p.trainingSpent = 0; }
+            p.trainingSpent++;
+        }
+
+        internal static bool TryTrainAttribute(PlayerSavePayload p, UnitCatalogEntry unit, int attribute, int today)
+        {
+            if (today <= 0 || TrainingLeft(p, today) == 0 || !TryFeed(p, unit, attribute)) return false;
+            SpendTraining(p, today);
+            return true;
+        }
+
         internal static bool Owns(PlayerSavePayload profile, UnitCatalogEntry unit)
         {
             var journey = profile.journey;
@@ -149,9 +281,10 @@ namespace CapyMergeDefense.Data
                 ? profile.chapter >= StarterRosterStage(unit.unit_id)
                 : journey.inheritedChapter >= unit.unlock_chapter;
             if (rosterUnlocked ||
-                journey.adopted.Contains(unit.unit_id) || record is { level: > 1 } ||
-                record?.fragments >= AdoptionFragments)
+                journey.adopted.Contains(unit.unit_id) || record is { level: > 1 } || record is { evolutionStage: > 0 })
                 return true;
+            if (!CanDiscover(profile, unit.unit_id)) return false;
+            if (record?.fragments >= AdoptionFragments) return true;
 
             return unit.unit_id switch
             {
@@ -209,7 +342,7 @@ namespace CapyMergeDefense.Data
         internal static bool TryAdopt(PlayerSavePayload profile, UnitCatalogEntry unit)
         {
             int cost = AdoptionCost(unit);
-            if (Owns(profile, unit) || profile.gems < cost) return false;
+            if (!CanDiscover(profile, unit.unit_id) || Owns(profile, unit) || profile.gems < cost) return false;
             profile.gems -= cost;
             profile.journey.adopted.Add(unit.unit_id);
             return true;
@@ -228,7 +361,7 @@ namespace CapyMergeDefense.Data
             if (attribute < 0 || attribute > 2 || !Owns(profile, unit)) return false;
             var record = PlayerProgression.Find(profile, unit.unit_id);
             int rank = AttributeRank(record, attribute);
-            if (rank >= AttributeLimit || profile.journey.food < FeedCost(rank)) return false;
+            if (rank >= TrainingCeiling(profile.chapter) || profile.journey.food < FeedCost(rank)) return false;
             if (record == null)
             {
                 record = new UnitProgress { unitId = unit.unit_id };

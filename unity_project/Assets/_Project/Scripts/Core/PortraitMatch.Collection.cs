@@ -114,7 +114,7 @@ namespace CapyMergeDefense.Core
                 return;
             }
             _collectionBio.text = IsUnitUnlocked(u) ? u.special_mechanic
-                : $"{JourneyRules.DiscoveryHint(u.unit_id)} · {u.special_mechanic}";
+                : $"{JourneyRules.DiscoveryPath(_profile, u.unit_id)} · {u.special_mechanic}";
             RefreshEvolutionPanel(unitId);
         }
 

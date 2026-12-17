@@ -138,7 +138,7 @@ namespace CapyMergeDefense.Core
             else
             {
                 _avatarTitle.text = mascot ? JuncoTitles[stage] : ShortHeroName(id);
-                _avatarDescription.text = maximum < 0 ? JourneyRules.DiscoveryHint(id)
+                _avatarDescription.text = maximum < 0 ? JourneyRules.DiscoveryPath(_profile, id)
                     : mascot && stage > maximum ? $"Supera {JourneyRules.StageName(JuncoMilestones[stage])} para conseguir este retrato."
                     : stage > maximum ? $"Evoluciona a la etapa {stage + 1} para usar este avatar."
                     : equipped ? "Avatar de CAPY-BATTLE activo (independiente de NOVVIN)."

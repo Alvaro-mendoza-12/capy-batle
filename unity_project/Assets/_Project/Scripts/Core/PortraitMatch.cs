@@ -164,6 +164,7 @@ namespace CapyMergeDefense.Core
 
         private void OnDestroy()
         {
+            if (_bannerFade != null) Destroy(_bannerFade);
             if (_grid != null)
             {
                 _grid.OnSlotUpdated -= SetUnit;
@@ -434,6 +435,7 @@ namespace CapyMergeDefense.Core
             CreateStudioIntro();
             CreateGuestAccess();
             InitializeNovvinAuth();
+            BindVoyageLayout();
 
             if (EventSystem.current == null)
             {
@@ -811,13 +813,12 @@ namespace CapyMergeDefense.Core
             {
                 _clearedWaves = _wave.currentWave;
                 _waveClearBounceUntil = _matchClock + 0.45f;
-                _earnedGold += Mathf.FloorToInt(14f * Mathf.Pow(1.11f, Mathf.Min(_wave.currentWave - 1, 38)));
+                _earnedGold += JourneyRules.WaveGold(_wave.currentWave);
                 _economy.AddMana(IsWaveCardsMode ? (6 + Mathf.Min(_wave.currentWave, 8)) : (8 + Mathf.Min(_wave.currentWave, 10)));
                 if (_wave.currentWave % 3 == 0)
                 {
-                    var available = _catalogOrder.FindAll(IsUnitUnlocked);
-                    if (available.Count > 0)
-                        AddMatchFragments(available[UnityEngine.Random.Range(0, available.Count)].unit_id, 2);
+                    if (_battleLineup.Count > 0)
+                        AddMatchFragments(_battleLineup[(_wave.currentWave / 3 - 1) % _battleLineup.Count].unit_id, 2);
                 }
                 if (!_horde && _mode != DefenseMode.TimeTrial && _wave.currentWave == WaveLimit) EndMatch(_bossDefeated);
                 else BeginWave(_wave.currentWave + 1, 3.2f);
@@ -993,7 +994,8 @@ namespace CapyMergeDefense.Core
             if (_mode == DefenseMode.TimeTrial) _trialKills++;
             if (!enemy.isBoss) return;
             _bossDefeated = true;
-            AddMatchFragments("capi_seismic_golem", 3);
+            if (_battleLineup.Count > 0)
+                AddMatchFragments(_battleLineup[(_wave.currentWave / 3) % _battleLineup.Count].unit_id, 1);
         }
 
         private void LoseMatch() => EndMatch(false);
@@ -1010,6 +1012,25 @@ namespace CapyMergeDefense.Core
             ClearSelection();
             for (int i = _enemies.Count - 1; i >= 0; i--)
                 RecycleAt(i);
+            // Settle the wave purse before adding independent daily and event bonuses.
+            _practicePayout = false;
+            if (abandoned)
+                _practicePayout = true;
+            else if (_mode == DefenseMode.Campaign && _routeLevel < _economy.currentChapter)
+            {
+                _practicePayout = !won || !MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(
+                    _profile, UtcDay(), "campaign_replay", JourneyRules.FullReplays);
+            }
+            else if (_mode != DefenseMode.Campaign && (_clearedWaves > 0 || won))
+                _practicePayout = !JourneyRules.TakeDefenseReward(_profile, UtcDay());
+            if (_practicePayout)
+            {
+                long wavesPaid = Math.Min(_earnedGold, JourneyRules.WavePurse(_clearedWaves));
+                _earnedGold -= wavesPaid - JourneyRules.PracticeGold(wavesPaid);
+                _earnedFragments.Clear();
+                if (_battleLineup.Count > 0 && _clearedWaves >= 3)
+                    AddMatchFragments(_battleLineup[0].unit_id, 1);
+            }
             AwardFlood(won);
 
             int fragments = 0;
@@ -1068,10 +1089,8 @@ namespace CapyMergeDefense.Core
                 AnalyticsAndRetentionTracker.RecordStageOutcome(_profile, _routeLevel, startedOnly: false, won: won, abandoned: abandoned);
             if (!abandoned)
                 AnalyticsAndRetentionTracker.RecordMatchCompleted(_profile, ModeName, _matchClock, won);
-            if (won && _earnedGold > 0 && Mathf.Abs(JourneyRules.Week(UtcDay())) % 5 == 0)
-                _earnedGold = (long)Math.Ceiling(_earnedGold * 1.20);
-            if (won && _earnedGold > 0 && MasteryLevel(3) > 0)
-                _earnedGold = (long)Math.Ceiling(_earnedGold * MasteryGoldMultiplier());
+            if (won && _earnedGold > 0)
+                _earnedGold = JourneyRules.VictoryGold(_earnedGold, UtcDay(), MasteryGoldMultiplier());
             ClearBattleVfx();
             ClearArcherArrows();
             _economy.AddPermanentGold(_earnedGold);

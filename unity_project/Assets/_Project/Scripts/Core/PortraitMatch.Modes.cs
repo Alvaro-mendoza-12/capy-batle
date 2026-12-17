@@ -314,13 +314,23 @@ namespace CapyMergeDefense.Core
             if (panel == _regularBattles)
             {
                 int sequence = panel.childCount;
-                var origin = new Vector2(sequence%2==0 ? -239 : 239, sequence<2 ? 287 : -234);
-                var tile = HubCard(title,panel,origin,new Vector2(451,493),HubSlate,HubAccent);
-                Postcard(tile,"Quests",3,3,sequence,new Vector2(0,117),new Vector2(410,218),
-                    sequence == 3 ? FlightWeather.Sky.Cinders : FlightWeather.Sky.Meadow);
-                Label("Modo",tile,title,new Vector2(0,-32),new Vector2(422,69),49,Cream,true);
-                var rules = Label("Reglas",tile,desc,new Vector2(0,-103),new Vector2(405,78),27,Parchment);
-                var start = MakeButton(buttonName,tile,new Vector2(0,-186),new Vector2(368,83),sequence==0?Saffron:Moss,onClick,out var action);
+                var origin = new Vector2(0, 414 - sequence * 258);
+                var tile = HubCard(title,panel,origin,new Vector2(948,246),HubSlate,sequence == 0 ? HubAmber : HubAccent);
+                var artSize = new Vector2(929, 226);
+                var sky = sequence switch
+                {
+                    1 => FlightWeather.Sky.Alpine, 2 => FlightWeather.Sky.Gale,
+                    3 => FlightWeather.Sky.Cinders, _ => FlightWeather.Sky.Meadow
+                };
+                Postcard(tile,"Horizon",1,6,sequence,Vector2.zero,artSize,sky);
+                ShadeBanner(tile,artSize);
+                var name = FlightDispatchLabel(tile,title,new Vector2(-170,60),new Vector2(523,79),58,sequence==0?FlightSun:Cream);
+                name.font = _flightFont;
+                AddLabelOutline(name, PlumInk, 2);
+                var rules = Label("Reglas",tile,desc,new Vector2(-15,-39),new Vector2(285,116),28,Cream,true);
+                rules.alignment = TextAnchor.MiddleLeft;
+                AddLabelOutline(rules, PlumInk, 2);
+                var start = MakeButton(buttonName,tile,new Vector2(-311,-44),new Vector2(239,97),sequence==0?Saffron:Moss,onClick,out var action);
                 RegisterDefenseKey(start, action, mode);
                 return rules;
             }

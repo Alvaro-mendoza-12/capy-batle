@@ -38,16 +38,17 @@ namespace CapyMergeDefense.Core
         private void CreateHarvestEvent(Transform events)
         {
             var card = HubCard("Evento de cosecha", events, new Vector2(0, 384), new Vector2(944, 292), HubSlate, HubAmber);
-            Postcard(card,"Tradewinds",2,3,4,new Vector2(-310,0),new Vector2(293,249),FlightWeather.Sky.Meadow);
-            _harvestEventFruit = AddArt(Rect("Fruta del evento", card, new Vector2(-200, -71), Vector2.one * 128),
+            Postcard(card,"Horizon",1,6,4,Vector2.zero,new Vector2(923,269),FlightWeather.Sky.Meadow);
+            ShadeBanner(card,new Vector2(923,269));
+            _harvestEventFruit = AddArt(Rect("Fruta del evento", card, new Vector2(-392, 66), Vector2.one * 95),
                 Resources.Load<Texture2D>(HarvestArt("Apple")), Color.white);
             _harvestEventFruit.uvRect = new Rect(0, 0, 1f / 17, 1);
             PostcardActor(_harvestEventFruit, null, 13).columns = 17;
-            _harvestEventTitle = Label("Cosecha de hoy", card, "", new Vector2(148, 89), new Vector2(563, 79), 59, GoldStar, true);
+            _harvestEventTitle = Label("Cosecha de hoy", card, "", new Vector2(-127, 74), new Vector2(416, 75), 49, GoldStar, true);
             _harvestEventTitle.alignment = TextAnchor.MiddleLeft;
-            _harvestEventInfo = Label("Premio de cosecha", card, "", new Vector2(148, 12), new Vector2(563, 74), 29, Cream);
+            _harvestEventInfo = Label("Premio de cosecha", card, "", new Vector2(-175, 1), new Vector2(515, 65), 29, Cream);
             _harvestEventInfo.alignment = TextAnchor.MiddleLeft;
-            MakeButton("Jugar cosecha", card, new Vector2(148, -79), new Vector2(563, 84), Saffron, OpenHarvest, out var play);
+            MakeButton("Jugar cosecha", card, new Vector2(-217, -78), new Vector2(427, 84), Saffron, OpenHarvest, out var play);
             play.text = "Recoger frutas";
         }
 

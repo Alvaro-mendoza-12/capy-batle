@@ -103,12 +103,15 @@ namespace CapyMergeDefense.Core
             // Active Real UTC Rotating Special Event Card
             var evCard = HubCard("Evento activo misiones", _missionsPanel, new Vector2(0, 628), new Vector2(980, 164), HubSlate, HubAmber);
             PinPortraitEdge(evCard, upper: true);
-            AddV2Icon(evCard, "UI/IconFestival", new Vector2(-410, 0), new Vector2(92, 92));
-            _missionsEventTitle = Label("Título evento", evCard, "", new Vector2(46, 36), new Vector2(780, 52), 34, GoldStar, true);
+            var view = new Vector2(957,146);
+            Postcard(evCard,"Horizon",1,6,4,Vector2.zero,view,FlightWeather.Sky.Meadow);
+            ShadeBanner(evCard,view);
+            _missionsEventTitle = Label("Título evento", evCard, "", new Vector2(-156, 37), new Vector2(570, 54), 38, GoldStar, true);
             _missionsEventTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_missionsEventTitle, PlumInk, 2);
-            _missionsEventSub = Label("Detalle evento", evCard, "", new Vector2(46, -24), new Vector2(780, 68), 24, Cream);
+            _missionsEventSub = Label("Detalle evento", evCard, "", new Vector2(-156, -24), new Vector2(570, 81), 25, Cream);
             _missionsEventSub.alignment = TextAnchor.MiddleLeft;
+            AddLabelOutline(_missionsEventSub, PlumInk, 2);
 
             // 4 Tabs: Diarias | Semanales | Logros (10) | Ruta (12)
             var tabsBar = Rect("Pestañas misiones", _missionsPanel, new Vector2(0, 492), new Vector2(984, 78));
@@ -201,6 +204,13 @@ namespace CapyMergeDefense.Core
                 if (_missionsPanel.gameObject.activeInHierarchy) RebuildMissionsList();
                 if (_festivalPanel.gameObject.activeInHierarchy) { RollFestivalDay(); RefreshFestival(); }
                 if (_chestPanel.gameObject.activeInHierarchy) RefreshChest();
+                if (_routesPanel.gameObject.activeInHierarchy) RefreshBattleMenu();
+                if (_journeyMap.gameObject.activeInHierarchy) SelectMapStage(_selectedStage);
+                if (_expeditionTrack.gameObject.activeInHierarchy) RefreshExpeditionTrack();
+                if (_weeklyPanel.gameObject.activeInHierarchy) RefreshWeeklyFestival();
+                if (_journeyPet.gameObject.activeInHierarchy) RefreshPetCard();
+                if (_heroUpgradePreviewModal.gameObject.activeInHierarchy) RefreshHeroUpgradePreviewModal();
+                if (_rosterPanel.gameObject.activeInHierarchy) RefreshCamp();
                 if (_lodge.gameObject.activeInHierarchy) RefreshLodge();
             }
             else if (_missionsPanel.gameObject.activeInHierarchy && _boardMinute != utc.Hour*60 + utc.Minute)
@@ -317,26 +327,38 @@ namespace CapyMergeDefense.Core
             card.anchoredPosition = new Vector2(0, y);
             _missionsSpawnedRows.Add(card.gameObject);
 
-            var tLbl = Label("Titulo", card, title, new Vector2(-132, 72), new Vector2(616, 53), 40, GoldStar, true);
+            int index = _missionsTabIndex switch
+            {
+                0 => new[] { 1,2,0 }[rowIndex],
+                1 => new[] { 7,14,5 }[rowIndex],
+                2 => new[] { 0,1,2,3,4,5,9,6,5,14 }[rowIndex],
+                _ => new[] { 5,14,9,1,2,3,2,4,3,10,9,6 }[rowIndex]
+            };
+            var badge = Medal(card,claimed ? 12 : index,new Vector2(-353,0),174);
+            if (claimed) badge.color = new Color(.65f,.8f,.85f);
+            if (ready) CompassMark(card,new Vector2(-279,60),34);
+            var tLbl = Label("Titulo", card, title, new Vector2(-38, 66), new Vector2(432, 59), 40, ready ? FlightSun : Cream, true);
+            tLbl.font = _flightFont;
             tLbl.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(tLbl, PlumInk, 2);
-            var dLbl = Label("Detalle", card, $"{detail}  ({Mathf.Min(progress, target)}/{target})",
-                new Vector2(-132, 12), new Vector2(616, 65), 28, Cream);
+            var dLbl = Label("Detalle", card, detail,
+                new Vector2(-38, 4), new Vector2(432, 72), 28, Parchment);
             dLbl.alignment = TextAnchor.MiddleLeft;
-            var rLbl = Label("Premio", card, rewardText, new Vector2(-132, -47), new Vector2(616, 41), 26, Mint, true);
+            var rLbl = Label("Premio", card, rewardText, new Vector2(-38, -54), new Vector2(432, 46), 27, Mint, true);
             rLbl.alignment = TextAnchor.MiddleLeft;
 
             // Progress rail
-            var rail = Rect("BarraProgreso", card, new Vector2(-132, -82), new Vector2(610, 14));
+            var rail = Rect("BarraProgreso", card, new Vector2(-38, -84), new Vector2(432, 14));
             AddArt(rail, null, new Color32(22, 18, 42, 235));
-            var fill = Rect("RellenoProgreso", rail, new Vector2(-303, 0), new Vector2(606, 10));
+            var fill = Rect("RellenoProgreso", rail, new Vector2(-214, 0), new Vector2(428, 10));
             fill.pivot = new Vector2(0f, 0.5f);
             fill.localScale = new Vector3(Mathf.Clamp01((float)progress / Mathf.Max(1, target)), 1f, 1f);
             AddArt(fill, null, claimed ? Mint : ready ? GoldStar : NovvinAqua);
 
+            Label("Progreso numérico",card,$"{Mathf.Min(progress,target)} / {target}",new Vector2(318,56),new Vector2(241,54),32,ready ? FlightSun : NovvinAqua,true);
             if (!ready && !claimed)
             {
-                MakeButton("Ir a " + btnName, card, new Vector2(316, 0), new Vector2(246, 97),
+                MakeButton("Ir a " + btnName, card, new Vector2(318, -35), new Vector2(235, 96),
                     Moss, () => FollowMission(stop), out var go);
                 go.text = stop switch
                 {
@@ -347,7 +369,7 @@ namespace CapyMergeDefense.Core
                 go.fontSize = go.resizeTextMaxSize = 33;
                 return;
             }
-            var btn = MakeButton(btnName, card, new Vector2(316, 0), new Vector2(246, 97),
+            var btn = MakeButton(btnName, card, new Vector2(318, -35), new Vector2(235, 96),
                 ready ? Saffron : DeepTeal, onClaim, out var btnLbl);
             btn.interactable = ready;
             ApplyButtonSkin(btn, claimed ? "TabInactive" : "BtnGold", darkText: ready);

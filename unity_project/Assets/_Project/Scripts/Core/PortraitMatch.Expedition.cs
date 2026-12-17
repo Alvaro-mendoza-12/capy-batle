@@ -13,7 +13,10 @@ namespace CapyMergeDefense.Core
         private RectTransform _expeditionTrack, _fireflyPanel, _fireflyPausePanel, _fireflyProgressFill;
         private Text _expeditionSummary, _fireflyInfo, _fireflyStartText;
         private Button _expeditionCollect, _fireflyStart;
-        private readonly Image[] _dayMarkers = new Image[7];
+        private readonly RawImage[] _dayMarkers = new RawImage[7];
+        private readonly Text[] _dayCaptions = new Text[7];
+        private readonly RawImage[] _weekMarkers = new RawImage[JourneyRules.WeeklyTarget];
+        private Text _dayReward;
         private readonly Button[] _fireflyTargets = new Button[9];
         private readonly RawImage[] _fireflyArt = new RawImage[9];
         private readonly RawImage[] _defeatLights = new RawImage[20];
@@ -41,19 +44,23 @@ namespace CapyMergeDefense.Core
         private void CreateExpeditionTrack()
         {
             _expeditionTrack = HubDestination("Ruta de siete días", out var pane);
-            AddClose("Cerrar ruta semanal", pane, 427, 528, () => _expeditionTrack.gameObject.SetActive(false));
-            Label("Título", pane, "Ruta de los guardianes", new Vector2(-41, 525), new Vector2(810, 91), 58, Cream, true);
-            ScenePreview(pane, StoryImage("JourneyMap"), new Vector2(0, 277), new Vector2(891, 320));
+            var dock = VoyageHeader(pane,"Ruta de los guardianes","Cerrar ruta semanal",
+                () => _expeditionTrack.gameObject.SetActive(false),5);
+            var way = HubCard("Bitácora",pane,Vector2.up * 22,new Vector2(961,695),HubSlate,HubAccent);
+            _expeditionSummary = Label("Actividad",way,"",new Vector2(0,236),new Vector2(898,155),38,Cream,true);
+            string[] days = { "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom" };
             for (int i = 0; i < _dayMarkers.Length; i++)
             {
-                var chip = Rect("Día " + (i + 1), pane, new Vector2((i - 3) * 122, 35), new Vector2(108, 100));
-                _dayMarkers[i] = Surface(chip, HubSlate);
-                Label("Etiqueta", chip, (i + 1).ToString(), Vector2.zero, new Vector2(95, 84), 43, Cream, true);
+                var at = new Vector2(i < 4 ? (i - 1.5f) * 216 : (i - 5) * 216, i < 4 ? 67 : -168);
+                if (i != 0 && i != 4)
+                    for (int j = -1; j <= 1; j++) CompassMark(way,at + Vector2.left * (108 + j * 19),10);
+                _dayMarkers[i] = Medal(way, i == 6 ? 9 : i == 3 ? 8 : 4, at, 145);
+                _dayCaptions[i] = Label("Día " + (i+1),way,days[i],at+Vector2.down*105,new Vector2(196,54),33,Cream,true);
             }
-            _expeditionSummary = Label("Actividad", pane, "", new Vector2(0, -149), new Vector2(890, 218), 39, Cream, true);
-            _expeditionCollect = MakeButton("Cobrar ruta de guardianes", pane, new Vector2(0, -357), new Vector2(850, 103),
-                Saffron, ClaimExpedition, out var reward);
-            reward.text = "Recoger · 24 frutas y 2 esencias";
+            Label("Premio",dock,"Cofre del viajero\n24 frutas y 2 esencias",new Vector2(97,129),new Vector2(605,144),46,FlightSun,true);
+            _expeditionCollect = MakeButton("Cobrar ruta de guardianes",dock,new Vector2(0,-19),new Vector2(856,99),
+                Saffron, ClaimExpedition, out _dayReward);
+            VoyagePlay(dock,_expeditionTrack,"Jugar desde ruta semanal");
             MakeButton("Ver ruta de guardianes", _seasonEvents, new Vector2(233, -700), new Vector2(423, 92),
                 Moss, OpenExpeditionTrack, out var open);
             open.text = "Ruta de 7 días";
@@ -80,12 +87,20 @@ namespace CapyMergeDefense.Core
             var journey = _profile.journey;
             int day = UtcDay();
             bool current = journey.expeditionCycle == JourneyRules.Week(day);
-            for (int i = 0; i < _dayMarkers.Length; i++)
-                _dayMarkers[i].color = current && (journey.expeditionMask & (1 << i)) != 0 ? Moss : HubSlate;
             int days = ExpeditionCount();
-            _expeditionSummary.text = (current && journey.expeditionPaid ? "Premio recogido" : $"{Mathf.Min(days, ExpeditionDays)}/{ExpeditionDays} días activos")
-                + $"\nGana una batalla o termina un juego en {ExpeditionDays} días distintos · Quedan {JourneyRules.DaysLeft(day)} d";
-            _expeditionCollect.interactable = days >= ExpeditionDays && !journey.expeditionPaid;
+            bool paid = current && journey.expeditionPaid;
+            int today = (day + 3) % 7;
+            for (int i = 0; i < _dayMarkers.Length; i++)
+            {
+                bool done = current && (journey.expeditionMask & (1 << i)) != 0;
+                _dayMarkers[i].color = done ? Color.white : i == today ? new Color(.98f,.86f,.63f) : new Color(.42f,.53f,.68f);
+                _dayCaptions[i].color = done ? Mint : i == today ? FlightSun : Cream;
+                _dayCaptions[i].text = done ? "✓ Activo" : i == today ? "Hoy" : new[] { "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom" }[i];
+            }
+            int missing = Mathf.Max(0, ExpeditionDays - days);
+            _expeditionSummary.text = $"{days} días activos   ·   Quedan {JourneyRules.DaysLeft(day)} d\nGana una batalla o termina un juego en 4 días distintos.";
+            _expeditionCollect.interactable = missing == 0 && !paid;
+            _dayReward.text = paid ? "Premio recogido" : missing == 0 ? "Abrir cofre" : $"Faltan {missing} días de actividad";
         }
 
         private void ClaimExpedition()

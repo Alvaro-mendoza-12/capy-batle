@@ -139,7 +139,60 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Cerrar resultado");
         }
 
-        private void AuditScreen(string screenName)
+        [Test]
+        public void VoyageLayoutsReflowWithoutClippingOrAccumulatedOffsets()
+        {
+            Press("Continuar como invitado");
+            void Check(string screen)
+            {
+                foreach (var size in new[] { new Vector2Int(320,568), new Vector2Int(720,1600),
+                    new Vector2Int(1080,2400), new Vector2Int(1536,2048), new Vector2Int(1080,1920) })
+                {
+                    var safe = new Rect(0,0,size.x,size.y);
+                    if (size.x == 720) safe = new Rect(8,44,712,1490);
+                    if (size.y == 2400) safe = new Rect(0,96,1080,2204);
+                    _game.ApplyResponsiveLayoutForTest(size,safe);
+                    AuditScreen(screen + " " + size, true);
+                }
+            }
+            Press("Batallas");
+            Check("Defensa");
+            Press("Elegir desafíos");
+            Check("Desafíos");
+            Press("Elegir juegos del huerto");
+            Check("Huerto");
+            Press("Ver ruta de campaña");
+            Check("Mapa inicial");
+            for(int i=1; i<=4; ++i)
+            {
+                Press("Región siguiente");
+                Check("Región " + (i+1));
+            }
+            Press("Cerrar mapa");
+            Press("Eventos");
+            Check("Temporada");
+            Press("Misiones desde eventos");
+            for(int i=0; i<4; ++i)
+            {
+                Press("TabMisiones_" + i);
+                Check("Tablero " + i);
+            }
+            Press("Cerrar misiones");
+            Press("Ver ruta de guardianes");
+            Check("Semana");
+            Press("Cerrar ruta semanal");
+            Press("Ver evento semanal");
+            Check("Expedición");
+            Press("Cerrar expedición");
+            Press("Elegir biomas");
+            Check("Biomas");
+            Press("Batallas");
+            Press("Empezar defensa");
+            Check("Primer nivel");
+            _game.ResetResponsiveLayoutForTest();
+        }
+
+        private void AuditScreen(string screenName, bool safeBounds = false)
         {
             Canvas.ForceUpdateCanvases();
             RectTransform stage = _root.GetComponentsInChildren<RectTransform>(true)
@@ -181,6 +234,12 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Assert.GreaterOrEqual(bounds.xMin, -552f, $"[{screenName}] Button '{btn.name}' clips left edge ({bounds.xMin:0.0}).");
                 Assert.LessOrEqual(bounds.xMax, 552f, $"[{screenName}] Button '{btn.name}' clips right edge ({bounds.xMax:0.0}).");
 
+                if (safeBounds)
+                {
+                    Rect safe = _game.CurrentPortraitSafeBounds();
+                    Assert.GreaterOrEqual(bounds.yMin, safe.yMin-1, $"[{screenName}] {btn.name} below safe viewport");
+                    Assert.LessOrEqual(bounds.yMax, safe.yMax+1, $"[{screenName}] {btn.name} above safe viewport");
+                }
                 visible.Add((btn, bounds, btn.name));
             }
 

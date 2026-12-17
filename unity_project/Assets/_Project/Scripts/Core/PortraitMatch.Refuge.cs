@@ -146,11 +146,11 @@ namespace CapyMergeDefense.Core
 
             _regularBattles = Rect("Defensa", panel, Vector2.zero, Vector2.zero);
             _campaignProgress = AddModeCard(_regularBattles, "Campaña", "", 410, Clay, DefenseMode.Campaign, "Empezar defensa");
-            AddModeCard(_regularBattles, "Oleada de cartas", "4 cartas para cubrir 3 carriles · 5 min", 153,
+            AddModeCard(_regularBattles, "Oleada de cartas", "4 cartas · 3 carriles\n5 minutos", 153,
                 Moss, DefenseMode.WaveCards, "Jugar oleada");
-            AddModeCard(_regularBattles, "Dos torres", "Mantén ambas torres en pie · 6 oleadas / 5 min", -104,
+            AddModeCard(_regularBattles, "Dos torres", "Defiende 2 torres\n6 oleadas · 5 min", -104,
                 DeepTeal, DefenseMode.Towers, "Jugar dos torres");
-            AddModeCard(_regularBattles, "Asedio solar", "3 barricadas · Recoge orbes solares en vivo · 5 oleadas", -361,
+            AddModeCard(_regularBattles, "Asedio solar", "Recoge orbes\n3 barreras · 5 olas", -361,
                 Saffron, DefenseMode.LaneSiege, "Jugar asedio solar");
 
             _specialBattles = Rect("Desafíos", panel, Vector2.zero, Vector2.zero);
@@ -195,7 +195,9 @@ namespace CapyMergeDefense.Core
         private void RefreshBattleMenu()
         {
             RefreshModeKeys();
-            _campaignProgress.text = $"Nivel {Data.JourneyRules.StageName(_economy.currentChapter)} · {Data.JourneyRules.StageWaves(_economy.currentChapter)} oleadas\n{Data.JourneyRules.Stars(_profile.journey)} estrellas en la ruta";
+            if (_defensePurse != null)
+                _defensePurse.text = $"Defensas extra · {Data.JourneyRules.RemainingDefenses(_profile, UtcDay())}/{Data.JourneyRules.FullDefenses} premios hoy · Luego 35% por oleada";
+            _campaignProgress.text = $"{Data.JourneyRules.StageName(_economy.currentChapter)} · {Data.JourneyRules.StageWaves(_economy.currentChapter)} oleadas\n{Data.JourneyRules.Stars(_profile.journey)} estrellas";
             _challengeRecord.text = $"Récord en 6 min · Jefe cada 5 oleadas\nRécord personal: {_profile.hordeRecord}";
         }
 

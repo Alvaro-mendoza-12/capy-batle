@@ -61,6 +61,8 @@ namespace CapyMergeDefense.Data
         public int avatarStage;
         public PlayerIdentityProfile identity;
         public CommercialProgress commercial = new CommercialProgress();
+        public int trainingDay, trainingSpent;
+        public int defenseRewardDay, defenseRewardRuns;
         public string checksum;
     }
 
@@ -72,6 +74,7 @@ namespace CapyMergeDefense.Data
         private const int ArcadeCoursesSaveVersion = 20;
         private const int PlayReceiptSaveVersion = 21;
         private const int CommercialSaveVersion = 22;
+        private const int TrainingSaveVersion = 23;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
@@ -167,6 +170,9 @@ namespace CapyMergeDefense.Data
                         progress.Append('|').Append(receipt);
                 if (p.formatVersion >= CommercialSaveVersion && p.commercial != null)
                     progress.Append('|').Append(JsonUtility.ToJson(p.commercial));
+                if (p.formatVersion >= TrainingSaveVersion)
+                    progress.Append('|').Append(p.trainingDay).Append('|').Append(p.trainingSpent)
+                        .Append('|').Append(p.defenseRewardDay).Append('|').Append(p.defenseRewardRuns);
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -246,7 +252,10 @@ namespace CapyMergeDefense.Data
             NormalizeJourney(payload);
             CapyPlayerIdentity.Normalize(payload);
             NormalizeAccountIdentity(payload);
-            payload.formatVersion = payload.commercial != null && payload.commercial.HasAnyData ? CommercialSaveVersion
+            // Preserve signatures of existing profiles until a new rule actually applies.
+            payload.formatVersion = payload.formatVersion >= TrainingSaveVersion || payload.trainingDay > 0 ||
+                payload.defenseRewardDay > 0 || payload.commercial.dailyCampaignReplayRuns > 0 || payload.units.Exists(u => u.fragments >= JourneyRules.AdoptionFragments)
+                ? TrainingSaveVersion : payload.commercial != null && payload.commercial.HasAnyData ? CommercialSaveVersion
                 : payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
                 : payload.arcadeJumpBestLevel > 0 || payload.arcadeCurrentRewardDay > 0
                 ? ArcadeCoursesSaveVersion : payload.arcadeFruitRewardDay > 0 ? ArcadeSaveVersion
@@ -354,7 +363,7 @@ namespace CapyMergeDefense.Data
             try
             {
                 var payload = JsonUtility.FromJson<PlayerSavePayload>(json);
-                if (payload == null || payload.formatVersion > CommercialSaveVersion) return null;
+                if (payload == null || payload.formatVersion > TrainingSaveVersion) return null;
                 bool matches = payload.checksum == ComputeChecksum(payload);
                 if (!matches && (payload.formatVersion is < 13 or > LinkedSaveVersion ||
                     json.Contains("\"ownedWeaponsMask\"") || json.Contains("\"equippedWeapon\"") ||
@@ -415,6 +424,14 @@ namespace CapyMergeDefense.Data
                     unit.evolutionStage = Mathf.Clamp(unit.evolutionStage, 0, PlayerProgression.MaxEvolutionStage);
                 }
                 NormalizeJourney(payload);
+                if (payload.formatVersion < TrainingSaveVersion)
+                {
+                    payload.trainingDay = payload.trainingSpent = payload.defenseRewardDay = payload.defenseRewardRuns = 0;
+                    // Older clients granted permanent ownership at five fragments, even before the route milestone.
+                    foreach (var unit in payload.units)
+                        if (unit.fragments >= JourneyRules.AdoptionFragments && !payload.journey.adopted.Contains(unit.unitId))
+                            payload.journey.adopted.Add(unit.unitId);
+                }
                 return payload;
             }
             catch (ArgumentException) { return null; }

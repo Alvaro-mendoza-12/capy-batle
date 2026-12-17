@@ -171,7 +171,7 @@ namespace CapyMergeDefense.Core
             }
             else
             {
-                _inspUnlockState.text = $"Requisito de desbloqueo: {JourneyRules.DiscoveryHint(u.unit_id)} ({frags}/{JourneyRules.AdoptionFragments} frag. o adoptar)";
+                _inspUnlockState.text = $"Requisito de desbloqueo: {JourneyRules.DiscoveryPath(_profile, u.unit_id)} ({frags}/{JourneyRules.AdoptionFragments} frag. o adoptar)";
                 _inspUnlockState.color = GoldStar;
             }
 
@@ -277,12 +277,15 @@ namespace CapyMergeDefense.Core
 
             _inspResourceTable.text = $"{upgradeCost}\n{evoReqLine}";
 
-            bool canUpgrade = unlocked && !cappedLv && PlayerProgression.CanUpgrade(_profile, u.unit_id, u.rarity);
+            string gate = JourneyRules.TrainingGate(_profile, lv, UtcDay());
+            bool canUpgrade = unlocked && !cappedLv && gate.Length == 0 && PlayerProgression.CanUpgrade(_profile, u.unit_id, u.rarity);
             bool canEvolve = unlocked && !cappedEvo && PlayerProgression.CanEvolve(_profile, u.unit_id, u.rarity);
 
             if (!unlocked)
             {
-                _inspMissingHint.text = $"Bloqueado: {JourneyRules.DiscoveryHint(u.unit_id)} o reúne {JourneyRules.AdoptionFragments} fragmentos.";
+                _inspMissingHint.text = JourneyRules.CanDiscover(_profile, u.unit_id)
+                    ? $"{JourneyRules.DiscoveryHint(u.unit_id)} o reúne {JourneyRules.AdoptionFragments} fragmentos."
+                    : $"Primero llega a {JourneyRules.StageName(JourneyRules.DiscoveryStage(u.unit_id))}. Conservas tus fragmentos.";
                 _inspMissingHint.color = GoldStar;
                 _inspFarmShortcutLbl.text = "Ver mapa de campaña";
             }
@@ -292,9 +295,15 @@ namespace CapyMergeDefense.Core
                 _inspMissingHint.color = Mint;
                 _inspFarmShortcutLbl.text = "Ver misiones";
             }
+            else if (gate.Length > 0)
+            {
+                _inspMissingHint.text = gate + $" · Límite actual Nv. {JourneyRules.HeroCeiling(_profile.chapter)}";
+                _inspMissingHint.color = GoldStar;
+                _inspFarmShortcutLbl.text = "Ver mapa de campaña";
+            }
             else if (canUpgrade)
             {
-                _inspMissingHint.text = $"¡Todos los recursos listos para subir a Nivel {nextLv}!";
+                _inspMissingHint.text = $"Entrenos disponibles hoy · {JourneyRules.TrainingLeft(_profile, UtcDay())}/{JourneyRules.TrainingBudget(_profile.chapter)} · Esta mejora usa 1";
                 _inspMissingHint.color = Mint;
                 _inspFarmShortcutLbl.text = "Ver misiones";
             }
@@ -328,6 +337,7 @@ namespace CapyMergeDefense.Core
                 canUpgrade || cappedLv ? Color.white : new Color32(184, 188, 214, 220), darkText: cappedLv);
             _inspUpgradeBtnLbl.text = !unlocked ? "Héroe bloqueado"
                 : cappedLv ? "Nivel Máximo"
+                : gate.Length > 0 ? "Entrenamiento en pausa"
                 : canUpgrade ? $"Confirmar Nv. {lv} → {nextLv}"
                 : $"Faltan recursos (Nv. {nextLv})";
 
@@ -381,7 +391,7 @@ namespace CapyMergeDefense.Core
 
             _heroUpgradePreviewModal.gameObject.SetActive(false);
 
-            if (!IsUnitUnlocked(u))
+            if (!IsUnitUnlocked(u) || (lv < PlayerProgression.MaxLevel && JourneyRules.TrainingGate(_profile, lv, UtcDay()).Length > 0))
             {
                 OpenCampaignMap();
             }
@@ -424,13 +434,13 @@ namespace CapyMergeDefense.Core
                 bool claimed = MissionsAndAlbumCatalog.IsRoadmapGoalClaimed(_profile, goal.BitIndex);
                 string horizonTag = goal.Horizon switch
                 {
-                    RoadmapHorizon.ShortTerm => "[CORTO PLAZO]",
-                    RoadmapHorizon.MidTerm => "[MEDIO PLAZO]",
-                    _ => "[LARGO PLAZO]"
+                    RoadmapHorizon.ShortTerm => "I",
+                    RoadmapHorizon.MidTerm => "II",
+                    _ => i < 9 ? "III" : "IV"
                 };
-                string detail = $"{goal.HowToAchieve} · {goal.UnlockBenefit}";
+                string detail = goal.HowToAchieve;
                 string rew = FormatRoadmapReward(goal);
-                AddMissionRow(i, $"{horizonTag} {goal.Title}", detail, prog, goal.Target, rew, claimed,
+                AddMissionRow(i, $"{horizonTag} · {goal.Title}", detail, prog, goal.Target, rew, claimed,
                     () => ClaimRoadmapGoalAction(idx), "CobrarRuta_" + goal.Id, GoalLocation(goal.Id));
             }
         }

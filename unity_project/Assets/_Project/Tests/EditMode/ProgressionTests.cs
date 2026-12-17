@@ -80,6 +80,9 @@ namespace CapyMergeDefense.Tests.EditMode
             var latePet = new UnitCatalogEntry { unit_id = "ajolote", unlock_chapter = 4, rarity = "Legendary" };
             var earlyPet = new UnitCatalogEntry { unit_id = "nutria_marina", unlock_chapter = 2, rarity = "Rare" };
             Assert.IsFalse(JourneyRules.Owns(profile, latePet));
+            Assert.IsFalse(JourneyRules.TryAdopt(profile, latePet));
+            Assert.AreEqual(700, profile.gems);
+            profile.chapter = JourneyRules.DiscoveryStage(latePet.unit_id);
             Assert.IsTrue(JourneyRules.TryAdopt(profile, latePet));
             Assert.IsFalse(JourneyRules.TryAdopt(profile, latePet));
             Assert.AreEqual(100, profile.gems);

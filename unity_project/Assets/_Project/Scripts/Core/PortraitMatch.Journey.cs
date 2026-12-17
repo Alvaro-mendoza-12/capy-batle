@@ -141,6 +141,7 @@ namespace CapyMergeDefense.Core
                 if (reward.Arcade == position) _modeKeys.Add((card, subLbl, reward.Clear, position, instructions));
         }
 
+        private bool _practicePayout;
         private void RecordJourneyBattle(bool won, bool abandoned)
         {
             _journeyResult = "";
@@ -150,16 +151,17 @@ namespace CapyMergeDefense.Core
                 progress.experience += (won ? 40 : 8) + Mathf.Min(_clearedWaves, 18) * 4;
             if (won)
             {
-                bool isCampaignReplay = _mode == DefenseMode.Campaign && _routeLevel < _economy.currentChapter;
-                bool fullReplay = !isCampaignReplay || MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "campaign_replay", 3);
-                int fruitEarned = isCampaignReplay ? (fullReplay ? 3 : 1) : 4;
-                if (isCampaignReplay && !fullReplay)
-                    _earnedGold = (long)System.Math.Ceiling(_earnedGold * 0.35);
+                bool first = _mode == DefenseMode.Campaign && _routeLevel == _economy.currentChapter;
+                int fruitEarned = first
+                    ? JourneyRules.VictoryFruit(true, true, JourneyRules.Finale(_routeLevel))
+                    : _mode == DefenseMode.Campaign ? JourneyRules.VictoryFruit(false, !_practicePayout, false)
+                    : _practicePayout ? 1 : 4;
                 progress.food += fruitEarned;
+                RecordTelemetryFruitsEarned(fruitEarned);
                 RegisterExpeditionActivity();
                 if (_deployedFennec) progress.fennecWins++;
                 AddWeeklyPoint();
-                _journeyResult = $"\n+{fruitEarned} frutas para alimentar";
+                _journeyResult = $"\n+{fruitEarned} frutas" + (_practicePayout ? " · Práctica (35% de oro de oleadas)" : "");
             }
             if (_mode != DefenseMode.Campaign) return;
 
@@ -184,11 +186,11 @@ namespace CapyMergeDefense.Core
                 PlayerProgression.AddFragments(_profile, clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
                 _journeyResult += $" · +{clearedSpec.FirstClearShards} frag.";
             }
-            if (_routeLevel >= 2 && (_wave.crystalLives >= 6 || _matchElementalCombos >= 1))
+            if (_routeLevel >= 2 && FlightObjectiveProgress >= JourneyRules.ObjectiveTarget(_routeLevel))
             {
                 progress.food += 2;
                 RecordTelemetryFruitsEarned(2);
-                _journeyResult += " · Obj. 2.º ✓ (+2 frutas)";
+                _journeyResult += " · Objetivo ✓ +2 frutas";
             }
             if (clearedSpec.GrantsPantryChest)
             {
@@ -202,11 +204,10 @@ namespace CapyMergeDefense.Core
             }
             if (JourneyRules.LocalStage(_routeLevel) == JourneyRules.StagesPerRegion)
             {
-                progress.food += 18;
                 progress.tickets += 3;
                 _profile.evolutionEssence += 2;
-                _earnedGold += 350;
-                _journeyResult = $"\n{stars}/3 estrellas · Región completada\n+22 frutas · +3 semillas · +2 esencias";
+                _earnedGold += JourneyRules.RegionBonus;
+                _journeyResult += "\nRegión completada · +3 semillas · +2 esencias";
             }
             else
                 _journeyResult += $" · Abierto {JourneyRules.StageName(_economy.currentChapter)}";
@@ -226,28 +227,33 @@ namespace CapyMergeDefense.Core
             _journeyMap = HubDestination("Mapa de campaña", out var page);
             _mapLandscape = AddArt(Rect("Archipiélago",page,Vector2.zero,_stage.sizeDelta),FlightArt("Estuary"),Color.white);
             _mapWeather = Weather(page, FlightWeather.Sky.Archipelago);
-            Plaque(Rect("Cabecera de ruta",page,new Vector2(0,771),new Vector2(1010,219)),Finish.Hull);
-            _mapTitle = Label("Región", page, "", new Vector2(-43, 807), new Vector2(803, 92), 60, GoldStar, true);
+            page.GetComponent<JuncoScreen>().AlignCloseToTop = false;
+            _chartHeader = Rect("Brújula de región", page, Vector2.up * 26, Vector2.zero);
+            _chartFooter = Rect("Navegación de región", page, Vector2.up * 10, Vector2.zero);
+            PinPortraitEdge(_chartHeader, true);
+            PinPortraitEdge(_chartFooter, false);
+            Plaque(Rect("Cabecera de ruta",_chartHeader,new Vector2(0,771),new Vector2(1010,219)),Finish.Hull);
+            _mapTitle = Label("Región", _chartHeader, "", new Vector2(-43, 807), new Vector2(803, 92), 60, GoldStar, true);
             AddLabelOutline(_mapTitle, PlumInk, 3);
-            AddClose("Cerrar mapa", page, 431, 811, () => { ChooseContract(false); _journeyMap.gameObject.SetActive(false); });
-            _mapReward = Label("Premio de región", page, "", new Vector2(0, 706), new Vector2(920, 74), 29, Cream, true);
+            AddClose("Cerrar mapa", _chartHeader, 431, 811, () => { ChooseContract(false); _journeyMap.gameObject.SetActive(false); });
+            _mapReward = Label("Premio de región", _chartHeader, "", new Vector2(0, 706), new Vector2(920, 74), 29, Cream, true);
             AddLabelOutline(_mapReward, PlumInk, 2);
 
             CreateChartStops(page);
-            _contract = MakeButton("Contrato de vuelo",page,new Vector2(0,-521),new Vector2(963,90),DeepTeal,
-                () => ChooseContract(!_stormSelected), out _contractLabel);
+            _contract = MakeButton("Contrato de vuelo",_chartFooter,new Vector2(0,-536),new Vector2(963,90),DeepTeal,
+                () => { ChooseContract(!_stormSelected); SelectMapStage(_selectedStage); }, out _contractLabel);
             _contractLabel.resizeTextMaxSize = 28;
             ChooseContract(false);
-            var controls = HubCard("Ficha de nivel", page, new Vector2(0, -730), new Vector2(966, 276), HubSlate, HubAmber);
-            _mapInfo = Label("Desempeño", controls, "", new Vector2(0, 48), new Vector2(884, 112), 28, Cream, true);
+            var controls = HubCard("Ficha de nivel", _chartFooter, new Vector2(0, -762), new Vector2(978, 337), HubSlate, HubAmber);
+            _mapInfo = Label("Desempeño", controls, "", new Vector2(0, 52), new Vector2(906, 172), 28, Cream, true);
             AddLabelOutline(_mapInfo, PlumInk, 2);
-            _mapPrev = MakeButton("Región anterior", controls, new Vector2(-346, -64), new Vector2(168, 88),
+            _mapPrev = MakeButton("Región anterior", controls, new Vector2(-346, -95), new Vector2(168, 100),
                 DeepTeal, () => SetMapRegion(_mapRegion - 1), out var prev);
             prev.text = "Anterior";
-            _mapNext = MakeButton("Región siguiente", controls, new Vector2(346, -64), new Vector2(168, 88),
+            _mapNext = MakeButton("Región siguiente", controls, new Vector2(346, -95), new Vector2(168, 100),
                 DeepTeal, () => SetMapRegion(_mapRegion + 1), out var next);
             next.text = "Siguiente";
-            _mapPlay = MakeButton("Jugar nivel del mapa", controls, new Vector2(0, -64), new Vector2(476, 88),
+            _mapPlay = MakeButton("Jugar nivel del mapa", controls, new Vector2(0, -95), new Vector2(476, 100),
                 Clay, () =>
                 {
                     if (_selectedStage <= _economy.currentChapter)
@@ -277,7 +283,7 @@ namespace CapyMergeDefense.Core
             _mapNext.interactable = _mapRegion < regionCount;
             int biome = (_mapRegion - 1) % 5;
             _mapLandscape.texture = FlightArt(biome == 0 ? "Estuary" : "Realms");
-            _mapLandscape.uvRect = biome == 0 ? WholeImage : new Rect(.064f + (biome-1)%2*.5f,
+            _chartUv = biome == 0 ? WholeImage : new Rect(.064f + (biome-1)%2*.5f,
                 .005f + (1-(biome-1)/2)*.5f, .372f, .49f);
             _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.79f,.82f,.90f) : Color.white;
             _mapWeather.sky = biome switch
@@ -286,9 +292,10 @@ namespace CapyMergeDefense.Core
                 3 => FlightWeather.Sky.Cinders, 4 => FlightWeather.Sky.Meadow, _ => FlightWeather.Sky.Archipelago
             };
             _chart.SetCourse(biome,Mathf.Clamp(_economy.currentChapter - StageFromNode(0),0,7));
+            FitChartToDevice();
             _mapTitle.text = JourneyRules.RegionName(StageFromNode(0));
             string regionStatus = _mapRegion > unlockedRegion ? $"Completa la región {_mapRegion - 1} para entrar"
-                : _mapRegion < unlockedRegion ? "Región completada" : "450 oro · 22 frutas · 3 semillas · 2 esencias";
+                : _mapRegion < unlockedRegion ? "Región completada" : $"Final +{JourneyRules.RegionBonus} oro · 22 frutas · 3 semillas · 2 esencias";
             _mapReward.text = $"REGIÓN {_mapRegion}/{regionCount} · {regionStatus}";
             SelectMapStage(Mathf.Clamp(_economy.currentChapter, StageFromNode(0), StageFromNode(7)));
         }
@@ -325,10 +332,20 @@ namespace CapyMergeDefense.Core
             string pwrHint = squadPwr >= spec.RecommendedPower
                 ? $"Poder {squadPwr}/{spec.RecommendedPower}"
                 : $"Poder {squadPwr}/{spec.RecommendedPower} · Mejora el equipo";
-            string prize = firstClear ? $"+{JourneyRules.FirstClearGold(stage)} oro{gemReward}" : "Repetición";
+            int today = UtcDay();
+            MissionsAndAlbumCatalog.RollCounters(_profile, today);
+            int replays = Mathf.Max(0, JourneyRules.FullReplays - _profile.commercial.dailyCampaignReplayRuns);
+            bool full = firstClear || replays > 0;
+            long gold = JourneyRules.CampaignGold(stage, firstClear, full, _stormSelected, today, MasteryGoldMultiplier());
+            int food = JourneyRules.VictoryFruit(firstClear, full, JourneyRules.Finale(stage));
+            int shards = firstClear ? spec.FirstClearShards + (stage == 1 ? 2 : 0) : 0;
+            string source = firstClear ? "Victoria" : full ? $"Repetir · {replays} completas hoy" : "Práctica · 35%";
+            string prize = $"{source}   +{gold:N0} oro · {food} frutas{gemReward}";
+            if (shards > 0) prize += $" · {shards} frag. extra";
             foreach (var reward in RouteRewards)
                 if (stage == reward.Clear && firstClear) modText += $" · Abre {reward.Title}";
-            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText}\n{prize} · {pwrHint}";
+            string goal = firstClear && stage >= 2 ? $"\n{JourneyRules.ObjectiveTitle(stage)}  ·  +2 frutas" : "";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · {pwrHint}\n{prize}{goal}";
         }
 
         private static string CampaignEncounterHint(int stage)
@@ -349,13 +366,21 @@ namespace CapyMergeDefense.Core
         private void CreateWeeklyFestival()
         {
             _weeklyPanel = HubDestination("Expedición semanal", out var page);
-            AddClose("Cerrar expedición", page, 429, 513, () => _weeklyPanel.gameObject.SetActive(false));
-            ScenePreview(page, StoryImage("Lodge/Jungle"), new Vector2(0, 219), new Vector2(906, 422));
-            Label("Título", page, "Expedición semanal", new Vector2(0, 510), new Vector2(777, 96), 61, Cream, true);
-            _weeklyInfo = Label("Progreso", page, "", new Vector2(0, -100), new Vector2(888, 180), 43, Cream, true);
-            Label("Premio", page, "240 oro · 12 frutas · 2 semillas", new Vector2(0, -244), new Vector2(910, 85), 38, HubAmber, true);
-            _weeklyClaim = MakeButton("Reclamar expedición", page, new Vector2(0, -375), new Vector2(805, 106),
+            var dock = VoyageHeader(page,"Expedición semanal","Cerrar expedición",
+                () => _weeklyPanel.gameObject.SetActive(false),0);
+            var log = HubCard("Travesía semanal",page,Vector2.up*22,new Vector2(961,695),HubSlate,HubAccent);
+            Medal(log, 10, new Vector2(0,198),196);
+            _weeklyInfo = Label("Progreso", log, "", Vector2.up * 8, new Vector2(892, 163), 39, Cream, true);
+            for (int i=0; i<_weekMarkers.Length; ++i)
+            {
+                var mark = new Vector2((i-2)*176,-176);
+                _weekMarkers[i]=Medal(log,i==4 ? 7 : 4,mark,140);
+                Label("Hito",log,(i+1).ToString(),mark+Vector2.down*106,new Vector2(96,50),31,Cream,true);
+            }
+            Label("Premio", dock, "Tesoro de la semana\n240 oro · 12 frutas · 2 semillas", new Vector2(97,129), new Vector2(615,144),41, FlightSun,true);
+            _weeklyClaim = MakeButton("Reclamar expedición", dock, new Vector2(0, -19), new Vector2(856,99),
                 Saffron, ClaimWeeklyFestival, out _weeklyClaimLabel);
+            VoyagePlay(dock,_weeklyPanel,"Jugar desde expedición");
         }
 
         private void OpenWeeklyFestival()
@@ -372,8 +397,10 @@ namespace CapyMergeDefense.Core
             JourneyRules.RollWeek(progress, day);
             int days = JourneyRules.DaysLeft(day);
             _weeklyInfo.text = $"Gana batallas o termina rondas del Taller\n{progress.weeklyPoints}/{JourneyRules.WeeklyTarget} completadas · Quedan {days} d";
+            for (int i=0; i<_weekMarkers.Length; ++i)
+                _weekMarkers[i].color = progress.weeklyPoints > i ? Color.white : new Color(.39f,.53f,.69f);
             _weeklyClaim.interactable = progress.weeklyPoints >= JourneyRules.WeeklyTarget && !progress.weeklyClaimed;
-            _weeklyClaimLabel.text = progress.weeklyClaimed ? "Premio recogido" : "Recoger premio";
+            _weeklyClaimLabel.text = progress.weeklyClaimed ? "Premio recogido" : _weeklyClaim.interactable ? "Recoger premio" : $"Completa {JourneyRules.WeeklyTarget-progress.weeklyPoints} aventuras más";
         }
 
         private void ClaimWeeklyFestival()

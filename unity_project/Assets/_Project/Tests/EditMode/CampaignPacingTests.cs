@@ -6,6 +6,100 @@ namespace CapyMergeDefense.Tests.EditMode
     public sealed class CampaignPacingTests
     {
         [Test]
+        public void TrainingPoolIsSharedAndRejectsEarlyLevelsAndReversedClocks()
+        {
+            var p = new PlayerSavePayload { chapter = 1, gold = 80000 };
+            p.journey.food = 80;
+            var a = new UnitCatalogEntry { unit_id = "capi_archer", rarity = "Common" };
+            var n = new UnitCatalogEntry { unit_id = "nutria_marina", rarity = "Rare", unlock_chapter = 2 };
+            p.journey.puzzleWins = 1;
+            PlayerProgression.AddFragments(p, a.unit_id, 60);
+            PlayerProgression.AddFragments(p, n.unit_id, 60);
+            Assert.IsTrue(JourneyRules.TryTrainHero(p, a, 100));
+            Assert.IsTrue(JourneyRules.TryTrainHero(p, a, 100));
+            long gold = p.gold;
+            Assert.IsFalse(JourneyRules.TryTrainHero(p, a, 100));
+            Assert.AreEqual(gold, p.gold);
+            Assert.AreEqual(2, JourneyRules.TrainingLeft(p, 100));
+            Assert.IsTrue(JourneyRules.TryTrainAttribute(p, n, 1, 100));
+            Assert.IsFalse(JourneyRules.TryTrainAttribute(p, n, 1, 100));
+            Assert.IsTrue(JourneyRules.TryTrainHero(p, n, 100));
+            Assert.IsFalse(JourneyRules.TryTrainAttribute(p, a, 0, 99));
+            Assert.IsFalse(JourneyRules.TryTrainHero(p, n, 100));
+            Assert.AreEqual(0, JourneyRules.TrainingLeft(p, 100));
+            p.chapter = 2;
+            Assert.IsTrue(JourneyRules.TryTrainHero(p, a, 101));
+            Assert.AreEqual(3, JourneyRules.TrainingLeft(p, 101));
+            Assert.AreEqual(8,JourneyRules.TrainingBudget(41));
+            Assert.AreEqual(PlayerProgression.MaxLevel,JourneyRules.HeroCeiling(41));
+        }
+
+        [Test]
+        public void UnopenedSpeciesKeepTheirShardsAndVeteransKeepTheirHeroes()
+        {
+            var p = new PlayerSavePayload { chapter = 1, gems = 9000 };
+            var golem = new UnitCatalogEntry { unit_id = "capi_seismic_golem", rarity = "Epic" };
+            var lynx = new UnitCatalogEntry { unit_id = "lince", rarity = "Legendary", unlock_chapter = 5 };
+            PlayerProgression.AddFragments(p, golem.unit_id, 20);
+            PlayerProgression.AddFragments(p, lynx.unit_id, 20);
+            Assert.IsFalse(JourneyRules.Owns(p, golem));
+            Assert.IsFalse(JourneyRules.Owns(p, lynx));
+            Assert.IsFalse(JourneyRules.TryAdopt(p, lynx));
+            Assert.AreEqual(9000, p.gems);
+            Assert.IsTrue(JourneyRules.TakeDefenseReward(p, 123));
+            var owner = new UnityEngine.GameObject("Training Save Test");
+            try
+            {
+                var service = owner.AddComponent<SaveAndBackendSyncService>();
+                var json = service.ExportSignedJson(p);
+                var copy = service.ImportSignedJson(json);
+                Assert.IsNotNull(copy);
+                Assert.AreEqual(23, copy.formatVersion);
+                Assert.IsFalse(JourneyRules.Owns(copy, golem));
+                Assert.AreEqual(3, JourneyRules.RemainingDefenses(copy, 123));
+                Assert.IsNull(service.ImportSignedJson(json.Replace("\"defenseRewardRuns\":1", "\"defenseRewardRuns\":0")));
+                copy.chapter = 13;
+                Assert.IsTrue(JourneyRules.Owns(copy, golem));
+                Assert.IsFalse(JourneyRules.Owns(copy, lynx));
+                copy.journey.adopted.Add(lynx.unit_id);
+                Assert.IsTrue(JourneyRules.Owns(copy, lynx));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
+        }
+
+        [Test]
+        public void CampaignPreviewIncludesWavesAndAppliesEachBonusOnce()
+        {
+            int day = 20000;
+            while (JourneyRules.Week(day) % 5 == 0) day++;
+            long previous = 0;
+            for (int i = 1; i <= 8; ++i)
+            {
+                long reward = JourneyRules.CampaignGold(i,true,true,false,day,1);
+                Assert.Greater(reward, previous);
+                previous = reward;
+            }
+            Assert.AreEqual(226L, JourneyRules.CampaignGold(1, true, true, false, day, 1));
+            Assert.AreEqual(46L, JourneyRules.CampaignGold(1, false, true, false, day, 1));
+            Assert.AreEqual(17L, JourneyRules.CampaignGold(1, false, false, false, day, 1));
+            Assert.AreEqual(294L, JourneyRules.CampaignGold(1, true, true, true, day, 1));
+            for (int stage = 1; stage <= 40; ++stage)
+            {
+                long clear = JourneyRules.CampaignGold(stage,true,true,false,day,1);
+                long replay = JourneyRules.CampaignGold(stage,false,true,false,day,1);
+                Assert.AreEqual(JourneyRules.FirstClearGold(stage) + (stage % 8 == 0 ? 350 : 0), clear-replay);
+                Assert.Less(JourneyRules.CampaignGold(stage,false,false,false,day,1), replay);
+                Assert.AreEqual(stage % 8 == 0 ? 22 : 4, JourneyRules.VictoryFruit(true,true,stage % 8 == 0));
+            }
+            var p = new PlayerSavePayload();
+            for (int i=0; i < 4; ++i) Assert.IsTrue(JourneyRules.TakeDefenseReward(p,100));
+            Assert.IsFalse(JourneyRules.TakeDefenseReward(p,99));
+            Assert.IsFalse(JourneyRules.TakeDefenseReward(p,100));
+            Assert.IsTrue(JourneyRules.TakeDefenseReward(p,101));
+            Assert.Less(JourneyRules.WaveGold(500),60);
+        }
+
+        [Test]
         public void RegionsTeachTheirBiomeBeforeTheFinale()
         {
             int previousPower = 0;
@@ -88,6 +182,8 @@ namespace CapyMergeDefense.Tests.EditMode
             {
                 if (day.simulatedHours != 24f) continue;
                 checkedProfiles++;
+                Assert.LessOrEqual(day.heroLevelUpgrades + day.trainingUpgrades, JourneyRules.TrainingBudget(day.stagesCompleted+1));
+                Assert.Less(day.charactersUnlocked, 25);
                 var profile = new PlayerSavePayload { gold = day.goldObtained };
                 profile.journey.food = day.fruitsObtained;
                 // Best case: every fragment rolled was for a single common hero.

@@ -369,10 +369,10 @@ namespace CapyMergeDefense.Data
                 }
             }
 
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (40 ETAPAS): El perfil Casual en 30 min realiza 3–5 mejoras reales (solo sobre sus 1–3 héroes desbloqueados), eliminando el pico artificial anterior de 13 mejoras.");
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (LARGO PLAZO): A los 30 días el perfil Casual supera ~25/40 etapas y desbloquea ~18/25 héroes, manteniendo contenido jugable en Capítulos 4–5 (Volcán y Eclipse) más allá del primer mes.");
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (ABSORCIÓN DE FRUTAS): La Forja de Néctar Dorado, las Reliquias mejorables (Nv. 1–10) y la Evolución Etapa V elevan la absorción de frutas al 80%–98% incluso en el día 30.");
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (F2P JUSTO): El jugador Sin Compras avanza de forma fluida hacia el Capítulo 4–5 en 30 días sin paywalls; las compras opcionales ahorran tiempo sin dar ventajas exclusivas.");
+            foreach (var checkpoint in report.checkpoints)
+                if (checkpoint.simulatedHours == 24f)
+                    report.balanceFindings.Add($"{checkpoint.profileName} · 24 h · {checkpoint.stagesCompleted} etapas · " +
+                        $"{checkpoint.heroLevelUpgrades} niveles · {checkpoint.trainingUpgrades} atributos · {checkpoint.charactersUnlocked} personajes estimados");
             return report;
         }
 
@@ -408,27 +408,34 @@ namespace CapyMergeDefense.Data
                     + (optionalBuyer && days >= 3 ? 2 : 0),
                     1, CampaignStageCatalog.HandcraftedStageCount);
 
+            stagesCleared = Mathf.Min(stagesCleared, matchesPlayed);
             long goldEarned = 0;
-            int fragmentsEarned = 2; // Starter archer shards
+            int fragmentsEarned = 2; // First clear grants two Pyro shards.
+            int fruitsEarned = 12 + cappedMinigameFruits;
             for (int s = 1; s <= stagesCleared; s++)
             {
-                goldEarned += JourneyRules.FirstClearGold(s);
-                var spec = CampaignStageCatalog.Get(s);
-                fragmentsEarned += spec.FirstClearShards;
+                int waves = JourneyRules.StageWaves(s);
+                goldEarned += JourneyRules.FirstClearGold(s) + JourneyRules.WavePurse(waves)
+                    + (JourneyRules.Finale(s) ? JourneyRules.RegionBonus : 0);
+                fruitsEarned += JourneyRules.VictoryFruit(true, true, JourneyRules.Finale(s));
+                fragmentsEarned += CampaignStageCatalog.Get(s).FirstClearShards + (waves / 3) * 2 + 1;
             }
 
-            // Wave gold + daily missions + offline chest scaled realistically by elapsed hours (not full day in 30 min!)
-            int fullRewardMatches = Mathf.Min(matchesPlayed, stagesCleared + days * 4);
-            int practiceMatches = Mathf.Max(0, matchesPlayed - fullRewardMatches);
-            goldEarned += fullRewardMatches * 125L + practiceMatches * 45L;
+            // Model equal numbers of replays and other defenses. No storm, gold week or mastery assumed.
+            int repeatCount = matchesPlayed - stagesCleared;
+            int replays = repeatCount / 2;
+            int fullReplays = Mathf.Min(replays, days * JourneyRules.FullReplays);
+            int fullDefenses = Mathf.Min(repeatCount - replays, days * JourneyRules.FullDefenses);
+            int practiceMatches = repeatCount - fullReplays - fullDefenses;
+            int purse = JourneyRules.WavePurse(6);
+            goldEarned += (fullReplays + fullDefenses) * purse + practiceMatches * JourneyRules.PracticeGold(purse);
             float dayFraction = Mathf.Min(1f, elapsedHours / 24f);
             float dailyScale = days > 1 ? days : dayFraction;
             goldEarned += (long)Math.Round(dailyScale * (profileIndex == 0 ? 210.0 : 440.0));
-
-            int fruitsEarned = 12 + cappedMinigameFruits + fullRewardMatches * 3 + practiceMatches * 1;
-            // Secondary objectives (+2 fruits on cleared stages >= 2)
+            fruitsEarned += fullReplays * 3 + fullDefenses * 4 + practiceMatches;
             fruitsEarned += Mathf.Max(0, stagesCleared - 1) * (profileIndex == 3 ? 2 : 1);
-            fragmentsEarned += fullRewardMatches * 2 + Mathf.FloorToInt(dailyScale * (profileIndex >= 1 ? 3f : 1.5f));
+            fragmentsEarned += (fullReplays + fullDefenses) * 4 + practiceMatches
+                + Mathf.FloorToInt(dailyScale * (profileIndex >= 1 ? 3f : 1.5f));
 
             if (optionalBuyer && elapsedHours >= 2.0f)
             {
@@ -465,7 +472,16 @@ namespace CapyMergeDefense.Data
             int starsEarned = stagesCleared * 2 + Mathf.Min(stagesCleared, days);
             int[] relicStarReqs = { 12, 30, 60, 100 };
 
-            // Phase A: Hero Level-Ups (Lv 1 -> 22) & Evolutions (Stages II -> V)
+            // Approximate the daily shared budget by spreading clears over the active days.
+            int trainingBudget = 0;
+            for (int d = 1; d <= days; ++d)
+                trainingBudget += JourneyRules.TrainingBudget(1 + stagesCleared * d / days);
+            int maxHeroLevel = JourneyRules.HeroCeiling(stagesCleared + 1);
+            // A mixed strategy reserves part of the wallet for relics once the first one opens.
+            int forgeFood = starsEarned >= relicStarReqs[0] ? fruitAvail / 4 : 0;
+            long forgeGold = starsEarned >= relicStarReqs[0] ? goldAvail / 4 : 0L;
+            fruitAvail -= forgeFood;
+            goldAvail -= forgeGold;
             bool progressed = true;
             while (progressed)
             {
@@ -509,7 +525,7 @@ namespace CapyMergeDefense.Data
                         }
                     }
 
-                    if (lv < 22)
+                    if (lv < maxHeroLevel && heroLevelUpgrades < trainingBudget)
                     {
                         long uGold = PlayerProgression.GoldCost(lv, rar);
                         int uFrag = PlayerProgression.FragmentCost(lv, rar);
@@ -528,6 +544,8 @@ namespace CapyMergeDefense.Data
             }
 
             // Phase B: Cycle 10 Orchard Nectar Forge & Upgradeable Relics (Lv 1 -> 10) — REAL endgame fruit sink!
+            fruitAvail += forgeFood;
+            goldAvail += forgeGold;
             bool forgedRelic = true;
             while (forgedRelic)
             {
@@ -563,7 +581,8 @@ namespace CapyMergeDefense.Data
             }
 
             // Phase C: Pet Attribute Training (3..33 fruits/rank, realistic cap per unlocked squad)
-            int maxTrainingOps = activeSquadSize * Mathf.Min(JourneyRules.AttributeLimit, 1 + days / 2);
+            int maxTrainingOps = Mathf.Min(trainingBudget - heroLevelUpgrades, activeSquadSize *
+                Mathf.Min(JourneyRules.TrainingCeiling(stagesCleared + 1), 1 + days / 2));
             int trainRank = 0;
             while (trainingUpgrades < maxTrainingOps)
             {

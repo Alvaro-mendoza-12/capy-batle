@@ -454,25 +454,30 @@ namespace CapyMergeDefense.Core
             UnitCatalogEntry pet = _catalog[_petCardId];
             UnitProgress record = PlayerProgression.Find(_profile, _petCardId);
             bool owned = IsUnitUnlocked(pet);
+            int left = JourneyRules.TrainingLeft(_profile, UtcDay());
+            int trainingLimit = JourneyRules.TrainingCeiling(_profile.chapter);
+            bool discovered = JourneyRules.CanDiscover(_profile, pet.unit_id);
             _petTitle.text = pet.name;
             string power = pet.unit_id == "fenec" ? FennecPowerDescription(record?.evolutionStage ?? 0) : pet.special_mechanic;
             _petDetails.text = owned
-                ? $"{power}\nNv. {record?.level ?? 1} · Evo. {record?.evolutionStage ?? 0} · {_profile.journey.food} frutas\nDefensa y Vida protegen ante hondistas"
-                : $"{JourneyRules.DiscoveryHint(pet.unit_id)}\n{record?.fragments ?? 0}/{JourneyRules.AdoptionFragments} fragmentos para descubrir";
+                ? $"{power}\nNv. {record?.level ?? 1} · Evo. {record?.evolutionStage ?? 0} · {_profile.journey.food} frutas\nEntrenos de hoy · {left}/{JourneyRules.TrainingBudget(_profile.chapter)} disponibles"
+                : $"{JourneyRules.DiscoveryPath(_profile, pet.unit_id)}\n{record?.fragments ?? 0}/{JourneyRules.AdoptionFragments} fragmentos{(discovered ? "" : " · " + JourneyRules.DiscoveryHint(pet.unit_id))}";
             for (int a = 0; a < _feedButtons.Length; a++)
             {
                 int rank = JourneyRules.AttributeRank(record, a);
                 int cost = JourneyRules.FeedCost(rank);
-                _feedButtons[a].interactable = owned && rank < JourneyRules.AttributeLimit && cost <= _profile.journey.food;
+                _feedButtons[a].interactable = owned && left > 0 && rank < trainingLimit && cost <= _profile.journey.food;
                 _feedButtons[a].gameObject.SetActive(owned);
                 string effect = a switch { 0 => $"+{rank * 5}% poder", 1 => $"-{rank * 4}% aturd.", _ => $"{rank} golpes de aguante" };
-                _feedLabels[a].text = $"{TrainingNames[a]} · {rank}\n{effect}\n{cost} frutas";
+                string price = rank >= JourneyRules.AttributeLimit ? "Máximo" : rank >= trainingLimit ? $"Llega a {JourneyRules.StageName(2 * rank + 1)}"
+                    : left == 0 ? "Mañana" : $"{cost} frutas";
+                _feedLabels[a].text = $"{TrainingNames[a]} · {rank}\n{effect}\n{price}";
             }
             int gems = JourneyRules.AdoptionCost(pet);
             _adoptPet.gameObject.SetActive(!owned);
             _findFruit.gameObject.SetActive(owned);
-            _adoptPet.interactable = !owned && _economy.gems >= gems;
-            _adoptLabel.text = $"Adoptar · {gems} gemas";
+            _adoptPet.interactable = !owned && discovered && _economy.gems >= gems;
+            _adoptLabel.text = discovered ? $"Adoptar · {gems} gemas" : $"Disponible en {JourneyRules.StageName(JourneyRules.DiscoveryStage(pet.unit_id))}";
         }
 
         private void AnimateJourneyPet(float now)
@@ -492,7 +497,7 @@ namespace CapyMergeDefense.Core
 
         private void FeedPet(int attribute)
         {
-            if (!JourneyRules.TryFeed(_profile, _catalog[_petCardId], attribute)) return;
+            if (!JourneyRules.TryTrainAttribute(_profile, _catalog[_petCardId], attribute, UtcDay())) return;
             LocalContentRules.Record(_profile.localContent, $"{ShortHeroName(_petCardId)} · Entrenaste {TrainingNames[attribute]}");
             SaveProfile();
             RefreshPetCard();

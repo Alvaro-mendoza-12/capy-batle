@@ -7,13 +7,14 @@ namespace CapyMergeDefense.Core
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class ChartTrail : MaskableGraphic
     {
-        internal Vector2[] stops;
+        internal Vector2[] stops = new Vector2[8];
+        private Vector2[] _original;
         internal int reached;
         private int _progress;
         internal void SetCourse(int biome, int unlocked)
         {
             reached=unlocked;
-            stops=biome switch
+            _original=biome switch
             {
                 1 => new[] {new Vector2(275,-325), new Vector2(-35,-291), new Vector2(-326,-124), new Vector2(-109,101),
                     new Vector2(263,45), new Vector2(318,306), new Vector2(-115,388), new Vector2(-348,527)},
@@ -26,6 +27,16 @@ namespace CapyMergeDefense.Core
                 _ => new[] {new Vector2(-318,-320),new Vector2(31,-315),new Vector2(351,-154),new Vector2(269,118),
                     new Vector2(-32,55),new Vector2(-350,182),new Vector2(-103,446),new Vector2(315,470)}
             };
+            Expand(0);
+        }
+
+        internal void Expand(float extra)
+        {
+            for (int i = 0; i < stops.Length; ++i)
+            {
+                stops[i] = _original[i];
+                stops[i].y += Mathf.Clamp((_original[i].y - 90f) / 452f, -1f, 1f) * extra * .5f;
+            }
             SetVerticesDirty();
         }
         internal Vector2 Along(int segment,float t)
