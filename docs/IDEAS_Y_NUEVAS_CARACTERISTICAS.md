@@ -24,6 +24,16 @@ Entrada →─────────┐             Entrada →─────
                                 ◆ Cristal
 ```
 
+### Tamaño del tablero según el nivel
+
+| Etapa | Tamaño y disposición |
+| --- | --- |
+| Niveles iniciales | Tablero pequeño, con un recorrido sencillo y pocos puestos bien separados. La entrada, el cristal y las primeras opciones de colocación se ven desde el encuadre inicial. |
+| Niveles intermedios | Extensión moderada, con más curvas y puestos repartidos entre tramos. El jugador puede desplazar la vista para planear la formación. |
+| Niveles difíciles | Tablero más amplio, hasta un máximo definido para móvil. Los trazados y la distribución de los puestos ofrecen más decisiones sobre qué tramos cubrir. |
+
+El crecimiento es gradual. Una vez alcanzado el tope, la dificultad puede aumentar mediante el trazado, la distribución de puestos y las oleadas. El tope se fija en el prototipo, comprobando en móvil que los puestos sigan siendo fáciles de tocar y que se pueda recorrer el tablero de un extremo al otro sin esfuerzo.
+
 ### Puestos según el rol del héroe
 
 | Héroes | Posición permitida |
@@ -31,7 +41,7 @@ Entrada →─────────┐             Entrada →─────
 | Tanques y héroes de alcance corto o medio | Obligatoriamente en puestos designados sobre el camino. El jugador elige entre los puestos compatibles que estén libres. |
 | Héroes de largo alcance, como arqueros y magos, y héroes de soporte, como los cobradores | En puestos designados fuera del camino, por ejemplo entre arbustos, entre dos tramos o en los espacios interiores del trazado. |
 
-Al seleccionar un héroe se muestran su vida, daño y alcance, junto con los puestos donde puede colocarse. La vida ayuda a elegir quién aguanta en cada tramo y el alcance permite decidir qué curvas puede cubrir cada héroe. Un icono diferenciado para cada tipo de puesto hace visible la regla de colocación.
+Al seleccionar un héroe se muestran su vida, daño y alcance, junto con los puestos donde puede colocarse. La vida ayuda a elegir quién aguanta en cada tramo y el alcance permite decidir qué curvas puede cubrir cada héroe. Distribuir los puestos por tramos con espacio suficiente entre ellos para que se distingan el camino, los héroes y los destinos táctiles. Un símbolo discreto identifica cada tipo de puesto y el resaltado queda reservado para los destinos válidos de la selección actual.
 
 ### Desplazamiento táctil y preparación
 
@@ -39,10 +49,21 @@ El tablero puede extenderse más allá de la pantalla. Al arrastrar con un dedo 
 
 ### Primer prototipo e integración
 
-Probar un nivel en serpiente y otro en espiral. Oscar prepara la lectura del camino, el cristal y los dos tipos de puesto. Integración define por nivel la ruta de los enemigos, las posiciones compatibles, los límites del desplazamiento y la regla de contacto entre enemigos y héroes colocados sobre el camino. El número de puestos y el reparto por tipo se ajustan durante la prueba.
+Probar un nivel inicial compacto, un nivel intermedio en serpiente y un nivel difícil en espiral con el tamaño máximo previsto. Oscar prepara la lectura del camino, el cristal y los dos tipos de puesto. Integración define por nivel la ruta de los enemigos, las posiciones compatibles, los límites del desplazamiento y la regla de contacto entre enemigos y héroes colocados sobre el camino. El número de puestos y el reparto por tipo se ajustan durante la prueba.
 
 - Confirmar que los enemigos siguen cada trazado hasta el cristal y que sus interacciones con héroes en el camino funcionan en ambos mapas.
 - Confirmar que el juego acepta los puestos compatibles y rechaza los incompatibles para cada rol.
-- En móvil, recorrer ambos tableros, colocar héroes en los extremos y empezar una oleada sin colocaciones accidentales al arrastrar.
+- En móvil, comprobar que el nivel inicial se entiende de un vistazo y que el nivel difícil ofrece más espacio sin dificultar la selección de puestos. Recorrer el tablero más amplio, colocar héroes en los extremos y empezar una oleada sin colocaciones accidentales al arrastrar.
 
 Antes de implementar, revisar [los cambios de defensa de campaña en `main`](https://github.com/Alvaro-mendoza-12/capy-batle/commit/43d66ee) para conectar la propuesta al tablero que se esté integrando.
+
+## Interfaz más clara y controles intuitivos
+
+**Estado de la propuesta:** pendiente de revisión de pantallas. Empezar por la preparación y el combate de campaña, y aplicar el mismo criterio al resto del juego.
+
+- **Revisar la función de cada elemento.** Inventariar botones, casillas y paneles por pantalla. Retirar duplicados y elementos que carezcan de una función para el jugador. Agrupar las opciones secundarias en un lugar predecible según la tarea, como los ajustes dentro de pausa durante la partida.
+- **Dar prioridad a la acción del momento.** En preparación, dejar a mano la selección de héroes y el botón **Iniciar oleada**, con el tablero como foco visual. Durante la oleada, dar prioridad al estado del cristal, el progreso de la oleada y la pausa. Mostrar las estadísticas del héroe y los puestos válidos al seleccionarlo.
+- **Unificar la lógica de botones.** Usar nombres que indiquen la acción, conservar la ubicación y el comportamiento de controles como **Volver** y **Pausa** y dar una respuesta visible al tocar. Cuando una acción esté bloqueada por un requisito, mostrar qué falta. Si una opción lleva a otra pantalla, mantener una forma directa de regresar.
+- **Simplificar la composición.** Agrupar los controles relacionados, dejar margen entre zonas táctiles y dar más peso visual al botón principal. Aprovechar el espacio liberado para que el mapa y las casillas se lean con claridad.
+
+Para revisar el primer diseño, pedir a un jugador que abra la campaña, seleccione un héroe, lo coloque, inicie una oleada y encuentre la pausa sin indicaciones. Registrar dónde duda, toca un botón por error o necesita retroceder.
