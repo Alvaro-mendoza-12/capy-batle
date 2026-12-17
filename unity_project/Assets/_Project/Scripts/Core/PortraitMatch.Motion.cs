@@ -75,7 +75,7 @@ namespace CapyMergeDefense.Core
                 bool mist = i < 16;
                 float seed = i * .6180339f;
                 Vector2 at = mist
-                    ? new Vector2(280 + (i % 7) * 32, -200 - (i % 3) * 40)
+                    ? new Vector2(265 + (i % 7) * 32, 124 - (i % 3) * 40)
                     : new Vector2(-478 + (i % 11) * 91, 250 - (i * 137 % 780));
                 float radius = mist ? 121 + 10 * (i % 8) : 12 + (i % 5) * 3;
                 _motes[i] = new Drift
@@ -110,18 +110,15 @@ namespace CapyMergeDefense.Core
         private void CreateLoadingScreen()
         {
             _loading = Rect("Carga de Aguas de Junco", _stage, Vector2.zero, _stage.sizeDelta);
-            Texture2D art = StoryImage("Loading") ?? StoryImage("Refuge");
+            Texture2D art = FlightArt("Cover");
             _loadingArt = AddArt(Rect("Ilustración de carga", _loading, Vector2.zero, _stage.sizeDelta), art, art != null ? Color.white : Ink);
             FillPortraitViewport(_loadingArt.rectTransform, _loadingArt);
             _loadingArt.raycastTarget = true;
             _loadingFade = _loading.gameObject.AddComponent<CanvasGroup>();
-            var logo = V2Tex("UI/GameLogo");
-            if (logo != null)
-                AddArt(Rect("Marca del juego", _loading, new Vector2(0, 591), new Vector2(843, 490)), logo, Color.white);
-            else
-                OutlinedTitle("Título", _loading, "CAPY-BATTLE", new Vector2(0, 690), new Vector2(988, 152), 114, Cream);
+            Weather(_loading,FlightWeather.Sky.Launch);
+            FlightLogo(_loading);
             var track = FramedPlate("Progreso de carga", _loading, new Vector2(0, -695), new Vector2(831, 128), Ink, PlumTrim);
-            Label("Zona", track, "RUMBO A AGUAS DE JUNCO", new Vector2(0, 23), new Vector2(770, 53), 35, Cream, true);
+            Label("Zona", track, "PREPARANDO EL DESPEGUE", new Vector2(0, 23), new Vector2(770, 53), 35, Cream, true);
             var rail = Rect("Carril", track, new Vector2(0, -31), new Vector2(711, 13));
             Surface(rail, DeepTeal);
             _loadingProgress = Rect("Avance", rail, new Vector2(-355.5f, 0), new Vector2(0, 13));

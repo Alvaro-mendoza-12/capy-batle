@@ -6,7 +6,7 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        private static readonly string[] RefugeNames = { "Aguas de Junco", "Aldea nevada", "Playa del Sol" };
+        private static readonly string[] RefugeNames = { "Cubierta", "Aldea nevada", "Playa del Sol" };
         private static readonly string[] RefugeArt = { "Refuge", "Lodge/Winter", "RefugeBeach" };
         private RectTransform _refugeScenery, _juncoScenery, _destinationPanel, _beachPlayer;
         private RawImage _seasonalLandscape, _seasonalWeather, _beachMascot;
@@ -43,7 +43,7 @@ namespace CapyMergeDefense.Core
             {
                 int destination = i;
                 var card = HubCard(RefugeNames[i], panel, new Vector2(0, 306 - i * 302), new Vector2(910, 257), HubSlate, HubAmber);
-                ScenePreview(card, StoryImage(RefugeArt[i]), new Vector2(-255, 0), new Vector2(330, 216));
+                ScenePreview(card, i == 0 ? FlightArt("Port") : StoryImage(RefugeArt[i]), new Vector2(-255, 0), new Vector2(330, 216));
                 Label("Paisaje", card, RefugeNames[i], new Vector2(170, 55), new Vector2(455, 72), 43, Cream, true);
                 _destinationButtons[i] = MakeButton("Ir a " + RefugeNames[i], card, new Vector2(170, -55),
                     new Vector2(412, 94), Moss, () => SelectRefugeDestination(destination), out var entry);
@@ -81,8 +81,8 @@ namespace CapyMergeDefense.Core
             _refugeScenery.gameObject.SetActive(!junco);
             _juncoScenery.gameObject.SetActive(junco);
             if (!junco) _seasonalLandscape.texture = StoryImage(RefugeArt[_refugeDestination]);
-            _lodgeDoor.gameObject.SetActive(junco);
-            _enterHouse.GetComponent<RectTransform>().anchoredPosition = new Vector2(376, 116);
+            _lodgeDoor.gameObject.SetActive(false);
+            _enterHouse.GetComponent<RectTransform>().anchoredPosition = new Vector2(-412, 245);
             _refugeTitle.text = RefugeNames[_refugeDestination].ToUpperInvariant();
             _destinationCaption.text = $"Paisaje actual · {RefugeNames[_refugeDestination]}";
             _beachPlayer.gameObject.SetActive(beach);

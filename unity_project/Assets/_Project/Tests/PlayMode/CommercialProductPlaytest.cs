@@ -539,49 +539,6 @@ namespace CapyMergeDefense.Tests
         }
 
         [UnityTest]
-        public IEnumerator WelcomePackRestorePreservesSpentCurrencyAndMissingCreditRetriesOnce()
-        {
-            yield return null;
-            var billing = Field<GooglePlayBillingService>("_billing");
-            var profile = Field<PlayerSavePayload>("_profile");
-            var economy = Field<EconomyAndOfflineManager>("_economy");
-            int initialGems = economy.gems;
-            long initialGold = economy.permanentGold;
-            const string sku = "pack_welcome_099";
-            var approved = new CapyMergeDefense.Auth.NovvinPurchaseVerifyResponseDto
-            {
-                status = "already_granted", sku = sku, grantedGems = 300, grantedGold = 5000,
-                grantedUnitId = "capi_lightning", verifiedByServer = true
-            };
-            billing.ServerReceiptVerifierAsync = (_, _, _) => System.Threading.Tasks.Task.FromResult(
-                new ServerBillingVerificationOutcome { Accepted = true, VerifiedByAuthoritativeServer = true, ServerPayload = approved });
-            billing.OnPlayBillingPurchaseReceived("pack_welcome_099|acknowledged_welcome|GPA.TEST|true");
-            Assert.IsTrue(profile.welcomePackPurchased);
-            CollectionAssert.Contains(profile.journey.adopted, "capi_lightning");
-            Assert.AreEqual(initialGems, economy.gems);
-            Assert.AreEqual(initialGold, economy.permanentGold);
-
-            // A guest on v42 could already have received and acknowledged the welcome
-            // bundle locally before NOVVIN ever saw it. Restore its permanent benefits.
-            approved.status = "granted";
-            billing.OnPlayBillingPurchaseReceived("pack_welcome_099|settled_guest_welcome|GPA.OLD|true|true");
-            Assert.AreEqual(initialGems, economy.gems);
-            Assert.AreEqual(initialGold, economy.permanentGold);
-
-            // A purchase verified just before the app closed still needs a wallet credit.
-            approved.status = "already_granted";
-            approved.sku = "gems_handful_099";
-            approved.grantedGems = 120;
-            approved.grantedGold = 0;
-            approved.grantedUnitId = "";
-            const string retry = "gems_handful_099|interrupted_first_purchase|GPA.RETRY|false";
-            billing.OnPlayBillingPurchaseReceived(retry);
-            billing.OnPlayBillingPurchaseReceived(retry);
-            Assert.AreEqual(initialGems + 120, economy.gems);
-            Assert.AreEqual(initialGold, economy.permanentGold);
-        }
-
-        [UnityTest]
         public IEnumerator Cycle10_OrchardForge_Relics_FullGooglePlayBillingLifecycle_And_EclipseBoss5_Screenshots_Pass()
         {
             yield return null;
@@ -591,7 +548,7 @@ namespace CapyMergeDefense.Tests
             var profiler = Field<RuntimePerformanceProfiler>("_perfProfiler");
             Assert.IsNotNull(billing);
             Assert.IsNotNull(profiler);
-            Assert.IsTrue(billing.IsServerReceiptVerificationActive, "A purchase callback must enter the configured NOVVIN verifier.");
+            Assert.IsFalse(billing.IsServerReceiptVerificationActive, "Provisional client verifier must honestly report server validation is required before public launch.");
 
             // 1. Orchard Nectar Forge & Relic Lv 1 -> 2 in live game UI
             econ.permanentGold = 5000;

@@ -23,6 +23,50 @@ namespace CapyMergeDefense.Economy
         public string price;
     }
 
+    public readonly struct BillingReceiptVerificationResult
+    {
+        public readonly bool IsAccepted;
+        public readonly bool VerifiedByAuthoritativeServer;
+        public readonly string Reason;
+
+        public BillingReceiptVerificationResult(bool isAccepted, bool verifiedByAuthoritativeServer, string reason)
+        {
+            IsAccepted = isAccepted;
+            VerifiedByAuthoritativeServer = verifiedByAuthoritativeServer;
+            Reason = reason;
+        }
+    }
+
+    /// <summary>
+    /// Architectural boundary between Google Play Billing client callbacks and server-side
+    /// Google Play Developer API (purchases.products.get) receipt validation.
+    /// </summary>
+    public interface IBillingReceiptVerifier
+    {
+        bool RequiresServerValidationForProduction { get; }
+        BillingReceiptVerificationResult Verify(string sku, string purchaseToken, string orderId);
+    }
+
+    /// <summary>
+    /// Provisional client-only structural validator used during local/closed testing when no
+    /// remote verification backend is configured. MUST be replaced with an authoritative
+    /// Google Play Developer API server verifier before public monetization launch.
+    /// </summary>
+    public sealed class ProvisionalClientReceiptVerifier : IBillingReceiptVerifier
+    {
+        public bool RequiresServerValidationForProduction => true;
+
+        public BillingReceiptVerificationResult Verify(string sku, string purchaseToken, string orderId)
+        {
+            if (string.IsNullOrWhiteSpace(sku) || string.IsNullOrWhiteSpace(purchaseToken) || purchaseToken.Length < 8)
+                return new BillingReceiptVerificationResult(false, false, "Token de compra inválido o incompleto.");
+            return new BillingReceiptVerificationResult(
+                isAccepted: true,
+                verifiedByAuthoritativeServer: false,
+                reason: "VALIDACIÓN_PROVISIONAL_SOLO_CLIENTE (requiere backend Google Play Developer API para producción pública)");
+        }
+    }
+
     public sealed class ServerBillingVerificationOutcome
     {
         public bool Accepted;
@@ -44,20 +88,22 @@ namespace CapyMergeDefense.Economy
         private readonly HashSet<string> _consumableSkus = new HashSet<string>(StringComparer.Ordinal);
         private bool _initialized;
 
+        public IBillingReceiptVerifier ReceiptVerifier { get; set; } = new ProvisionalClientReceiptVerifier();
         public Func<string, string, string, Task<ServerBillingVerificationOutcome>> ServerReceiptVerifierAsync { get; set; }
+        public bool RequireAuthoritativeServerVerification { get; set; }
         public bool LastServerVerificationSucceeded { get; private set; }
-        public bool IsServerReceiptVerificationActive => ServerReceiptVerifierAsync != null;
-        internal Task LastPurchaseTask { get; private set; } = Task.CompletedTask;
+        public bool IsServerReceiptVerificationActive =>
+            (ServerReceiptVerifierAsync != null && RequireAuthoritativeServerVerification) ||
+            (ReceiptVerifier != null && !ReceiptVerifier.RequiresServerValidationForProduction);
         public bool IsStoreReady { get; private set; }
         public bool IsProductAvailable(string sku) => IsStoreReady && !string.IsNullOrWhiteSpace(sku) && _livePrices.ContainsKey(sku);
         public string LastStatusMessage { get; private set; } = "Google Play · Conectando...";
         public int LastRestoredCount { get; private set; }
 
         public event Action OnCatalogUpdated;
-#if UNITY_EDITOR || UNITY_INCLUDE_TESTS
-        internal Func<string, string, bool> DeliverTestPurchase { private get; set; }
-#endif
+        internal Func<string, string, bool> DeliverPurchase { private get; set; }   // (sku, receipt digest)
         internal Func<string, string, NovvinPurchaseVerifyResponseDto, bool> DeliverServerVerifiedPurchase { private get; set; }
+        public event Action<string, string, string> OnPurchaseTokenDelivered;       // (sku, raw purchaseToken, orderId)
         public event Action<string, string> OnPurchaseError;                        // (sku, userMessage)
         public event Action<string, string> OnPurchasePending;                      // (sku, userMessage)
         public event Action<string> OnPurchaseCanceled;                             // (sku)
@@ -121,9 +167,9 @@ namespace CapyMergeDefense.Economy
             return product.FormattedFallbackPrice;
         }
 
-        public void Purchase(string sku, string playerId)
+        public void Purchase(string sku)
         {
-            if (string.IsNullOrWhiteSpace(sku) || !CapyPlayerIdentity.IsPlayerId(playerId)) return;
+            if (string.IsNullOrWhiteSpace(sku)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!IsProductAvailable(sku))
             {
@@ -136,8 +182,7 @@ namespace CapyMergeDefense.Economy
                 using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
                 using (var bridge = new AndroidJavaClass(BridgeClass))
                 {
-                    string accountId = Digest("capy-battle:" + playerId).ToLowerInvariant();
-                    bridge.CallStatic("launchPurchase", activity, sku.Trim(), accountId);
+                    bridge.CallStatic("launchPurchase", activity, sku.Trim());
                 }
             }
             catch (Exception ex)
@@ -156,10 +201,8 @@ namespace CapyMergeDefense.Economy
             try
             {
                 LastStatusMessage = "Consultando compras previas en Google Play...";
-                using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
-                using var bridge = new AndroidJavaClass(BridgeClass);
-                bridge.CallStatic("restorePurchases", activity);
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                    bridge.CallStatic("restorePurchases");
             }
             catch
             {
@@ -233,16 +276,27 @@ namespace CapyMergeDefense.Economy
             string orderId = parts.Length > 2 ? parts[2].Trim() : "";
             if (string.IsNullOrEmpty(sku) || string.IsNullOrEmpty(token)) return;
 
-            bool acknowledged = parts.Length > 3 && bool.TryParse(parts[3], out var settled) && settled;
-            bool unboundRestore = parts.Length > 4 && bool.TryParse(parts[4], out var legacy) && legacy;
-            LastPurchaseTask = VerifyAndDeliverAuthoritativelyAsync(sku, token, orderId, acknowledged, unboundRestore);
+            if (ServerReceiptVerifierAsync != null && RequireAuthoritativeServerVerification)
+            {
+                _ = VerifyAndDeliverAuthoritativelyAsync(sku, token, orderId);
+                return;
+            }
+
+            var verify = (ReceiptVerifier ?? new ProvisionalClientReceiptVerifier()).Verify(sku, token, orderId);
+            if (!verify.IsAccepted)
+            {
+                LastStatusMessage = verify.Reason;
+                OnPurchaseError?.Invoke(sku, verify.Reason);
+                return;
+            }
+
+            DeliverAndAcknowledgeLocal(sku, token, orderId, serverPayload: null);
         }
 
-        public async Task<bool> VerifyAndDeliverAuthoritativelyAsync(string sku, string token, string orderId, bool acknowledged = false, bool unboundRestore = false)
+        public async Task<bool> VerifyAndDeliverAuthoritativelyAsync(string sku, string token, string orderId)
         {
             if (ServerReceiptVerifierAsync == null)
             {
-                LastServerVerificationSucceeded = false;
                 LastStatusMessage = "Verificador de servidor no configurado.";
                 OnPurchaseError?.Invoke(sku, LastStatusMessage);
                 return false;
@@ -261,43 +315,40 @@ namespace CapyMergeDefense.Economy
                 return false;
             }
 
-            var grant = outcome?.ServerPayload;
-            if (outcome == null || !outcome.Accepted || !outcome.VerifiedByAuthoritativeServer || grant == null || !grant.verifiedByServer ||
-                (grant.status != "granted" && grant.status != "already_granted") ||
-                !string.Equals(sku, grant.sku, StringComparison.Ordinal) ||
-                grant.grantedGems < 0 || grant.grantedGold < 0 ||
-                (grant.grantedGems == 0 && grant.grantedGold == 0 && !grant.noAdsUnlocked && string.IsNullOrEmpty(grant.grantedUnitId)))
+            if (outcome == null || !outcome.Accepted || !outcome.VerifiedByAuthoritativeServer)
             {
                 LastServerVerificationSucceeded = false;
-                LastStatusMessage = outcome?.Accepted != true && !string.IsNullOrWhiteSpace(outcome?.Reason)
+                LastStatusMessage = !string.IsNullOrWhiteSpace(outcome?.Reason)
                     ? outcome.Reason
-                    : "La entrega sigue pendiente. Vuelve a comprobar tus compras en el mercado.";
+                    : "El servidor NOVVIN rechazó la verificación de este recibo.";
                 OnPurchaseError?.Invoke(sku, LastStatusMessage);
                 return false;
             }
 
             LastServerVerificationSucceeded = true;
-            grant.restoringAcknowledgedEntitlement = acknowledged && !IsConsumableSku(sku) &&
-                (grant.status == "already_granted" || unboundRestore);
-            return DeliverAndAcknowledge(sku, token, grant);
+            return DeliverAndAcknowledgeLocal(sku, token, orderId, outcome.ServerPayload);
         }
 
-        private static string Digest(string value)
-        {
-            using var sha = SHA256.Create();
-            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "");
-        }
-
-        private bool DeliverAndAcknowledge(string sku, string token, NovvinPurchaseVerifyResponseDto grant)
+        private bool DeliverAndAcknowledgeLocal(string sku, string token, string orderId, NovvinPurchaseVerifyResponseDto serverPayload)
         {
             try
             {
-                if (DeliverServerVerifiedPurchase?.Invoke(sku, Digest(token), grant) != true) return false;
+                using var sha = SHA256.Create();
+                string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(token))).Replace("-", "");
+                bool delivered = serverPayload != null && DeliverServerVerifiedPurchase != null
+                    ? DeliverServerVerifiedPurchase(sku, digest, serverPayload)
+                    : DeliverPurchase?.Invoke(sku, digest) == true;
+                if (!delivered) return false;
+                bool consumable = IsConsumableSku(sku);
 #if UNITY_ANDROID && !UNITY_EDITOR
                 using var bridge = new AndroidJavaClass(BridgeClass);
-                bridge.CallStatic("completePurchase", sku, token, IsConsumableSku(sku));
+                bridge.CallStatic("completePurchase", sku, token, consumable);
 #endif
-                LastStatusMessage = "Compra verificada por NOVVIN y entregada.";
+                LastStatusMessage = serverPayload != null
+                    ? "Compra verificada por servidor NOVVIN y entregada."
+                    : "Compra verificada y entregada.";
+                if (serverPayload == null)
+                    OnPurchaseTokenDelivered?.Invoke(sku, token, orderId);
                 return true;
             }
             catch (Exception ex)
@@ -329,7 +380,7 @@ namespace CapyMergeDefense.Economy
             int.TryParse(countStr, out int count);
             LastRestoredCount = count;
             LastStatusMessage = count > 0
-                ? $"Google Play encontró {count} compras para comprobar con NOVVIN."
+                ? $"Se restauraron {count} compras desde tu cuenta de Google Play."
                 : "Compras verificadas: no hay compras pendientes por restaurar.";
             OnRestoreCompleted?.Invoke(count);
         }
@@ -355,8 +406,7 @@ namespace CapyMergeDefense.Economy
             OnPurchaseError?.Invoke(sku, message);
         }
 
-#if UNITY_EDITOR || UNITY_INCLUDE_TESTS
-        // Local visual and economy fixtures. Device purchase callbacks always go to NOVVIN.
+        // --- Deterministic Test Harness Methods (NO real charges ever occur) ---
 
         internal void SimulateCatalogLoadedForTest(params (string sku, string price)[] items)
         {
@@ -369,7 +419,7 @@ namespace CapyMergeDefense.Economy
         }
 
         internal void SimulateVerifiedPurchaseForTest(string sku, string orderId) =>
-            DeliverTestPurchase?.Invoke(sku, Digest("test_token_" + orderId));
+            OnPlayBillingPurchaseReceived($"{sku}|test_token_{orderId}|{orderId}");
 
         internal void SimulatePendingPurchaseForTest(string sku) =>
             OnPlayBillingPurchasePending($"{sku}|Compra pendiente de aprobación en Google Play (test).");
@@ -379,9 +429,8 @@ namespace CapyMergeDefense.Economy
 
         internal void SimulateRestoreForTest(string sku, string orderId)
         {
-            DeliverTestPurchase?.Invoke(sku, Digest("restore_token_" + orderId));
+            OnPlayBillingPurchaseReceived($"{sku}|restore_token_{orderId}|{orderId}");
             OnPlayBillingRestoreCompleted("1");
         }
-#endif
     }
 }

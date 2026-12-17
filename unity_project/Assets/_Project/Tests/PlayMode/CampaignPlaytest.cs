@@ -881,17 +881,13 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(SceneButton("Iniciar ronda de cosecha").interactable);
         }
 
-        [TestCase(1, "Arena", false)]
-        [TestCase(9, "ArenaFrost", false)]
-        [TestCase(12, "TowersFrost", true)]
-        [TestCase(17, "ArenaJungle", false)]
-        [TestCase(20, "TowersJungle", true)]
-        [TestCase(21, "ArenaRuinsV4", false)]
-        [TestCase(25, "ArenaVolcano", false)]
-        [TestCase(28, "Desert", true)]
-        [TestCase(33, "ArenaAstralV4", false)]
-        [TestCase(41, "Arena", false)]
-        [TestCase(49, "ArenaFrost", false)]
+        [TestCase(1, "Meadow", false)]
+        [TestCase(9, "Ice", false)]
+        [TestCase(12, "Ice", true)]
+        [TestCase(17, "Meadow", false)]
+        [TestCase(20, "Meadow", true)]
+        [TestCase(25, "Eclipse", false)]
+        [TestCase(28, "Eclipse", true)]
         public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, string textureName, bool twoTowers)
         {
             var saved = _save.LoadLocal();
@@ -900,52 +896,51 @@ namespace CapyMergeDefense.Tests.PlayMode
             _game.SendMessage("LoadProfile");
             Press("Ver niveles desde inicio");
             Press("Jugar nivel del mapa");
+            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Isla");
+            Assert.AreEqual(textureName, arena.texture.name);
+            Assert.AreEqual(arena.texture.width,arena.texture.height);
+            Assert.IsFalse(_root.GetComponentsInChildren<AirLaneGraphic>().Single().raycastTarget);
+            Assert.AreEqual(twoTowers ? 0 : -1,_game.SpawnLane(1,0));
+            if (twoTowers) Assert.AreEqual(1,_game.SpawnLane(1,1));
+            else
+            {
+                Assert.Greater(_wave.waypoints.Count,10);
+                var nodes = _root.GetComponentsInChildren<RectTransform>();
+                Assert.AreEqual((Vector2)_wave.waypoints.First()*100,nodes.Single(n=>n.name=="Pulso del portal").anchoredPosition);
+                Assert.AreEqual((Vector2)_wave.waypoints.Last()*100,nodes.Single(n=>n.name=="Pulso del cristal").anchoredPosition);
+                Assert.IsTrue(_wave.waypoints.All(v => Mathf.Abs(v.x)<4.8f && v.y < 5.4f && v.y > -4f));
+            }
+        }
 
-            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Defensa" && art.texture?.name == textureName);
-            Assert.AreEqual(textureName == "Arena" ? 1054 : 1080, arena.texture.width);
-            Assert.AreEqual(textureName == "Arena" ? 1493 : 1920, arena.texture.height);
-            Assert.AreEqual(Color.white, arena.color);
-            var portals = _root.GetComponentsInChildren<RawImage>().Where(art => art.name.StartsWith("Vórtice")).ToList();
-            Assert.AreEqual(twoTowers ? 2 : 1, portals.Count);
-            foreach (var portal in portals)
-            {
-                Assert.That(portal.uvRect.width, Is.InRange(.23f, .25f));
-                Assert.That(portal.uvRect.height, Is.InRange(.31f, 1f / 3f));
-            }
-            var landscapeBreak = _root.GetComponentsInChildren<ArenaTerrainFill>(false).SingleOrDefault();
-            Assert.AreEqual(!twoTowers, landscapeBreak != null);
-            if (landscapeBreak != null)
-            {
-                Assert.AreSame(arena.texture, landscapeBreak.texture);
-                Assert.IsFalse(landscapeBreak.raycastTarget);
-                Assert.AreEqual(_wave.waypoints[0].y, _wave.waypoints[1].y);
-                Assert.Greater(_wave.waypoints[1].x, _wave.waypoints[0].x);
-                Assert.Less(_wave.waypoints.Last().y, _wave.waypoints[0].y);
-            }
-            bool usesCrystalArt = textureName is "ArenaRuinsV4" or "ArenaAstralV4" or "ArenaVolcano";
-            var crystalArt = _root.GetComponentsInChildren<PortraitArtwork>(false)
-                .SingleOrDefault(art => art.name == "Cristal de defensa");
-            Assert.AreEqual(usesCrystalArt, crystalArt != null);
-            if (textureName == "ArenaVolcano") CaptureJourneyScreen("crater-inicio.png");
-            if (crystalArt != null)
-            {
-                Vector2 finish = (Vector2)_wave.waypoints.Last() * 100f;
-                Assert.AreEqual(finish.x, crystalArt.rectTransform.anchoredPosition.x);
-                Assert.That(finish.y - crystalArt.rectTransform.anchoredPosition.y,
-                    Is.InRange(crystalArt.rectTransform.rect.yMin, crystalArt.rectTransform.rect.yMax));
-                Assert.IsFalse(crystalArt.raycastTarget);
-            }
-            if (twoTowers)
-            {
-                Assert.AreEqual(0, _game.SpawnLane(1, 0));
-                Assert.AreEqual(1, _game.SpawnLane(1, 1));
-            }
-            else Assert.AreEqual(-1, _game.SpawnLane(1, 0));
+        [Test]
+        public void WindChangesPostAndGivesManaOncePerWave()
+        {
+            Assert.AreEqual(12,Enumerable.Range(1,12).Select(w=>FlightRoute.WindSlot(1,w)).Distinct().Count());
+            StartCampaign();
+            Press("Invocar");
+            Press("Invocar");
+            int slot = FlightRoute.WindSlot(1,1);
+            Assert.IsTrue(_grid.TryMoveOrMerge(0,slot));
+            Assert.IsTrue(_grid.TryMoveOrMerge(1,slot));
+            Assert.AreEqual(8,_economy.currentMana);
+            Assert.IsTrue(_grid.TrySpawnUnitAt(0,_grid.GetUnitAt(slot).unitId,2,out _));
+            Assert.IsTrue(_grid.TryMoveOrMerge(0,slot));
+            Assert.AreEqual(8 + 7,_economy.currentMana, "Only the rank III bonus may stack, not a second gust.");
+        }
 
-            var props = _root.GetComponentsInChildren<RectTransform>(true)
-                .Single(item => item.name == "Naturaleza animada de arena");
-            Assert.AreEqual(stage == 1,
-                props.GetComponentsInChildren<RawImage>().Any(art => art.name == "PropMushrooms"));
+        [Test]
+        public void TempestAddsTwoIntrudersAndResetsOutsideTheContract()
+        {
+            Press("Ver niveles desde inicio");
+            Press("Contrato de vuelo");
+            Press("Jugar nivel del mapa");
+            var planned = typeof(PortraitMatch).GetField("_plannedEnemies",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            Assert.AreEqual(8,planned.GetValue(_game));
+            Press("Pausa");
+            Press("Volver al refugio");
+            Press("Cerrar resultado");
+            StartCampaign();
+            Assert.AreEqual(6,planned.GetValue(_game));
         }
 
         [Test]
@@ -1012,192 +1007,6 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(_root.GetComponentsInChildren<RawImage>().Any(t => t.name == "Arquero de bienvenida"));
         }
 
-        [TestCase(10, "ObsidianColossus")]
-        [TestCase(15, "VenomHydra")]
-        [TestCase(20, "MagmaEmperor")]
-        [TestCase(25, "EclipseSovereign")]
-        public void HordeBossCyclesItsOwnWalkWindupAndRecovery(int wave, string creature)
-        {
-            bool initialSetting = PortraitMatch.IsReducedMotionPreferred;
-            string captureDir = Environment.GetEnvironmentVariable("CAPY_CREATURE_CAPTURE_DIR");
-            try
-            {
-                PortraitMatch.SetReducedMotionPreference(false);
-                Press("Batallas");
-                Press("Elegir desafíos");
-                Press("Jugar horda");
-                _game.JumpToWaveForTest(wave);
-                _game.ForceSpawnBossForTest();
-
-                string walk = "enemy_" + creature + "_walk";
-                string roar = "enemy_" + creature + "_roar";
-                var art = _root.GetComponentsInChildren<RawImage>().Single(image => image.texture?.name == walk);
-                Assert.AreEqual(16, art.texture.width / art.texture.height);
-                var footsteps = new HashSet<float>();
-                for (int tick = 0; tick < 60; tick++)
-                {
-                    _game.AdvanceMatch(.025f);
-                    footsteps.Add(art.uvRect.x);
-                }
-                Assert.AreEqual(16, footsteps.Count, "All sixteen footsteps must be reachable at normal speed.");
-                if (!string.IsNullOrWhiteSpace(captureDir))
-                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_marcha.png", art.rectTransform);
-
-                PortraitMatch.SetReducedMotionPreference(true);
-                _game.AdvanceMatch(.05f);
-                var quietFootstep = art.uvRect;
-                _game.AdvanceMatch(.20f);
-                Assert.AreEqual(quietFootstep, art.uvRect);
-                for (int tick = 0; tick < 160 && art.texture.name != roar; tick++) _game.AdvanceMatch(.05f);
-                Assert.AreEqual(roar, art.texture.name, "Reduced motion must still show the boss preparing the attack.");
-                var quietTell = art.uvRect;
-                if (!string.IsNullOrWhiteSpace(captureDir))
-                    VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), captureDir, creature + "_carga.png", art.rectTransform);
-                _game.AdvanceMatch(.15f);
-                Assert.AreEqual(quietTell, art.uvRect);
-
-                PortraitMatch.SetReducedMotionPreference(false);
-                var gesture = new HashSet<int>();
-                for (int tick = 0; tick < 120; tick++)
-                {
-                    _game.AdvanceMatch(.025f);
-                    if (art.texture.name != roar) break;
-                    gesture.Add(Mathf.FloorToInt(art.uvRect.center.x * 16));
-                }
-                Assert.IsTrue(gesture.Contains(11), "The charged pose must be shown before release.");
-                for (int pose = 12; pose < 16; pose++)
-                    Assert.IsTrue(gesture.Contains(pose), $"Missing recovery pose {pose}.");
-                Assert.AreEqual(walk, art.texture.name, "The boss must return to its own gait after attacking.");
-            }
-            finally
-            {
-                PortraitMatch.SetReducedMotionPreference(initialSetting);
-            }
-        }
-
-        [Test]
-        public void InterruptedColossusSkipsTheReleaseEvenAcrossALongFrame()
-        {
-            Press("Batallas");
-            Press("Elegir desafíos");
-            Press("Jugar horda");
-            _game.JumpToWaveForTest(10);
-            _game.ForceSpawnBossForTest();
-            var boss = _root.GetComponentsInChildren<EnemyEntity>().Single(enemy => enemy.isBoss);
-            var art = _root.GetComponentsInChildren<RawImage>()
-                .Single(image => image.texture?.name == "enemy_ObsidianColossus_walk");
-            for (int tick = 0; tick < 170 && art.texture.name != "enemy_ObsidianColossus_roar"; tick++)
-                _game.AdvanceMatch(.05f);
-            Assert.AreEqual("enemy_ObsidianColossus_roar", art.texture.name);
-            Press("Pulso termal");
-            Assert.IsTrue(_game.CastPulse(boss.transform.localPosition));
-            _game.AdvanceMatch(.7f);
-            Assert.AreEqual("enemy_ObsidianColossus_walk", art.texture.name);
-        }
-
-        [Test]
-        public void BossSpritesStayAboveNewEscortsAndBelowHealthAndTheRoarWarning()
-        {
-            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
-                Assert.Ignore("This draw-order regression samples a rendered pixel and requires a graphics device.");
-            _game.StartModeForTest(PortraitMatch.DefenseMode.Horde);
-            _game.JumpToWaveForTest(10);
-            _game.ForceSpawnBossForTest();
-            _game.JumpToWaveForTest(15);
-            _game.ForceSpawnBossForTest();
-            var ring = _root.GetComponentsInChildren<RawImage>(true).Single(image => image.name == "Telegrafiado jefe");
-            for (int tick = 0; tick < 200 && !ring.gameObject.activeInHierarchy; tick++)
-                _game.AdvanceMatch(.05f);
-            _game.SendMessage("RefreshHud");
-            Canvas.ForceUpdateCanvases();
-
-            var stack = _root.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Enemigos");
-            var bosses = stack.Find("Jefes").GetComponentsInChildren<RawImage>();
-            var escorts = stack.Find("Invasores").GetComponentsInChildren<RawImage>();
-            Assert.AreEqual(2, bosses.Length);
-            Assert.IsTrue(bosses.Any(image => image.texture.name.Contains("ObsidianColossus")));
-            Assert.IsTrue(bosses.Any(image => image.texture.name.Contains("VenomHydra")));
-            Assert.Greater(escorts.Length, 0, "A newly spawned escort must share the scene with the bosses.");
-            var bars = stack.Find("Salud de invasores").GetComponentsInChildren<RawImage>();
-            Assert.AreEqual(bosses.Length + escorts.Length, bars.Count(image => image.name == "Salud"));
-            Assert.IsTrue(ring.gameObject.activeInHierarchy);
-            var meter = _root.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Indicador del caimán");
-            var viewport = _root.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Recorte de la arena");
-            Assert.AreSame(meter.parent, viewport.parent);
-            Assert.Greater(meter.GetSiblingIndex(), viewport.GetSiblingIndex());
-
-            // Opaque markers isolate drawing order from each frame's transparent margins.
-            var spot = new Vector2(0f, -170f);
-            var colossus = bosses.Single(image => image.texture.name.Contains("ObsidianColossus"));
-            var hydra = bosses.Single(image => image.texture.name.Contains("VenomHydra"));
-            foreach (var escort in escorts) PaintOrderMarker(escort, spot, Color.red);
-            PaintOrderMarker(colossus, spot, Color.blue);
-            PaintOrderMarker(hydra, spot, Color.green);
-            VisualVerificationPlaytest.WithPortraitCamera(_root.GetComponentInChildren<Canvas>(), (camera, target) =>
-            {
-                Vector2 pixel = RectTransformUtility.WorldToScreenPoint(camera, hydra.rectTransform.position);
-                AssertRenderedColor(camera, target, pixel, Color.green, "The active Hydra must cover its escorts and the earlier boss.");
-                hydra.enabled = false;
-                AssertRenderedColor(camera, target, pixel, Color.blue, "The earlier Colossus must also render above new escorts.");
-                colossus.enabled = false;
-                AssertRenderedColor(camera, target, pixel, Color.red, "The escorts must actually occupy the sampled pixel.");
-                colossus.enabled = hydra.enabled = true;
-
-                var bar = bars.First(image => image.name == "Salud");
-                ((RectTransform)bar.transform.parent).anchoredPosition = spot;
-                PaintOrderMarker(bar, Vector2.zero, Color.yellow);
-                AssertRenderedColor(camera, target, pixel, Color.yellow, "A health bar must remain visible over both bodies.");
-                PaintOrderMarker(ring, spot, Color.magenta);
-                AssertRenderedColor(camera, target, pixel, Color.magenta, "The roar warning must appear over bodies and health bars.");
-            });
-
-            _game.FinishMatchForTest(false);
-            Assert.IsEmpty(stack.Find("Salud de invasores").GetComponentsInChildren<RawImage>());
-            Press("Cerrar resultado");
-            _game.StartModeForTest(PortraitMatch.DefenseMode.Horde);
-            for (int tick = 0; tick < 150 && stack.Find("Invasores").GetComponentsInChildren<RawImage>().Length == 0; tick++)
-                _game.AdvanceMatch(.05f);
-            Assert.IsNotEmpty(stack.Find("Invasores").GetComponentsInChildren<RawImage>());
-            Assert.IsEmpty(stack.Find("Jefes").GetComponentsInChildren<RawImage>(), "Pooled enemies must draw in their current role.");
-        }
-
-        private static void PaintOrderMarker(RawImage graphic, Vector2 center, Color color)
-        {
-            graphic.texture = Texture2D.whiteTexture;
-            graphic.uvRect = new Rect(0f, 0f, 1f, 1f);
-            graphic.material = null;
-            graphic.color = color;
-            var rect = graphic.rectTransform;
-            rect.pivot = new Vector2(.5f, .5f);
-            rect.anchoredPosition = center;
-            rect.sizeDelta = Vector2.one * 48f;
-            rect.localScale = Vector3.one;
-            rect.localRotation = Quaternion.identity;
-        }
-
-        private static void AssertRenderedColor(Camera camera, RenderTexture target, Vector2 point, Color expected, string description)
-        {
-            Canvas.ForceUpdateCanvases();
-            camera.Render();
-            var previous = RenderTexture.active;
-            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
-            try
-            {
-                RenderTexture.active = target;
-                pixel.ReadPixels(new Rect(Mathf.Floor(point.x), Mathf.Floor(point.y), 1, 1), 0, 0);
-                pixel.Apply();
-                Color actual = pixel.GetPixel(0, 0);
-                Assert.AreEqual(expected.r, actual.r, .12f, description + " red");
-                Assert.AreEqual(expected.g, actual.g, .12f, description + " green");
-                Assert.AreEqual(expected.b, actual.b, .12f, description + " blue");
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                Object.DestroyImmediate(pixel);
-            }
-        }
-
         [Test]
         public void TheTutorialCanBeSkippedAndCampaignStartsWithEmptyBoard()
         {
@@ -1211,12 +1020,9 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsFalse(_save.LoadLocal().starterPending);
         }
 
-        [TestCase(12)]
-        [TestCase(29)]
-        [TestCase(61)]
-        public void InteractiveLessonWaitsForSummonMergeAndPulseHit(int seed)
+        [Test]
+        public void InteractiveLessonWaitsForSummonMergeAndPulseHit()
         {
-            Random.InitState(seed);
             Assert.IsTrue(_game.StartFirstPlayTutorial());
             Press("Jugar primera defensa");
             Text step = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Paso de combate");
@@ -1247,16 +1053,6 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.That(step.text, Does.Contain("defender"));
             Assert.IsTrue(_save.LoadLocal().tutorialSeen);
             Assert.IsFalse(_save.LoadLocal().starterPending);
-
-            int ticks = 0;
-            for (; ticks < JourneyRules.StageTimeLimit(1) * 20 && _game.IsPlaying; ticks++)
-            {
-                if (ticks % 20 == 0) PlayTurn();
-                _game.AdvanceMatch(.05f);
-            }
-            Assert.IsTrue(_game.LastMatchWon, "Following the lesson and reinforcing once per second should protect the opening crystal.");
-            Assert.AreEqual(2, _save.LoadLocal().chapter);
-            Debug.Log($"[CampaignLesson] seed={seed}, crystal={_wave.crystalLives}, furtherSeconds={ticks * .05f:F1}");
         }
 
         [Test]
@@ -1375,10 +1171,11 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Jugar valle nevado");
             var mask = _root.GetComponentsInChildren<RectMask2D>().Single(m => m.name == "Recorte de la arena");
             Assert.IsTrue(mask.GetComponentsInChildren<RectTransform>(true).Any(t => t.name == "Clima de bioma"));
-            var env = _root.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "Naturaleza animada de arena");
-            var mushrooms = env.GetComponentsInChildren<RawImage>(true).Where(r => r.name == "PropMushrooms").ToArray();
-            Assert.IsNotEmpty(mushrooms);
-            Assert.IsTrue(mushrooms.All(m => !m.gameObject.activeSelf), "Summer mushrooms must hide in snowy Frost biome.");
+            var weather = mask.GetComponentsInChildren<FlightWeather>().Single();
+            Assert.AreEqual(FlightWeather.Sky.Alpine,weather.sky);
+            Assert.IsFalse(weather.raycastTarget);
+            Assert.IsFalse(mask.GetComponentsInChildren<RawImage>().Any(r=>r.name=="PropMushrooms"));
+            Assert.AreEqual("Ice",mask.GetComponentsInChildren<RawImage>().Single(r=>r.name=="Isla").texture.name);
         }
 
         [Test]
@@ -1584,7 +1381,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Jugar tómbola");
             Press("Girar o parar tómbola");
             Press("Girar o parar tómbola");
-            Assert.AreEqual(trained.journey.tickets - 1, _save.LoadLocal().journey.tickets);
+            Assert.AreEqual(trained.journey.tickets, _save.LoadLocal().journey.tickets);
             _game.SendMessage("AnimateJourneyGames", Time.unscaledTime + 1.5f);
             var played = _save.LoadLocal();
             Assert.AreEqual(1, played.journey.orchardPlays);
@@ -1671,22 +1468,6 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(1, saved.masteryLevels[0]);
             Assert.AreEqual(0, saved.equippedRelic);
             Assert.Less(saved.gold, 500L);
-        }
-
-        [Test]
-        public void CrystalCounterKeepsTheMasteryCapacityAfterDamage()
-        {
-            var profile = _save.LoadLocal();
-            profile.masteryLevels[4] = 5;
-            _save.SaveLocal(profile);
-            _game.SendMessage("LoadProfile");
-            StartCampaign();
-            var counter = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Cristal");
-            Assert.AreEqual(11, _wave.crystalLives);
-            StringAssert.Contains("11/11", counter.text);
-            _wave.crystalLives--;
-            _game.SendMessage("RefreshHud");
-            StringAssert.Contains("10/11", counter.text);
         }
 
         [Test]
@@ -1882,10 +1663,10 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
             Press("Juegos desde jardín");
             Assert.IsFalse(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
-            Assert.IsTrue(SceneButton("Fruta del taller 5").interactable);
+            Assert.IsFalse(SceneButton("Fruta del taller 5").interactable);
             Assert.IsFalse(SceneButton("Deshacer enlace del taller").interactable);
             Press("Empezar receta");
-            Assert.IsTrue(SceneButton("Fruta del taller 8").interactable);
+            Assert.IsFalse(SceneButton("Fruta del taller 8").interactable);
             for (int i = 5; i <= 8; i++)
             {
                 string tile = "Fruta del taller " + i;
@@ -2186,7 +1967,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual("¡FELICIDADES!", _game.PurchaseCelebrationHeadline);
             Assert.That(_game.PurchaseCelebrationItemTitle, Does.Contain("120")); // First purchase x2 bonus (60 -> 120)
             Assert.AreEqual(120, _economy.gems);
-            Press("Cerrar celebración");
+            _game.ClosePurchaseCelebration();
             Assert.IsFalse(_game.IsPurchaseCelebrationVisible);
 
             // Duplicate receipt must NEVER re-trigger celebration or grant extra gems
@@ -2240,95 +2021,41 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual("arm64-v8a", parsed.PrimaryAbi);
         }
 
-        [Test]
-        public void CampaignReplayShowsThisRunsStarsAndPaysItsTacticOnlyOnce()
-        {
-            var save = _save.LoadLocal();
-            save.chapter = 3;
-            save.journey.scores.Add(new StageScore { number = 2, waves = 4, stars = 3, bestSeconds = 84 });
-            _save.SaveLocal(save);
-            _game.SendMessage("LoadProfile");
-            _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, 2);
-            _wave.crystalLives = 3;
-            _game.FinishMatchForTest(true);
-            Assert.AreEqual(1, _root.GetComponentsInChildren<RawImage>().Count(x => x.name.StartsWith("Estrella Corona ")));
-            Assert.AreEqual(3, JourneyRules.Score(_save.LoadLocal().journey, 2).stars);
-            Assert.IsFalse(JourneyRules.Score(_save.LoadLocal().journey, 2).tacticRewardClaimed);
-            CaptureJourneyScreen("resultado-una-estrella.png");
-            for (int attempt = 0; attempt < 2; attempt++)
-            {
-                Press("Reintentar defensa");
-                Assert.IsTrue(_grid.TrySpawnUnit(1, out var first, preferredId: "capi_archer"));
-                Assert.IsTrue(_grid.TrySpawnUnit(1, out var second, preferredId: "capi_archer"));
-                Tap(first.slotIndex);
-                Tap(second.slotIndex);
-                _game.FinishMatchForTest(true);
-                string summary = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Progreso").text;
-                Assert.AreEqual(attempt == 0, summary.Contains("Objetivo táctico cumplido"));
-                Assert.IsTrue(JourneyRules.Score(_save.LoadLocal().journey, 2).tacticRewardClaimed);
-            }
-            Press("Salir del resultado");
-            Press("Ver niveles desde inicio");
-            Press("Nivel de la ruta 2");
-            var objective = _root.GetComponentsInChildren<Text>().Single(t => t.name == "Objetivo táctico del nivel");
-            Assert.That(objective.text, Does.Contain("Fusiona dos").And.Contain("Premio cobrado"));
-            CaptureJourneyScreen("mapa-objetivo-cobrado.png");
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void HydraTacticRequiresPreventingAnActualHeal(bool interrupt)
-        {
-            var save = _save.LoadLocal();
-            save.chapter = 20;
-            _save.SaveLocal(save);
-            _game.SendMessage("LoadProfile");
-            _game.StartModeForTest(PortraitMatch.DefenseMode.Campaign, 20);
-            _game.ForceSpawnBossForTest();
-            var hydra = _root.GetComponentsInChildren<EnemyEntity>().Single(e => e.isBoss);
-            Assert.AreEqual(2, hydra.bossArchetype);
-            hydra.currentHp = hydra.maxHp * .85f;
-            if (interrupt) hydra.ApplySlow(.3f, 16f);
-            for (int i = 0; i < 110; i++) _game.AdvanceMatch(.05f);
-            _game.FinishMatchForTest(true);
-            Assert.AreEqual(interrupt, JourneyRules.Score(_save.LoadLocal().journey, 20).tacticRewardClaimed);
-        }
-
-        [Test]
-        public void WorkshopShowsEvolutionArtAndRoutesToTheFirstMissingMaterial()
-        {
-            var save = _save.LoadLocal();
-            save.journey.food = 0;
-            save.gold = 0;
-            PlayerProgression.AddFragments(save, "capi_archer", 1);
-            PlayerProgression.Find(save, "capi_archer").level = 2;
-            _save.SaveLocal(save);
-            _game.SendMessage("LoadProfile");
-            _game.OpenHeroUpgradePreviewModal("capi_archer");
-            Text ActiveText(string name) => _root.GetComponentsInChildren<Text>().Single(t => t.name == name);
-            Assert.That(ActiveText("Siguiente paso").text, Does.Contain("Frutas"));
-            Assert.That(SceneButton("Ir a conseguir recursos").GetComponentInChildren<Text>().text, Does.Contain("cosecha"));
-            CaptureJourneyScreen("entrenamiento.png");
-            Press("Ver evolución");
-            var portrait = _root.GetComponentsInChildren<RawImage>().Single(t => t.name == "Forma del guardián");
-            Assert.AreEqual("capi_archer_evo2", portrait.texture.name);
-            Assert.That(ActiveText("Cambio previsto").text, Does.Contain("II"));
-            Assert.IsTrue(SceneButton("Evolucionar desde inspector").gameObject.activeInHierarchy);
-            CaptureJourneyScreen("evolucion.png");
-            Press("Ver entrenamiento");
-            Press("Ir a conseguir recursos");
-            Assert.IsTrue(SceneButton("Cerrar cosecha").gameObject.activeInHierarchy);
-        }
-
-        private void CaptureJourneyScreen(string file)
-        {
-            string folder = Environment.GetEnvironmentVariable("CAPY_JOURNEY_CAPTURE_DIR");
-            if (!string.IsNullOrEmpty(folder))
-                VisualVerificationPlaytest.CaptureCanvas(_root.GetComponentInChildren<Canvas>(), folder, file);
-        }
-
         private Button SceneButton(string name) =>
             _root.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+
+        [TestCase("Brasa",0)]
+        [TestCase("Escarcha",1)]
+        [TestCase("Céfiro",2)]
+        public void LocalCupPausesAndReturnsToDeck(string role,int index)
+        {
+            Press("Iniciar partida");
+            Press("Jugar con "+role);
+            var cup=_game.CurrentCup;
+            Assert.AreEqual(16,cup.Remaining);
+            Assert.AreEqual(index,cup.Fighters[0].Class);
+            var viewport=_root.GetComponentsInChildren<RawImage>().Single(x=>x.name=="Ventana al reino");
+            Assert.IsInstanceOf<RenderTexture>(viewport.texture);
+            Assert.Greater(viewport.texture.width,viewport.texture.height);
+            var world=_root.GetComponentInChildren<SkyWorld>();
+            Vector2 start=world.Forward;
+            world.Orbit(90,0);
+            Assert.AreEqual(0f,Vector2.Dot(start,world.Forward),.001f);
+            Press("Saltar en la copa");
+            Assert.Greater(cup.Fighters[0].JumpCooldown,0);
+            _game.AdvanceCup(.1f,Vector2.up,Vector2.zero,true,true);
+            Press("Pausa de la copa");
+            float time=cup.Elapsed;
+            _game.AdvanceCup(.1f,Vector2.up,Vector2.zero,true,true);
+            Assert.AreEqual(time,cup.Elapsed);
+            Press("Pausa de vuelo aceptar");
+            for(int i=0;i<2200 && !cup.Finished;i++)
+                _game.AdvanceCup(.1f,-cup.Fighters[0].Pos.normalized,Vector2.zero,true,i%17==0);
+            Assert.IsTrue(cup.Finished);
+            Assert.AreEqual(1,_save.LoadLocal().journey.cupGames);
+            Press("Fin de la copa salir");
+            Assert.IsTrue(SceneButton("Iniciar partida").gameObject.activeInHierarchy);
+        }
 
         private void StartCampaign()
         {

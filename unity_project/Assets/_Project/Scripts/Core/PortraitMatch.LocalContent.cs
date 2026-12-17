@@ -43,21 +43,17 @@ namespace CapyMergeDefense.Core
         {
             _purchasePrompt = HubPanel("Confirmación", out var page, 655);
             Label("Título", page, "Confirmar", new Vector2(-25, 222), new Vector2(793, 83), 55, Cream, true);
-            AddClose("Cancelar acción del refugio", page, 427, 240, CloseConfirmationPrompt);
+            AddClose("Cancelar acción del refugio", page, 427, 240,
+                () => { _pendingConfirmation = null; _purchasePrompt.gameObject.SetActive(false); });
             _confirmBody = Label("Coste y efecto", page, "", new Vector2(0, 41), new Vector2(841, 189), 41, Cream);
             _confirmButton = MakeButton("Confirmar acción del refugio", page, new Vector2(0, -190), new Vector2(735, 103), Saffron,
                 () =>
                 {
                     Action confirm = _pendingConfirmation;
-                    CloseConfirmationPrompt();
+                    _pendingConfirmation = null;
+                    _purchasePrompt.gameObject.SetActive(false);
                     confirm?.Invoke();
                 }, out _confirmAction);
-        }
-
-        private void CloseConfirmationPrompt()
-        {
-            _pendingConfirmation = null;
-            _purchasePrompt.gameObject.SetActive(false);
         }
 
         private void OpenConfirmation(string title, string description, bool available, Action confirm)
@@ -185,7 +181,7 @@ namespace CapyMergeDefense.Core
 
             MakeButton("Recargar gemas vestidor", page, new Vector2(0, -594), new Vector2(820, 82), DeepTeal,
                 () => { _wardrobe.gameObject.SetActive(false); OpenGemsRecharge(); }, out var topupLbl);
-            topupLbl.text = "Ver recargas de gemas";
+            topupLbl.text = "Recargar gemas (desde S/ 3.00)";
         }
 
         private void SwitchWardrobeTab(bool weapons)
@@ -532,7 +528,7 @@ namespace CapyMergeDefense.Core
         private void AnimateLocalContent(float now)
         {
             AnimateGardenTrail(now);
-            if (_pageStack.IsVisible(_wardrobe))
+            if (_wardrobe.gameObject.activeInHierarchy)
                 FrameStripLibrary.ApplyLoop(_skinPreview, _stripLib.Get(MoonSkin + "_attack"), now, 4.5f);
             if (!_petPark.gameObject.activeInHierarchy) return;
             DrawCel(_parkWaterfall, (int)(now * 14f));
@@ -554,12 +550,12 @@ namespace CapyMergeDefense.Core
 
         private bool BackFromLocalContent()
         {
-            if (_journeyPet.gameObject.activeSelf) _journeyPet.gameObject.SetActive(false);
+            if (_purchasePrompt.gameObject.activeSelf) { _pendingConfirmation = null; _purchasePrompt.gameObject.SetActive(false); }
+            else if (_journeyPet.gameObject.activeSelf) _journeyPet.gameObject.SetActive(false);
             else if (_wardrobe.gameObject.activeSelf) _wardrobe.gameObject.SetActive(false);
             else if (_inventory.gameObject.activeSelf) _inventory.gameObject.SetActive(false);
             else if (_jumpPanel.gameObject.activeSelf) CloseJuncoJump();
             else if (_currentPanel.gameObject.activeSelf) CloseRiverCrossing();
-            else if (_canalPanel != null && _canalPanel.gameObject.activeSelf) CloseCanal();
             else if (_stealthPanel != null && _stealthPanel.gameObject.activeSelf) CloseStealthManor();
             else if (_vikingPanel != null && _vikingPanel.gameObject.activeSelf) CloseVikingRaid();
             else if (_gardenTrail.gameObject.activeSelf) CloseGardenTrail();
@@ -573,12 +569,12 @@ namespace CapyMergeDefense.Core
 
         private void CloseLocalOverlays()
         {
-            CloseConfirmationPrompt();
+            _pendingConfirmation = null;
+            _purchasePrompt.gameObject.SetActive(false);
             _wardrobe.gameObject.SetActive(false);
             _inventory.gameObject.SetActive(false);
             CloseJuncoJump();
             CloseRiverCrossing();
-            CloseCanal();
             CloseStealthManor();
             CloseVikingRaid();
             _petPark.gameObject.SetActive(false);

@@ -17,7 +17,7 @@ namespace CapyMergeDefense.Core
         {
             "Sin Pulso termal · Depende de tus fusiones.",
             "Enemigos rápidos · Avanzan un 18% más deprisa.",
-            "Maná restringido · Empiezas con 20 de maná para planear tu defensa."
+            "Maná restringido · Empiezas con 20 y recibes 15 al superar cada una de las tres primeras oleadas."
         };
 
         private void CreateDailyChallenge()

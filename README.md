@@ -6,7 +6,7 @@ Proyecto de desarrollo de Unity para Windows y móvil. El cliente parte de la be
 
 1. Abre `unity_project` con Unity 6000.3.29f1. Deja que se importen las texturas y los shaders.
 2. Abre [ThermalGrove](unity_project/Assets/_Project/Scenes/ThermalGrove.unity) y pulsa Play con una vista vertical 9:16.
-3. Entra como invitado. En cubierta, elige **Iniciar partida** y selecciona Brasa, Escarcha o Céfiro. Para la campaña usa **Mapa**. El selector **Modos** conserva los desafíos anteriores.
+3. Entra como invitado. En cubierta, elige **Iniciar partida** y selecciona Brasa, Escarcha o Céfiro. La partida cambia a **horizontal**. En el editor elige una vista 16:9 al entrar en la arena. Windows cambia las dimensiones si la ventana era vertical y las recupera al salir. En pantalla táctil aparecen dos palancas. Para la campaña usa **Mapa**. El selector **Modos** conserva los desafíos anteriores.
 
 | Acción en Castillos | Windows | Pantalla táctil |
 | --- | --- | --- |

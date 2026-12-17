@@ -52,24 +52,16 @@ namespace CapyMergeDefense.Core
         private void CreateLobbyQuickBar()
         {
             if (_home == null) return;
-            // Clean 3-pill Sanctuary bar positioned at y=-586 (well above Jardín/Nivel at y=-716, leaves meadow wide open!)
-            var bar = Rect("Barra rápida del refugio", _home, new Vector2(0, -586), new Vector2(960, 76));
-            PinPortraitEdge(bar, upper: false);
-
-            var emoteBtn = MakeButton("Saludar en refugio", bar, new Vector2(-320, 0), new Vector2(294, 72),
-                Moss, TriggerLobbyEmote, out var emoteLbl);
-            emoteLbl.text = "Saludar ♥";
-            emoteLbl.fontSize = emoteLbl.resizeTextMaxSize = 27;
-
-            var misBtn = MakeButton("Misiones desde inicio", bar, new Vector2(0, 0), new Vector2(304, 72),
+            MakeButton("Saludar en refugio", _home, new Vector2(-412, 112), new Vector2(175, 106),
+                DeepTeal, TriggerLobbyEmote, out var greet);
+            DeckShortcut(greet, "Saludar", 14);
+            MakeButton("Misiones desde inicio", _home, new Vector2(-412, 516), new Vector2(175, 108),
                 DeepTeal, () => OpenMissionsPanel(0), out _lobbyMissionsBtnLabel);
-            _lobbyMissionsBtnLabel.text = "Misiones";
-            _lobbyMissionsBtnLabel.fontSize = _lobbyMissionsBtnLabel.resizeTextMaxSize = 27;
-
-            var boutBtn = MakeButton("Boutique desde inicio", bar, new Vector2(320, 0), new Vector2(294, 72),
-                Saffron, OpenBoutique, out var boutLbl);
-            boutLbl.text = "Boutique ★";
-            boutLbl.fontSize = boutLbl.resizeTextMaxSize = 27;
+            DeckShortcut(_lobbyMissionsBtnLabel, "Misiones", 8);
+            var shop = MakeButton("Boutique desde inicio", _home, new Vector2(-215, -684), new Vector2(175, 126),
+                DeepTeal, OpenBoutique, out var boutLbl);
+            PinPortraitEdge((RectTransform)shop.transform, false);
+            DeckShortcut(boutLbl, "Boutique", 11);
         }
 
         private void SpawnDynamicFourthLobbyCamper()
@@ -421,37 +413,35 @@ namespace CapyMergeDefense.Core
             aScroll.offsetMax = Vector2.zero;
             _albumPanel.gameObject.SetActive(false);
 
-            _comparePanel = FullHubPage("Comparador de héroes");
-            var shell = _comparePanel;
-            AddPortraitShade(shell, new Color32(20, 18, 37, 215));
-            AddClose("Cerrar comparador", shell, 448, 791, () => _comparePanel.gameObject.SetActive(false));
-            var cTitle = Label("Título comparador", shell, "Comparar combatientes", new Vector2(-45, 781), new Vector2(816, 104), 54, GoldStar, true);
+            // 2. Side-by-Side Hero Comparator Modal
+            _comparePanel = HubPanel("Comparador de héroes", out var shell, 1140f);
+            AddClose("Cerrar comparador", shell, 428, 504, () => _comparePanel.gameObject.SetActive(false));
+            var cTitle = Label("Título comparador", shell, "Comparar Combatientes", new Vector2(-42, 504), new Vector2(780, 76), 46, GoldStar, true);
             cTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(cTitle, PlumInk, 3);
 
-            var cardA = HubCard("HeroeA", shell, new Vector2(-238, 222), new Vector2(448, 714), HubSlate, NovvinAqua);
-            _compareArtA = AddArt(Rect("RetratoA", cardA, new Vector2(0, 177), Vector2.one * 245f), null, Color.white);
+            var cardA = HubCard("HeroeA", shell, new Vector2(-232, 130), new Vector2(436, 560), HubSlate, NovvinAqua);
+            _compareArtA = AddArt(Rect("RetratoA", cardA, new Vector2(0, 146), Vector2.one * 206f), null, Color.white);
             _compareArtA.preserveAspect = true;
             _compareNameA = Label("NombreA", cardA, "", new Vector2(0, 12), new Vector2(396, 62), 30, GoldStar, true);
             AddLabelOutline(_compareNameA, PlumInk, 2);
-            _compareStatsA = Label("StatsA", cardA, "", new Vector2(0, -166), new Vector2(396, 252), 30, Cream);
+            _compareStatsA = Label("StatsA", cardA, "", new Vector2(0, -138), new Vector2(396, 232), 25, Cream);
 
-            var cardB = HubCard("HeroeB", shell, new Vector2(238, 222), new Vector2(448, 714), HubSlate, HubAmber);
-            _compareArtB = AddArt(Rect("RetratoB", cardB, new Vector2(0, 177), Vector2.one * 245f), null, Color.white);
+            var cardB = HubCard("HeroeB", shell, new Vector2(232, 130), new Vector2(436, 560), HubSlate, HubAmber);
+            _compareArtB = AddArt(Rect("RetratoB", cardB, new Vector2(0, 146), Vector2.one * 206f), null, Color.white);
             _compareArtB.preserveAspect = true;
             _compareNameB = Label("NombreB", cardB, "", new Vector2(0, 12), new Vector2(396, 62), 30, GoldStar, true);
             AddLabelOutline(_compareNameB, PlumInk, 2);
-            _compareStatsB = Label("StatsB", cardB, "", new Vector2(0, -166), new Vector2(396, 252), 30, Cream);
+            _compareStatsB = Label("StatsB", cardB, "", new Vector2(0, -138), new Vector2(396, 232), 25, Cream);
 
-            var summary = HubCard("Balance de los combatientes", shell, new Vector2(0, -361), new Vector2(922, 201), HubSlate, HubAmber);
-            _compareVerdict = Label("Veredicto comparación", summary, "", Vector2.zero, new Vector2(844, 160), 33, Mint, true);
+            _compareVerdict = Label("Veredicto comparación", shell, "", new Vector2(0, -234), new Vector2(880, 120), 27, Mint, true);
 
-            MakeButton("Comparar anterior B", shell, new Vector2(-234, -684), new Vector2(432, 106),
+            MakeButton("Comparar anterior B", shell, new Vector2(-232, -390), new Vector2(416, 86),
                 DeepTeal, () => CycleCompareHero(-1), out var prevLbl);
             prevLbl.text = "◀ Héroe anterior";
             prevLbl.fontSize = prevLbl.resizeTextMaxSize = 27;
 
-            MakeButton("Comparar siguiente B", shell, new Vector2(234, -684), new Vector2(432, 106),
+            MakeButton("Comparar siguiente B", shell, new Vector2(232, -390), new Vector2(416, 86),
                 Saffron, () => CycleCompareHero(1), out var nextLbl);
             nextLbl.text = "Siguiente héroe ▶";
             nextLbl.fontSize = nextLbl.resizeTextMaxSize = 27;

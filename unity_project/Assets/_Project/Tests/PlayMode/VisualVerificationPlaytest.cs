@@ -627,60 +627,99 @@ namespace CapyMergeDefense.Tests.PlayMode
             PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
         }
 
-        internal static void CaptureCanvas(Canvas canvas, string directory, string filename, RectTransform subject = null)
+        [UnityTest]
+        public IEnumerator FlightReel()
         {
-            Directory.CreateDirectory(directory);
-            WithPortraitCamera(canvas, (camera, target) =>
-            {
-                Snap(camera, target, directory, filename);
-                if (subject == null) return;
-                Vector2 center = RectTransformUtility.WorldToScreenPoint(camera, subject.TransformPoint(subject.rect.center));
-                Debug.Log($"[CreatureCapture] {filename} {Mathf.RoundToInt(center.x)} {target.height - Mathf.RoundToInt(center.y)}");
-            });
-        }
-
-        internal static void WithPortraitCamera(Canvas canvas, Action<Camera, RenderTexture> inspect)
-        {
-            var previousMode = canvas.renderMode;
-            var previousCamera = canvas.worldCamera;
-            float previousDistance = canvas.planeDistance;
-            float previousScale = canvas.scaleFactor;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            bool previousScalerEnabled = scaler.enabled;
-            var match = canvas.GetComponentInParent<PortraitMatch>();
-            var cameraObject = new GameObject("Creature pose capture", typeof(Camera));
-            var camera = cameraObject.GetComponent<Camera>();
-            var target = RenderTexture.GetTemporary(1080, 1920, 24, RenderTextureFormat.ARGB32);
+            string dir = Environment.GetEnvironmentVariable("CAPY_REEL_DIR");
+            if (string.IsNullOrEmpty(dir)) yield break;
+            Directory.CreateDirectory(dir);
+            int oldRate = Time.captureFramerate;
+            var cameraRoot = new GameObject("Flight QA", typeof(Camera), typeof(AudioListener));
+            var cam = cameraRoot.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.transform.position = new Vector3(0,0,-10);
+            var target = new RenderTexture(540,960,24,RenderTextureFormat.ARGB32);
+            cam.targetTexture = target;
+            var root = new GameObject("Flight QA Session");
+            root.SetActive(false);
+            var save = root.AddComponent<CapyMergeDefense.Data.SaveAndBackendSyncService>();
+            string id = "CAPY_REEL_" + Guid.NewGuid().ToString("N");
+            save.StorageKey = id;
+            var game = root.AddComponent<PortraitMatch>();
+            var frame = new Texture2D(540,960,TextureFormat.RGB24,false);
             try
             {
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color32(25, 18, 42, 255);
-                camera.orthographic = true;
-                camera.orthographicSize = 9.6f;
-                camera.transform.position = new Vector3(0, 0, -10f);
-                camera.targetTexture = target;
+                Time.captureFramerate = 24;
+                root.SetActive(true);
+                var canvas = root.GetComponentInChildren<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                canvas.worldCamera = camera;
-                canvas.planeDistance = 5f;
-                scaler.enabled = false;
-                canvas.scaleFactor = 1f;
-                match.ApplyResponsiveLayoutForTest(new Vector2Int(target.width, target.height),
-                    new Rect(0f, 0f, target.width, target.height));
-                match.SendMessage("RefreshHud");
-                Canvas.ForceUpdateCanvases();
-                inspect(camera, target);
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 5;
+                for(int i=0;i<36;i++) { game.AdvanceIntro(.10f); yield return null; }
+                for(int f=0;f<720;f++)
+                {
+                    if(f==34) Press(root,"Continuar como invitado");
+                    if(f==127) Press(root,"Ver niveles desde inicio");
+                    if(f==158) Press(root,"Contrato de vuelo");
+                    if(f==179) Press(root,"Jugar nivel del mapa");
+                    if(f==191 || f==201) Press(root,"Invocar");
+                    if(f==205) game.CallNextWaveEarly();
+                    if(f==246) root.GetComponent<CapyMergeDefense.Grid.MergeGridManager>().TryMoveOrMerge(0,2);
+                    if(f==270) root.GetComponent<CapyMergeDefense.Grid.MergeGridManager>().TryMoveOrMerge(1,2);
+                    if(f==319) Press(root,"Invocar");
+                    if(f==360)
+                    {
+                        Press(root,"Pausa");
+                        Press(root,"Volver al refugio");
+                        Press(root,"Cerrar resultado");
+                        Press(root,"Iniciar partida");
+                    }
+                    if(f==411)
+                    {
+                        cam.targetTexture=null;
+                        target.Release();
+                        Object.DestroyImmediate(target);
+                        Object.DestroyImmediate(frame);
+                        target=new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32);
+                        cam.targetTexture=target;
+                        frame=new Texture2D(1280,720,TextureFormat.RGB24,false);
+                        Canvas.ForceUpdateCanvases();
+                        game.PreviewSeed=0;
+                        Press(root,"Jugar con Escarcha");
+                    }
+                    if(f>=412)
+                    {
+                        var cup = game.CurrentCup;
+                        var me = cup.Fighters[0];
+                        if (f==458 || f==568) Press(root,"Saltar en la copa");
+                        if (f==521) Press(root,"Gesto");
+                        if (f>596 && f<680) root.GetComponentInChildren<SkyWorld>().Orbit(1.1f,0);
+                        var targetPos = f<451 ? cup.Loot[0].Pos : me.Pos.y>1420 ? new Vector2(-1300,1340)
+                            : me.Pos.y>640 ? new Vector2(-1300,590) : cup.Center;
+                        Vector2 drive=(targetPos-me.Pos).normalized;
+                        game.AdvanceCup(.025f,drive,Vector2.zero,true,f==502);
+                    }
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    cam.Render();
+                    var prev = RenderTexture.active;
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                    RenderTexture.active = prev;
+                    File.WriteAllBytes(Path.Combine(dir,$"frame{f:D4}.jpg"),frame.EncodeToJPG(94));
+                }
             }
             finally
             {
-                canvas.worldCamera = previousCamera;
-                canvas.planeDistance = previousDistance;
-                canvas.renderMode = previousMode;
-                canvas.scaleFactor = previousScale;
-                scaler.enabled = previousScalerEnabled;
-                match.ResetResponsiveLayoutForTest();
-                camera.targetTexture = null;
-                RenderTexture.ReleaseTemporary(target);
-                Object.DestroyImmediate(cameraObject);
+                Time.captureFramerate = oldRate;
+                cam.targetTexture = null;
+                target.Release();
+                Object.DestroyImmediate(frame);
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(cameraRoot);
+                PlayerPrefs.DeleteKey(id);
+                PlayerPrefs.DeleteKey(id+"_backup");
             }
         }
 

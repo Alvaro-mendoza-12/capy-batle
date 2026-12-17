@@ -8,8 +8,6 @@ import android.content.IntentFilter;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.PowerManager;
-import android.view.HapticFeedbackConstants;
-import android.view.View;
 
 /**
  * Lightweight, zero-permission native Android device diagnostics bridge for CAPY-BATTLE QA.
@@ -79,37 +77,6 @@ public final class CapyDeviceDiagnosticsBridge {
 
         return batteryPct + "|" + charging + "|" + String.format(java.util.Locale.US, "%.1f", tempC)
             + "|" + thermal + "|" + availRamMb + "|" + totalRamMb + "|" + Build.VERSION.SDK_INT + "|" + abi;
-    }
-
-    public static int getSmallestScreenWidthDp(Activity activity) {
-        if (activity == null) return -1;
-        try {
-            return activity.getResources().getConfiguration().smallestScreenWidthDp;
-        } catch (Throwable ignored) {
-            return -1;
-        }
-    }
-
-    public static void performHaptic(final Activity activity, final int kind) {
-        if (activity == null) return;
-        try {
-            activity.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if (activity.isFinishing() || activity.getWindow() == null) return;
-                        View decor = activity.getWindow().getDecorView();
-                        if (decor == null) return;
-                        int constant = kind == 2
-                            ? HapticFeedbackConstants.LONG_PRESS
-                            : kind == 1
-                                ? HapticFeedbackConstants.VIRTUAL_KEY
-                                : HapticFeedbackConstants.KEYBOARD_TAP;
-                        decor.performHapticFeedback(constant, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
-                    } catch (Throwable ignored) {}
-                }
-            });
-        } catch (Throwable ignored) {}
     }
 
     private static String thermalStatusName(int code) {

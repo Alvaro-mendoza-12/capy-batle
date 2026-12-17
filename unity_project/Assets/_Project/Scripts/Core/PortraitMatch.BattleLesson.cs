@@ -104,8 +104,6 @@ namespace CapyMergeDefense.Core
             _lessonControlFrame.gameObject.SetActive(visible && (_battleLessonStep == LessonStep.Summon ||
                 _battleLessonStep == LessonStep.Merge || _battleLessonStep == LessonStep.Pulse));
             _lessonSecondFrame.gameObject.SetActive(visible && _battleLessonStep == LessonStep.Merge);
-            if (_earlyWaveBtn != null && visible) _earlyWaveBtn.gameObject.SetActive(false);
-            RefreshBiomeInteractiveNodeUi();
         }
 
         private void AnimateBattleLesson(float now)

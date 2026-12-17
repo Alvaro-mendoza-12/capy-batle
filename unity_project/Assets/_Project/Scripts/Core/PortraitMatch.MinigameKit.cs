@@ -24,8 +24,7 @@ namespace CapyMergeDefense.Core
             out RectTransform bottomDock,
             out Text titleLabel,
             float topHeight = 200f,
-            float bottomHeight = 256f,
-            float bottomInset = 16f)
+            float bottomHeight = 256f)
         {
             var page = ArcadePage(pageName);
 
@@ -33,15 +32,15 @@ namespace CapyMergeDefense.Core
                 new Vector2(0, 960f - topHeight * 0.5f - 18f),
                 new Vector2(1044f, topHeight));
             PinPortraitEdge(topHud, upper: true);
-            var topPlate = StyleBeveledSurface(topHud, new Color32(22, 24, 54, 236),
-                new Color32(198, 158, 80, 225), shadowY: -6);
+            var topPlate = StyleBeveledSurface(topHud, new Color32(8, 32, 53, 245),
+                new Color32(70, 189, 202, 220), shadowY: -6);
             topPlate.raycastTarget = false;
             var topSheen = topHud.Find("Reflejo superior") as RectTransform;
             if (topSheen != null) topSheen.anchoredPosition = new Vector2(0f, topHeight * 0.48f);
 
             titleLabel = Label("Título " + pageName, topHud, title,
                 new Vector2(-114f, topHeight * 0.5f - 54f),
-                new Vector2(730f, 72f), 46, titleColor, true);
+                new Vector2(730f, 72f), 58, Cream, true);
             titleLabel.alignment = TextAnchor.MiddleLeft;
             titleLabel.resizeTextMinSize = 24;
             titleLabel.verticalOverflow = VerticalWrapMode.Overflow;
@@ -50,16 +49,16 @@ namespace CapyMergeDefense.Core
             // Pause button cleanly separated from Close button with ergonomic 78x78 touch target
             var pauseBtn = MakeMinigameIconButton(pauseButtonName, topHud,
                 new Vector2(342f, topHeight * 0.5f - 52f), new Vector2(78f, 78f),
-                "UI/IconPause", "❚❚", new Color32(44, 54, 118, 250), onPause);
+                "UI/IconPause", "❚❚", new Color32(12, 114, 131, 250), onPause);
 
             // Close button inside safe margins (never glued to corner)
             AddClose(closeButtonName, topHud, 444f, topHeight * 0.5f - 52f, () => onClose?.Invoke());
 
             bottomDock = Rect("Mandos " + pageName, page,
-                new Vector2(0, -960f + bottomHeight * 0.5f + bottomInset),
+                new Vector2(0, -960f + bottomHeight * 0.5f + 16f),
                 new Vector2(1044f, bottomHeight));
             PinPortraitEdge(bottomDock, upper: false);
-            var dockPlate = StyleBeveledSurface(bottomDock, new Color32(18, 24, 48, 238),
+            var dockPlate = StyleBeveledSurface(bottomDock, new Color32(9, 40, 63, 245),
                 new Color32(72, 186, 178, 195), shadowY: -4);
             dockPlate.raycastTarget = false;
             var dockSheen = bottomDock.Find("Reflejo superior") as RectTransform;

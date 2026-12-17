@@ -16,8 +16,7 @@ namespace CapyMergeDefense.Core
         private readonly RectTransform[] _currentRipples = new RectTransform[12];
         private RawImage _currentFruit, _currentPilot;
         private Text _currentStatus, _currentGuide;
-        private ArcadeLaneSteering _currentSteering;
-        private ArcadeRoundResult _currentResult;
+        private Button _currentRetry;
         private int _currentLane, _currentWave, _currentHealth, _currentCollected;
         private float _currentElapsed, _currentHitFlash;
         private bool _currentPlaying, _currentFinished, _currentPaused;
@@ -38,8 +37,7 @@ namespace CapyMergeDefense.Core
                 out var bottomDock,
                 out _,
                 topHeight: 204f,
-                bottomHeight: 246f,
-                bottomInset: 56f);
+                bottomHeight: 236f);
 
             // Top HUD live stage/fruit/lives pill
             CreateHudPill(topHud, "Estado del cruce", new Vector2(0f, -44f), new Vector2(968f, 72f),
@@ -50,14 +48,11 @@ namespace CapyMergeDefense.Core
             // Stretched full-screen 3-lane river playfield!
             _currentRiver = CreateFramedPlayfield(_currentPanel, "Cauce de tres carriles", 1044f, 1400f,
                 new Color32(28, 72, 64, 255));
-            StretchPortraitBand(_currentRiver, topReserved: 234f, bottomReserved: 320f, minHeight: 960f, maxHeight: 1700f);
-            _currentRiver.GetComponent<Image>().raycastTarget = true;
-            _currentSteering = _currentRiver.gameObject.AddComponent<ArcadeLaneSteering>();
-            _currentSteering.LaneCount = CurrentLanes;
-            _currentSteering.Steer = SteeringRiverCrossing;
+            StretchPortraitBand(_currentRiver, topReserved: 234f, bottomReserved: 264f, minHeight: 960f, maxHeight: 1700f);
 
             for (int lane = 0; lane < CurrentLanes; lane++)
             {
+                int targetLane = lane;
                 var flowRect = Rect("Corriente " + (lane + 1), _currentRiver, new Vector2(CurrentLaneX(lane), 0f), new Vector2(318f, 0f));
                 flowRect.anchorMin = new Vector2(0.5f, 0f);
                 flowRect.anchorMax = new Vector2(0.5f, 1f);
@@ -65,7 +60,12 @@ namespace CapyMergeDefense.Core
                 flowRect.offsetMax = new Vector2(CurrentLaneX(lane) + 159f, 0f);
                 var flow = flowRect.gameObject.AddComponent<Image>();
                 flow.color = lane == 1 ? new Color32(31, 124, 126, 255) : new Color32(26, 102, 112, 255);
-                flow.raycastTarget = false;
+                flow.raycastTarget = true;
+                // Allow direct tap on any river lane in addition to thumb buttons!
+                var laneTap = flowRect.gameObject.AddComponent<Button>();
+                laneTap.targetGraphic = flow;
+                laneTap.transition = Selectable.Transition.None;
+                laneTap.onClick.AddListener(() => { if (!_currentPaused) { PlayCue(0); SteeringRiverCrossing(targetLane); } });
 
                 // Subtle lane divider foam highlight
                 var edge = Rect("Orilla carril " + lane, flowRect, Vector2.zero, Vector2.zero);
@@ -100,7 +100,7 @@ namespace CapyMergeDefense.Core
                 LoadJumpArt("Idle"), Color.white);
 
             // Bottom Thumb-Zone Controls
-            _currentGuide = Label("Cómo cruzar", bottomDock, "", new Vector2(0f, 82f), new Vector2(980f, 54f), 30, Cream, true);
+            _currentGuide = Label("Cómo cruzar", bottomDock, "", new Vector2(0f, 68f), new Vector2(980f, 66f), 28, Cream, true);
             _currentGuide.resizeTextMinSize = 18;
             _currentGuide.verticalOverflow = VerticalWrapMode.Overflow;
             AddLabelOutline(_currentGuide, PlumInk, 2);
@@ -111,10 +111,12 @@ namespace CapyMergeDefense.Core
                 string caption = new[] { "Izquierda", "Centro", "Derecha" }[lane];
                 _currentLanes[lane] = ArcadeKey("Balsa a " + caption.ToLowerInvariant(), bottomDock,
                     lane == 0 ? "◀ Izquierda" : lane == 1 ? "● Centro" : "Derecha ▶",
-                    new Vector2(CurrentLaneX(lane), -16f), new Vector2(316f, 122f), ArcadeGreen,
+                    new Vector2(CurrentLaneX(lane), -38f), new Vector2(316f, 108f), ArcadeGreen,
                     () => SteeringRiverCrossing(target), out var laneLbl);
                 laneLbl.resizeTextMaxSize = 33;
             }
+            _currentRetry = ArcadeKey("Repetir cruce", _currentPanel, "Repetir", new Vector2(0f, -60f), new Vector2(490f, 120f),
+                Saffron, ResetRiverCrossing, out _);
 
             _currentPausePanel = CreateMinigamePauseOverlay(
                 _currentPanel,
@@ -133,7 +135,6 @@ namespace CapyMergeDefense.Core
         {
             if (_currentPanel == null || !_currentPanel.gameObject.activeSelf) return;
             _currentPaused = !_currentPaused;
-            _currentSteering.Cancel();
             if (_currentPausePanel != null)
             {
                 _currentPausePanel.SetAsLastSibling();
@@ -168,11 +169,10 @@ namespace CapyMergeDefense.Core
             _currentHealth = 3;
             _currentElapsed = _currentHitFlash = 0;
             _currentPlaying = _currentFinished = _currentPaused = false;
-            _currentSteering.Cancel();
-            _currentResult?.Hide();
+            _currentRetry.gameObject.SetActive(false);
             _currentBoat.anchoredPosition = new Vector2(0f, RiverBoatY);
             SetCurrentLane(1);
-            _currentGuide.text = "Desliza el dedo hacia la fruta para esquivar las cajas.";
+            _currentGuide.text = "Elige un carril o toca el río. Esquiva las cajas y recoge fruta.";
             RefreshRiverStatus();
             DrawRiverCrossing(0);
         }
@@ -193,7 +193,7 @@ namespace CapyMergeDefense.Core
 
         private void TickRiverCrossing(float delta)
         {
-            if (_currentPanel == null || !_currentPanel.gameObject.activeSelf || _currentPaused || _currentFinished) return;
+            if (_currentPanel == null || !_currentPanel.gameObject.activeSelf || _currentPaused) return;
             if (Input.GetKeyDown(KeyCode.LeftArrow)) SteeringRiverCrossing(_currentLane - 1);
             if (Input.GetKeyDown(KeyCode.RightArrow)) SteeringRiverCrossing(_currentLane + 1);
             _currentHitFlash = Mathf.Max(0, _currentHitFlash - delta);
@@ -257,30 +257,29 @@ namespace CapyMergeDefense.Core
 
         private void FinishRiverCrossing(bool won)
         {
-            if (_currentFinished) return;
             _currentPlaying = false;
             _currentFinished = true;
-            _currentSteering.Cancel();
-            string reward = "Sin premio en este intento";
-            if (won)
+            _currentRetry.gameObject.SetActive(true);
+            if (!won)
             {
-                RecordMissionMinigameWin(6);
-                reward = "Premio de hoy ya recogido";
-                if (_profile.arcadeCurrentRewardDay < UtcDay())
-                {
-                    int fruit = Mathf.Min(_currentCollected, 6);
-                    _profile.arcadeCurrentRewardDay = UtcDay();
-                    _profile.journey.food += fruit;
-                    LocalContentRules.Record(_profile.localContent, $"Cruce de corrientes · +{fruit} frutas");
-                    reward = $"+{fruit} frutas para tu equipo";
-                }
-                SaveProfile();
-                _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
+                _currentGuide.text = "La balsa se quedó sin vidas. Mira la fila superior para elegir el paso libre.";
+                return;
             }
-            PlayCue(won ? 2 : 1);
-            _currentResult ??= CreateArcadeRoundResult(_currentPanel, "Cruce", "Repetir cruce", ResetRiverCrossing, CloseRiverCrossing);
-            _currentResult.Show(won, won ? "¡Río cruzado!" : "La balsa se quedó sin vidas",
-                $"Tramo {CurrentLevel + 1}/3 · {_currentCollected} frutas · {_currentHealth}/3 vidas", reward);
+            RecordMissionMinigameWin(6);
+            if (_profile.arcadeCurrentRewardDay >= UtcDay())
+            {
+                SaveProfile();
+                _currentGuide.text = "¡Río cruzado! Ya recogiste el premio de hoy.";
+                return;
+            }
+            int reward = Mathf.Min(_currentCollected, 6);
+            _profile.arcadeCurrentRewardDay = UtcDay();
+            _profile.journey.food += reward;
+            LocalContentRules.Record(_profile.localContent, $"Cruce de corrientes · +{reward} frutas");
+            SaveProfile();
+            _audioManager?.PlaySfx("sfx_victory", 0.88f, 0f);
+            PlayCue(2);
+            _currentGuide.text = $"¡Río cruzado! +{reward} frutas para tu equipo.";
         }
     }
 }

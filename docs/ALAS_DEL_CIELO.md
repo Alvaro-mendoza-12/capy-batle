@@ -16,6 +16,8 @@ El cliente se encuentra en desarrollo. El acceso, el menú y la campaña usan il
 - Las modificaciones de pasos y mapa de [PUBG](https://pubg.com/en/news/1721?category=patch_notes) muestran la importancia de que el radar y las rutas de cruce coincidan. En el reino el agua ralentiza y las plumas dan una alternativa temporal.
 - La variedad de lugares y movilidad descrita por [Fortnite](https://www.fortnite.com/news/fortnite-battle-royale-chapter-seven-pacific-break-v39-00-update-notes) inspira el uso de hitos con silueta propia. La geometría de Castillos se construye en el proyecto.
 - Para la defensa se consultaron las presentaciones de [Thronefall](https://store.steampowered.com/app/2239150/Thronefall/) e [Isle of Arrows](https://store.steampowered.com/app/1946970/Isle_of_Arrows/). Se prioriza ver la ruta, la casilla con bonificación y el peligro de la siguiente oleada.
+- El [diario de dirección artística de HoYoverse](https://genshin.hoyoverse.com/en/news/detail/103681) explica cómo la transición de un paso estrecho al paisaje abierto introduce una región. Oscar probará el encuadre desde el arco en ruinas hasta la orilla, con formas y arquitectura propias.
+- Los [parámetros de interfaz de PUBG Mobile](https://www.pubgmobile.com/en/event/Imagiversary/) sirven para revisar la separación entre escenario, marcador y controles. En Castillos el HUD horizontal usa zonas distintas para mapa, avisos, salud y acciones. La campaña mantiene su disposición vertical.
 - Las tres referencias de vídeo facilitadas por el equipo se analizan en la [dirección de arte](ARTE_Y_ANIMACION.md). Los vídeos personales quedan fuera del repositorio.
 
 ## Verificación reproducible

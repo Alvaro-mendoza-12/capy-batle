@@ -209,6 +209,8 @@ namespace CapyMergeDefense.Core
             _livingCampers.Clear();
             RectTransform actorsLayer = Rect("Capibaras vivas del refugio", lobbyRoot, Vector2.zero, Vector2.zero);
 
+            actorsLayer.anchoredPosition = new Vector2(-203, -346);
+            actorsLayer.localScale = Vector3.one * .68f;
             // 1. Protagonist Mascot — truly WALKS around yard, SLEEPS with Zzz, PLAYS/HOPS, and responds to taps!
             AddLivingCamper(actorsLayer, "mascot", 286f, 88f, true, true,
                 new[] { new Vector2(-70, -255), new Vector2(65, -295), new Vector2(-180, -315), new Vector2(10, -220) },

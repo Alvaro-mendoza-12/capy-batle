@@ -10,6 +10,7 @@ namespace CapyMergeDefense.Data
     {
         public string displayName = "";
         public int experience;
+        public int cupWins, cupGames, cupRecord, cupRewardDay, cupRewards;
         public int food = 12;
         public int tickets = 2;
         public int homeScene = -1;
@@ -34,7 +35,6 @@ namespace CapyMergeDefense.Data
         public int waves;
         public int stars;
         public int bestSeconds;
-        public bool tacticRewardClaimed;
     }
 
     [Serializable]
@@ -70,13 +70,15 @@ namespace CapyMergeDefense.Data
             float lateWavePressure = Mathf.Min(.18f, Mathf.Max(0, wave - 2) * .020f);
             return 1f + progressPressure + lateWavePressure;
         }
-        internal static int StageWaves(int number) => number switch
+        internal static int StageWaves(int number)
         {
-            1 => 3,
-            2 => 4,
-            3 or 12 => 5,
-            _ => LocalStage(number) is 1 or StagesPerRegion ? 10 : 5 + LocalStage(number) / 2
-        };
+            // Introduce one more wave at a time in the first region. Later regions
+            // give a short introduction to the biome before building to its boss.
+            int local = LocalStage(number);
+            if (number <= StagesPerRegion) return 2 + local;
+            if (number == 12) return 5; // First lesson on defending both towers.
+            return local == StagesPerRegion ? 10 : 5 + local / 2;
+        }
 
         internal static int StageTimeLimit(int number) => number switch
         {

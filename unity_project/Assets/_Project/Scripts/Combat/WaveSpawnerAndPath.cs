@@ -20,16 +20,10 @@ namespace CapyMergeDefense.Combat
         public float brittleBonus;
         public float armorShredTimer;
         public float armorShredBonus;
-        public float vulnerableTimer;
-        public float vulnerableBonus;
         public float damageReduction;
         public float critVulnerabilityMultiplier = 1f;
         public bool isBoss;
-        public bool isFlying;
-        public bool isSplitter;
-        public bool isMiniSplit;
-        public bool IsProtectedByTether { get; set; }
-        public int bossArchetype; // 0 = Reina del Fango, 1 = Coloso Obsidiana, 2 = Hidra, 3 = Magma, 4 = Eclipse
+        public int bossArchetype; // 0 = Reina del Fango, 1 = Coloso Obsidiana
         public int bossPhase;     // 0 = P1, 1 = P2, 2 = P3
         public int crystalDamage;
         public float stunResistance;
@@ -42,7 +36,7 @@ namespace CapyMergeDefense.Combat
         public float SpawnAge { get; private set; }
         public const float PortalGraceSeconds = 0.65f;
         public const float PortalGraceProgress = 0.08f;
-        public bool IsTargetable => gameObject.activeSelf && (!DrivenByMatch || isMiniSplit || SpawnAge >= PortalGraceSeconds || PathProgress >= PortalGraceProgress);
+        public bool IsTargetable => gameObject.activeSelf && (!DrivenByMatch || SpawnAge >= PortalGraceSeconds || PathProgress >= PortalGraceProgress);
 
         public bool IsWetOrFrosted => slowTimer > 0f || brittleTimer > 0f;
         public bool IsBurning => burnTimer > 0f && burnDps > 0f;
@@ -87,15 +81,9 @@ namespace CapyMergeDefense.Combat
             brittleBonus = 0f;
             armorShredTimer = 0f;
             armorShredBonus = 0f;
-            vulnerableTimer = 0f;
-            vulnerableBonus = 0f;
             damageReduction = 0f;
             critVulnerabilityMultiplier = 1f;
             isBoss = boss;
-            isFlying = false;
-            isSplitter = false;
-            isMiniSplit = false;
-            IsProtectedByTether = false;
             bossArchetype = 0;
             bossPhase = 0;
             Lane = -1;
@@ -139,49 +127,6 @@ namespace CapyMergeDefense.Combat
             armorShredTimer = Mathf.Max(armorShredTimer, duration);
         }
 
-        public void ApplyVulnerable(float bonusFraction, float duration)
-        {
-            vulnerableBonus = Mathf.Max(vulnerableBonus, bonusFraction);
-            vulnerableTimer = Mathf.Max(vulnerableTimer, duration);
-        }
-
-        public void KnockbackProgress(float stepBackFraction)
-        {
-            if (isBoss || !gameObject.activeSelf || _waypoints == null || _waypoints.Count <= 1 || stepBackFraction <= 0f) return;
-            int prevIdx = Mathf.Clamp(_waypointIndex - 1, 0, _waypoints.Count - 2);
-            Vector3 segStart = _waypoints[prevIdx];
-            Vector3 segEnd = _waypoints[prevIdx + 1];
-            float totalWorld = 0f;
-            for (int i = 0; i < _waypoints.Count - 1; i++)
-                totalWorld += Vector3.Distance(_waypoints[i], _waypoints[i + 1]);
-            float pushDist = Mathf.Clamp(totalWorld * stepBackFraction, 0.15f, 1.35f);
-            float distToPrev = Vector3.Distance(transform.position, segStart);
-            if (distToPrev >= pushDist)
-            {
-                transform.position = Vector3.MoveTowards(transform.position, segStart, pushDist);
-            }
-            else if (prevIdx > 0)
-            {
-                float rem = pushDist - distToPrev;
-                _waypointIndex = prevIdx;
-                transform.position = Vector3.MoveTowards(segStart, _waypoints[prevIdx - 1], rem);
-            }
-            else
-            {
-                transform.position = segStart;
-            }
-        }
-
-        public void SyncWaypointAt(int waypointIndex, Vector3 worldPos)
-        {
-            if (_waypoints == null || _waypoints.Count == 0) return;
-            _waypointIndex = Mathf.Clamp(waypointIndex, 0, _waypoints.Count - 1);
-            transform.position = worldPos;
-            SpawnAge = PortalGraceSeconds;
-        }
-
-        public int CurrentWaypointIndex => _waypointIndex;
-
         public void ApplyStun(float duration)
         {
             stunTimer = Mathf.Max(stunTimer, duration * (1f - Mathf.Clamp01(stunResistance)));
@@ -194,13 +139,10 @@ namespace CapyMergeDefense.Combat
             if (!gameObject.activeSelf || amount <= 0f) return;
             float dmg = amount;
             if (isCrit && critVulnerabilityMultiplier > 1f) dmg *= critVulnerabilityMultiplier;
-            float amp = 1f + (brittleTimer > 0f ? brittleBonus : 0f)
-                           + (armorShredTimer > 0f ? armorShredBonus : 0f)
-                           + (vulnerableTimer > 0f ? vulnerableBonus : 0f);
+            float amp = 1f + (brittleTimer > 0f ? brittleBonus : 0f) + (armorShredTimer > 0f ? armorShredBonus : 0f);
             dmg *= amp;
-            float effectiveMitigation = Mathf.Clamp(damageReduction + (IsProtectedByTether ? 0.22f : 0f), 0f, 0.52f);
-            if (effectiveMitigation > 0f && armorShredTimer <= 0f && !bonusVsShield)
-                dmg *= (1f - effectiveMitigation);
+            if (damageReduction > 0f && armorShredTimer <= 0f)
+                dmg *= (1f - Mathf.Clamp(damageReduction, 0f, 0.5f));
 
             if (shieldHp > 0f)
             {
@@ -249,11 +191,6 @@ namespace CapyMergeDefense.Combat
                 armorShredTimer = Mathf.Max(0f, armorShredTimer - delta);
                 if (armorShredTimer <= 0f) armorShredBonus = 0f;
             }
-            if (vulnerableTimer > 0f)
-            {
-                vulnerableTimer = Mathf.Max(0f, vulnerableTimer - delta);
-                if (vulnerableTimer <= 0f) vulnerableBonus = 0f;
-            }
             if (burnTimer > 0f)
             {
                 float tick = Mathf.Min(delta, burnTimer);
@@ -300,21 +237,13 @@ namespace CapyMergeDefense.Combat
     public class WaveSpawnerAndPath : MonoBehaviour
     {
         public List<Vector3> waypoints = new List<Vector3>();
-        private const int BaseCrystalLives = 10;
-        public int crystalLives = BaseCrystalLives;
-        public int CrystalCapacity { get; private set; } = BaseCrystalLives;
+        public int crystalLives = 10;
         public int currentWave = 1;
         public int chapter = 1;
 
         public event Action<int> OnLivesChanged;
         public event Action OnGameOver;
         public event Action<EnemyEntity> OnEnemyKilled;
-
-        public void ResetCrystalLives(int bonus)
-        {
-            CrystalCapacity = BaseCrystalLives + Mathf.Max(0, bonus);
-            crystalLives = CrystalCapacity;
-        }
 
         public float ComputeEnemyHp(int wave, bool isBoss)
         {

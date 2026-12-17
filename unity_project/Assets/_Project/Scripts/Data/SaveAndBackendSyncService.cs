@@ -61,7 +61,6 @@ namespace CapyMergeDefense.Data
         public int avatarStage;
         public PlayerIdentityProfile identity;
         public CommercialProgress commercial = new CommercialProgress();
-        public OrchardWheelReceipt orchardWheel;
         public string checksum;
     }
 
@@ -73,7 +72,6 @@ namespace CapyMergeDefense.Data
         private const int ArcadeCoursesSaveVersion = 20;
         private const int PlayReceiptSaveVersion = 21;
         private const int CommercialSaveVersion = 22;
-        private const int WheelReceiptSaveVersion = 23;
         private const string SaveKey = "CAPY_MERGE_SAVE_V1";
         private const string Salt = "CAPYBARA_YUZU_SALT_2026";
         internal string StorageKey { get; set; } = SaveKey;
@@ -169,8 +167,6 @@ namespace CapyMergeDefense.Data
                         progress.Append('|').Append(receipt);
                 if (p.formatVersion >= CommercialSaveVersion && p.commercial != null)
                     progress.Append('|').Append(JsonUtility.ToJson(p.commercial));
-                if (p.formatVersion >= WheelReceiptSaveVersion)
-                    progress.Append('|').Append(JsonUtility.ToJson(p.orchardWheel));
                 raw = progress.ToString();
             }
             using (var sha = SHA256.Create())
@@ -250,8 +246,7 @@ namespace CapyMergeDefense.Data
             NormalizeJourney(payload);
             CapyPlayerIdentity.Normalize(payload);
             NormalizeAccountIdentity(payload);
-            payload.formatVersion = payload.orchardWheel?.Valid == true ? WheelReceiptSaveVersion
-                : payload.commercial != null && payload.commercial.HasAnyData ? CommercialSaveVersion
+            payload.formatVersion = payload.commercial != null && payload.commercial.HasAnyData ? CommercialSaveVersion
                 : payload.deliveredPlayReceipts?.Count > 0 ? PlayReceiptSaveVersion
                 : payload.arcadeJumpBestLevel > 0 || payload.arcadeCurrentRewardDay > 0
                 ? ArcadeCoursesSaveVersion : payload.arcadeFruitRewardDay > 0 ? ArcadeSaveVersion
@@ -359,9 +354,7 @@ namespace CapyMergeDefense.Data
             try
             {
                 var payload = JsonUtility.FromJson<PlayerSavePayload>(json);
-                if (payload == null || payload.formatVersion > WheelReceiptSaveVersion) return null;
-                if (payload.formatVersion < WheelReceiptSaveVersion) payload.orchardWheel = null;
-                else if (payload.orchardWheel?.Valid != true) return null;
+                if (payload == null || payload.formatVersion > CommercialSaveVersion) return null;
                 bool matches = payload.checksum == ComputeChecksum(payload);
                 if (!matches && (payload.formatVersion is < 13 or > LinkedSaveVersion ||
                     json.Contains("\"ownedWeaponsMask\"") || json.Contains("\"equippedWeapon\"") ||
