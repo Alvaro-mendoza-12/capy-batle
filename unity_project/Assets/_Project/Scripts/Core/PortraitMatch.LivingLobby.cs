@@ -383,7 +383,7 @@ namespace CapyMergeDefense.Core
                         c.Image.uvRect = WholeImage;
                     }
                     else if (c.IdleStrip != null)
-                        FrameStripLibrary.ApplyLoop(c.Image, c.IdleStrip, c.StateAge, 2.4f);
+                        FrameStripLibrary.ApplyIdle(c.Image, c.IdleStrip, c.WalkStrip, c.StateAge);
                     else if (c.WalkStrip != null)
                         FrameStripLibrary.ApplyFrame(c.Image, c.WalkStrip, 0);
                     if (c.StateTimer <= 0f) PickNextLobbyState(c);

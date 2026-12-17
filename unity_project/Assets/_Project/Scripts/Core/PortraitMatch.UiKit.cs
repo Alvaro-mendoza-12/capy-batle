@@ -62,6 +62,7 @@ namespace CapyMergeDefense.Core
         {
             "Rare" => RarityRare,
             "Epic" => RarityEpic,
+            "Mythic" => NovvinAqua,
             "Legendary" => RarityLegendary,
             _ => RarityCommon
         };
@@ -70,6 +71,7 @@ namespace CapyMergeDefense.Core
         {
             "Rare" => "RARO",
             "Epic" => "ÉPICO",
+            "Mythic" => "MÍTICO",
             "Legendary" => "LEGENDARIO",
             _ => "COMÚN"
         };
@@ -181,7 +183,7 @@ namespace CapyMergeDefense.Core
         {
             string key = rarity switch
             {
-                "Legendary" => "CardFrameLegendary",
+                "Legendary" or "Mythic" => "CardFrameLegendary",
                 "Epic" => "CardFrameEpic",
                 "Rare" => "CardFrameRare",
                 _ => "CardFrameCommon"

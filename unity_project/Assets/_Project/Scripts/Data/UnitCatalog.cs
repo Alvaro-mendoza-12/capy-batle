@@ -17,8 +17,11 @@ namespace CapyMergeDefense.Data
         public int unlock_chapter;
         public string CombatAbility => string.IsNullOrEmpty(ability) ? unit_id : ability;
         public string rarity;
+        public bool TacticalSupport => unit_id is "oveja_sanadora" or "garza_cartografa" or "salamandra_cristal";
         public string special_mechanic;
         public float adjacent_attack_speed_bonus;
+        public float base_health;
+        public float BaseHealth => base_health > 0 ? base_health : 99f;
         public float base_damage;
         public float attack_interval;
         public float attack_range;

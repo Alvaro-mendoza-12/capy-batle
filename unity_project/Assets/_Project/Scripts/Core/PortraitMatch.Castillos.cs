@@ -66,6 +66,7 @@ namespace CapyMergeDefense.Core
                 play.text="Jugar";
             }
             Label("Mandos",board,"WASD mueve · Arrastra la vista o usa las flechas · Clic dispara · F apunta y dispara · Espacio salta · E activa el talento · G saluda",new Vector2(0,-374),new Vector2(915,152),29,Cream);
+            BuildActorGallery();
             _cupRecord=Label("Registro",board,"",new Vector2(0,-504),new Vector2(966,86),29,NovvinAqua,true);
         }
 
@@ -238,7 +239,16 @@ namespace CapyMergeDefense.Core
             PumpNovvinAuth();
             if (_cupPicker.gameObject.activeSelf)
             {
-                for(int i=0;i<_magePreview.Length;i++) MageCel(_magePreview[i],i,(int)(Time.unscaledTime*7)+i);
+                if (_gallery != null && _gallery.gameObject.activeSelf)
+                {
+                    var actor = _actors[_actorIndex];
+                    PreviewActor(_gallerySprite, actor.id, _actorStage, Time.unscaledTime, actor.walkMs);
+                    if (Input.GetKeyDown(KeyCode.Escape)) _gallery.gameObject.SetActive(false);
+                    return;
+                }
+                for(int i=0;i<_magePreview.Length;i++)
+                    if (!PreviewActor(_magePreview[i], MageIds[i], 0, Time.unscaledTime + i))
+                        MageCel(_magePreview[i], i, (int)(Time.unscaledTime*7)+i);
                 if (Input.GetKeyDown(KeyCode.Escape)) CloseRoyale();
                 return;
             }

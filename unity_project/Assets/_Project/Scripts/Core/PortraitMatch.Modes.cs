@@ -238,15 +238,22 @@ namespace CapyMergeDefense.Core
 
         private void EnemyReachedDefense(EnemyEntity enemy)
         {
-            if (HandleLaneSiegeBreach(enemy)) return;
+            int damage = enemy.crystalDamage > 0 ? enemy.crystalDamage : enemy.isBoss ? 3 : 1;
+            if (_matchClock < _wardUntil)
+            {
+                _wardUntil = 0;
+                StageBurst((Vector2)enemy.transform.position * 100, NovvinAqua, 12);
+                if (--damage == 0) return;
+            }
+            if (HandleLaneSiegeBreach(enemy, damage)) return;
             if (!TwoTowers)
             {
-                _wave.HandleEnemyReachedCrystal(enemy);
+                _wave.HandleEnemyReachedCrystal(enemy, damage);
                 return;
             }
             if (!_playing || (uint)enemy.Lane >= (uint)_towerHealth.Length) return;
             int lane = enemy.Lane;
-            _towerHealth[lane] = Mathf.Max(0, _towerHealth[lane] - enemy.crystalDamage);
+            _towerHealth[lane] = Mathf.Max(0, _towerHealth[lane] - damage);
             if (_mode == DefenseMode.Campaign) _wave.crystalLives = _towerHealth[0] + _towerHealth[1];
             StageBurst(TowerTrails[lane][1] * 100, Peach, 16);
             TriggerScreenShake(0.18f, 10f);

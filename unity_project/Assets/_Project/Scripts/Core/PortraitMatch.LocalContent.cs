@@ -97,6 +97,8 @@ namespace CapyMergeDefense.Core
             string rarity = unit?.rarity ?? "Common";
             _profile.gold = _economy.permanentGold;
             string requirements = $"{EvolutionStageTitle(id, stage + 1)}\n+{bonus}% de poder · {PlayerProgression.EvolutionPassiveDescription(stage + 1)}\nNv. {PlayerProgression.EvolutionRequiredLevel(stage)} · {PlayerProgression.EvolutionGoldCost(stage, rarity):N0} oro · {PlayerProgression.EvolutionFragmentCost(stage, rarity)} frag. · {PlayerProgression.EvolutionFruitCost(stage, rarity)} frutas · {PlayerProgression.EvolutionEssenceCost(stage, rarity)} esencias";
+            int nectar = PlayerProgression.EvolutionNectarCost(stage, rarity);
+            if (nectar > 0) requirements += $" · {nectar} néctar";
             if (id == "fenec") requirements += $"\n{_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(stage)} victorias";
             OpenConfirmation("Evolucionar", requirements, IsUnitUnlocked(unit) && PlayerProgression.CanEvolve(_profile, id, rarity), () =>
             {

@@ -19,7 +19,9 @@ namespace CapyMergeDefense.Core
         private Text _fragmentCost;
         private Text _checkoutStatus;
         private string _selectedRechargeSku;
-        private const int FragmentGold = 200;
+        private int _shardIndex;
+        private RawImage _shardArt;
+        private Text _shardName, _shardStock;
 
         private void CreateGemsRecharge()
         {
@@ -556,16 +558,44 @@ namespace CapyMergeDefense.Core
         {
             _buyFragment = MakeButton("Canjear fragmento", altar, new Vector2(0, -634), new Vector2(780, 92), Moss,
                 BuyAltarFragment, out _fragmentCost);
-            SetHubAction(_fragmentCost, $"Fragmento de Arquero · {FragmentGold} oro");
+        }
+
+        private void SelectShard(int direction)
+        {
+            if (_catalogOrder.Count == 0) return;
+            for (int step = 0; step < _catalogOrder.Count; step++)
+            {
+                _shardIndex = (_shardIndex + direction + _catalogOrder.Count) % _catalogOrder.Count;
+                if (IsUnitUnlocked(_catalogOrder[_shardIndex])) break;
+            }
+            RefreshShardOffer();
+        }
+
+        private void RefreshShardOffer()
+        {
+            if (_shardArt == null || _catalogOrder.Count == 0) return;
+            var card = _catalogOrder[_shardIndex];
+            int price = PlayerProgression.ShardGold(card.rarity);
+            var progress = PlayerProgression.Find(_profile, card.unit_id);
+            _shardArt.texture = HeroPortrait(card.unit_id);
+            _shardName.text = ShortHeroName(card.unit_id);
+            _shardStock.text = $"{RarityEs(card.rarity)} · {progress?.fragments ?? 0} frag.";
+            SetHubAction(_fragmentCost, $"1 frag. de {_shardName.text} · {price} oro");
+            _buyFragment.interactable = IsUnitUnlocked(card) && _economy.permanentGold >= price
+                && !(progress != null && progress.level >= PlayerProgression.MaxLevel
+                    && progress.evolutionStage >= PlayerProgression.MaxEvolutionStage);
         }
 
         private void BuyAltarFragment()
         {
-            if (_playing || _economy.permanentGold < FragmentGold) return;
-            _economy.permanentGold -= FragmentGold;
-            PlayerProgression.AddFragments(_profile, "capi_archer", 1);
+            if (_playing || _catalogOrder.Count == 0 || !_buyFragment.interactable) return;
+            var card = _catalogOrder[_shardIndex];
+            int price = PlayerProgression.ShardGold(card.rarity);
+            if (!IsUnitUnlocked(card) || _economy.permanentGold < price) return;
+            _economy.permanentGold -= price;
+            PlayerProgression.AddFragments(_profile, card.unit_id, 1);
             SaveProfile();
-            _drawStatus.text = "Recibiste 1 fragmento del Arquero de Bambú.";
+            _drawStatus.text = $"Recibiste 1 fragmento de {ShortHeroName(card.unit_id)}.";
             PlayCue(2);
             RefreshCamp();
             RefreshHud();

@@ -58,7 +58,8 @@ namespace CapyMergeDefense.Core
             public Texture2D[] Animation;
             public Texture2D Motion;
             public FrameStripLibrary.Strip WalkStrip;
-            public FrameStripLibrary.Strip RoarStrip;
+            public FrameStripLibrary.Strip RoarStrip, IdleStrip;
+            public float ActionAt, WalkFps;
             public float WalkTime;
             public float LastHp;
             public float HitFlashUntil;
@@ -84,6 +85,7 @@ namespace CapyMergeDefense.Core
         private readonly Dictionary<string, Frames> _frames = new Dictionary<string, Frames>();
         private readonly Dictionary<string, UnitCatalogEntry> _catalog = new Dictionary<string, UnitCatalogEntry>();
         private readonly List<UnitCatalogEntry> _catalogOrder = new List<UnitCatalogEntry>();
+        private readonly List<UnitCatalogEntry> _lockedAtStart = new();
         private readonly Dictionary<string, int> _earnedFragments = new Dictionary<string, int>();
         private MergeGridManager _grid;
         private WaveSpawnerAndPath _wave;
@@ -507,9 +509,13 @@ namespace CapyMergeDefense.Core
             SetDailyChallengeRules();
             _earnedGold = 0;
             _earnedFragments.Clear();
+            _lockedAtStart.Clear();
+            foreach (var card in _catalogOrder)
+                if (!IsUnitUnlocked(card)) _lockedAtStart.Add(card);
             _wave.crystalLives = 10 + MasteryBonusCrystalLives();
             _wave.chapter = mode == DefenseMode.Campaign ? _routeLevel : 1;
             _matchClock = 0f;
+            ResetSupport();
             _openingUnit = null;
             _matchPaused = false;
             _bossDefeated = false;
@@ -596,7 +602,7 @@ namespace CapyMergeDefense.Core
                 _status.text = _mode == DefenseMode.Flood
                     ? "Guarda el Pulso termal para frenar al jefe."
                     : "Guarda el Pulso termal para interrumpir el rugido del jefe.";
-                BattleCue(IsBossRushMode ? $"Jefe {wave} de {BossRushWaves}" : "Se acerca la reina",
+                BattleCue(IsBossRushMode ? $"Jefe {wave} de {BossRushWaves}" : "Se acerca el jefe",
                     _mode == DefenseMode.Flood ? "Último enemigo de la oleada" : _mode == DefenseMode.Campaign
                         ? "Viene con escolta · Interrumpe su rugido" : "Prepárate para su rugido", null);
             }
@@ -721,6 +727,7 @@ namespace CapyMergeDefense.Core
             }
             if (!_playing) return;
             AdvanceArcherArrows(delta);
+            TickSupport(delta);
             foreach (var slot in _units)
                 if (slot.Unit != null) slot.Combat.TickCombat(delta, _targets, _economy.AddMana);
             TickWaveCardsAi(delta);
@@ -735,8 +742,13 @@ namespace CapyMergeDefense.Core
                     RecycleAt(i);
                     continue;
                 }
+                bool raged = view.Raged;
+                float delay = view.ActionDelay;
+                int phase = view.Enemy.bossPhase;
                 AdvanceEnemyAction(view, delta);
-                AdvanceMultiPhaseBoss(view);
+                AdvanceMultiPhaseBoss(view, delta);
+                if (view.Raged != raged || view.ActionDelay > delay || phase != view.Enemy.bossPhase)
+                    view.ActionAt = _matchClock;
                 TickEnemyCounterattack(view);
                 if (view.Enemy.currentHp < view.LastHp - 0.1f)
                 {
@@ -760,19 +772,17 @@ namespace CapyMergeDefense.Core
                 // TRUE FRAME-BY-FRAME ENEMY ANIMATION (no fake UV warping or image tilting!)
                 if (view.WalkStrip != null)
                 {
-                    if (view.RoarStrip != null && _bossTelegraphCountdown > 0f)
+                    if (view.Enemy == _activeBoss && view.RoarStrip != null && _bossTelegraphCountdown > 0f)
                         FrameStripLibrary.ApplyNormalized(view.Art, view.RoarStrip, 1 - _bossTelegraphCountdown / BossRoarWindup);
-                    else if (view.Enemy.stunTimer <= 0f)
+                    else if (!view.Enemy.IsTargetable || view.Enemy.stunTimer > 0)
+                        FrameStripLibrary.ApplyIdle(view.Art, view.IdleStrip, view.WalkStrip, _matchClock);
+                    else if (view.RoarStrip != null && _matchClock - view.ActionAt < .52f)
+                        FrameStripLibrary.ApplyNormalized(view.Art, view.RoarStrip, (_matchClock - view.ActionAt) / .52f);
+                    else if (view.Enemy.HoldPosition)
+                        FrameStripLibrary.ApplyIdle(view.Art, view.IdleStrip, view.WalkStrip, _matchClock);
+                    else
                     {
-                        float fps = view.Kind switch
-                        {
-                            EnemyKind.Flyer => 10.5f,
-                            EnemyKind.Scout => 8.5f,
-                            EnemyKind.Bandit => 8.5f,
-                            EnemyKind.Tank => 5.5f,
-                            EnemyKind.Queen => view.Raged ? 11f : 8f,
-                            _ => 6.8f
-                        };
+                        float fps = view.WalkFps * (view.Raged && view.Enemy.isBoss ? 1.23f : 1f);
                         view.WalkTime += delta;
                         FrameStripLibrary.ApplyLoop(view.Art, view.WalkStrip, view.WalkTime, fps);
                     }
@@ -830,14 +840,17 @@ namespace CapyMergeDefense.Core
             EnemyKind kind = _mode == DefenseMode.Campaign
                 ? SelectCampaignEnemy(_routeLevel, _wave.currentWave, threatWave, beat, boss)
                 : SelectEnemy(threatWave, beat, boss);
+            if (_mode == DefenseMode.EclipseTower && !boss && (_eclipseTowerCurrentFloor - 1) % 5 == 3 && beat % 4 == 2)
+                kind = beat % 8 == 2 ? EnemyKind.AshShaman : EnemyKind.VoidStalker;
             float speed = 1.52f * (1f + (_wave.currentWave - 1) * 0.015f);
             if (_mode == DefenseMode.Campaign && CampaignClimate == DefenseMode.Desert) speed *= 1.10f;
             float hp = _wave.ComputeEnemyHp(Mathf.Min(_wave.currentWave, 40), boss);
             (float toughness, float pace, float width) = EnemyStyle(kind);
-            if (_mode == DefenseMode.Campaign && _routeLevel == 1 && _wave.currentWave <= 3) hp *= .80f;
+            if (_mode == DefenseMode.Campaign && _routeLevel <= 3)
+                hp *= _routeLevel == 1 ? .80f : _routeLevel == 2 ? .88f : .95f;
             if (TwoTowers)
             {
-                hp *= FirstTowerDefense ? (boss ? .36f : .42f)
+                hp *= FirstTowerDefense ? (boss ? .46f : .52f)
                     : _mode == DefenseMode.Flood ? (boss ? .56f : .66f)
                     : (boss ? .60f : .66f);
                 if (_mode == DefenseMode.Campaign) speed *= .88f;
@@ -863,7 +876,6 @@ namespace CapyMergeDefense.Core
                 hp *= 1f + (_eclipseTowerCurrentFloor - 1) * 0.14f;
                 int mut = (_eclipseTowerCurrentFloor - 1) % 5;
                 if (mut == 1) speed *= 1.16f;
-                if (!boss && mut == 3 && beat % 4 == 2) kind = beat % 8 == 2 ? EnemyKind.AshShaman : EnemyKind.VoidStalker;
             }
             int lane = SpawnLane(_wave.currentWave, _plannedEnemies - _remainingToSpawn);
             List<Vector3> route = RouteFor(lane);
@@ -886,10 +898,6 @@ namespace CapyMergeDefense.Core
             view.Raged = false;
             view.Animation = EnemyArt(kind);
             string regionArt = RegionalEnemyArt(kind);
-            view.WalkStrip = regionArt == null ? null : _stripLib.Get($"enemy_{regionArt}_walk");
-            view.WalkStrip ??= _stripLib.Get(boss ? "enemy_QueenStride_walk" : $"enemy_{EnemyArtName(kind)}_walk");
-            view.WalkStrip ??= _stripLib.Get($"enemy_{EnemyArtName(kind)}_walk");
-            view.RoarStrip = boss ? _stripLib.Get("enemy_QueenStride_roar") : null;
             view.WalkTime = 0;
             view.LastHp = hp;
             view.HitFlashUntil = -1f;
@@ -905,6 +913,7 @@ namespace CapyMergeDefense.Core
                 ConfigureSpawnedBossDepth(view);
                 _audioManager?.PlaySfx("sfx_boss_roar", 0.92f, 0.03f);
             }
+            BindEnemyArt(view, boss ? BossIds[Mathf.Clamp(view.Enemy.bossArchetype, 0, 4)] : regionArt ?? EnemyArtName(kind));
             view.Tint = kind switch
             {
                 EnemyKind.Elite => new Color32(233, 177, 252, 255),
@@ -989,7 +998,7 @@ namespace CapyMergeDefense.Core
             if (_mode == DefenseMode.TimeTrial) _trialKills++;
             if (!enemy.isBoss) return;
             _bossDefeated = true;
-            AddMatchFragments("capi_seismic_golem", 3);
+            if (_mode != DefenseMode.Campaign) AddMatchFragments("capi_seismic_golem", 3);
         }
 
         private void LoseMatch() => EndMatch(false);
@@ -1008,12 +1017,6 @@ namespace CapyMergeDefense.Core
                 RecycleAt(i);
             AwardFlood(won);
 
-            int fragments = 0;
-            foreach (var pair in _earnedFragments)
-            {
-                PlayerProgression.AddFragments(_profile, pair.Key, pair.Value);
-                fragments += pair.Value;
-            }
             bool record = (_horde && _clearedWaves > _profile.hordeRecord) ||
                           (_mode == DefenseMode.WaveCards && _clearedWaves > _profile.waveCardsRecord);
             if (_horde && _clearedWaves > _profile.hordeRecord) _profile.hordeRecord = _clearedWaves;
@@ -1040,6 +1043,12 @@ namespace CapyMergeDefense.Core
                 RecordTelemetryFruitsEarned(4);
             }
             RecordJourneyBattle(won, abandoned);
+            int fragments = 0;
+            foreach (var pair in _earnedFragments)
+            {
+                PlayerProgression.AddFragments(_profile, pair.Key, pair.Value);
+                fragments += pair.Value;
+            }
             if (_stormActive && won && !abandoned)
             {
                 _stormGold = Mathf.CeilToInt(_earnedGold * .30f);
@@ -1202,6 +1211,8 @@ namespace CapyMergeDefense.Core
                         bonus += stats.adjacent_attack_speed_bonus * auraMult * (1f + .05f * (adjProg?.attackTraining ?? 0));
                     }
                 }
+                // Preserve one full aura. Further neighbors have diminishing returns.
+                if (bonus > .45f) bonus = .45f + .35f * (bonus - .45f) / (bonus - .10f);
                 float newSpeed = bonus + MasteryGlobalSpeedBonus() + ActiveRelicSpeedSurgeBonus;
                 if (i == _windSlot) newSpeed += .25f;
                 float gainedSpeed = newSpeed - _units[i].Combat.attackSpeedBonusFromSynergy;
@@ -1241,13 +1252,6 @@ namespace CapyMergeDefense.Core
                     return;
                 }
 
-                if (_catalog.TryGetValue(uid, out UnitCatalogEntry entry) && entry.adjacent_attack_speed_bonus > 0)
-                {
-                    // Wind Totem Bard continuously strums its leaf lute with swirling wind notes!
-                    FrameStripLibrary.ApplyLoop(view.Art, view.AttackStrip, now + view.Unit.slotIndex * 0.25f, 4.6f);
-                    return;
-                }
-
                 float attackElapsed = now - view.Combat.LastAttackTime;
                 const float actionDuration = 0.52f;
                 float cheer = _matchClock < _waveClearBounceUntil
@@ -1265,7 +1269,7 @@ namespace CapyMergeDefense.Core
                 else
                 {
                     // Calm ready pose with very subtle breathing scale + wave-clear cheer
-                    FrameStripLibrary.ApplyFrame(view.Art, view.AttackStrip, 0);
+                    FrameStripLibrary.ApplyIdle(view.Art, view.IdleStrip, view.AttackStrip, _matchClock + view.Unit.slotIndex * .43f);
                     float breath = Mathf.Sin(now * 2.8f + view.Unit.slotIndex * 0.7f) * 0.018f;
                     view.Art.rectTransform.localScale = new Vector3(1f + pop - breath * 0.4f, 1f + pop + breath + cheer, 1f);
                 }
@@ -1313,7 +1317,8 @@ namespace CapyMergeDefense.Core
 
         private void RefreshHud()
         {
-            _lifeLabel.text = $"Cristal  {_wave.crystalLives}/10";
+            _lifeLabel.text = $"Cristal  {_wave.crystalLives}/{10 + MasteryBonusCrystalLives()}" +
+                (_wardUntil > _matchClock ? $" · Escudo {Mathf.CeilToInt(_wardUntil - _matchClock)}s" : "");
             _waveLabel.text = _mode == DefenseMode.Campaign ? $"NIVEL {JourneyRules.StageName(_routeLevel)}  ·  OLEADA {_wave.currentWave} / {WaveLimit}" :
                 $"{ModeName}  ·  OLEADA {_wave.currentWave}" + (ShowsWaveLimit ? $" / {WaveLimit}" : "");
             if (IsBossWave) _waveLabel.text += "  ·  JEFE";

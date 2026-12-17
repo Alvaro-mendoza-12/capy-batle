@@ -1,0 +1,255 @@
+{
+  "personaje": "capi_archer",
+  "estado": "propuesta",
+  "celdaPx": [
+    256,
+    256
+  ],
+  "filas": 1,
+  "origen": "superior_izquierdo",
+  "anclaPx": [
+    116,
+    232
+  ],
+  "escala": 4,
+  "sprites": [
+    "capi_archer",
+    "capi_archer_evo2",
+    "capi_archer_evo3",
+    "capi_archer_evo4"
+  ],
+  "clips": [
+    {
+      "id": "capi_archer_idle",
+      "columnas": 2,
+      "bucle": true,
+      "secuencia": [
+        0,
+        1
+      ],
+      "duracionMs": [
+        3060,
+        140
+      ],
+      "eventos": [
+        {
+          "cuadro": 1,
+          "nombre": "parpadeo"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_attack",
+      "columnas": 6,
+      "bucle": false,
+      "secuencia": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "duracionMs": [
+        65,
+        65,
+        65,
+        65,
+        120,
+        120
+      ],
+      "eventos": [
+        {
+          "cuadro": 0,
+          "nombre": "preparar"
+        },
+        {
+          "cuadro": 3,
+          "nombre": "tension_maxima"
+        },
+        {
+          "cuadro": 4,
+          "nombre": "soltar_flecha_externa"
+        },
+        {
+          "cuadro": 5,
+          "nombre": "recuperar"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_evo2_idle",
+      "columnas": 2,
+      "bucle": true,
+      "secuencia": [
+        0,
+        1
+      ],
+      "duracionMs": [
+        3060,
+        140
+      ],
+      "eventos": [
+        {
+          "cuadro": 1,
+          "nombre": "parpadeo"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_evo2_attack",
+      "columnas": 6,
+      "bucle": false,
+      "secuencia": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "duracionMs": [
+        65,
+        65,
+        65,
+        65,
+        120,
+        120
+      ],
+      "eventos": [
+        {
+          "cuadro": 0,
+          "nombre": "preparar"
+        },
+        {
+          "cuadro": 3,
+          "nombre": "tension_maxima"
+        },
+        {
+          "cuadro": 4,
+          "nombre": "soltar_flecha_externa"
+        },
+        {
+          "cuadro": 5,
+          "nombre": "recuperar"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_evo3_idle",
+      "columnas": 2,
+      "bucle": true,
+      "secuencia": [
+        0,
+        1
+      ],
+      "duracionMs": [
+        3060,
+        140
+      ],
+      "eventos": [
+        {
+          "cuadro": 1,
+          "nombre": "parpadeo"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_evo3_attack",
+      "columnas": 6,
+      "bucle": false,
+      "secuencia": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "duracionMs": [
+        65,
+        65,
+        65,
+        65,
+        120,
+        120
+      ],
+      "eventos": [
+        {
+          "cuadro": 0,
+          "nombre": "preparar"
+        },
+        {
+          "cuadro": 3,
+          "nombre": "tension_maxima"
+        },
+        {
+          "cuadro": 4,
+          "nombre": "soltar_flecha_externa"
+        },
+        {
+          "cuadro": 5,
+          "nombre": "recuperar"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_evo4_idle",
+      "columnas": 2,
+      "bucle": true,
+      "secuencia": [
+        0,
+        1
+      ],
+      "duracionMs": [
+        3060,
+        140
+      ],
+      "eventos": [
+        {
+          "cuadro": 1,
+          "nombre": "parpadeo"
+        }
+      ]
+    },
+    {
+      "id": "capi_archer_evo4_attack",
+      "columnas": 6,
+      "bucle": false,
+      "secuencia": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "duracionMs": [
+        65,
+        65,
+        65,
+        65,
+        120,
+        120
+      ],
+      "eventos": [
+        {
+          "cuadro": 0,
+          "nombre": "preparar"
+        },
+        {
+          "cuadro": 3,
+          "nombre": "tension_maxima"
+        },
+        {
+          "cuadro": 4,
+          "nombre": "soltar_flecha_externa"
+        },
+        {
+          "cuadro": 5,
+          "nombre": "recuperar"
+        }
+      ]
+    }
+  ]
+}

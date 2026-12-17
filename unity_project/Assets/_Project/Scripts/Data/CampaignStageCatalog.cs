@@ -173,7 +173,7 @@ namespace CapyMergeDefense.Data
 
             // ================= CAPÍTULO 4: CRÁTER DE BASALTO — BIOMA VOLCÁNICO (4-01 .. 4-08) =================
             new CampaignStageSpec(25, "4-01", "Ladera de Ceniza", "BIOMA VOLCÁNICO · Llegan Chamanes de Ceniza",
-                "Los Chamanes de Ceniza otorgan escudo de magma: usa Rayo y Hielo para romperlo.",
+                "Los Chamanes de Ceniza otorgan escudo de magma: usa Rayo o Roca para romperlo.",
                 CampaignBossArchetype.ObsidianColossus, 1.08f, 1.30f, 1.16f, 0.10f, 30, false, 750, "capi_frost", 6),
             new CampaignStageSpec(26, "4-02", "Río de Magma", "Calor Volcánico (+12% vel. enemiga)",
                 "Los enemigos de Fuego sufren +25% daño por ataques de Agua/Hielo.",
@@ -199,7 +199,7 @@ namespace CapyMergeDefense.Data
 
             // ================= CAPÍTULO 5: CIUDADELA DEL ECLIPSE — BIOMA ASTRAL (5-01 .. 5-08) =================
             new CampaignStageSpec(33, "5-01", "Umbral del Eclipse", "BIOMA ASTRAL · Llegan Acosadores del Vacío",
-                "Los Acosadores entran en Fase Espectral al 50% HP: disípalos con Rayo o Pulso.",
+                "Los Acosadores entran en Fase Espectral al 50% HP: interrúmpelos con un aturdimiento.",
                 CampaignBossArchetype.VenomHydra, 1.10f, 1.46f, 1.18f, 0.12f, 35, false, 1100, "capi_lightning", 7),
             new CampaignStageSpec(34, "5-02", "Galería de Cometas", "Velocidad Astral (+13%) + Voladores",
                 "Combina Hielo + Fuego y Evolución Etapa IV para rematar objetivos veloces.",
@@ -210,7 +210,7 @@ namespace CapyMergeDefense.Data
             new CampaignStageSpec(36, "5-04", "Bastión del Crepúsculo", "JEFE NUEVO: Soberano del Eclipse (Dos Torres)",
                 "Protege ambas torres e interrumpe el Drenaje de Maná del Soberano con Pulso.",
                 CampaignBossArchetype.EclipseSovereign, 1.06f, 1.50f, 1.22f, 0.15f, 50, false, 1260, "capi_solar_valkyrie", 8),
-            new CampaignStageSpec(37, "5-05", "Órbita Sombría", "Enjambre espectral + Chamanes curadores",
+            new CampaignStageSpec(37, "5-05", "Órbita Sombría", "Enjambre espectral + Chamanes de Ceniza",
                 "Etapa V (Vínculo Ancestral) atraviesa escudos cada 5 golpes y devuelve maná.",
                 CampaignBossArchetype.EclipseSovereign, 1.12f, 1.54f, 1.20f, 0.16f, 40, false, 1320, "capi_lightning", 8),
             new CampaignStageSpec(38, "5-06", "Pilar de los Ancestros", "Blindados astrales (+58% HP) + Acosadores",

@@ -249,11 +249,11 @@ namespace CapyMergeDefense.Core
             }
         }
 
-        private bool HandleLaneSiegeBreach(EnemyEntity enemy)
+        private bool HandleLaneSiegeBreach(EnemyEntity enemy, int damage)
         {
             if (!IsLaneSiegeMode) return false;
             int lane = Mathf.Clamp(enemy.Lane, 0, 2);
-            _barricadeLives[lane] = Mathf.Max(0, _barricadeLives[lane] - enemy.crystalDamage);
+            _barricadeLives[lane] = Mathf.Max(0, _barricadeLives[lane] - damage);
             StageBurst(FrontlineTrails[lane][1] * 100f, Peach, 16);
             TriggerScreenShake(0.18f, 10f);
             PlayCue(4);

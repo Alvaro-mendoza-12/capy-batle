@@ -233,6 +233,11 @@ namespace CapyMergeDefense.Core
                 if (image.color != Color.white) image.color = Color.white;
                 return;
             }
+            if (PreviewActor(image, id, stage, time))
+            {
+                image.color = Color.white;
+                return;
+            }
             var strip = stage > 0 ? TryGetEvolutionStrip(id, stage) : null;
             if (strip != null) FrameStripLibrary.ApplyLoop(image, strip, time, 5);
             else

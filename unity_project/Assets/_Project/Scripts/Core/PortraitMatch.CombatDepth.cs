@@ -137,7 +137,6 @@ namespace CapyMergeDefense.Core
             }
             if (fire >= 2)
             {
-                _boardSynergyDamageBonus += 0.12f;
                 _boardSynergyAoeBonus += 0.35f;
                 tags.Add("Brasa ×2: +12% daño fuego");
             }
@@ -158,7 +157,8 @@ namespace CapyMergeDefense.Core
             {
                 var slot = _units[i];
                 if (slot?.Combat == null) continue;
-                slot.Combat.synergyDamageBonus = _boardSynergyDamageBonus;
+                slot.Combat.synergyDamageBonus = _boardSynergyDamageBonus +
+                    (fire >= 2 && slot.Combat.Element == BattleElement.Fire ? .12f : 0f);
                 slot.Combat.synergyAoeBonus = _boardSynergyAoeBonus;
                 slot.Combat.synergySlowDurationBonus = _boardSynergySlowBonus;
                 float extraSpd = _boardSynergySpeedBonus;
@@ -320,7 +320,7 @@ namespace CapyMergeDefense.Core
             {
                 string title = CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
                 _bossName.text = title;
-                view.Enemy.SetShield(view.Enemy.maxHp * 0.28f);
+                view.Enemy.SetShield(view.Enemy.maxHp * 0.24f);
                 view.Enemy.Element = BattleElement.Fire;
                 view.Enemy.stunResistance = 0.25f;
                 Texture2D magmaTex = StoryImage("Enemies/MagmaEmperor") ?? StoryImage("Enemies/ObsidianColossus");
@@ -348,7 +348,7 @@ namespace CapyMergeDefense.Core
                         ? $"Soberano · Piso {_eclipseTowerCurrentFloor}"
                         : CampaignStageCatalog.BossDisplayName(archetype, _routeLevel);
                 _bossName.text = title;
-                view.Enemy.SetShield(view.Enemy.maxHp * 0.32f);
+                view.Enemy.SetShield(view.Enemy.maxHp * 0.26f);
                 view.Enemy.Element = BattleElement.Lightning;
                 view.Enemy.stunResistance = 0.28f;
                 Texture2D eclipseTex = StoryImage("Enemies/EclipseSovereign") ?? StoryImage("Enemies/ObsidianColossus");
@@ -372,7 +372,7 @@ namespace CapyMergeDefense.Core
             {
                 // Reina del Fango: gentle on 1-01 tutorial, full 3-phase on 1-04+ and BossRush
                 if (_mode != DefenseMode.Campaign || _routeLevel >= 4)
-                    view.Enemy.damageReduction = 0.12f;
+                    view.Enemy.damageReduction = 0.10f;
             }
             RefreshBossShieldHud();
         }
@@ -381,6 +381,7 @@ namespace CapyMergeDefense.Core
         {
             if (boss == null) return;
             _matchShieldsBroken++;
+            if (!boss.isBoss) return;
             boss.ApplyStun(1.25f);
             Vector2 pos = (Vector2)boss.transform.localPosition * 100f;
             SpawnRingBurst(pos, NovvinAqua, 320f, 0.45f);
@@ -388,25 +389,25 @@ namespace CapyMergeDefense.Core
             SpawnFloatingText(pos + Vector2.up * 52f, "¡ESCUDO ROTO!", NovvinAqua, 40, 1.05f, 1.45f);
             TriggerScreenShake(0.22f, 12f);
             _audioManager?.PlaySfx("sfx_boss_shield_break", 0.95f, 0.04f);
-            BattleCue("¡Escudo de Obsidiana destrozado!", "El Coloso queda aturdido y expuesto", null);
+            BattleCue("¡Escudo roto!", "El jefe queda aturdido y expuesto", null);
             RefreshBossShieldHud();
         }
 
-        private void AdvanceMultiPhaseBoss(EnemyView view)
+        private void AdvanceMultiPhaseBoss(EnemyView view, float delta)
         {
             if (!view.Enemy.isBoss) return;
             float hpPct = view.Enemy.maxHp > 0f ? view.Enemy.currentHp / view.Enemy.maxHp : 0f;
 
             if (view.Enemy.bossArchetype == 2)
             {
-                // BOSS 3: Hidra del Manglar — regenerates 3.5% HP every 4.5s unless Burning or Frosted!
-                view.ActionDelay -= Time.deltaTime;
+                // BOSS 3: Hidra del Manglar — regenerates 3% HP every 4.5s unless Burning or Frosted!
+                view.ActionDelay -= delta;
                 if (view.ActionDelay <= 0f)
                 {
                     view.ActionDelay = 4.5f;
                     if (!view.Enemy.IsBurning && !view.Enemy.IsWetOrFrosted && view.Enemy.stunTimer <= 0f)
                     {
-                        float heal = view.Enemy.maxHp * 0.035f;
+                        float heal = view.Enemy.maxHp * 0.03f;
                         view.Enemy.currentHp = Mathf.Min(view.Enemy.maxHp, view.Enemy.currentHp + heal);
                         Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
                         SpawnRingBurst(pos, Mint, 240f, 0.36f);
@@ -437,7 +438,7 @@ namespace CapyMergeDefense.Core
                 if (view.Enemy.bossPhase < 1 && hpPct <= 0.65f)
                 {
                     view.Enemy.bossPhase = 1;
-                    view.Enemy.SetShield(view.Enemy.maxHp * 0.15f);
+                    view.Enemy.SetShield(view.Enemy.maxHp * 0.13f);
                     SpawnBossEscortMinions(2);
                     _bossSpecialTimer = Mathf.Min(_bossSpecialTimer, 1.5f);
                     BattleCue("¡Emperador Fase II: Ola Piroclástica!", "Renueva Coraza de Magma · Usa Hielo/Pulso", view.Animation[0]);
@@ -460,7 +461,7 @@ namespace CapyMergeDefense.Core
                 if (view.Enemy.bossPhase < 1 && hpPct <= 0.65f)
                 {
                     view.Enemy.bossPhase = 1;
-                    view.Enemy.SetShield(view.Enemy.maxHp * 0.18f);
+                    view.Enemy.SetShield(view.Enemy.maxHp * 0.16f);
                     SpawnBossEscortMinions(3);
                     _bossSpecialTimer = Mathf.Min(_bossSpecialTimer, 1.4f);
                     BattleCue("¡Soberano Fase II: Escudo Astral!", "Invoca escoltas del vacío · Rompe su barrera", view.Animation[0]);
@@ -550,12 +551,12 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Lane = lane;
                 view.Enemy.Element = BattleElement.Nature;
                 view.Kind = EnemyKind.Scout;
+                view.Enemy.manaReward = EnemyManaReward(view.Kind);
                 view.NextCounterattack = _matchClock + 2.5f;
                 view.ActionDelay = 4f;
                 view.Raged = false;
                 view.Animation = EnemyArt(EnemyKind.Scout);
-                view.WalkStrip = _stripLib.Get("enemy_Scout_walk");
-                view.RoarStrip = null;
+                BindEnemyArt(view, "Scout");
                 view.WalkTime = 0f;
                 view.LastHp = hp;
                 view.HitFlashUntil = -1f;

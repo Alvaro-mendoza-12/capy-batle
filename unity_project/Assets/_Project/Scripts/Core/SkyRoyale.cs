@@ -404,8 +404,8 @@ namespace CapyMergeDefense.Core
         private void Shoot(int owner, Fighter f)
         {
             f.AttackFlash = .24f;
-            f.Cooldown = (f.Class == 2 ? .34f : .49f) * (owner == 0 ? 1 : 1.35f);
-            float power = f.Class == 0 ? 20 : f.Class == 1 ? 16 : 13;
+            f.Cooldown = (f.Class == 2 ? .36f : .49f) * (owner == 0 ? 1 : 1.35f);
+            float power = f.Class == 0 ? 20 : f.Class == 1 ? 17 : 13;
             switch (f.Focus)
             {
                 case Comet:
@@ -433,7 +433,7 @@ namespace CapyMergeDefense.Core
             float scale = owner == 0 ? .85f : .4f + .42f * Saturate(Elapsed / 70);
             Shots.Add(new Shot
             {
-                Pos = f.Pos, Vel = direction * (f.Class == 2 ? 820 : 710) * (focus == Comet ? 1.32f : 1),
+                Pos = f.Pos, Vel = direction * (f.Class == 2 ? 775 : 710) * (focus == Comet ? 1.32f : 1),
                 Owner = owner, Class = f.Class, Focus = focus,
                 Life = 1.08f, Damage = scale * power * (1 + (f.Level - 1) * .09f)
             });

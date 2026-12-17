@@ -43,7 +43,7 @@ namespace CapyMergeDefense.Core
             // Long-term 4-Stage Card Evolution Panel cleanly positioned between Showcase & List
             CreateEvolutionBar(_collectionPanel, stageBox);
 
-            // Scrollable grid of all 25 selectable fighters
+            // Scrollable grid of all selectable fighters
             _collectionLevelBadges.Clear();
             var list = VerticalHubList(_collectionPanel, "Lista de animales", new Vector2(0, -366),
                 new Vector2(951, 616), ((_catalogOrder.Count + 3) / 4) * 238);
@@ -61,7 +61,7 @@ namespace CapyMergeDefense.Core
                 AddRarityPortraitBadge(card, u.rarity, new Vector2(0, 14), new Vector2(138, 150));
                 var art = AddArt(Rect("Retrato", card, new Vector2(0, 16), new Vector2(120, 120)), HeroPortrait(u.unit_id), Color.white);
                 art.preserveAspect = true;
-                bool premium = u.rarity == "Epic" || u.rarity == "Legendary";
+                bool premium = u.rarity is "Epic" or "Legendary" or "Mythic";
                 face.raycastTarget = true;
                 if (!premium)
                 {
@@ -102,7 +102,7 @@ namespace CapyMergeDefense.Core
             _collectionRarity.text = $"{RarityEs(u.rarity)}   ·   Nivel {level}   ·   {frags} fragmentos";
             _collectionRarity.color = RarityColor(u.rarity);
             string elemName = Combat.BattleElements.DisplayName(Combat.BattleElements.ForAbility(u.CombatAbility));
-            _collectionStats.text = IsUnitAttacker(u)
+            _collectionStats.text = u.TacticalSupport ? $"[Apoyo] Daño {u.base_damage:0} · Alc. {u.attack_range:0.0}" : IsUnitAttacker(u)
                 ? $"[{elemName}] Daño {u.base_damage:0} · {u.attack_interval:0.00}s · Alc. {u.attack_range:0.0}"
                 : u.adjacent_attack_speed_bonus > 0
                     ? $"[{elemName} · Apoyo] +{Mathf.RoundToInt(u.adjacent_attack_speed_bonus * 100)}% vel. vecinos"
@@ -121,6 +121,7 @@ namespace CapyMergeDefense.Core
         private void AnimateCollectionPreview(float now)
         {
             if (_collectionPanel == null || !_collectionPanel.gameObject.activeInHierarchy || _collectionPreview == null) return;
+            if (PreviewActor(_collectionPreview, _collectionSelectedId, _previewEvolutionStage, now)) return;
             FrameStripLibrary.Strip strip = TryGetEvolutionStrip(_collectionSelectedId, _previewEvolutionStage)
                 ?? _stripLib.Get(_collectionSelectedId + "_attack")
                 ?? _stripLib.Get(_collectionSelectedId + "_walk");
@@ -137,6 +138,10 @@ namespace CapyMergeDefense.Core
 
         private void CreateGachaRevealRow(RectTransform altarPanel)
         {
+            _returnToShards = MakeButton("Volver al canje", altarPanel, new Vector2(0, -634), new Vector2(780, 92), Moss,
+                () => SetShardPanel(true), out var label);
+            label.text = "Elegir fragmentos con oro";
+            _returnToShards.gameObject.SetActive(false);
             _gachaCardSlots.Clear();
             _gachaCardNames.Clear();
             for (int i = 0; i < 5; i++)
@@ -158,9 +163,21 @@ namespace CapyMergeDefense.Core
             }
         }
 
+        private Button _returnToShards;
+
+        private void SetShardPanel(bool show)
+        {
+            _altarTokenCard.SetActive(show);
+            _buyFragment.gameObject.SetActive(show);
+            _returnToShards.gameObject.SetActive(!show);
+            if (!show) return;
+            foreach (var art in _gachaCardSlots) art.transform.parent.gameObject.SetActive(false);
+            _drawStatus.text = "Cada tirada da 3 fragmentos. Elige un héroe desbloqueado para canjear oro.";
+        }
+
         private void ShowGachaRevealCards(List<UnitCatalogEntry> rewards)
         {
-            _altarTokenCard.SetActive(rewards.Count == 0);
+            SetShardPanel(rewards.Count == 0);
             for (int i = 0; i < _gachaCardSlots.Count; i++)
             {
                 bool show = i < rewards.Count;

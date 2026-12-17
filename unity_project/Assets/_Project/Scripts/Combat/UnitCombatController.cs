@@ -17,6 +17,7 @@ namespace CapyMergeDefense.Combat
     public class UnitCombatController : MonoBehaviour
     {
         public string unitId;
+        internal Vector3? PriorityZone;
         public int rank = 1;
         public int slotIndex;
         public int unitLevel = 1;
@@ -42,10 +43,10 @@ namespace CapyMergeDefense.Combat
         private EnemyEntity _drawingTarget;
         private float _drawRemaining;
         private float _drawDuration;
-        private float _bowRecoveryLeft;
-        internal float BowRecoveryProgress => Mathf.Clamp01(1f - _bowRecoveryLeft / BowRecoverSeconds);
+        private float _bowRecoveryLeft, _recoveryDuration;
+        internal float BowRecoveryProgress => Mathf.Clamp01(1f - _bowRecoveryLeft / Mathf.Max(.001f, _recoveryDuration));
         internal bool RecoveringBow => _bowRecoveryLeft > 0;
-        public event Action<Vector3, EnemyEntity, float, bool> OnArrowLaunched;
+        public event Action<Vector3, EnemyEntity, float, bool, bool> OnArrowLaunched;
         internal const float BowDrawSeconds = .26f;
         internal const float BowRecoverSeconds = .24f;
         internal bool AnimateBow { get; set; }
@@ -59,7 +60,7 @@ namespace CapyMergeDefense.Combat
             get
             {
                 float mudPenalty = _unit != null && _unit.MudSlowUntil > Time.time ? -0.30f : 0f;
-                return attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy + mudPenalty);
+                return Mathf.Max(.20f, attackInterval / Mathf.Max(0.25f, 1f + attackSpeedBonusFromSynergy + mudPenalty));
             }
         }
         internal float SquadDamageMultiplier { get; set; } = 1f;
@@ -88,12 +89,12 @@ namespace CapyMergeDefense.Combat
             _stats = stats;
             _trainingPower = trainingPower;
             baseDamage = (stats?.base_damage ?? 20) * damageMultiplier * _trainingPower;
-            float evoSpeedBonus = evolutionStage >= 2 ? 0.08f * (evolutionStage - 1) : 0f;
+            float evoSpeedBonus = PlayerProgression.EvolutionSpeedBonus(evolutionStage);
             float levelSpeedBonus = PlayerProgression.LevelAttackSpeedBonus(unitLevel);
             float rawInterval = stats != null && stats.attack_interval > 0f ? stats.attack_interval : 1.0f;
             attackInterval = rawInterval / (1f + evoSpeedBonus + levelSpeedBonus);
             float rawRange = stats != null && stats.attack_range > 0f ? stats.attack_range : 5.2f;
-            attackRange = rawRange + (evolutionStage >= 3 ? 0.45f : 0f);
+            attackRange = rawRange + PlayerProgression.EvolutionReachBonus(evolutionStage);
             _unit = unit;
             targetPriority = (TargetPriority)Mathf.Clamp(unit.TargetPriority, 0, 3);
             _bowRecoveryLeft = 0;
@@ -142,7 +143,7 @@ namespace CapyMergeDefense.Combat
                     if (DrawingBow) return;
                     EnemyEntity targetInReach = _drawingTarget;
                     _drawingTarget = null;
-                    if (targetInReach == null || !targetInReach.isActiveAndEnabled ||
+                    if (targetInReach == null || !targetInReach.isActiveAndEnabled || !targetInReach.IsTargetable ||
                         (targetInReach.transform.position - transform.position).sqrMagnitude > attackRange * attackRange)
                         targetInReach = SelectTarget(activeEnemies, transform.position, attackRange);
                     if (targetInReach != null) Strike(targetInReach, activeEnemies);
@@ -152,7 +153,7 @@ namespace CapyMergeDefense.Combat
                 _drawingTarget = SelectTarget(activeEnemies, transform.position, attackRange);
                 if (_drawingTarget != null)
                 {
-                    _drawDuration = Mathf.Clamp(EffectiveAttackInterval * .41f, .17f, BowDrawSeconds);
+                    _drawDuration = Mathf.Min(EffectiveAttackInterval * .41f, BowDrawSeconds);
                     _drawRemaining = _drawDuration;
                 }
                 return;
@@ -166,8 +167,12 @@ namespace CapyMergeDefense.Combat
         private void Strike(EnemyEntity target, List<EnemyEntity> activeEnemies)
         {
             bool bow = AnimateBow && unitId == "capi_archer";
-            _unit.AttackCooldown = bow ? Mathf.Max(BowRecoverSeconds, EffectiveAttackInterval - _drawDuration) : EffectiveAttackInterval;
-            if (bow) _bowRecoveryLeft = BowRecoverSeconds;
+            _unit.AttackCooldown = bow ? Mathf.Max(.10f, EffectiveAttackInterval - _drawDuration) : EffectiveAttackInterval;
+            if (bow)
+            {
+                _recoveryDuration = Mathf.Min(BowRecoverSeconds, _unit.AttackCooldown);
+                _bowRecoveryLeft = _recoveryDuration;
+            }
             _unit.Hits++;
             _unit.LastAttackTime = Time.time;
             float damage = AttackPower * BattleElements.Multiplier(Element, target.Element);
@@ -211,7 +216,7 @@ namespace CapyMergeDefense.Combat
             Vector3 impact = target.transform.position;
             if (bow && OnArrowLaunched != null)
             {
-                OnArrowLaunched.Invoke(transform.position, target, damage, isCrit);
+                OnArrowLaunched.Invoke(transform.position, target, damage, isCrit, bonusVsShield);
                 return;
             }
 
@@ -222,7 +227,7 @@ namespace CapyMergeDefense.Combat
             {
                 damage *= 1.28f;
                 isCrit = true;
-                target.ApplyStun(0.35f);
+                target.ApplyHeroStun(0.35f);
                 OnElementalCombo?.Invoke(impact, "¡ELECTROCUCIÓN!", new Color(0.32f, 0.96f, 1f, 1f));
             }
 
@@ -298,7 +303,7 @@ namespace CapyMergeDefense.Combat
             if (second == null) return;
             OnChainBounce?.Invoke(impact, second.transform.position);
             second.TakeDamage(damage * .55f);
-            if (evolutionStage >= 3) second.ApplyStun(.6f);
+            if (evolutionStage >= 3) second.ApplyHeroStun(.6f);
         }
 
         private static float Stat(float? value, float fallback) => value.HasValue && value.Value > 0 ? value.Value : fallback;
@@ -311,7 +316,7 @@ namespace CapyMergeDefense.Combat
             {
                 if (enemy == null || !enemy.IsTargetable || enemy == excluded ||
                     (enemy.transform.position - center).sqrMagnitude > radiusSquared) continue;
-                if (stun > 0) enemy.ApplyStun(stun);
+                if (stun > 0) enemy.ApplyHeroStun(stun);
                 if (damage > 0) enemy.TakeDamage(damage);
             }
         }
@@ -329,13 +334,25 @@ namespace CapyMergeDefense.Combat
                 _chain[i] = next;
                 damage *= falloff;
                 OnChainBounce?.Invoke(last.transform.position, next.transform.position);
-                next.TakeDamage(damage);
+                next.TakeDamage(damage, false, true);
                 last = next;
             }
         }
 
         private EnemyEntity SelectTarget(List<EnemyEntity> enemies, Vector3 origin, float radius)
         {
+            if (PriorityZone is Vector3 zone)
+            {
+                EnemyEntity marked = null;
+                foreach (var enemy in enemies)
+                {
+                    if (enemy == null || !enemy.IsTargetable ||
+                        (enemy.transform.position - origin).sqrMagnitude > radius * radius ||
+                        (enemy.transform.position - zone).sqrMagnitude > 1.5f * 1.5f) continue;
+                    if (marked == null || enemy.PathProgress > marked.PathProgress) marked = enemy;
+                }
+                if (marked != null) return marked;
+            }
             if (targetPriority == TargetPriority.Closest) return Closest(enemies, origin, radius, 0);
             EnemyEntity chosen = null;
             float maxDistSq = radius * radius;

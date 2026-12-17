@@ -43,8 +43,7 @@ namespace CapyMergeDefense.Core
             int training = prog?.heartTraining ?? 0;
             int unitLv = prog?.level ?? 1;
             int evoStage = Mathf.Clamp(prog?.evolutionStage ?? 0, 0, PlayerProgression.MaxEvolutionStage);
-            float life = view.Combat.Element == BattleElement.Stone ? 148f
-                : view.Combat.unitId is "capi_archer" or "capi_wind_totem" ? 76f : 99f;
+            float life = _catalog.TryGetValue(unit.unitId, out var entry) ? entry.BaseHealth : 99f;
             float max = life + (unit.rank - 1) * 23f + training * 5f + SquadBoostSteps * 8f
                 + PlayerProgression.DefenderMaxHealthBonus(unitLv, evoStage) + RelicDefenderMaxHpBonus();
             if (unit.BattleMaxHealth <= 0) unit.BattleHealth = max;
@@ -125,9 +124,11 @@ namespace CapyMergeDefense.Core
         private BattleElement AssignEnemyElement(EnemyKind kind)
         {
             if (!HasEnemyCounterattacks) return BattleElement.Neutral;
-            if (kind == EnemyKind.Tank) return BattleElement.Stone;
+            if (kind is EnemyKind.Pato or EnemyKind.Anguila) return BattleElement.Water;
+            if (kind == EnemyKind.AshShaman) return BattleElement.Fire;
+            if (kind is EnemyKind.Tank or EnemyKind.Caracol) return BattleElement.Stone;
             if (kind == EnemyKind.Flyer) return BattleElement.Lightning;
-            return CampaignClimate switch
+            return (_mode == DefenseMode.Campaign ? CampaignClimate : _mode) switch
             {
                 DefenseMode.Frost => BattleElement.Water,
                 DefenseMode.Desert => BattleElement.Fire,
@@ -138,10 +139,17 @@ namespace CapyMergeDefense.Core
 
         private void TickEnemyCounterattack(EnemyView view)
         {
-            if (!HasEnemyCounterattacks || !view.Enemy.IsTargetable || view.Enemy.stunTimer > 0 || _matchClock < view.NextCounterattack) return;
+            if (view.Enemy.HoldPosition || !HasEnemyCounterattacks || !view.Enemy.IsTargetable || view.Enemy.stunTimer > 0 || _matchClock < view.NextCounterattack) return;
             if (view.Kind is EnemyKind.Scout or EnemyKind.Bandit && _mode == DefenseMode.Campaign && _routeLevel < 4) return;
             view.NextCounterattack = _matchClock + .45f;
-            float reach = view.Enemy.isBoss || view.Kind == EnemyKind.Slinger ? 3.25f : 2.15f;
+            float reach = view.Kind switch
+            {
+                EnemyKind.Queen => view.Enemy.bossArchetype == 4 ? 3.6f : 3.15f,
+                EnemyKind.Slinger => 3.35f,
+                EnemyKind.AshShaman or EnemyKind.Flyer => 2.45f,
+                EnemyKind.Pato or EnemyKind.Caracol => 1.85f,
+                _ => 2.15f
+            };
             float bestScore = float.PositiveInfinity;
             UnitView target = null;
             Vector3 origin = view.Enemy.transform.position;
@@ -150,7 +158,7 @@ namespace CapyMergeDefense.Core
                 if (defender.Unit == null || _matchClock < defender.Unit.NextEnemyHit) continue;
                 float distance = (defender.Combat.transform.position - origin).sqrMagnitude;
                 if (distance > reach * reach) continue;
-                // Stone defenders taunt nearby melee foes; Slingers/Bosses prioritize high-rank carries!
+                // Stone defenders attract melee foes. Slingers focus high-rank units.
                 float score = view.Kind == EnemyKind.Slinger
                     ? -defender.Unit.rank * 4f + distance * 0.25f
                     : defender.Combat.Element == BattleElement.Stone ? distance - .9f : distance;
@@ -160,11 +168,24 @@ namespace CapyMergeDefense.Core
             }
             if (target == null) return;
 
+            view.ActionAt = _matchClock;
             view.NextCounterattack = _matchClock + (view.Enemy.isBoss ? 2.55f : 3.2f);
             GridUnitInstance unit = target.Unit;
             unit.NextEnemyHit = _matchClock + 1.05f;
             int guard = PlayerProgression.Find(_profile, unit.unitId)?.guardTraining ?? 0;
-            float damage = (view.Enemy.isBoss ? 18f : 8.5f) + Mathf.Min(_routeLevel, 40) * .30f;
+            float power = view.Kind switch
+            {
+                EnemyKind.Queen => 18f,
+                EnemyKind.Elite or EnemyKind.Tank => 10f,
+                EnemyKind.VoidStalker => 11f,
+                EnemyKind.Scout or EnemyKind.Flyer or EnemyKind.Anguila => 7.5f,
+                EnemyKind.Slinger or EnemyKind.AshShaman or EnemyKind.Caracol => 7f,
+                EnemyKind.Pato => 5f,
+                _ => 8.5f
+            };
+            int stage = _mode == DefenseMode.Campaign ? _routeLevel : 1;
+            float growth = 1f + .027f * Mathf.Min(stage - 1, 39) + .012f * Mathf.Clamp(stage - 40, 0, 280);
+            float damage = power * growth;
             damage *= BattleElements.Multiplier(view.Enemy.Element, target.Combat.Element) * (1f - Mathf.Clamp(guard, 0, 12) * .02f);
             unit.BattleHealth = Mathf.Max(0, unit.BattleHealth - damage);
             Vector2 at = SlotCenter(unit.slotIndex);

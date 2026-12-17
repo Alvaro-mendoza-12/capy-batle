@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capy Battle · Galería de animaciones</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102637;color:#fff3d5;font:16px system-ui}
+main{max-width:1250px;margin:auto;padding:4vw}h1{font-size:clamp(26px,4vw,46px);margin:15px 0}
+nav,section{display:flex;flex-wrap:wrap;gap:12px}button,select,a{font:inherit;background:#254356;color:#fcf5e4;border:1px solid #507082;border-radius:8px;padding:10px;cursor:pointer}
+button:hover,a:hover{color:#ffe382}select{max-width:100%}section{margin:24px 0}article{display:flex;flex-direction:column;align-items:start;flex:1;min-width:210px}
+canvas{width:100%;max-width:380px;image-rendering:pixelated;background:#ebdfbb;border-radius:12px;display:block}
+.dark canvas{background:#193448}a{display:inline-block;color:#ffd378;text-decoration:none}h3{min-height:2.5em;margin-bottom:0}p{line-height:1.5}article a{margin-top:auto}
+</style><main>
+<select id="who" aria-label="Personaje"></select>
+<h1 id="title"></h1>
+<nav><select id="action" aria-label="Animación"></select>
+<button id="pause">Pausar</button><button id="step">Avanzar cuadro</button>
+<button id="bg">Cambiar fondo</button></nav>
+<section id="cards"></section><output id="status"></output>
+</main><script>
+const actors=/*REPARTO*/
+const get=id=>document.getElementById(id)
+const who=get('who'), action=get('action')
+actors.forEach((actor,i)=>who.add(new Option(actor.name,i)))
+let elapsed=0, paused=false, previous=performance.now(), items=[], index=0
+function selectActor(){
+  const actor=actors[who.value]
+  get('title').textContent=actor.name
+  action.replaceChildren(new Option(actor.action,'attack'),new Option('Reposo','idle'))
+  if(actor.enemy)action.add(new Option('Marcha','walk'))
+  load()
+}
+function load(){
+  elapsed=0
+  get('cards').replaceChildren()
+  items=actors[who.value].forms.map(form=>{
+    const clip=form.clips[action.value]
+    const card=document.createElement('article')
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=256
+    const label=document.createElement('h3')
+    label.textContent=form.title
+    const link=document.createElement('a')
+    link.href=clip.file
+    link.download=''
+    link.textContent='Descargar PNG'
+    card.append(canvas,label)
+    if(form.description){
+      const story=document.createElement('p')
+      story.textContent=form.description
+      card.append(story)
+    }
+    card.append(link)
+    get('cards').append(card)
+    const image=new Image()
+    image.src=clip.file
+    return {clip,image,ctx:canvas.getContext('2d')}
+  })
+}
+function advance(now){
+  const times=items[0].clip.duracionMs
+  const total=times.reduce((a,b)=>a+b)
+  if(!paused)elapsed=(elapsed+now-previous)%(total+(action.value==='attack'?450:0))
+  previous=now
+  let time=elapsed>=total?0:elapsed
+  index=0
+  while(time>=times[index])time-=times[index++]
+  for(const {image,ctx} of items){
+    if(!image.naturalWidth)continue
+    ctx.clearRect(0,0,256,256)
+    ctx.drawImage(image,index*256,0,256,256,0,0,256,256)
+  }
+  get('status').textContent='Cuadro '+(index+1)+' de '+times.length
+  requestAnimationFrame(advance)
+}
+function stop(value){
+  paused=value
+  get('pause').textContent=value?'Reproducir':'Pausar'
+}
+who.onchange=selectActor
+action.onchange=load
+get('pause').onclick=()=>stop(!paused)
+get('step').onclick=()=>{
+  stop(true)
+  const times=items[0].clip.duracionMs
+  elapsed=times.slice(0,(index+1)%times.length).reduce((a,b)=>a+b,0)
+}
+get('bg').onclick=()=>document.body.classList.toggle('dark')
+who.value=String(actors.findIndex(actor=>actor.id==='enemy_QueenStride'))
+selectActor()
+requestAnimationFrame(advance)
+</script></html>

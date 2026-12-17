@@ -429,7 +429,7 @@ namespace CapyMergeDefense.Core
             string power = pet.unit_id == "fenec" ? FennecPowerDescription(record?.evolutionStage ?? 0) : pet.special_mechanic;
             _petDetails.text = owned
                 ? $"{power}\nNv. {record?.level ?? 1} · Evo. {record?.evolutionStage ?? 0} · {_profile.journey.food} frutas\nDefensa y Vida protegen ante hondistas"
-                : $"{JourneyRules.DiscoveryHint(pet.unit_id)}\n{record?.fragments ?? 0}/{JourneyRules.AdoptionFragments} fragmentos para descubrir";
+                : $"{JourneyRules.DiscoveryHint(pet.unit_id)}\n{record?.fragments ?? 0}/{JourneyRules.AdoptionFragments(pet.rarity)} fragmentos para descubrir";
             for (int a = 0; a < _feedButtons.Length; a++)
             {
                 int rank = JourneyRules.AttributeRank(record, a);
@@ -450,7 +450,9 @@ namespace CapyMergeDefense.Core
         {
             if (!_journeyPet.gameObject.activeSelf || string.IsNullOrEmpty(_petCardId)) return;
             int evolution = PlayerProgression.EvolutionStage(_profile, _petCardId);
-            var strip = _petCardId == "capi_archer" && _profile.localContent.equipsMoonArcher
+            bool moon = _petCardId == "capi_archer" && _profile.localContent.equipsMoonArcher;
+            if (!moon && PreviewActor(_petPortrait, _petCardId, evolution, now)) return;
+            var strip = moon
                 ? _stripLib.Get(MoonSkin + "_attack")
                 : TryGetEvolutionStrip(_petCardId, evolution) ?? _stripLib.Get(_petCardId + "_attack");
             if (strip != null) Animation.FrameStripLibrary.ApplyLoop(_petPortrait, strip, now, 5.2f);

@@ -1,0 +1,547 @@
+{
+  "actors": [
+    {
+      "id": "capi_archer",
+      "name": "Arquero de Bambú",
+      "action": "Flecha de bambú",
+      "titles": [
+        "Arquero de Bambú",
+        "Vigía del Junco",
+        "Arquero de las Murallas",
+        "Maestro del Primer Puente"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_pyro",
+      "name": "Piromante de Yuzu",
+      "action": "Yuzu ígneo",
+      "titles": [
+        "Piromante de Yuzu",
+        "Fogonero del Mercado",
+        "Maestro del Horno Común",
+        "Guardallamas de Basalto"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_frost",
+      "name": "Maga de Hielo / Escarcha",
+      "action": "Cristal de escarcha",
+      "titles": [
+        "Maga de Hielo",
+        "Guía del Paso Blanco",
+        "Maestra del Valle",
+        "Escarcha del Glaciar"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "fenec",
+      "name": "Fénec de Brasas",
+      "action": "Ascuas gemelas",
+      "titles": [
+        "Fénec de Brasas",
+        "Vigía de los Toldos",
+        "Guardián de los Dos Hornillos",
+        "Fuego del Bazar"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "liebre_artica",
+      "name": "Liebre Ártica",
+      "action": "Agujas de hielo",
+      "titles": [
+        "Liebre Ártica",
+        "Corredora del Ventisquero",
+        "Vigía de las Huellas",
+        "Liebre del Primer Deshielo"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "coati",
+      "name": "Coatí Semillero",
+      "action": "Virote de huerto",
+      "titles": [
+        "Coatí Semillero",
+        "Guarda de los Graneros",
+        "Ballestero de las Terrazas",
+        "Custodio de la Cosecha"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "brasa",
+      "name": "Brasa",
+      "action": "Estallido",
+      "titles": [
+        "Brasa",
+        "Farero del Río",
+        "Vigía de las Ruinas",
+        "Brasa de los Tres Puentes"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_wind_totem",
+      "name": "Tótem de Viento",
+      "action": "Acorde del Junco",
+      "titles": [
+        "Bardo del Tótem",
+        "Campanero de la Guardia",
+        "Maestro de los Puentes",
+        "Voz de los Seis Puentes"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_alchemist",
+      "name": "Alquimista de Termas",
+      "action": "Destilación de maná",
+      "titles": [
+        "Alquimista de Termas",
+        "Destilador de Sales",
+        "Maestro del Alambique",
+        "Sabio del Manantial"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "nutria_marina",
+      "name": "Nutria de Marea",
+      "action": "Ola de marea",
+      "titles": [
+        "Nutria de Marea",
+        "Barquera de los Vados",
+        "Guardacorrientes",
+        "Piloto de los Dos Ríos"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "panda_rojo",
+      "name": "Panda Rojo del Sauce",
+      "action": "Hojas cortantes",
+      "titles": [
+        "Panda Rojo del Sauce",
+        "Jardinero del Refugio",
+        "Guardián de las Copas",
+        "Custodio del Sauce Alto"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "mapache",
+      "name": "Mapache Boticario",
+      "action": "Infusión de maná",
+      "titles": [
+        "Mapache Boticario",
+        "Herbolario de las Murallas",
+        "Maestro de la Botica",
+        "Boticario del Camino Real"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "iguana",
+      "name": "Iguana Coral",
+      "action": "Abanico de fuego",
+      "titles": [
+        "Iguana Coral",
+        "Tejera del Puerto",
+        "Maestra del Esmalte",
+        "Guardiana del Horno del Puerto"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "tortuga",
+      "name": "Tortuga del Río",
+      "action": "Reserva del río",
+      "titles": [
+        "Tortuga del Río",
+        "Aguadora del Molino",
+        "Maestra de las Esclusas",
+        "Custodia del Agua Serena"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "erizo",
+      "name": "Erizo Farolero",
+      "action": "Orbe del farol",
+      "titles": [
+        "Erizo Farolero",
+        "Farolero de la Ronda",
+        "Maestro de Luces",
+        "Luz de la Puerta Oeste"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "cefiro",
+      "name": "Céfiro",
+      "action": "Impulso",
+      "titles": [
+        "Céfiro",
+        "Correo de las Cumbres",
+        "Vigía de la Cornisa",
+        "Céfiro del Cielo Abierto"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "oveja_sanadora",
+      "name": "Oveja Sanadora del Junco",
+      "action": "Toque de Campana",
+      "titles": [
+        "Oveja Sanadora del Junco",
+        "Sanadora de los Vados",
+        "Maestra del Hospicio",
+        "Guardiana de la Campana Clara"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_lightning",
+      "name": "Caballero Rayo",
+      "action": "Descarga encadenada",
+      "titles": [
+        "Caballero Rayo",
+        "Caballero del Cobre",
+        "Paladín de la Atalaya",
+        "Mariscal del Cielo Partido"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_seismic_golem",
+      "name": "Gólem Sísmico",
+      "action": "Golpe sísmico",
+      "titles": [
+        "Gólem Sísmico",
+        "Guardapilares",
+        "Coloso de la Cantera",
+        "Monolito del Puente Sur"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "armadillo",
+      "name": "Armadillo Guardián",
+      "action": "Choque de placas",
+      "titles": [
+        "Armadillo Guardián",
+        "Guardapuertas",
+        "Armadillo del Rastrillo",
+        "Bastión de la Cantera"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "colibri",
+      "name": "Colibrí Aurora",
+      "action": "Destello prismático",
+      "titles": [
+        "Colibrí Aurora",
+        "Mensajero del Alba",
+        "Destello de las Cumbres",
+        "Aurora de las Atalayas"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "tejon",
+      "name": "Tejón del Trueno",
+      "action": "Martillo del trueno",
+      "titles": [
+        "Tejón del Trueno",
+        "Herrero de la Tormenta",
+        "Forjador de Ecos",
+        "Maestro del Yunque del Norte"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "bisonte",
+      "name": "Bisonte Centinela",
+      "action": "Pisotón del centinela",
+      "titles": [
+        "Bisonte Centinela",
+        "Centinela del Vado",
+        "Guardián del Baluarte",
+        "Bisonte de los Pastos Altos"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "buho_nival",
+      "name": "Búho Nival",
+      "action": "Escarcha nival",
+      "titles": [
+        "Búho Nival",
+        "Vigía de la Nieve Quieta",
+        "Guardabosque del Boreal",
+        "Ojo de la Última Atalaya"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "capi_solar_valkyrie",
+      "name": "Valquiria Solar",
+      "action": "Tajo solar",
+      "titles": [
+        "Valquiria Solar",
+        "Lanza del Primer Sol",
+        "Portaestandarte del Alba",
+        "Valquiria del Sol Recobrado"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "ajolote",
+      "name": "Ajolote Termal",
+      "action": "Ola termal",
+      "titles": [
+        "Ajolote Termal",
+        "Guardián del Vapor",
+        "Maestro de las Pozas",
+        "Custodio de las Termas Mayores"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "lince",
+      "name": "Lince de Tormenta",
+      "action": "Chispa de tormenta",
+      "titles": [
+        "Lince de Tormenta",
+        "Rastreador de la Cornisa",
+        "Cazador del Trueno Tardío",
+        "Lince del Último Relámpago"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "panda_gigante",
+      "name": "Panda de Piedra",
+      "action": "Onda de piedra",
+      "titles": [
+        "Panda de Piedra",
+        "Maestro de los Arcos",
+        "Sostén de Murallas",
+        "Pilar del Oeste"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "garza_cartografa",
+      "name": "Garza Cartógrafa del Cielo",
+      "action": "Ruta de tinta",
+      "titles": [
+        "Garza Cartógrafa",
+        "Trazadora de Corrientes",
+        "Maestra de los Nueve Sellos",
+        "Cartógrafa del Cielo Restaurado"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "salamandra_cristal",
+      "name": "Salamandra del Cristal Raíz",
+      "action": "Protección del cristal",
+      "titles": [
+        "Salamandra del Cristal Raíz",
+        "Vigía de la Veta",
+        "Custodia de la Cámara Termal",
+        "Salamandra de la Isla Suspendida"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "mascot",
+      "name": "Capi, el Cartero del Junco",
+      "action": "Saludo del cartero",
+      "titles": [
+        "Cartero del Junco",
+        "Correo de la Guardia",
+        "Capitán del Refugio",
+        "Fundador del Junco"
+      ],
+      "walkMs": 0
+    },
+    {
+      "id": "enemy_Bandit",
+      "name": "Mapache Saqueador",
+      "action": "Asalto al molino",
+      "titles": [
+        "Mapache Saqueador"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_Scout",
+      "name": "Corredor de la Ciénaga",
+      "action": "Esprint",
+      "titles": [
+        "Corredor de la Ciénaga"
+      ],
+      "walkMs": 75
+    },
+    {
+      "id": "enemy_Tank",
+      "name": "Tortuga Acorazada",
+      "action": "Coraza de cantera",
+      "titles": [
+        "Tortuga Acorazada"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_Moth",
+      "name": "Polilla de Vendaval",
+      "action": "Vendaval",
+      "titles": [
+        "Polilla de Vendaval"
+      ],
+      "walkMs": 85
+    },
+    {
+      "id": "enemy_Slinger",
+      "name": "Hondista del Junco",
+      "action": "Disparo de honda",
+      "titles": [
+        "Hondista del Junco"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_Guard",
+      "name": "Alférez del Fango",
+      "action": "Reunir la tropa",
+      "titles": [
+        "Alférez del Fango"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_AshShaman",
+      "name": "Chamán de Ceniza",
+      "action": "Escudo de ceniza",
+      "titles": [
+        "Chamán de Ceniza"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_VoidStalker",
+      "name": "Acechador del Vacío",
+      "action": "Fase espectral",
+      "titles": [
+        "Acechador del Vacío"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_QueenStride",
+      "name": "Reina del Fango",
+      "action": "Rugido del fango",
+      "titles": [
+        "Reina del Fango"
+      ],
+      "walkMs": 145
+    },
+    {
+      "id": "enemy_ObsidianColossus",
+      "name": "Coloso Obsidiana",
+      "action": "Terremoto",
+      "titles": [
+        "Coloso Obsidiana"
+      ],
+      "walkMs": 145
+    },
+    {
+      "id": "enemy_VenomHydra",
+      "name": "Hidra del Manglar",
+      "action": "Enjambre del manglar",
+      "titles": [
+        "Hidra del Manglar"
+      ],
+      "walkMs": 145
+    },
+    {
+      "id": "enemy_MagmaEmperor",
+      "name": "Emperador Magma",
+      "action": "Ola piroclástica",
+      "titles": [
+        "Emperador Magma"
+      ],
+      "walkMs": 145
+    },
+    {
+      "id": "enemy_EclipseSovereign",
+      "name": "Soberano del Eclipse",
+      "action": "Eclipse drenador",
+      "titles": [
+        "Soberano del Eclipse"
+      ],
+      "walkMs": 145
+    },
+    {
+      "id": "enemy_Pato",
+      "name": "Pato Alborotador",
+      "action": "Graznido",
+      "titles": [
+        "Pato Alborotador"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_Caracol",
+      "name": "Caracol de Campana",
+      "action": "Refugio de bronce",
+      "titles": [
+        "Caracol de Campana"
+      ],
+      "walkMs": 175
+    },
+    {
+      "id": "enemy_Anguila",
+      "name": "Anguila de Compuerta",
+      "action": "Salto de compuerta",
+      "titles": [
+        "Anguila de Compuerta"
+      ],
+      "walkMs": 75
+    },
+    {
+      "id": "enemy_GlacierFox",
+      "name": "Zorro Glaciar",
+      "action": "Carrera glacial",
+      "titles": [
+        "Zorro Glaciar"
+      ],
+      "walkMs": 75
+    },
+    {
+      "id": "enemy_FernGecko",
+      "name": "Geco de Helecho",
+      "action": "Emboscada",
+      "titles": [
+        "Geco de Helecho"
+      ],
+      "walkMs": 110
+    },
+    {
+      "id": "enemy_DuneArmadillo",
+      "name": "Armadillo de Duna",
+      "action": "Carrera de arena",
+      "titles": [
+        "Armadillo de Duna"
+      ],
+      "walkMs": 75
+    }
+  ]
+}

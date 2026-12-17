@@ -391,7 +391,8 @@ namespace CapyMergeDefense.Tests
             Assert.IsNotNull(casual30d);
             Assert.LessOrEqual(casual30m.upgradesCompleted, 6, "Casual 30 min must not perform 13 upgrades.");
             Assert.Less(casual30d.stagesCompleted, 36, "Casual 30 days must leave endgame Chapter 4-5 stages remaining.");
-            Assert.Less(casual30d.charactersUnlocked, 25, "Casual 30 days must not finish unlocking all 25 heroes.");
+            Assert.AreEqual(JourneyRules.GuaranteedRosterSize(casual30d.stagesCompleted + 1), casual30d.charactersUnlocked);
+            Assert.Less(casual30d.charactersUnlocked, JourneyRules.CampaignRoster.Length);
             Assert.GreaterOrEqual(casual30d.fruitAbsorptionPercent, 75f, "Orchard Forge + Relic upgrades + Evo V must absorb >=75% of fruits by Day 30.");
             Assert.Greater(casual30d.nectarCrafted, 0);
             Assert.Greater(casual30d.relicUpgrades, 0);

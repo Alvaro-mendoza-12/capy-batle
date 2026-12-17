@@ -15,7 +15,7 @@ namespace CapyMergeDefense.Core
         private List<UnitCatalogEntry> _battleLineup;
         private Text _lineupTitle, _lineupNote, _suggestCaption;
         private List<string> _previousFormation;
-        private readonly List<(RawImage art, Animation.FrameStripLibrary.Strip strip)> _flightRoster = new();
+        private readonly List<(RawImage art, Animation.FrameStripLibrary.Strip strip, string id)> _flightRoster = new();
 
         private void AnimateFormation(float now)
         {
@@ -24,7 +24,11 @@ namespace CapyMergeDefense.Core
             {
                 var actor=_flightRoster[i];
                 if (!actor.art.canvasRenderer.cull)
-                    Animation.FrameStripLibrary.ApplyLoop(actor.art, actor.strip, now + i*.47f, 8);
+                {
+                    int stage = PlayerProgression.EvolutionStage(_profile, actor.id);
+                    if (!PreviewActor(actor.art, actor.id, stage, now + i*.47f))
+                        Animation.FrameStripLibrary.ApplyLoop(actor.art, actor.strip, now + i*.47f, 8);
+                }
             }
         }
 
@@ -51,7 +55,7 @@ namespace CapyMergeDefense.Core
                 Include(IsUnitAttacker);
                 if (team.Count==0) return;
                 Include(u=>u.slow_factor>0);
-                Include(u=>u.adjacent_attack_speed_bonus>0 || u.mana_generation_amount>0);
+                Include(u=>u.TacticalSupport || u.adjacent_attack_speed_bonus>0 || u.mana_generation_amount>0);
                 for (int i=team.Count; i<LineupLimit; i++) Include(IsUnitAttacker);
                 _previousFormation = new List<string>(_profile.battleLineup);
                 _profile.battleLineup = team.ConvertAll(u=>u.unit_id);

@@ -114,7 +114,7 @@ namespace CapyMergeDefense.Core
                 SetBattleLessonStep(LessonStep.Off);
                 return;
             }
-            FrameStripLibrary.ApplyLoop(_battleLessonCapi, _stripLib.Get("mascot_play"), now, 5f);
+            PreviewActor(_battleLessonCapi, "mascot", 0, now);
             if (!_lessonControlFrame.gameObject.activeSelf) return;
 
             if (_battleLessonStep == LessonStep.Merge)

@@ -14,6 +14,7 @@ namespace CapyMergeDefense.Combat
         public float slowFactor;
         public float slowTimer;
         public float stunTimer;
+        private float _bossRecovery;
         public float burnDps;
         public float burnTimer;
         public float brittleTimer;
@@ -54,6 +55,20 @@ namespace CapyMergeDefense.Combat
             }
         }
 
+        internal bool HoldPosition;
+        internal float RallySeconds;
+        internal bool CancelJump;
+
+        // Both tower lanes have the same two endpoints in Y.
+        internal void CrossToTower(List<Vector3> route, int lane)
+        {
+            float progress = PathProgress;
+            _waypoints = route;
+            Lane = lane;
+            _waypointIndex = 1;
+            transform.position = Vector3.Lerp(route[0], route[1], progress);
+        }
+
         private List<Vector3> _waypoints;
         private int _waypointIndex;
 
@@ -64,6 +79,8 @@ namespace CapyMergeDefense.Combat
         public void Initialize(List<Vector3> waypoints, float hp, float speed, bool boss)
         {
             LifeVersion++;
+            HoldPosition = CancelJump = false;
+            RallySeconds = 0;
             SpawnAge = 0f;
             _waypoints = waypoints;
             _waypointIndex = 0;
@@ -75,6 +92,7 @@ namespace CapyMergeDefense.Combat
             slowFactor = 0f;
             slowTimer = 0f;
             stunTimer = 0f;
+            _bossRecovery = 0;
             burnDps = 0f;
             burnTimer = 0f;
             brittleTimer = 0f;
@@ -105,7 +123,7 @@ namespace CapyMergeDefense.Combat
 
         public void ApplySlow(float factor, float duration)
         {
-            slowFactor = Mathf.Max(slowFactor, factor);
+            slowFactor = Mathf.Max(slowFactor, isBoss ? Mathf.Min(.38f, factor) : factor);
             slowTimer = Mathf.Max(slowTimer, duration);
         }
 
@@ -127,9 +145,19 @@ namespace CapyMergeDefense.Combat
             armorShredTimer = Mathf.Max(armorShredTimer, duration);
         }
 
+        // Repeated hero hits cannot immobilize a boss indefinitely.
+        // Player pulses and shield breaks still interrupt during recovery.
+        internal void ApplyHeroStun(float duration)
+        {
+            if (isBoss && (stunTimer > 0 || _bossRecovery > 0)) return;
+            ApplyStun(duration);
+            if (isBoss && stunTimer > 0) _bossRecovery = .7f;
+        }
+
         public void ApplyStun(float duration)
         {
             stunTimer = Mathf.Max(stunTimer, duration * (1f - Mathf.Clamp01(stunResistance)));
+            if (HoldPosition && stunTimer > 0) CancelJump = true;
         }
 
         public void TakeDamage(float amount) => TakeDamage(amount, isCrit: false, bonusVsShield: false);
@@ -180,6 +208,7 @@ namespace CapyMergeDefense.Combat
         {
             if (!gameObject.activeSelf || _waypoints == null || _waypointIndex >= _waypoints.Count) return;
             SpawnAge += delta;
+            RallySeconds = Mathf.Max(0, RallySeconds - delta);
 
             if (brittleTimer > 0f)
             {
@@ -207,6 +236,7 @@ namespace CapyMergeDefense.Combat
                 return;
             }
 
+            _bossRecovery = Mathf.Max(0f, _bossRecovery - delta);
             float activeSlow = 0f;
             if (slowTimer > 0f)
             {
@@ -218,7 +248,8 @@ namespace CapyMergeDefense.Combat
                 slowFactor = 0f;
             }
 
-            float moveSpeed = baseSpeed * Mathf.Max(0.1f, 1f - activeSlow);
+            if (HoldPosition) return;
+            float moveSpeed = baseSpeed * (RallySeconds > 0 ? 1.25f : 1f) * Mathf.Max(0.1f, 1f - activeSlow);
             Vector3 target = _waypoints[_waypointIndex];
             transform.position = Vector3.MoveTowards(transform.position, target, moveSpeed * delta);
 
@@ -245,24 +276,42 @@ namespace CapyMergeDefense.Combat
         public event Action OnGameOver;
         public event Action<EnemyEntity> OnEnemyKilled;
 
+        // First-wave HP before weather, biome, lane and enemy modifiers.
+        // Linear interpolation keeps the late game within reach of level-capped teams.
+        private static readonly (int stage, float hp)[] HpCurve =
+        {
+            (1, 65f), (4, 90f), (8, 116f), (16, 164f), (24, 218f), (40, 320f),
+            (64, 460f), (100, 680f), (150, 940f), (240, 1360f), (320, 1640f), (360, 1750f)
+        };
+
+        internal static float OpeningHp(int stage)
+        {
+            for (int i = 1; i < HpCurve.Length; i++)
+            {
+                var end = HpCurve[i];
+                if (stage > end.stage) continue;
+                var start = HpCurve[i - 1];
+                return Mathf.Lerp(start.hp, end.hp, (stage - start.stage) / (float)(end.stage - start.stage));
+            }
+            return HpCurve[HpCurve.Length - 1].hp;
+        }
+
         public float ComputeEnemyHp(int wave, bool isBoss)
         {
             int w = Mathf.Max(0, wave - 1);
-            float baseHp = 65f * Mathf.Pow(1.18f, w);
-            int c = Mathf.Max(1, chapter);
-            // 4-segment commercial curve (320+ levels): Onboarding -> Mid-Game -> Veteran (150+) -> Mythic
-            float mult = 1f + 0.13f * Mathf.Min(c - 1, 15);
-            if (c > 16) mult += 0.022f * Mathf.Pow(Mathf.Min(c, 64) - 16, 1.48f);
-            if (c > 64) mult += 0.055f * Mathf.Pow(Mathf.Min(c, 150) - 64, 1.62f);
-            if (c > 150) mult += 0.110f * Mathf.Pow(Mathf.Min(c, 360) - 150, 1.70f);
-            baseHp = Mathf.Min(2500000f, baseHp * mult);
-            return isBoss ? baseHp * 4.0f : baseHp;
+            // Non-campaign modes use chapter 1 and retain their own survival curve.
+            float growth = chapter <= 1 ? Mathf.Pow(1.18f, w)
+                : Mathf.Pow(1.18f, Mathf.Min(w, 3)) * Mathf.Pow(1.085f, Mathf.Max(0, w - 3));
+            float hp = Mathf.Min(2500000f, OpeningHp(chapter) * growth);
+            return isBoss ? hp * 4f : hp;
         }
 
-        public void HandleEnemyReachedCrystal(EnemyEntity enemy)
+        public void HandleEnemyReachedCrystal(EnemyEntity enemy) =>
+            HandleEnemyReachedCrystal(enemy, enemy.crystalDamage > 0 ? enemy.crystalDamage : enemy.isBoss ? 3 : 1);
+
+        internal void HandleEnemyReachedCrystal(EnemyEntity enemy, int dmg)
         {
             if (crystalLives <= 0) return;
-            int dmg = enemy.crystalDamage > 0 ? enemy.crystalDamage : enemy.isBoss ? 3 : 1;
             crystalLives = Mathf.Max(0, crystalLives - dmg);
             OnLivesChanged?.Invoke(crystalLives);
             if (crystalLives <= 0)

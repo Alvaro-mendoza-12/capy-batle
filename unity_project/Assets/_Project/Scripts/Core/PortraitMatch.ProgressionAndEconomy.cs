@@ -141,7 +141,7 @@ namespace CapyMergeDefense.Core
             bool cappedEvo = evo >= PlayerProgression.MaxEvolutionStage;
 
             string elemName = BattleElements.DisplayName(BattleElements.ForAbility(u.CombatAbility));
-            string roleName = !IsUnitAttacker(u)
+            string roleName = u.TacticalSupport ? "Apoyo táctico" : !IsUnitAttacker(u)
                 ? (u.adjacent_attack_speed_bonus > 0 ? "Apoyo Táctico" : "Economía Maná")
                 : u.aoe_radius > 0 ? "Artillería Área"
                 : u.slow_duration > 0 || u.stun_every_n_hits > 0 ? "Control"
@@ -171,7 +171,7 @@ namespace CapyMergeDefense.Core
             }
             else
             {
-                _inspUnlockState.text = $"Requisito de desbloqueo: {JourneyRules.DiscoveryHint(u.unit_id)} ({frags}/{JourneyRules.AdoptionFragments} frag. o adoptar)";
+                _inspUnlockState.text = $"Requisito de desbloqueo: {JourneyRules.DiscoveryHint(u.unit_id)} ({frags}/{JourneyRules.AdoptionFragments(u.rarity)} frag. o adoptar)";
                 _inspUnlockState.color = GoldStar;
             }
 
@@ -196,8 +196,7 @@ namespace CapyMergeDefense.Core
             }
 
             // Combat Stats Current -> Next Level calculation
-            float baseHp = BattleElements.ForAbility(u.CombatAbility) == BattleElement.Stone ? 148f
-                : u.unit_id is "capi_archer" or "capi_wind_totem" ? 76f : 99f;
+            float baseHp = u.BaseHealth;
             float trainHp = (prog?.heartTraining ?? 0) * 5f;
             float curHp = baseHp + trainHp + PlayerProgression.DefenderMaxHealthBonus(lv, evo);
             float nxtHp = baseHp + trainHp + PlayerProgression.DefenderMaxHealthBonus(nextLv, evo);
@@ -207,7 +206,7 @@ namespace CapyMergeDefense.Core
             float nxtDmg = u.base_damage * PlayerProgression.TotalPowerMultiplier(nextLv, evo) * trainAtk;
 
             float rawInt = u.attack_interval > 0f ? u.attack_interval : 1.0f;
-            float evoSpd = evo >= 2 ? 0.08f * (evo - 1) : 0f;
+            float evoSpd = PlayerProgression.EvolutionSpeedBonus(evo);
             float curCadence = 1f / (rawInt / (1f + evoSpd + PlayerProgression.LevelAttackSpeedBonus(lv)));
             float nxtCadence = 1f / (rawInt / (1f + evoSpd + PlayerProgression.LevelAttackSpeedBonus(nextLv)));
 
@@ -232,7 +231,7 @@ namespace CapyMergeDefense.Core
                 primaryLine = $"Daño por golpe: {curDmg:0.0}  →  {nxtDmg:0.0} (+{nxtDmg - curDmg:0.0})   ·   DPS: {curDps:0.0}  →  {nxtDps:0.0}";
             }
 
-            float curRange = (u.attack_range > 0f ? u.attack_range : 5.2f) + (evo >= 3 ? 0.45f : 0f);
+            float curRange = (u.attack_range > 0f ? u.attack_range : 5.2f) + PlayerProgression.EvolutionReachBonus(evo);
             _inspStatsCompare.text = cappedLv
                 ? $"Nivel máximo  ·  {curHp:0} de vida  ·  {curDmg:0.0} de daño\nCadencia {curCadence:0.00}/s  ·  Alcance {curRange:0.0} m"
                 : $"Nv. {lv}  →  Nv. {nextLv}   ·   Vida {curHp:0}  →  {nxtHp:0} (+{nxtHp - curHp:0})\n" +
@@ -275,6 +274,8 @@ namespace CapyMergeDefense.Core
                              $"Frutas {food}/{eFruit}   ·   Esencias {essences}/{eEss}{nectarTxt}";
             }
 
+            if (u.unit_id == "fenec" && !cappedEvo)
+                evoReqLine += $" · Victorias {_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(evo)}";
             _inspResourceTable.text = $"{upgradeCost}\n{evoReqLine}";
 
             bool canUpgrade = unlocked && !cappedLv && PlayerProgression.CanUpgrade(_profile, u.unit_id, u.rarity);
@@ -282,7 +283,7 @@ namespace CapyMergeDefense.Core
 
             if (!unlocked)
             {
-                _inspMissingHint.text = $"Bloqueado: {JourneyRules.DiscoveryHint(u.unit_id)} o reúne {JourneyRules.AdoptionFragments} fragmentos.";
+                _inspMissingHint.text = $"Bloqueado: {JourneyRules.DiscoveryHint(u.unit_id)} o reúne {JourneyRules.AdoptionFragments(u.rarity)} fragmentos.";
                 _inspMissingHint.color = GoldStar;
                 _inspFarmShortcutLbl.text = "Ver mapa de campaña";
             }
@@ -306,9 +307,9 @@ namespace CapyMergeDefense.Core
             }
             else if (missFrag > 0)
             {
-                _inspMissingHint.text = $"Te faltan {missFrag} Fragmentos de {ShortHeroName(u.unit_id)}. Consíguelos en Campaña, Santuario o Mercado.";
+                _inspMissingHint.text = $"Te faltan {missFrag} Fragmentos de {ShortHeroName(u.unit_id)}. Gana en campaña o canjea oro en el Santuario.";
                 _inspMissingHint.color = Peach;
-                _inspFarmShortcutLbl.text = "Ver fragmentos del mercado";
+                _inspFarmShortcutLbl.text = "Canjear en el Santuario";
             }
             else if (missGold > 0)
             {
@@ -351,7 +352,7 @@ namespace CapyMergeDefense.Core
         {
             if (_playing || string.IsNullOrEmpty(_inspectedHeroId)) return;
             _profile.gold = _economy.permanentGold;
-            _catalog.TryGetValue(_inspectedHeroId, out var entry);
+            if (!_catalog.TryGetValue(_inspectedHeroId, out var entry) || !IsUnitUnlocked(entry)) return;
             string rarity = entry?.rarity ?? "Common";
             if (!PlayerProgression.TryEvolve(_profile, _inspectedHeroId, rarity)) return;
             _economy.permanentGold = _profile.gold;
@@ -395,8 +396,9 @@ namespace CapyMergeDefense.Core
             }
             else if (missFrag > 0)
             {
-                ShowHubPage(HubPage.Market);
-                SelectMarketTab(false);
+                _shardIndex = _catalogOrder.IndexOf(u);
+                ShowHubPage(HubPage.Team);
+                SelectCampTabIndex(2);
             }
             else if (missGold > 0)
             {

@@ -7,10 +7,7 @@ using UnityEngine.UI;
 namespace CapyMergeDefense.Core
 {
     /// <summary>
-    /// Long-term 4-Stage Card Evolution System (Etapa I Básico -> Etapa II Capa/Manto ->
-    /// Etapa III Sombrero/Corona -> Etapa IV Supercapibara Ascendido).
-    /// Auto-loads frame-by-frame evolution strips from CapyStory/Evolutions/<unitId>_evo<2..4>
-    /// when provided by Codex, and immediately renders stage crests, elemental auras & combat bonuses.
+    /// Four pixel costumes plus the ancestral progression aura.
     /// </summary>
     public sealed partial class PortraitMatch
     {
@@ -136,7 +133,9 @@ namespace CapyMergeDefense.Core
         private FrameStripLibrary.Strip TryGetEvolutionStrip(string unitId, int stage)
         {
             if (stage <= 0) return null;
-            string key = $"{unitId}_evo{stage + 1}";
+            string key = VisualStem(unitId, stage);
+            var attack = _stripLib.Get(key + "_attack");
+            if (attack != null) return attack;
             if (_evoStrips.TryGetValue(key, out var cached)) return cached;
             Texture2D tex = StoryImage("Evolutions/" + key);
             if (tex == null)
@@ -199,9 +198,15 @@ namespace CapyMergeDefense.Core
             int level = prog?.level ?? 1;
             int frags = prog?.fragments ?? 0;
 
-            _evoStageTitle.text = _previewEvolutionStage == stage
-                ? EvolutionStageTitle(unitId, stage)
-                : $"Vista previa · {EvolutionStageTitle(unitId, _previewEvolutionStage)}";
+            string title = EvolutionStageTitle(unitId, _previewEvolutionStage);
+            if (_actors != null)
+                foreach (var actor in _actors)
+                    if (actor.id == unitId && _previewEvolutionStage < actor.titles.Length)
+                    {
+                        title = $"Etapa {EvolutionStageRoman(_previewEvolutionStage)} · {actor.titles[_previewEvolutionStage]}";
+                        break;
+                    }
+            _evoStageTitle.text = _previewEvolutionStage == stage ? title : $"Vista previa · {title}";
             _evoEssenceText.text = $"Esencias: {_profile.evolutionEssence}";
 
             for (int i = 0; i < _evoPips.Length; i++)
@@ -239,7 +244,7 @@ namespace CapyMergeDefense.Core
             if (unitId == "fenec")
                 _evoRequirement.text += $" · {_profile.journey.fennecWins}/{PlayerProgression.FennecRequiredWins(stage)} victorias";
             _profile.gold = _economy.permanentGold;
-            bool canEvolve = PlayerProgression.CanEvolve(_profile, unitId, rarity);
+            bool canEvolve = catEntry != null && IsUnitUnlocked(catEntry) && PlayerProgression.CanEvolve(_profile, unitId, rarity);
             _evolveButton.interactable = canEvolve;
             _evolveButton.transition = Selectable.Transition.None;
             ApplyButtonSkin(_evolveButton, canEvolve ? "BtnGold" : "TabInactive",
@@ -251,7 +256,7 @@ namespace CapyMergeDefense.Core
         {
             if (_playing || string.IsNullOrEmpty(_collectionSelectedId)) return;
             _profile.gold = _economy.permanentGold;
-            _catalog.TryGetValue(_collectionSelectedId, out var catEntry);
+            if (!_catalog.TryGetValue(_collectionSelectedId, out var catEntry) || !IsUnitUnlocked(catEntry)) return;
             string rarity = catEntry?.rarity ?? "Common";
             int prevStage = PlayerProgression.EvolutionStage(_profile, _collectionSelectedId);
             long goldSpent = PlayerProgression.EvolutionGoldCost(prevStage, rarity);
@@ -286,9 +291,9 @@ namespace CapyMergeDefense.Core
             var evoStrip = TryGetEvolutionStrip(unitId, stage);
             if (evoStrip != null)
             {
-                slot.IdleStrip = null;
+                slot.IdleStrip = _stripLib.Get(VisualStem(unitId, stage) + "_idle");
                 slot.AttackStrip = evoStrip;
-                FrameStripLibrary.ApplyFrame(slot.Art, evoStrip, 0);
+                FrameStripLibrary.ApplyFrame(slot.Art, slot.IdleStrip ?? evoStrip, 0);
             }
         }
     }

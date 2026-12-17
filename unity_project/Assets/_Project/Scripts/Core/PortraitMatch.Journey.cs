@@ -148,7 +148,14 @@ namespace CapyMergeDefense.Core
             {
                 bool isCampaignReplay = _mode == DefenseMode.Campaign && _routeLevel < _economy.currentChapter;
                 bool fullReplay = !isCampaignReplay || MissionsAndAlbumCatalog.TryConsumeDailyRepeatableAllowance(_profile, UtcDay(), "campaign_replay", 3);
-                int fruitEarned = isCampaignReplay ? (fullReplay ? 3 : 1) : 4;
+                int fruitEarned = isCampaignReplay ? (fullReplay ? 3 : 1)
+                    : _mode == DefenseMode.Campaign ? JourneyRules.FirstClearFruit(_routeLevel) : 4;
+                if (_mode == DefenseMode.Campaign && fullReplay)
+                {
+                    int amount = isCampaignReplay ? 1 : JourneyRules.FormationFragments(_routeLevel);
+                    foreach (var card in _battleLineup)
+                        AddMatchFragments(card.unit_id, amount);
+                }
                 if (isCampaignReplay && !fullReplay)
                     _earnedGold = (long)System.Math.Ceiling(_earnedGold * 0.35);
                 progress.food += fruitEarned;
@@ -175,8 +182,7 @@ namespace CapyMergeDefense.Core
             }
             if (clearedSpec.FirstClearShards > 0 && !string.IsNullOrEmpty(clearedSpec.FeaturedShardUnitId))
             {
-                PlayerProgression.AddFragments(_profile, clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
-                _journeyResult += $" · +{clearedSpec.FirstClearShards} frag.";
+                AddMatchFragments(clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
             }
             if (_routeLevel >= 2 && (_wave.crystalLives >= 6 || _matchElementalCombos >= 1))
             {
@@ -190,17 +196,16 @@ namespace CapyMergeDefense.Core
                 _journeyResult += " · +1 cofre hito 10";
             }
             if (_routeLevel == 1 && !_profile.journey.adopted.Contains("capi_pyro"))
-            {
-                PlayerProgression.AddFragments(_profile, "capi_pyro", 2);
-                _journeyResult += "\nPiromante de Yuzu · Desbloqueado";
-            }
+                AddMatchFragments("capi_pyro", 2);
+            int essence = JourneyRules.FirstClearEssence(_routeLevel);
+            _profile.evolutionEssence += essence;
+            if (essence > 0) _journeyResult += $" · +{essence} esenc.";
             if (JourneyRules.LocalStage(_routeLevel) == JourneyRules.StagesPerRegion)
             {
                 progress.food += 18;
                 progress.tickets += 3;
-                _profile.evolutionEssence += 2;
                 _earnedGold += 350;
-                _journeyResult = $"\n{stars}/3 estrellas · Región completada\n+22 frutas · +3 semillas · +2 esencias";
+                _journeyResult += "\nRegión completada · +18 frutas y 3 semillas";
             }
             else
                 _journeyResult += $" · Abierto {JourneyRules.StageName(_economy.currentChapter)}";
@@ -334,7 +339,11 @@ namespace CapyMergeDefense.Core
             string pwrHint = squadPwr >= spec.RecommendedPower
                 ? $"PWR {squadPwr}/{spec.RecommendedPower}"
                 : $"PWR {squadPwr}/{spec.RecommendedPower} (Mejora recomendada)";
-            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
+            int essence = JourneyRules.FirstClearEssence(stage);
+            string essenceReward = essence > 0 ? $" · +{essence} esenc." : "";
+            string reward = stage < _economy.currentChapter ? "Repetición" :
+                $"+{JourneyRules.FirstClearGold(stage)} oro{gemReward} · +{JourneyRules.FormationFragments(stage)} frag./héroe{essenceReward}";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · {reward} · {pwrHint}";
         }
 
         private static string CampaignEncounterHint(int stage)

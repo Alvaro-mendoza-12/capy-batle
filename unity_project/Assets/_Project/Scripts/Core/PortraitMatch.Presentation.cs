@@ -532,7 +532,10 @@ namespace CapyMergeDefense.Core
                     : _economy.summonsInMatch < 2
                         ? "Invoca dos capis al comenzar y fusiónalos antes de la segunda oleada."
                         : "Combina hielo con rayo o fuego. Guarda el Pulso termal para el jefe.";
-                _resultBreakdown.text = _stormGold > 0
+                var discovered = _lockedAtStart.FindAll(IsUnitUnlocked);
+                if (discovered.Count > 0)
+                    tip = "Nuevo en tu equipo · " + string.Join(" · ", discovered.ConvertAll(card => ShortHeroName(card.unit_id)));
+                _resultBreakdown.text = discovered.Count > 0 ? metrics + "\n" + tip : _stormGold > 0
                     ? $"Tempestad   +{_stormGold} oro   ·   {_gusts} ráfagas\n" + metrics
                     : metrics + "\n" + tip;
             }
@@ -633,7 +636,7 @@ namespace CapyMergeDefense.Core
                 card.anchoredPosition = new Vector2(x, y);
                 var art = AddArt(Rect("Retrato",card,new Vector2(-343,0),Vector2.one*194),HeroPortrait(unit.unit_id),Color.white);
                 var strip = _stripLib.Get(unit.unit_id+"_idle") ?? _stripLib.Get(unit.unit_id+"_walk") ?? _stripLib.Get(unit.unit_id+"_attack");
-                if (strip != null) _flightRoster.Add((art,strip));
+                if (strip != null) _flightRoster.Add((art,strip,unit.unit_id));
                 else art.preserveAspect = true;
                 var heroName = Label("Nombre",card,ShortHeroName(unit.unit_id),new Vector2(-69,62),new Vector2(341,68),49,Cream,true);
                 heroName.alignment = TextAnchor.MiddleLeft;
@@ -665,17 +668,24 @@ namespace CapyMergeDefense.Core
             one.text = "1 tirada · 100";
             _drawTen = MakeButton("Diez tiradas", _altarPanel, new Vector2(226, 10), new Vector2(392, 102), Saffron, () => Draw(10), out var ten);
             ten.text = "10 tiradas · 900";
-            _drawStatus = Label("Recompensa", _altarPanel, "Canjea oro por fragmentos directos o visita la Boutique (cosméticos sin azar).",
+            _drawStatus = Label("Recompensa", _altarPanel, "Cada tirada da 3 fragmentos. Elige abajo un héroe de tu colección para comprar con oro.",
                 new Vector2(0, -105), new Vector2(910, 100), 31, Cream);
+            _drawStatus.resizeTextForBestFit = true;
+            _drawStatus.resizeTextMinSize = 18;
+            _drawStatus.resizeTextMaxSize = 31;
             CreateGachaRevealRow(_altarPanel);
             CreateAltarFragment(_altarPanel);
-            var fragment = HubCard("Retrato del Arquero", _altarPanel, new Vector2(0, -301), new Vector2(812, 257), HubSlate, HubAccent);
+            var fragment = HubCard("Canje de fragmentos", _altarPanel, new Vector2(0, -305), new Vector2(920, 242), HubSlate, HubAccent);
             _altarTokenCard = fragment.gameObject;
-            var archer = AddArt(Rect("Arquero", fragment, new Vector2(-230, 0), Vector2.one * 191), HeroPortrait("capi_archer"), Color.white);
-            archer.preserveAspect = true;
-            var archTitle = Label("Título", fragment, "Arquero de Bambú", new Vector2(100, 40), new Vector2(495, 73), 39, Cream, true);
-            AddLabelOutline(archTitle, PlumInk, 2);
-            Label("Recompensa", fragment, "1 fragmento · 250 de oro", new Vector2(100, -33), new Vector2(481, 66), 34, NovvinAqua);
+            _shardArt = AddArt(Rect("Héroe elegido", fragment, new Vector2(-225, 0), Vector2.one * 152), null, Color.white);
+            _shardName = Label("Héroe", fragment, "", new Vector2(85, 35), new Vector2(454, 75), 38, Cream, true);
+            _shardStock = Label("Fragmentos", fragment, "", new Vector2(85, -38), new Vector2(454, 64), 30, NovvinAqua);
+            MakeButton("Héroe anterior", fragment, new Vector2(-385, 0), new Vector2(105, 108), Moss,
+                () => SelectShard(-1), out var previousShard);
+            previousShard.text = "‹";
+            MakeButton("Héroe siguiente", fragment, new Vector2(385, 0), new Vector2(105, 108), Moss,
+                () => SelectShard(1), out var nextShard);
+            nextShard.text = "›";
 
             MakeButton("Abrir recargas del Santuario", _altarPanel, new Vector2(0, -510), new Vector2(780, 92),
                 Saffron, OpenGemsRecharge, out var rechargeLabel);
@@ -693,6 +703,7 @@ namespace CapyMergeDefense.Core
             for (int i = 0; i < _campTabs.Length; i++)
                 ApplyTabStyle(_campTabs[i], i == tab);
             if (tab == 1) SelectCollectionHero(_collectionSelectedId);
+            if (tab == 2) SetShardPanel(true);
             if (tab == 3) RefreshMasteryTab();
             RefreshCamp();
         }
@@ -706,9 +717,8 @@ namespace CapyMergeDefense.Core
         {
             if (_playing || string.IsNullOrEmpty(id)) return false;
             _profile.gold = _economy.permanentGold;
-            _catalog.TryGetValue(id, out var entry);
-            string rarity = entry?.rarity ?? "Common";
-            if (entry != null && !IsUnitUnlocked(entry)) return false;
+            if (!_catalog.TryGetValue(id, out var entry) || !IsUnitUnlocked(entry)) return false;
+            string rarity = entry.rarity;
             int prevLv = PlayerProgression.Level(_profile, id);
             long goldSpent = PlayerProgression.GoldCost(prevLv, rarity);
             int fruitsSpent = PlayerProgression.FruitCost(prevLv, rarity);
@@ -725,20 +735,24 @@ namespace CapyMergeDefense.Core
 
         private void Draw(int count)
         {
+            var locked = _catalogOrder.FindAll(card => !IsUnitUnlocked(card));
             if (!PlayerProgression.TryDraw(_profile, _gacha, _catalogOrder, count, _drawRewards)) return;
             _economy.gems = _profile.gems;
             SaveProfile();
             var summarized = new Dictionary<string, int>();
             foreach (var reward in _drawRewards)
             {
-                summarized.TryGetValue(reward.name, out int previous);
-                summarized[reward.name] = previous + 3;
+                summarized.TryGetValue(reward.unit_id, out int previous);
+                summarized[reward.unit_id] = previous + 3;
             }
             var lines = new List<string>(summarized.Count);
             foreach (var reward in summarized)
-                lines.Add($"+{reward.Value} fragmentos de {reward.Key}");
-            _drawStatus.text = string.Join("\n", lines);
-            ShowGachaRevealCards(_drawRewards);
+            {
+                var card = _catalog[reward.Key];
+                string badge = locked.Contains(card) && IsUnitUnlocked(card) ? " (nuevo)" : "";
+                lines.Add($"{ShortHeroName(reward.Key)} +{reward.Value}{badge}");
+            }
+            _drawStatus.text = string.Join(" · ", lines);            ShowGachaRevealCards(_drawRewards);
             RefreshCamp();
         }
 
@@ -750,8 +764,8 @@ namespace CapyMergeDefense.Core
             int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
             _campBalance.text = $"Oro {_profile.gold:N0} · Gemas {_profile.gems:N0} · Frutas {_profile.journey.food:N0} · PWR {squadPwr}";
             _altarBalance.text = $"{_profile.gems:N0} gemas";
-            _pity.text = $"Legendaria garantizada en {Gacha.GachaSystem.PityLimit - _gacha.pullsWithoutLegendary} tiradas o antes";
-            _buyFragment.interactable = _economy.permanentGold >= FragmentGold;
+            _pity.text = $"3 frag. legendarios en {Gacha.GachaSystem.PityLimit - _gacha.pullsWithoutLegendary} tiradas o antes";
+            RefreshShardOffer();
             _drawOne.interactable = _profile.gems >= PlayerProgression.SinglePullGems;
             _drawTen.interactable = _profile.gems >= PlayerProgression.TenPullGems;
             for (int i = 0; i < _catalogOrder.Count; i++)

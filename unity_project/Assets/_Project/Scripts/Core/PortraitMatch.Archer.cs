@@ -15,7 +15,7 @@ namespace CapyMergeDefense.Core
             public int LifeVersion;
             public Vector2 Origin, Endpoint;
             public float Damage, Elapsed, Duration;
-            public bool Critical;
+            public bool Critical, BreakShield;
         }
 
         private readonly ArcherArrow[] _archerArrows = new ArcherArrow[MaxLiveArrows];
@@ -33,11 +33,10 @@ namespace CapyMergeDefense.Core
             else if (combat.RecoveringBow)
                 FrameStripLibrary.ApplyFrame(view.Art, strip, preparation + (combat.BowRecoveryProgress >= .5f ? 1 : 0));
             else
-                FrameStripLibrary.ApplyFrame(view.Art, view.IdleStrip ?? strip,
-                    view.IdleStrip != null && Mathf.Repeat(_matchClock + view.Unit.slotIndex * .43f, 3.2f) > 3.06f ? 1 : 0);
+                FrameStripLibrary.ApplyIdle(view.Art, view.IdleStrip, strip, _matchClock + view.Unit.slotIndex * .43f);
         }
 
-        private void LaunchArcherArrow(Vector3 from, EnemyEntity target, float damage, bool critical)
+        private void LaunchArcherArrow(Vector3 from, EnemyEntity target, float damage, bool critical, bool breakShield)
         {
             for (int i = 0; i < _archerArrows.Length; i++)
             {
@@ -58,6 +57,7 @@ namespace CapyMergeDefense.Core
                 arrow.Origin = (Vector2)from * 100 + aim * 39f;
                 arrow.Endpoint = (Vector2)target.transform.position * 100;
                 arrow.Damage = damage;
+                arrow.BreakShield = breakShield;
                 arrow.Critical = critical;
                 arrow.Elapsed = 0;
                 arrow.Duration = Mathf.Clamp(Vector2.Distance(arrow.Origin, arrow.Endpoint) / 2450f, .065f, .20f);
@@ -67,7 +67,7 @@ namespace CapyMergeDefense.Core
                 return;
             }
             // All twelve defenders can only release once within a flight window under normal tuning.
-            ResolveArcherStrike(target, damage, critical);
+            ResolveArcherStrike(target, damage, critical, breakShield);
         }
 
         private static void DrawArrow(ArcherArrow arrow, float flight)
@@ -94,14 +94,14 @@ namespace CapyMergeDefense.Core
                 }
                 arrow.Target = null;
                 arrow.Image.gameObject.SetActive(false);
-                if (alive) ResolveArcherStrike(target, arrow.Damage, arrow.Critical);
+                if (alive) ResolveArcherStrike(target, arrow.Damage, arrow.Critical, arrow.BreakShield);
             }
         }
 
-        private void ResolveArcherStrike(EnemyEntity target, float damage, bool critical)
+        private void ResolveArcherStrike(EnemyEntity target, float damage, bool critical, bool breakShield)
         {
             Vector3 point = target.transform.position;
-            target.TakeDamage(damage);
+            target.TakeDamage(damage, critical, breakShield);
             OnUnitHitDetail(point, point, "capi_archer", damage, critical, false);
         }
 

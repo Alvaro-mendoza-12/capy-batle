@@ -53,7 +53,37 @@ namespace CapyMergeDefense.Data
     internal static class JourneyRules
     {
         internal const int StagesPerRegion = 8;
-        internal const int AdoptionFragments = 5;
+        internal static int AdoptionFragments(string rarity) => rarity switch
+        {
+            "Common" => 3,
+            "Rare" => 4,
+            _ => 5
+        };
+
+        // A guaranteed path for every campaign card. Activities can unlock them earlier.
+        internal static readonly (string id, int stage)[] CampaignRoster =
+        {
+            ("capi_archer", 1), ("capi_pyro", 2), ("capi_frost", 3), ("capi_wind_totem", 4),
+            ("fenec", 5), ("capi_alchemist", 6), ("oveja_sanadora", 3), ("coati", 7),
+            ("liebre_artica", 8), ("capi_lightning", 9), ("nutria_marina", 10), ("tortuga", 9),
+            ("panda_rojo", 11), ("armadillo", 12), ("capi_seismic_golem", 13), ("mapache", 14),
+            ("colibri", 15), ("iguana", 16), ("capi_solar_valkyrie", 17), ("tejon", 18),
+            ("erizo", 19), ("bisonte", 20), ("buho_nival", 22), ("ajolote", 24),
+            ("panda_gigante", 17), ("lince", 28), ("garza_cartografa", 32), ("salamandra_cristal", 40)
+        };
+
+        internal static int GuaranteedRosterSize(int chapter)
+        {
+            int count = 0;
+            foreach (var card in CampaignRoster)
+                if (chapter >= card.stage) count++;
+            return count;
+        }
+
+        internal static int FormationFragments(int stage) => stage <= 4 ? 1 : stage <= 16 ? 2 : stage <= 32 ? 3 : 4 + Mathf.Clamp((stage - 40) / 60, 0, 4);
+        internal static int FirstClearFruit(int stage) => 4 + Mathf.Clamp((stage - 40) / 12, 0, 22);
+        internal static int FirstClearEssence(int stage) => stage % StagesPerRegion == 0
+            ? Mathf.Min(5, 1 + Region(stage)) : stage % 4 == 0 ? Mathf.Min(5, Region(stage)) : 0;
         internal const int WeeklyTarget = 5;
         internal const int AttributeLimit = 16;
 
@@ -61,13 +91,13 @@ namespace CapyMergeDefense.Data
         internal static int Region(int number) => (Mathf.Max(1, number) - 1) / StagesPerRegion + 1;
         internal static int LocalStage(int number) => (Mathf.Max(1, number) - 1) % StagesPerRegion + 1;
         internal static string StageName(int number) => $"{Region(number)}-{LocalStage(number):00}";
-        internal static int CampaignExtraEnemies(int number) => Mathf.Clamp((Mathf.Max(1, number) - 2) / 2, 0, 14);
+        internal static int CampaignExtraEnemies(int number) => Mathf.Clamp((Mathf.Max(1, number) - 2) / 3, 0, 10);
         internal static float CampaignWavePressure(int number, int wave, bool boss)
         {
             int stage = Mathf.Max(1, number);
             if (stage <= 1) return 1f;
-            float progressPressure = Mathf.Min(0.68f, (stage - 1) * (boss ? .022f : .014f));
-            float lateWavePressure = Mathf.Min(.18f, Mathf.Max(0, wave - 2) * .020f);
+            float progressPressure = Mathf.Min(.40f, (stage - 1) * (boss ? .012f : .009f));
+            float lateWavePressure = Mathf.Min(.12f, Mathf.Max(0, wave - 2) * .015f);
             return 1f + progressPressure + lateWavePressure;
         }
         internal static int StageWaves(int number)
@@ -89,7 +119,8 @@ namespace CapyMergeDefense.Data
         };
 
         internal static int FirstClearGold(int number) =>
-            number <= 1 ? 180 : 100 + Mathf.Min(number - 1, 25) * 25 + (LocalStage(number) == StagesPerRegion ? 90 : 0);
+            number <= 1 ? 180 : 100 + Mathf.Min(number - 1, 25) * 25
+                + Mathf.Clamp(number - 40, 0, 280) * 10 + (LocalStage(number) == StagesPerRegion ? 90 : 0);
 
         internal static bool UsesTwoTowers(int number) => Region(number) > 1 && LocalStage(number) == 4;
 
@@ -129,28 +160,22 @@ namespace CapyMergeDefense.Data
             return stars;
         }
 
-        internal static int StarterRosterStage(string id) => id switch
+        internal static int StarterRosterStage(string id)
         {
-            "capi_pyro" => 2,
-            "capi_frost" => 3,
-            "capi_wind_totem" => 4,
-            "capi_alchemist" => 6,
-            "capi_lightning" => 9,
-            "capi_seismic_golem" => 13,
-            "capi_solar_valkyrie" => 17,
-            _ => 1
-        };
+            foreach (var card in CampaignRoster)
+                if (card.id == id) return card.stage;
+            return int.MaxValue;
+        }
 
         internal static bool Owns(PlayerSavePayload profile, UnitCatalogEntry unit)
         {
             var journey = profile.journey;
             var record = PlayerProgression.Find(profile, unit.unit_id);
-            bool rosterUnlocked = unit.unlock_chapter <= 0
-                ? profile.chapter >= StarterRosterStage(unit.unit_id)
-                : journey.inheritedChapter >= unit.unlock_chapter;
+            bool rosterUnlocked = profile.chapter >= StarterRosterStage(unit.unit_id)
+                || (unit.unlock_chapter > 0 && journey.inheritedChapter >= unit.unlock_chapter);
             if (rosterUnlocked ||
                 journey.adopted.Contains(unit.unit_id) || record is { level: > 1 } ||
-                record?.fragments >= AdoptionFragments)
+                record?.fragments >= AdoptionFragments(unit.rarity))
                 return true;
 
             return unit.unit_id switch
@@ -167,16 +192,24 @@ namespace CapyMergeDefense.Data
                 "buho_nival" => profile.bestMergeRank >= 5,
                 "coati" => journey.puzzleWins >= 5,
                 "iguana" => profile.waveCardsRecord >= 6,
-                "tortuga" => profile.chapter > 8,
-                "ajolote" => Stars(journey) >= 35,
+                    "ajolote" => Stars(journey) >= 35,
                 "lince" => profile.hordeRecord >= 12,
-                "panda_gigante" => profile.chapter > 16,
-                "erizo" => journey.weeklyClaimed,
+                    "erizo" => journey.weeklyClaimed,
+                    "garza_cartografa" => Stars(journey) >= 48,
+                "salamandra_cristal" => Stars(journey) >= 72,
                 _ => false
             };
         }
 
-        internal static string DiscoveryHint(string id) => id switch
+        internal static string DiscoveryHint(string id)
+        {
+            string task = ActivityHint(id);
+            int stage = StarterRosterStage(id);
+            if (stage == int.MaxValue || stage <= 1) return task;
+            return string.IsNullOrEmpty(task) ? $"Llega a {StageName(stage)}" : $"Llega a {StageName(stage)} o {task.ToLowerInvariant()}";
+        }
+
+        private static string ActivityHint(string id) => id switch
         {
             "nutria_marina" => "Completa una receta del huerto",
             "fenec" => "Fusiona hasta rango 3",
@@ -190,16 +223,17 @@ namespace CapyMergeDefense.Data
             "buho_nival" => "Fusiona hasta rango 5",
             "coati" => "Completa 5 recetas",
             "iguana" => "Supera 6 oleadas de cartas",
-            "tortuga" => "Completa la región 1",
             "ajolote" => "Consigue 35 estrellas de campaña",
             "lince" => "Supera 12 oleadas de Horda",
-            "panda_gigante" => "Completa la región 2",
             "erizo" => "Reclama un premio semanal",
-            _ => StarterRosterStage(id) > 1 ? $"Llega al nivel {StageName(StarterRosterStage(id))}" : ""
+            "garza_cartografa" => "Consigue 48 estrellas de campaña",
+            "salamandra_cristal" => "Consigue 72 estrellas de campaña",
+            _ => ""
         };
 
         internal static int AdoptionCost(UnitCatalogEntry unit) => unit.rarity switch
         {
+            "Mythic" => 800,
             "Legendary" => 600,
             "Epic" => 400,
             "Rare" => 260,

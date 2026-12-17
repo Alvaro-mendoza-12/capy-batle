@@ -33,30 +33,40 @@ namespace CapyMergeDefense.Data
 
         public static float RarityResourceScale(string rarity) => rarity switch
         {
-            "Legendary" => 1.60f,
-            "Epic" => 1.35f,
-            "Rare" => 1.15f,
-            _ => 1.00f
+            "Rare" => 1.10f,
+            "Epic" => 1.20f,
+            "Legendary" => 1.35f,
+            "Mythic" => 1.50f,
+            _ => 1f
         };
 
         public static float RarityEvolutionScale(string rarity) => rarity switch
         {
-            "Legendary" => 1.50f,
+            "Rare" => 1.10f,
             "Epic" => 1.25f,
-            _ => 1.00f
+            "Legendary" => 1.40f,
+            "Mythic" => 1.60f,
+            _ => 1f
+        };
+
+        public static int ShardGold(string rarity) => rarity switch
+        {
+            "Rare" => 95,
+            "Epic" => 120,
+            "Legendary" => 150,
+            "Mythic" => 180,
+            _ => 75
         };
 
         public static long GoldCost(int level, string rarity = "Common")
         {
             int lv = Mathf.Clamp(level, 1, MaxLevel);
             if (lv == 1) return 50L;
-            // Preserve the original prices through the last evolution unlock.
-            // Then grow the increment gradually instead of compounding 13% to level 100.
-            const int transitionLevel = 15;
-            int extra = Mathf.Max(0, lv - transitionLevel);
-            double baseCost = 50.0 * Math.Pow(1.13, Math.Min(lv, transitionLevel) - 1);
-            double cost = baseCost + extra * (36.0 + 1.4 * extra);
-            return (long)Math.Ceiling(cost * RarityResourceScale(rarity));
+            // Growth slows after the ancestral gate. Integer percentages avoid
+            // off-by-one prices when a scaled price is already an integer.
+            int extra = Mathf.Max(0, lv - 15);
+            double cost = 50.0 * Math.Pow(1.11, Math.Min(lv, 15) - 1) + extra * (23.0 + .65 * extra);
+            return (long)Math.Ceiling(cost * Mathf.RoundToInt(100 * RarityResourceScale(rarity)) / 100.0);
         }
 
         public static int FragmentCost(int level, string rarity = "Common")
@@ -64,7 +74,7 @@ namespace CapyMergeDefense.Data
             int lv = Mathf.Max(1, level);
             if (lv == 1) return 2;
             float scale = RarityResourceScale(rarity);
-            return Mathf.Max(2, Mathf.CeilToInt((2f + (lv - 1) / 3.5f) * scale));
+            return Mathf.Max(2, Mathf.RoundToInt((2f + (lv - 1) / 6f) * scale));
         }
 
         /// <summary>
@@ -76,19 +86,22 @@ namespace CapyMergeDefense.Data
             int lv = Mathf.Max(1, level);
             if (lv <= 1) return 0;
             float scale = RarityResourceScale(rarity);
-            return Mathf.Max(2, Mathf.RoundToInt((1f + lv * 0.55f) * scale));
+            return Mathf.Max(2, Mathf.RoundToInt((1.5f + lv * .32f) * scale));
         }
 
         public static float DamageMultiplier(int level) => 1f + 0.08f * (Mathf.Max(1, level) - 1);
 
         public static float EvolutionPowerMultiplier(int stage) => stage switch
         {
-            1 => 1.20f,
-            2 => 1.45f,
-            3 => 1.75f,
-            >= 4 => 2.15f,
+            1 => 1.16f,
+            2 => 1.34f,
+            3 => 1.54f,
+            >= 4 => 1.76f,
             _ => 1.00f
         };
+
+        public static float EvolutionSpeedBonus(int stage) => .08f * Mathf.Clamp(stage - 1, 0, 3);
+        public static float EvolutionReachBonus(int stage) => stage >= 3 ? .45f : 0f;
 
         public static float TotalPowerMultiplier(int level, int stage) =>
             DamageMultiplier(level) * EvolutionPowerMultiplier(stage);
@@ -109,16 +122,16 @@ namespace CapyMergeDefense.Data
         }
 
         /// <summary>
-        /// Real support aura scaling for Wind Totem / support heroes (+4% per level, +10% per evolution stage).
+        /// Real support aura scaling for Wind Totem / support heroes (diminishing level gains, +8% per stage).
         /// </summary>
         public static float SupportAuraMultiplier(int level, int stage) =>
-            1f + 0.04f * Mathf.Max(0, level - 1) + 0.10f * Mathf.Clamp(stage, 0, MaxEvolutionStage);
+            1f + 0.60f * Mathf.Max(0, level - 1) / (level + 14f) + .08f * Mathf.Clamp(stage, 0, MaxEvolutionStage);
 
         /// <summary>
-        /// Real mana generation scaling for Alchemist / economy heroes (+5% per level, +12% per evolution stage).
+        /// Real mana generation scaling for Alchemist / economy heroes (diminishing level gains, +10% per stage).
         /// </summary>
         public static float ManaGenerationMultiplier(int level, int stage) =>
-            1f + 0.05f * Mathf.Max(0, level - 1) + 0.12f * Mathf.Clamp(stage, 0, MaxEvolutionStage);
+            1f + 1.20f * Mathf.Max(0, level - 1) / (level + 23f) + .10f * Mathf.Clamp(stage, 0, MaxEvolutionStage);
 
         public static string EvolutionPassiveDescription(int stage) => Mathf.Clamp(stage, 0, MaxEvolutionStage) switch
         {
@@ -136,6 +149,7 @@ namespace CapyMergeDefense.Data
             int training = (progress?.attackTraining ?? 0) + (progress?.guardTraining ?? 0) + (progress?.heartTraining ?? 0);
             int rarityBase = (unit?.rarity ?? "Common") switch
             {
+                "Mythic" => 52,
                 "Legendary" => 48,
                 "Epic" => 38,
                 "Rare" => 30,
@@ -180,9 +194,9 @@ namespace CapyMergeDefense.Data
             long baseGold = currentStage switch
             {
                 0 => 600L,
-                1 => 1800L,
-                2 => 4500L,
-                3 => 9000L,
+                1 => 1350L,
+                2 => 2700L,
+                3 => 5400L,
                 _ => 0L
             };
             return (long)Math.Round(baseGold * RarityEvolutionScale(rarity));
@@ -192,10 +206,10 @@ namespace CapyMergeDefense.Data
         {
             int baseFrags = currentStage switch
             {
-                0 => 12,
-                1 => 30,
-                2 => 65,
-                3 => 110,
+                0 => 6,
+                1 => 12,
+                2 => 20,
+                3 => 32,
                 _ => 0
             };
             return Mathf.RoundToInt(baseFrags * RarityEvolutionScale(rarity));
@@ -206,9 +220,9 @@ namespace CapyMergeDefense.Data
             int baseEss = currentStage switch
             {
                 0 => 2,
-                1 => 5,
-                2 => 10,
-                3 => 18,
+                1 => 3,
+                2 => 5,
+                3 => 8,
                 _ => 0
             };
             return Mathf.RoundToInt(baseEss * RarityEvolutionScale(rarity));
@@ -219,9 +233,9 @@ namespace CapyMergeDefense.Data
             int baseFruit = currentStage switch
             {
                 0 => 4,
-                1 => 12,
-                2 => 25,
-                3 => 40,
+                1 => 8,
+                2 => 14,
+                3 => 22,
                 _ => 0
             };
             return Mathf.RoundToInt(baseFruit * RarityEvolutionScale(rarity));

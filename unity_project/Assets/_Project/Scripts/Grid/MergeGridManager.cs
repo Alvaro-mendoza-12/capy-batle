@@ -12,6 +12,7 @@ namespace CapyMergeDefense.Grid
         public int rank;
         public int slotIndex;
         internal float AttackCooldown;
+        internal float SupportReadyAt;
         // Battle state follows the existing unit when it moves; new and fused units start at zero.
         internal float ManaGenerationElapsed;
         internal int Hits;

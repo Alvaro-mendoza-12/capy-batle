@@ -26,7 +26,7 @@ namespace CapyMergeDefense.Core
             return image;
         }
 
-        private Texture2D HeroPortrait(string id) => StoryImage("Heroes/" + id);
+        private Texture2D HeroPortrait(string id) => string.IsNullOrEmpty(id) ? null : _stripLib.Get(id)?.Texture ?? StoryImage("Heroes/" + id);
 
         private RectTransform FramedPlate(string name, Transform parent, Vector2 at, Vector2 size, Color fill, Color trim)
         {

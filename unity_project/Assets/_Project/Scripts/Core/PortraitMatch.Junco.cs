@@ -12,7 +12,7 @@ namespace CapyMergeDefense.Core
     public sealed partial class PortraitMatch
     {
         private bool IsUnitUnlocked(Data.UnitCatalogEntry unit) => Data.JourneyRules.Owns(_profile, unit);
-        private static bool IsUnitAttacker(Data.UnitCatalogEntry unit) => unit.adjacent_attack_speed_bonus <= 0
+        private static bool IsUnitAttacker(Data.UnitCatalogEntry unit) => !unit.TacticalSupport && unit.adjacent_attack_speed_bonus <= 0
             && unit.mana_generation_amount <= 0 && unit.base_damage > 0;
 
         private Text _matchTimerLabel;

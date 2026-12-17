@@ -369,10 +369,8 @@ namespace CapyMergeDefense.Data
                 }
             }
 
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (40 ETAPAS): El perfil Casual en 30 min realiza 3–5 mejoras reales (solo sobre sus 1–3 héroes desbloqueados), eliminando el pico artificial anterior de 13 mejoras.");
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (LARGO PLAZO): A los 30 días el perfil Casual supera ~25/40 etapas y desbloquea ~18/25 héroes, manteniendo contenido jugable en Capítulos 4–5 (Volcán y Eclipse) más allá del primer mes.");
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (ABSORCIÓN DE FRUTAS): La Forja de Néctar Dorado, las Reliquias mejorables (Nv. 1–10) y la Evolución Etapa V elevan la absorción de frutas al 80%–98% incluso en el día 30.");
-            report.balanceFindings.Add("SIMULACIÓN DETERMINISTA (F2P JUSTO): El jugador Sin Compras avanza de forma fluida hacia el Capítulo 4–5 en 30 días sin paywalls; las compras opcionales ahorran tiempo sin dar ventajas exclusivas.");
+            report.balanceFindings.Add("La colección estimada incluye los desbloqueos garantizados por campaña. Los retos, estrellas y adopciones pueden anticiparlos.");
+            report.balanceFindings.Add("Los fragmentos se contabilizan por héroe para una formación inicial fija. Las recompensas aleatorias se distribuyen por turno.");
             return report;
         }
 
@@ -409,23 +407,41 @@ namespace CapyMergeDefense.Data
                     1, CampaignStageCatalog.HandcraftedStageCount);
 
             long goldEarned = 0;
-            int fragmentsEarned = 2; // Starter archer shards
+            string[] squadIds = { "capi_archer", "capi_pyro", "capi_frost", "oveja_sanadora", "capi_wind_totem", "fenec" };
+            string[] squadRarities = { "Common", "Common", "Common", "Rare", "Rare", "Common" };
+            int[] shards = new int[squadIds.Length];
+            int fragmentsEarned = 0;
+            int campaignEssence = 0, campaignFruit = 0;
             for (int s = 1; s <= stagesCleared; s++)
             {
-                goldEarned += JourneyRules.FirstClearGold(s);
+                bool finale = JourneyRules.LocalStage(s) == JourneyRules.StagesPerRegion;
+                goldEarned += JourneyRules.FirstClearGold(s) + (finale ? 350 : 0);
+                campaignEssence += JourneyRules.FirstClearEssence(s);
+                campaignFruit += JourneyRules.FirstClearFruit(s) + (finale ? 18 : 0);
                 var spec = CampaignStageCatalog.Get(s);
-                fragmentsEarned += spec.FirstClearShards;
+                int featured = Array.IndexOf(squadIds, spec.FeaturedShardUnitId);
+                int bonus = spec.FirstClearShards + (s == 1 ? 2 : 0);
+                fragmentsEarned += bonus;
+                if (featured >= 0) shards[featured] += bonus;
+                for (int i = 0; i < squadIds.Length; i++)
+                {
+                    if (JourneyRules.StarterRosterStage(squadIds[i]) > s) continue;
+                    shards[i] += JourneyRules.FormationFragments(s);
+                    fragmentsEarned += JourneyRules.FormationFragments(s);
+                }
             }
+            int targeted = fragmentsEarned;
 
             // Wave gold + daily missions + offline chest scaled realistically by elapsed hours (not full day in 30 min!)
-            int fullRewardMatches = Mathf.Min(matchesPlayed, stagesCleared + days * 4);
+            int fullRewardMatches = Mathf.Min(matchesPlayed, stagesCleared + days * 3);
             int practiceMatches = Mathf.Max(0, matchesPlayed - fullRewardMatches);
             goldEarned += fullRewardMatches * 125L + practiceMatches * 45L;
             float dayFraction = Mathf.Min(1f, elapsedHours / 24f);
             float dailyScale = days > 1 ? days : dayFraction;
             goldEarned += (long)Math.Round(dailyScale * (profileIndex == 0 ? 210.0 : 440.0));
 
-            int fruitsEarned = 12 + cappedMinigameFruits + fullRewardMatches * 3 + practiceMatches * 1;
+            int replayWins = Mathf.Max(0, fullRewardMatches - stagesCleared);
+            int fruitsEarned = 12 + cappedMinigameFruits + campaignFruit + replayWins * 3 + practiceMatches;
             // Secondary objectives (+2 fruits on cleared stages >= 2)
             fruitsEarned += Mathf.Max(0, stagesCleared - 1) * (profileIndex == 3 ? 2 : 1);
             fragmentsEarned += fullRewardMatches * 2 + Mathf.FloorToInt(dailyScale * (profileIndex >= 1 ? 3f : 1.5f));
@@ -438,22 +454,19 @@ namespace CapyMergeDefense.Data
                 fragmentsEarned += 10 + Mathf.Min(days, 20) * 2;
             }
 
-            // Genuine unlocked roster count (starts at 1..3 in first 30 min, grows across 40 stages & 30 days!)
-            int unlockedCount = horizonIndex == 0
-                ? Mathf.Clamp(1 + stagesCleared, 1, 4)
-                : Mathf.Clamp(2 + Mathf.FloorToInt(stagesCleared * 0.42f) + Mathf.FloorToInt(days * 0.22f) + (optionalBuyer ? 2 : 0), 2, 25);
-
-            int activeSquadSize = Mathf.Clamp(unlockedCount, 1, 6);
+            int unlockedCount = JourneyRules.GuaranteedRosterSize(stagesCleared + 1);
+            int activeSquadSize = Mathf.Clamp(unlockedCount, 1, squadIds.Length);
+            for (int i = 0; i < activeSquadSize; i++) shards[i] += replayWins;
+            for (int i = 0; i < fragmentsEarned - targeted; i++) shards[i % activeSquadSize]++;
+            fragmentsEarned += replayWins * activeSquadSize;
 
             long goldAvail = goldEarned;
             int fruitAvail = fruitsEarned;
-            int fragAvail = fragmentsEarned;
-            int essencesAvail = (stagesCleared / 4) * 2 + (days / 3) * 2 + (optionalBuyer && days >= 3 ? 4 : 0);
+            int essencesAvail = campaignEssence + (days / 3) * 2 + (optionalBuyer && days >= 3 ? 4 : 0);
             int nectarAvail = 0;
 
             int[] unitLevels = new int[activeSquadSize];
             int[] unitEvos = new int[activeSquadSize];
-            string[] squadRarities = { "Common", "Common", "Rare", "Rare", "Epic", "Legendary" };
             for (int i = 0; i < activeSquadSize; i++) unitLevels[i] = 1;
 
             int heroLevelUpgrades = 0;
@@ -496,10 +509,10 @@ namespace CapyMergeDefense.Data
                         int eFruit = PlayerProgression.EvolutionFruitCost(evo, rar);
                         int eEss = PlayerProgression.EvolutionEssenceCost(evo, rar);
                         int eNectar = PlayerProgression.EvolutionNectarCost(evo, rar);
-                        if (goldAvail >= eGold && fragAvail >= eFrag && fruitAvail >= eFruit && essencesAvail >= eEss && nectarAvail >= eNectar)
+                        if (goldAvail >= eGold && shards[u] >= eFrag && fruitAvail >= eFruit && essencesAvail >= eEss && nectarAvail >= eNectar)
                         {
                             goldAvail -= eGold;
-                            fragAvail -= eFrag;
+                            shards[u] -= eFrag;
                             fruitAvail -= eFruit;
                             essencesAvail -= eEss;
                             nectarAvail -= eNectar;
@@ -514,10 +527,10 @@ namespace CapyMergeDefense.Data
                         long uGold = PlayerProgression.GoldCost(lv, rar);
                         int uFrag = PlayerProgression.FragmentCost(lv, rar);
                         int uFruit = PlayerProgression.FruitCost(lv, rar);
-                        if (goldAvail >= uGold && fragAvail >= uFrag && fruitAvail >= uFruit)
+                        if (goldAvail >= uGold && shards[u] >= uFrag && fruitAvail >= uFruit)
                         {
                             goldAvail -= uGold;
-                            fragAvail -= uFrag;
+                            shards[u] -= uFrag;
                             fruitAvail -= uFruit;
                             unitLevels[u]++;
                             heroLevelUpgrades++;

@@ -6,6 +6,88 @@ namespace CapyMergeDefense.Tests.EditMode
     public sealed class CampaignPacingTests
     {
         [Test]
+        public void CampaignGrantsEveryDefenderEvenWithoutStarsOrGems()
+        {
+            var profile = new PlayerSavePayload { chapter = 1 };
+            var json = UnityEngine.Resources.Load<UnityEngine.TextAsset>("CapyData/units_catalog").text;
+            var catalog = UnityEngine.JsonUtility.FromJson<UnitCatalog>(json);
+            Assert.AreEqual(catalog.units.Length, JourneyRules.CampaignRoster.Length);
+            foreach (var card in catalog.units)
+            {
+                int stage = JourneyRules.StarterRosterStage(card.unit_id);
+                Assert.That(stage, Is.InRange(1, 40), card.unit_id);
+                profile.chapter = stage;
+                Assert.IsTrue(JourneyRules.Owns(profile, card), card.unit_id);
+                if (stage == 1) continue;
+                profile.chapter = 1;
+                Assert.IsFalse(JourneyRules.Owns(profile, card), card.unit_id);
+                int threshold = JourneyRules.AdoptionFragments(card.rarity);
+                PlayerProgression.AddFragments(profile, card.unit_id, threshold - 1);
+                Assert.IsFalse(JourneyRules.Owns(profile, card), card.unit_id);
+                PlayerProgression.AddFragments(profile, card.unit_id, 1);
+                Assert.IsTrue(JourneyRules.Owns(profile, card), card.unit_id);
+            }
+            Assert.AreEqual(1, JourneyRules.GuaranteedRosterSize(1));
+        }
+
+        [Test]
+        public void EachRarityHasDistinctCostsAndEvolutionSpendsExactlyThePreview()
+        {
+            long lastGold = 0;
+            foreach (string rarity in new[] { "Common", "Rare", "Epic", "Legendary", "Mythic" })
+            {
+                Assert.Greater(PlayerProgression.GoldCost(10, rarity), lastGold);
+                lastGold = PlayerProgression.GoldCost(10, rarity);
+                for (int s = 0; s < PlayerProgression.MaxEvolutionStage; s++)
+                {
+                    var profile = new PlayerSavePayload { gold = PlayerProgression.EvolutionGoldCost(s, rarity) };
+                    profile.journey.food = PlayerProgression.EvolutionFruitCost(s, rarity);
+                    profile.evolutionEssence = PlayerProgression.EvolutionEssenceCost(s, rarity);
+                    profile.commercial ??= new CommercialProgress();
+                    profile.commercial.ascensionNectar = PlayerProgression.EvolutionNectarCost(s, rarity);
+                    var hero = new UnitProgress { unitId = "fixture", level = PlayerProgression.EvolutionRequiredLevel(s),
+                        fragments = PlayerProgression.EvolutionFragmentCost(s, rarity) - 1, evolutionStage = s };
+                    profile.units.Add(hero);
+                    Assert.IsFalse(PlayerProgression.TryEvolve(profile, hero.unitId, rarity));
+                    hero.fragments++;
+                    Assert.IsTrue(PlayerProgression.TryEvolve(profile, hero.unitId, rarity));
+                    Assert.AreEqual(s + 1, hero.evolutionStage);
+                    Assert.AreEqual(0L, profile.gold);
+                    Assert.AreEqual(0, hero.fragments);
+                    Assert.AreEqual(0, profile.journey.food);
+                    Assert.AreEqual(0, profile.evolutionEssence);
+                    Assert.AreEqual(0, profile.commercial.ascensionNectar);
+                }
+            }
+        }
+
+        [Test]
+        public void EnemyHealthRisesWithoutLateGameSpikes()
+        {
+            float previous = Combat.WaveSpawnerAndPath.OpeningHp(1);
+            for (int stage = 2; stage <= 320; stage++)
+            {
+                float hp = Combat.WaveSpawnerAndPath.OpeningHp(stage);
+                Assert.Greater(hp, previous);
+                Assert.LessOrEqual(hp / previous, stage <= 8 ? 1.14f : 1.06f);
+                previous = hp;
+            }
+        }
+
+        [Test]
+        public void EvolutionIncreasesPowerWithoutRunawaySupport()
+        {
+            for (int stage = 1; stage <= PlayerProgression.MaxEvolutionStage; stage++)
+            {
+                float ratio = PlayerProgression.EvolutionPowerMultiplier(stage) / PlayerProgression.EvolutionPowerMultiplier(stage - 1);
+                Assert.That(ratio, Is.InRange(1.10f, 1.18f));
+                Assert.Greater(PlayerProgression.DefenderMaxHealthBonus(1, stage), PlayerProgression.DefenderMaxHealthBonus(1, stage - 1));
+            }
+            Assert.Less(PlayerProgression.SupportAuraMultiplier(100, 4), 2f);
+            Assert.Less(PlayerProgression.ManaGenerationMultiplier(100, 4), 2.5f);
+        }
+
+        [Test]
         public void RegionsTeachTheirBiomeBeforeTheFinale()
         {
             int previousPower = 0;
@@ -44,6 +126,7 @@ namespace CapyMergeDefense.Tests.EditMode
         [TestCase("Rare")]
         [TestCase("Epic")]
         [TestCase("Legendary")]
+        [TestCase("Mythic")]
         public void HeroCostsStayGradualAndOnlySpendOnSuccessfulUpgrades(string rarity)
         {
             var profile = new PlayerSavePayload { gold = 50 };

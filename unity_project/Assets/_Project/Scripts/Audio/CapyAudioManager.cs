@@ -251,6 +251,9 @@ namespace CapyMergeDefense.Audio
         {
             string clip = unitId switch
             {
+                "oveja_sanadora" => "sfx_firefly_catch",
+                "garza_cartografa" => "sfx_fruit_link",
+                "salamandra_cristal" => "sfx_frost_cast",
                 "capi_archer" or "coati" => "sfx_bow_shoot",
                 "capi_pyro" or "fenec" or "iguana" or "erizo" => "sfx_fire_cast",
                 "capi_frost" or "nutria_marina" or "liebre_artica" or "buho_nival" or "ajolote" => "sfx_frost_cast",

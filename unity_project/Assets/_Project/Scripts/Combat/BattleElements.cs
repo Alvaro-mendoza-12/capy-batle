@@ -9,7 +9,7 @@ namespace CapyMergeDefense.Combat
             "capi_pyro" or "capi_solar_valkyrie" => BattleElement.Fire,
             "capi_frost" or "capi_alchemist" => BattleElement.Water,
             "capi_lightning" => BattleElement.Lightning,
-            "capi_seismic_golem" => BattleElement.Stone,
+            "capi_seismic_golem" or "salamandra_cristal" => BattleElement.Stone,
             _ => BattleElement.Nature
         };
 

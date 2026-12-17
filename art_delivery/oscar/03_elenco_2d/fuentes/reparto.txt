@@ -1,0 +1,50 @@
+capi_archer capy d98a49 719344 archer hoja Flecha de bambú
+capi_pyro capy de914b b33e2c fruit fuego Yuzu ígneo
+capi_frost capy c78958 427bbe star hielo Cristal de escarcha
+fenec fox f4be67 c35d31 fire fuego Ascuas gemelas
+liebre_artica hare d9e5ef 527eaf shard hielo Agujas de hielo
+coati coati bc7443 718442 crossbow hoja Virote de huerto
+brasa capy e39950 c44131 lamp fuego Estallido
+capi_wind_totem capy d89856 428b74 chime viento Acorde del Junco
+capi_alchemist capy c28952 765497 bottle mana Destilación de maná
+nutria_marina otter 995540 3387ae paddle agua Ola de marea
+panda_rojo red dc6333 689144 leaf hoja Hojas cortantes
+mapache raccoon 898490 7a526c bottle hoja Infusión de maná
+iguana lizard 82b957 c2543d fan fuego Abanico de fuego
+tortuga turtle 93b86b 337e86 jar agua Reserva del río
+erizo hedgehog be895f 405182 lamp luz Orbe del farol
+cefiro capy d59760 428b5c spiral viento Impulso
+oveja_sanadora sheep f4e3bd 5383b4 bell cura Toque de Campana
+capi_lightning capy c4884b 425998 fork rayo Descarga encadenada
+capi_seismic_golem golem 918d81 68764b fist roca Golpe sísmico
+armadillo armadillo bd8660 9a5446 shield roca Choque de placas
+colibri bird 32b9a3 4361a0 prism luz Destello prismático
+tejon badger 88858d 4a5474 hammer rayo Martillo del trueno
+bisonte bison 8e4932 9a4035 stomp roca Pisotón del centinela
+buho_nival owl e9e5d5 6278a6 shard hielo Escarcha nival
+capi_solar_valkyrie capy eda453 b64e31 spear luz Tajo solar
+ajolote axolotl ff9aa7 419dad jar agua Ola termal
+lince lynx e9a651 664b89 spark rayo Chispa de tormenta
+panda_gigante panda e4daca 518674 hammer roca Onda de piedra
+garza_cartografa heron d8ebe5 376c86 compass viento Ruta de tinta
+salamandra_cristal newt 545066 974658 crystal cristal Protección del cristal
+mascot capy df9653 c18a30 mail luz Saludo del cartero
+enemy_Bandit raccoon 857687 9b3840 club roca Asalto al molino
+enemy_Scout fox c06b42 984048 dash viento Esprint
+enemy_Tank turtle 819953 616078 shield roca Coraza de cantera
+enemy_Moth moth c794e1 634b81 spark rayo Vendaval
+enemy_Slinger otter a66845 933d56 sling roca Disparo de honda
+enemy_Guard badger 898690 8e3443 banner cura Reunir la tropa
+enemy_AshShaman lizard b86941 923f35 fire fuego Escudo de ceniza
+enemy_VoidStalker lynx 554471 483267 crystal sombra Fase espectral
+enemy_QueenStride croc 81a451 7d4234 roar barro Rugido del fango
+enemy_ObsidianColossus golem 605675 423950 fist sombra Terremoto
+enemy_VenomHydra hydra 6aaf64 365b54 roar hoja Enjambre del manglar
+enemy_MagmaEmperor demon 9a4741 673039 hammer fuego Ola piroclástica
+enemy_EclipseSovereign shade 615785 422d69 crystal sombra Eclipse drenador
+enemy_Pato duck f2d161 923c39 roar agua Graznido
+enemy_Caracol snail e9ab73 477858 shell roca Refugio de bronce
+enemy_Anguila eel 4daaa1 336787 dash agua Salto de compuerta
+enemy_GlacierFox fox c9e2ed 566499 dash hielo Carrera glacial
+enemy_FernGecko lizard 8dc35b 306942 club hoja Emboscada
+enemy_DuneArmadillo armadillo c8925b a96343 dash roca Carrera de arena

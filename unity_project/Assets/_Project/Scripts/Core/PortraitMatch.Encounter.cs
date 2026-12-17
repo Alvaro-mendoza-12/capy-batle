@@ -5,9 +5,9 @@ namespace CapyMergeDefense.Core
 {
     public sealed partial class PortraitMatch
     {
-        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen, AshShaman, VoidStalker }
+        internal enum EnemyKind { Bandit, Scout, Tank, Flyer, Slinger, Elite, Queen, AshShaman, VoidStalker, Pato, Caracol, Anguila }
 
-        private readonly Texture2D[][] _enemyArt = new Texture2D[9][];
+        private readonly Texture2D[][] _enemyArt = new Texture2D[System.Enum.GetValues(typeof(EnemyKind)).Length][];
         private const float BossRoarWindup = 1.65f;
         private readonly SparkParticle[] _sparks = new SparkParticle[42];
         private RectTransform _cue;
@@ -44,6 +44,13 @@ namespace CapyMergeDefense.Core
         internal static EnemyKind SelectCampaignEnemy(int stage, int wave, int threatWave, int beat, bool boss)
         {
             if (boss) return EnemyKind.Queen;
+            if (stage >= 2 && wave >= 2 && beat % 8 == 1)
+            {
+                int biome = (Data.JourneyRules.Region(stage) - 1) % 5;
+                if (biome == 0) return EnemyKind.Pato;
+                if (biome == 2) return EnemyKind.Caracol;
+                if (biome == 3 && Data.JourneyRules.UsesTwoTowers(stage)) return EnemyKind.Anguila;
+            }
             if (stage >= 33 && wave >= 2 && beat % 5 == 4) return EnemyKind.VoidStalker;
             if (stage >= 25 && wave >= 2 && beat % 6 == 3) return EnemyKind.AshShaman;
             if (stage >= 2 && wave >= 2)
@@ -58,11 +65,15 @@ namespace CapyMergeDefense.Core
                         2 => EnemyKind.Slinger,
                         3 => EnemyKind.AshShaman,
                         4 => EnemyKind.VoidStalker,
-                        _ => wave >= 3 ? EnemyKind.Flyer : EnemyKind.Scout
+                        _ => stage >= 3 && wave >= 3 ? EnemyKind.Flyer : EnemyKind.Scout
                     };
                 }
             }
-            return SelectEnemy(threatWave, beat, false);
+            // The generic survival director unlocks by wave. Campaign lessons also
+            // require the corresponding region, even on its longest finales.
+            int ceiling = stage < 2 ? 1 : stage < 3 ? 2 : stage < 5 ? 4 :
+                stage < 25 ? 8 : stage < 33 ? 11 : 12;
+            return SelectEnemy(Mathf.Min(threatWave, ceiling), beat, false);
         }
 
         private bool BossEntersOnThisSpawn => IsBossWave &&
@@ -85,13 +96,16 @@ namespace CapyMergeDefense.Core
         {
             return kind switch
             {
-                EnemyKind.Scout => (.64f, 1.44f, 128),
-                EnemyKind.Tank => (1.40f, .72f, 151),
-                EnemyKind.Flyer => (.76f, 1.20f, 137),
-                EnemyKind.Slinger => (.91f, .96f, 145),
-                EnemyKind.Elite => (1.57f, .81f, 162),
-                EnemyKind.AshShaman => (1.28f, .88f, 156),
-                EnemyKind.VoidStalker => (1.06f, 1.32f, 148),
+                EnemyKind.Pato => (.61f, .94f, 130),
+                EnemyKind.Caracol => (1.27f, .76f, 146),
+                EnemyKind.Anguila => (.88f, 1.12f, 147),
+                EnemyKind.Scout => (.65f, 1.36f, 128),
+                EnemyKind.Tank => (1.32f, .73f, 151),
+                EnemyKind.Flyer => (.78f, 1.18f, 137),
+                EnemyKind.Slinger => (.86f, .95f, 145),
+                EnemyKind.Elite => (1.46f, .82f, 162),
+                EnemyKind.AshShaman => (1.16f, .89f, 156),
+                EnemyKind.VoidStalker => (.99f, 1.22f, 148),
                 EnemyKind.Queen => (1, .65f, 247),
                 _ => (1, 1, 134)
             };
@@ -109,6 +123,9 @@ namespace CapyMergeDefense.Core
 
         private static string EnemyArtName(EnemyKind kind) => kind switch
         {
+                EnemyKind.Pato => "Pato",
+                EnemyKind.Caracol => "Caracol",
+                EnemyKind.Anguila => "Anguila",
                 EnemyKind.Scout => "Scout",
                 EnemyKind.Tank => "Tank",
                 EnemyKind.Flyer => "Moth",
@@ -123,16 +140,81 @@ namespace CapyMergeDefense.Core
         private Texture2D[] EnemyArt(EnemyKind kind)
         {
             if (_enemyArt[(int)kind] != null) return _enemyArt[(int)kind];
-            Texture2D portrait = StoryImage("Enemies/" + EnemyArtName(kind));
+            Texture2D portrait = _stripLib.Get("enemy_" + (kind == EnemyKind.Queen ? "QueenStride" : EnemyArtName(kind)))?.Texture
+                ?? StoryImage("Enemies/" + EnemyArtName(kind));
             if (portrait == null && kind == EnemyKind.Elite) portrait = StoryImage("Enemies/Tank");
             _enemyArt[(int)kind] = portrait != null ? new[] { portrait } :
                 ArtFor(kind == EnemyKind.Queen ? "obsidian_caiman" : "marsh_bandit").Idle;
             return _enemyArt[(int)kind];
         }
 
+        private void AdvanceRiverAction(EnemyView view, float delta)
+        {
+            var actor = view.Enemy;
+            Vector2 at = (Vector2)actor.transform.position * 100;
+            bool eel = view.Kind == EnemyKind.Anguila;
+            bool snail = view.Kind == EnemyKind.Caracol;
+            if (!view.Raged)
+            {
+                if (!actor.IsTargetable || actor.stunTimer > 0 || actor.PathProgress < (snail || eel ? .45f : .23f)) return;
+                if (eel && (!TwoTowers || (uint)actor.Lane > 1)) return;
+                view.Raged = true;
+                view.ActionDelay = snail ? 1.35f : eel ? .85f : .4f;
+                actor.HoldPosition = snail || eel;
+                if (snail) actor.damageReduction = .5f;
+                if (eel)
+                {
+                    var destination = TowerTrails[1 - actor.Lane];
+                    Vector2 exit = (Vector2)Vector3.Lerp(destination[0], destination[1], actor.PathProgress) * 100;
+                    SpawnRingBurst(exit, NovvinAqua, 128, view.ActionDelay);
+                    StageBurst(exit, Cream, 8);
+                }
+                SpawnRingBurst(at, snail ? GoldStar : NovvinAqua, 128, view.ActionDelay);
+                return;
+            }
+            if (view.ActionDelay <= 0) return;
+            if (eel && actor.CancelJump)
+            {
+                actor.HoldPosition = false;
+                view.ActionAt = -10f;
+                view.ActionDelay = 0;
+                SpawnFloatingText(at, "Salto cancelado", Cream, 23, .65f, 1f);
+                return;
+            }
+            if (!snail && actor.stunTimer > 0) return;
+            view.ActionDelay -= delta;
+            if (view.ActionDelay > 0) return;
+            actor.HoldPosition = false;
+            if (snail) actor.damageReduction = 0;
+            else if (eel)
+            {
+                int lane = 1 - actor.Lane;
+                actor.CrossToTower(TowerTrails[lane], lane);
+                StageBurst((Vector2)actor.transform.position * 100, NovvinAqua, 10);
+            }
+            else
+            {
+                int count = 0;
+                SpawnRingBurst(at, NovvinAqua, 420, .4f);
+                foreach (var ally in _targets)
+                {
+                    if (ally == actor || ally.isBoss || !ally.IsTargetable ||
+                        (ally.transform.position - actor.transform.position).sqrMagnitude > 2.1f * 2.1f) continue;
+                    ally.RallySeconds = 2;
+                    StageBurst((Vector2)ally.transform.position * 100, NovvinAqua, 5);
+                    if (++count == 3) break;
+                }
+            }
+        }
+
         private void AdvanceEnemyAction(EnemyView view, float delta)
         {
-            if (view.Enemy.isBoss && !view.Raged && view.Enemy.currentHp <= view.Enemy.maxHp * .5f)
+            if (view.Kind is EnemyKind.Pato or EnemyKind.Caracol or EnemyKind.Anguila)
+            {
+                AdvanceRiverAction(view, delta);
+                return;
+            }
+            if (view.Enemy.isBoss && view.Enemy.bossArchetype == 0 && !view.Raged && view.Enemy.currentHp <= view.Enemy.maxHp * .5f)
             {
                 view.Raged = true;
                 view.Enemy.baseSpeed *= 1.23f;
@@ -145,10 +227,10 @@ namespace CapyMergeDefense.Core
 
             // Specialized Enemy Behavior 1: Fast Scout Sprint Burst at <= 75% HP (cancelled by Frost slow!)
             if (view.Kind == EnemyKind.Scout && !view.Raged && (_mode != DefenseMode.Campaign || _routeLevel >= 2 || _wave.currentWave >= 2) &&
-                view.Enemy.currentHp <= view.Enemy.maxHp * 0.75f && view.Enemy.slowTimer <= 0f)
+                view.Enemy.currentHp <= view.Enemy.maxHp * 0.75f && view.Enemy.stunTimer <= 0 && view.Enemy.slowTimer <= 0f)
             {
                 view.Raged = true;
-                view.Enemy.baseSpeed *= 1.24f;
+                view.Enemy.baseSpeed *= 1.18f;
                 Vector2 pos = (Vector2)view.Enemy.transform.localPosition * 100f;
                 StageBurst(pos, GoldStar, 6);
                 SpawnFloatingText(pos + Vector2.up * 34f, "¡Esprint!", GoldStar, 22, 0.55f, 1.05f);
@@ -168,7 +250,7 @@ namespace CapyMergeDefense.Core
                         if (other == null || other == view || !other.Enemy.gameObject.activeSelf || other.Enemy.isBoss) continue;
                         if ((other.Enemy.transform.position - originPos).sqrMagnitude <= 2.2f * 2.2f)
                         {
-                            other.Enemy.currentHp = Mathf.Min(other.Enemy.maxHp, other.Enemy.currentHp + other.Enemy.maxHp * 0.08f);
+                            other.Enemy.currentHp = Mathf.Min(other.Enemy.maxHp, other.Enemy.currentHp + other.Enemy.maxHp * 0.06f);
                             rallied++;
                         }
                     }
@@ -196,7 +278,7 @@ namespace CapyMergeDefense.Core
                         if (other == null || other == view || !other.Enemy.gameObject.activeSelf || other.Enemy.isBoss) continue;
                         if ((other.Enemy.transform.position - originPos).sqrMagnitude <= 2.4f * 2.4f && other.Enemy.shieldHp <= 0f)
                         {
-                            other.Enemy.SetShield(other.Enemy.maxHp * 0.14f);
+                            other.Enemy.SetShield(other.Enemy.maxHp * 0.12f);
                             shielded++;
                             if (shielded >= 2) break;
                         }

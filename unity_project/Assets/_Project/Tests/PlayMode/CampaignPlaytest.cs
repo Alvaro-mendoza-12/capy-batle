@@ -469,7 +469,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsNotNull(mascotPlay);
             Assert.AreEqual(4, mascotPlay.FrameCount);
             Assert.IsNotNull(banditWalk);
-            Assert.AreEqual(4, banditWalk.FrameCount);
+            Assert.AreEqual(8, banditWalk.FrameCount);
 
             // Verify studio WAV clips load cleanly
             Assert.IsNotNull(Resources.Load<AudioClip>("CapyAudio/bgm_refuge"));
@@ -978,8 +978,8 @@ namespace CapyMergeDefense.Tests.PlayMode
                         .FirstOrDefault(art => art.texture?.name == "enemy_QueenStride_walk");
                     if (sprite != null) bossFrames.Add(sprite.uvRect);
                     var roar = _root.GetComponentsInChildren<RawImage>()
-                        .FirstOrDefault(art => art.texture?.name == "enemy_QueenStride_roar");
-                    if (roar != null)
+                        .FirstOrDefault(art => art.texture?.name == "enemy_QueenStride_attack");
+                    if (roar != null && _root.GetComponentsInChildren<RectTransform>().Any(t => t.name == "Telegrafiado jefe"))
                     {
                         Assert.IsTrue(sawEscorts);
                         Assert.GreaterOrEqual(bossFrames.Count, 6);
@@ -1124,17 +1124,47 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
-        public void CollectionContainsTwentyFiveAnimatedCombatants()
+        public void CampaignReservesAdvancedThreatsForTheirRegion()
+        {
+            for (int stage = 1; stage <= 33; ++stage)
+            for (int wave = 1; wave <= JourneyRules.StageWaves(stage); ++wave)
+            for (int beat = 0; beat < 40; ++beat)
+            {
+                var kind = PortraitMatch.SelectCampaignEnemy(stage, wave, wave + 6, beat, false);
+                if (stage < 25) Assert.AreNotEqual(PortraitMatch.EnemyKind.AshShaman, kind);
+                if (stage < 33) Assert.AreNotEqual(PortraitMatch.EnemyKind.VoidStalker, kind);
+                if (kind == PortraitMatch.EnemyKind.Anguila) Assert.IsTrue(JourneyRules.UsesTwoTowers(stage));
+            }
+            Assert.AreEqual(PortraitMatch.EnemyKind.AshShaman, PortraitMatch.SelectCampaignEnemy(25, 2, 2, 3, false));
+            Assert.AreEqual(PortraitMatch.EnemyKind.VoidStalker, PortraitMatch.SelectCampaignEnemy(33, 2, 2, 4, false));
+        }
+
+        [Test]
+        public void CollectionContainsAllCampaignCostumesAndActions()
         {
             var catalog = JsonUtility.FromJson<UnitCatalog>(Resources.Load<TextAsset>("CapyData/units_catalog").text);
-            Assert.AreEqual(25, catalog.units.Length);
-            Assert.AreEqual(25, catalog.units.Select(unit => unit.unit_id).Distinct().Count());
+            Assert.AreEqual(28, catalog.units.Length);
+            Assert.AreEqual(28, catalog.units.Select(unit => unit.unit_id).Distinct().Count());
             var strips = new Animation.FrameStripLibrary();
-            foreach (var unit in catalog.units.Where(unit => unit.unlock_chapter > 0))
+            foreach (string id in catalog.units.Select(u => u.unit_id).Concat(new[] { "brasa", "cefiro", "mascot" }))
+            foreach (string form in new[] { "", "_evo2", "_evo3", "_evo4" })
             {
-                var strip = strips.Get(unit.unit_id + "_attack");
-                Assert.That(strip?.FrameCount, Is.EqualTo(4), unit.unit_id);
-                Assert.IsNotNull(Resources.Load<Texture2D>("CapyStory/Heroes/" + unit.unit_id), unit.unit_id);
+                string key = id + form;
+                Assert.IsNotNull(Resources.Load<Texture2D>("Flight/Oscar/" + key), key);
+                foreach (string suffix in new[] { "_idle", "_attack" })
+                {
+                    var strip = strips.Get(key + suffix);
+                    Assert.That(strip?.FrameCount, Is.EqualTo(6), key + suffix);
+                    Assert.IsTrue(strip.PixelArt, key);
+                }
+            }
+            foreach (string id in new[] { "Bandit", "Scout", "Guard", "Slinger", "Moth", "Tank", "AshShaman",
+                "VoidStalker", "QueenStride", "ObsidianColossus", "VenomHydra", "MagmaEmperor", "EclipseSovereign",
+                "GlacierFox", "FernGecko", "DuneArmadillo", "Pato", "Caracol", "Anguila" })
+            {
+                Assert.AreEqual(8, strips.Get("enemy_" + id + "_walk")?.FrameCount, id);
+                Assert.AreEqual(6, strips.Get("enemy_" + id + "_idle")?.FrameCount, id);
+                Assert.AreEqual(6, strips.Get("enemy_" + id + "_attack")?.FrameCount, id);
             }
         }
 

@@ -196,6 +196,9 @@ namespace CapyMergeDefense.Core
         {
             Texture2D tex = role switch
             {
+                "oveja_sanadora" => V2Tex("VFX/ProjSolar"),
+                "garza_cartografa" => V2Tex("VFX/ProjArrow"),
+                "salamandra_cristal" => V2Tex("VFX/ProjFrost"),
                 "capi_archer" => V2Tex("VFX/ProjArrow"),
                 "capi_pyro" => V2Tex("VFX/ProjFire"),
                 "capi_frost" => V2Tex("VFX/ProjFrost"),
@@ -210,6 +213,9 @@ namespace CapyMergeDefense.Core
             {
                 effect.Image.color = role switch
                 {
+                    "oveja_sanadora" => Cream,
+                    "garza_cartografa" => Lilac,
+                    "salamandra_cristal" => NovvinAqua,
                     "capi_wind_totem" => NovvinAqua,
                     "capi_alchemist" => Mint,
                     _ => Color.white
@@ -227,6 +233,9 @@ namespace CapyMergeDefense.Core
                 {
                     "capi_pyro" => Copper,
                     "capi_frost" => NovvinAqua,
+                    "oveja_sanadora" => Cream,
+                    "garza_cartografa" => Lilac,
+                    "salamandra_cristal" => NovvinAqua,
                     "capi_wind_totem" => NovvinAqua,
                     "capi_alchemist" => Mint,
                     "capi_lightning" => GoldStar,

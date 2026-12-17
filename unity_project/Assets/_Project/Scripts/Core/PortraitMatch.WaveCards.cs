@@ -142,7 +142,7 @@ namespace CapyMergeDefense.Core
             {
                 "Rare" => 15,
                 "Epic" => 22,
-                "Legendary" => 30,
+                "Legendary" or "Mythic" => 30,
                 _ => 10
             };
             int deployEscalation = _economy != null ? Mathf.Max(0, _economy.summonsInMatch) * 4 : 0;
@@ -182,7 +182,7 @@ namespace CapyMergeDefense.Core
             foreach (UnitCatalogEntry u in _battleLineup)
             {
                 if (guaranteeAttacker && !IsUnitAttacker(u)) continue;
-                if (u.rarity == desiredRarity) pool.Add(u);
+                if (u.rarity == desiredRarity || (desiredRarity == "Legendary" && u.rarity == "Mythic")) pool.Add(u);
             }
             if (pool.Count == 0)
             {
@@ -225,7 +225,7 @@ namespace CapyMergeDefense.Core
             card.NameLabel.text = ShortHeroName(unitId);
             card.RarityTag.text = RarityEs(entry?.rarity);
             card.RarityTag.color = RarityColor(entry?.rarity);
-            bool premium = entry != null && (entry.rarity == "Epic" || entry.rarity == "Legendary");
+            bool premium = entry != null && (entry.rarity is "Epic" or "Legendary" or "Mythic");
             Sprite frame = V2NineSlice(premium ? "CardFrameEpic" : "CardFrameCommon", new Vector4(48, 48, 48, 48));
             if (frame != null) card.FrameImage.sprite = frame;
         }
