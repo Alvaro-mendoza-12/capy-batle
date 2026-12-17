@@ -61,7 +61,8 @@ namespace CapyMergeDefense.Core
         private Text ResourceChip(string name, Transform parent, Vector2 position, float width, Sigil sigil, Color accent)
         {
             var chip = FramedPlate(name, parent, position, new Vector2(width, 82), Ink, NovvinAqua);
-            AddSigil(chip, sigil, new Vector2(-width * .5f + 46, 0), 58, accent);
+            if (sigil == Sigil.Spark) _vial = FlightIcon(chip,15,new Vector2(-width * .5f + 46,0),64);
+            else AddSigil(chip, sigil, new Vector2(-width * .5f + 46, 0), 58, accent);
             var lbl = Label(name, chip, "", new Vector2(24, 1), new Vector2(width - 96, 68), 40, Cream, true);
             AddLabelOutline(lbl, PlumInk, 2);
             return lbl;
@@ -139,24 +140,23 @@ namespace CapyMergeDefense.Core
             {
                 const int size = 100;
                 var paint = new Color32[size * size];
-                Color32 border = new Color32(74, 74, 57, 255);
-                Color32 shade = new Color32(126, 139, 95, 255);
-                Color32 rim = new Color32(210, 212, 153, 255);
-                Color32 surface = new Color32(167, 187, 122, 255);
+                Color32 border = new Color32(11, 56, 70, 255);
+                Color32 shade = new Color32(19, 74, 83, 255);
+                Color32 rim = new Color32(148, 230, 203, 255);
+                Color32 surface = new Color32(31, 97, 107, 255);
                 for (int y = 0; y < size; y++)
                 {
                     for (int x = 0; x < size; x++)
                     {
                         float dx = (x + .5f) / (size * .5f) - 1;
                         float dy = (y + .5f) / (size * .5f) - 1;
-                        float angle = Mathf.Atan2(dy, dx);
-                        float height = Mathf.Sqrt(dx * dx + dy * dy) - .037f * Mathf.Cos(angle * 7 + .8f);
+                        float height = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy) + Mathf.Abs(dx)*.46f);
                         paint[y * size + x] = height switch
                         {
                             > .96f => new Color32(0, 0, 0, 0),
                             > .91f => border,
                             > .82f => dy > -.36f ? rim : shade,
-                            _ => (x * 5 + y * 3) % 53 == 0 ? shade : surface
+                            _ => surface
                         };
                     }
                 }
@@ -164,10 +164,9 @@ namespace CapyMergeDefense.Core
                 _runeStone.SetPixels32(paint);
                 _runeStone.Apply(false, true);
             }
-            Texture2D stoneTex = V2Tex("UI/PedestalStoneV4") ?? _runeStone;
-            var stoneImg = AddArt(Rect("Piedra de colocación", slot, new Vector2(0, -10), new Vector2(164, 118)), stoneTex, new Color(1f, 1f, 1f, 0.96f));
+            var stoneImg = AddArt(Rect("Piedra de colocación", slot, new Vector2(0, -8), new Vector2(153, 106)), _runeStone, new Color(1f, 1f, 1f, 0.92f));
             _seatStones.Add(stoneImg);
-            AddSigil(slot, Sigil.Spark, new Vector2(0, -16), 30, new Color(0.92f, 0.98f, 0.95f, 0.30f));
+            Label("Puesto",slot,"+", new Vector2(0,-10), new Vector2(54,58),38,new Color(1,1,1,.52f),true);
         }
 
         private RawImage GroundShadow(Transform parent, float width)

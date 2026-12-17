@@ -272,8 +272,6 @@ namespace CapyMergeDefense.Data
             PlayerSavePayload winner = cloudScore > localScore ? cloud : local;
             PlayerSavePayload other = winner == cloud ? local : cloud;
 
-            OrchardWheelReceipt.Merge(winner, other);
-
             // 1. Campaign chapter, currencies & progression counters
             winner.chapter = Math.Max(winner.chapter, other.chapter);
             winner.evolutionEssence = Math.Max(winner.evolutionEssence, other.evolutionEssence);
@@ -339,13 +337,12 @@ namespace CapyMergeDefense.Data
                         var dst = winner.journey.scores.Find(x => x != null && x.number == st.number);
                         if (dst == null)
                         {
-                            winner.journey.scores.Add(new StageScore { number = st.number, waves = st.waves, stars = st.stars, bestSeconds = st.bestSeconds, tacticRewardClaimed = st.tacticRewardClaimed });
+                            winner.journey.scores.Add(new StageScore { number = st.number, waves = st.waves, stars = st.stars, bestSeconds = st.bestSeconds });
                         }
                         else
                         {
                             dst.waves = Math.Max(dst.waves, st.waves);
                             dst.stars = Math.Max(dst.stars, st.stars);
-                            dst.tacticRewardClaimed |= st.tacticRewardClaimed;
                             if (st.bestSeconds > 0 && (dst.bestSeconds <= 0 || st.bestSeconds < dst.bestSeconds))
                                 dst.bestSeconds = st.bestSeconds;
                         }
@@ -421,6 +418,13 @@ namespace CapyMergeDefense.Data
                     if (revoked == "pack_welcome_099" && !entitlements.welcomePackPurchased)
                         profile.welcomePackPurchased = false;
                 }
+            }
+            if (entitlements.activeReceiptHashes != null)
+            {
+                profile.deliveredPlayReceipts ??= new List<string>();
+                foreach (string hash in entitlements.activeReceiptHashes)
+                    if (!string.IsNullOrEmpty(hash) && !profile.deliveredPlayReceipts.Contains(hash))
+                        profile.deliveredPlayReceipts.Add(hash);
             }
             return profile;
         }

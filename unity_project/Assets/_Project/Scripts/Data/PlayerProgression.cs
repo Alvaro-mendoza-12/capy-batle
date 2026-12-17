@@ -48,10 +48,15 @@ namespace CapyMergeDefense.Data
 
         public static long GoldCost(int level, string rarity = "Common")
         {
-            int lv = Mathf.Max(1, level);
+            int lv = Mathf.Clamp(level, 1, MaxLevel);
             if (lv == 1) return 50L;
-            float scale = RarityResourceScale(rarity);
-            return (long)Math.Ceiling(50.0 * Math.Pow(1.13, lv - 1) * scale);
+            // Preserve the original prices through the last evolution unlock.
+            // Then grow the increment gradually instead of compounding 13% to level 100.
+            const int transitionLevel = 15;
+            int extra = Mathf.Max(0, lv - transitionLevel);
+            double baseCost = 50.0 * Math.Pow(1.13, Math.Min(lv, transitionLevel) - 1);
+            double cost = baseCost + extra * (36.0 + 1.4 * extra);
+            return (long)Math.Ceiling(cost * RarityResourceScale(rarity));
         }
 
         public static int FragmentCost(int level, string rarity = "Common")

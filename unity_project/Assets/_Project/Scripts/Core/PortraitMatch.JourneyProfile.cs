@@ -240,8 +240,7 @@ namespace CapyMergeDefense.Core
                 else if (_catalog.TryGetValue(_profile.avatarUnitId ?? "", out var avUnit)) _profileAvatarRim.color = RarityColor(avUnit.rarity);
                 else _profileAvatarRim.color = GoldStar;
             }
-            _profileAccountStatus.supportRichText = false;
-            _profileAccountStatus.text = linked ? (offline ? "NOVVIN sin conexión · " : "NOVVIN · ") + NovvinDisplayName : "Invitado · Progreso local";
+            _profileAccountStatus.text = linked ? (offline ? "NOVVIN · Sin conexión" : "Cuenta NOVVIN vinculada") : "Invitado · Progreso local";
             _profileAccountStatus.color = linked && !offline ? NovvinAqua : GoldStar;
             long earnedXp = journey.experience - minimumXp;
             long requiredXp = nextLevelXp - minimumXp;
@@ -313,7 +312,7 @@ namespace CapyMergeDefense.Core
                 new Vector2(192, 93), true, OpenVisitorCard, out _);
             var card = HubCard("Tarjeta de visitante", _visitorProfile, new Vector2(0, -145), new Vector2(931, 1113), HubSlate, HubAccent);
             _guestLandscape = AddArt(Rect("Paisaje compartido", card, new Vector2(0, 174), new Vector2(881, 650)),
-                StoryImage("Refuge"), Color.white);
+                FlightArt("Port"), Color.white);
             _guestArt = AddArt(Rect("Mascota destacada", card, new Vector2(0, -46), Vector2.one * 276), HeroPortrait("mascot"), Color.white);
             _guestArt.preserveAspect = true;
             _visitSummary = Label("Progreso compartido", card, VisitHint,

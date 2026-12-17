@@ -22,8 +22,7 @@ namespace CapyMergeDefense.Core
         private CancellationTokenSource _ssoCts;
         private TaskCompletionSource<string> _deepLinkTcs;
         private Task _activeNovvinTask;
-        private Task _restoringNovvinSession;
-        private int _identityGeneration;
+        private Task _activePurchaseSyncTask;
         internal int SsoStatusPollIntervalMs { get; set; } = 2500;
         internal string LastPurchaseVerificationStatus { get; private set; } = "";
 
@@ -34,7 +33,6 @@ namespace CapyMergeDefense.Core
         private Func<bool> _isNovvinAppInstalledOverride;
         private Texture2D _novvinAvatarTexture;
         private string _novvinAvatarLoadedUrl = "";
-        private string _novvinAvatarOwner = "";
 
         private NovvinGameTokenResponseDto _pendingConflictTokens;
         private NovvinProfileLinkResponseDto _pendingConflictPayload;
@@ -59,7 +57,7 @@ namespace CapyMergeDefense.Core
         internal string LastAuthStatusMessage { get; private set; } = "";
         internal string LastOpenedExternalUrl { get; private set; } = "";
         internal bool IsNovvinAuthBusy => _novvinAuthBusy;
-        internal bool HasNovvinAvatarTexture => HasCurrentNovvinPhoto;
+        internal bool HasNovvinAvatarTexture => _novvinAvatarTexture != null;
         internal SecureTokenStorage TokenVault => _tokenVault;
         internal PendingPkceFlow ActivePkceFlow => _pendingSsoFlow;
 
@@ -68,13 +66,6 @@ namespace CapyMergeDefense.Core
             _profile.identity.IsNovvinLinked &&
             string.Equals(_profile.identity.avatarSource, "novvin", StringComparison.OrdinalIgnoreCase);
 
-        private string NovvinDisplayName => !string.IsNullOrWhiteSpace(_profile?.identity?.novvinDisplayName)
-            ? _profile.identity.novvinDisplayName : DisplayName;
-
-        private bool SameIdentity(int generation, string owner) =>
-            generation == _identityGeneration && _profile?.identity?.IsNovvinLinked == true &&
-            string.Equals(_profile.identity.novvinAccountId, owner, StringComparison.Ordinal);
-
         internal void ConfigureNovvinAuthEndpoint(
             string baseUrl,
             Action<string> externalUrlOpener = null,
@@ -82,15 +73,13 @@ namespace CapyMergeDefense.Core
         {
             _novvinClient?.Dispose();
             _novvinClient = new NovvinAuthClient(baseUrl);
-            if (AnalyticsAndRetentionTracker.ActiveSink != null)
-                AnalyticsAndRetentionTracker.ActiveSink.ConfiguredCollectorEndpoint = _novvinClient.BaseUrl + "/v1/games/capy-battle/analytics/events";
             _novvinEndpointOverridden = true;
             _externalUrlOpener = externalUrlOpener;
             _isNovvinAppInstalledOverride = isNovvinAppInstalledOverride;
         }
 
         internal Task WaitForPendingNovvinTaskAsync() => _activeNovvinTask ?? Task.CompletedTask;
-        internal Task WaitForPendingPurchaseSyncTaskAsync() => _billing?.LastPurchaseTask ?? Task.CompletedTask;
+        internal Task WaitForPendingPurchaseSyncTaskAsync() => _activePurchaseSyncTask ?? Task.CompletedTask;
 
         internal void PumpNovvinAuth()
         {
@@ -113,11 +102,6 @@ namespace CapyMergeDefense.Core
             string envUrl = Environment.GetEnvironmentVariable("CAPY_NOVVIN_API_URL");
             if (!string.IsNullOrWhiteSpace(envUrl)) _novvinEndpointOverridden = true;
             _novvinClient = new NovvinAuthClient();
-            _playIntegrity.ConfiguredCloudProjectNumber = 524338870666L;
-            _playIntegrity.BackendAttestationEndpointReady = true;
-            _cachedIntegrityReceiverGoName = gameObject != null ? gameObject.name : "";
-            if (AnalyticsAndRetentionTracker.ActiveSink != null)
-                AnalyticsAndRetentionTracker.ActiveSink.ConfiguredCollectorEndpoint = _novvinClient.BaseUrl + "/v1/games/capy-battle/analytics/events";
             Application.deepLinkActivated += OnApplicationDeepLinkActivated;
 
             CreateNovvinAuthModals();
@@ -126,29 +110,10 @@ namespace CapyMergeDefense.Core
 
             if (!string.IsNullOrWhiteSpace(Application.absoluteURL))
                 OnApplicationDeepLinkActivated(Application.absoluteURL);
-
-            if (!Application.isBatchMode)
-                _ = SyncAuthoritativeServerClockOnBootAsync();
-        }
-
-        private async Task SyncAuthoritativeServerClockOnBootAsync()
-        {
-            try
-            {
-                if (_novvinClient == null) return;
-                var timeRes = await _novvinClient.FetchServerTimeAsync(CancellationToken.None);
-                if (timeRes.Ok && timeRes.Data != null && timeRes.Data.serverUnixUtc > 0)
-                {
-                    long serverUtc = timeRes.Data.serverUnixUtc;
-                    EnqueueMainThread(() => _clockGuard.SyncServerUtc(serverUtc, Time.realtimeSinceStartup));
-                }
-            }
-            catch { }
         }
 
         private void DisposeNovvinAuth()
         {
-            ++_identityGeneration;
             Application.deepLinkActivated -= OnApplicationDeepLinkActivated;
             CancelPendingNovvinSso(silent: true);
             _novvinClient?.Dispose();
@@ -195,7 +160,8 @@ namespace CapyMergeDefense.Core
 
         private void CreateLobbyIdentityChip()
         {
-            var pill = HubCard("Identidad del jugador", _home, new Vector2(-8, 218), new Vector2(490, 96), HubCoal, NovvinAqua);
+            var pill = HubCard("Identidad del jugador", _home, new Vector2(-306, 877), new Vector2(396, 94), HubCoal, NovvinAqua);
+            PinPortraitEdge(pill, true);
             var hit = pill.GetComponent<Image>();
             hit.raycastTarget = true;
             var btn = pill.gameObject.AddComponent<Button>();
@@ -204,26 +170,25 @@ namespace CapyMergeDefense.Core
             pill.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(btn);
             btn.onClick.AddListener(() => { PlayCue(0); ShowHubPage(HubPage.Profile); });
 
-            CreateStudioMedallion("Marco avatar inicio", pill, new Vector2(-190, 0), 78f, GoldStar,
+            CreateStudioMedallion("Marco avatar inicio", pill, new Vector2(-147, 0), 76f, GoldStar,
                 out _lobbyAvatarRim, out var lobbySlot, out _, showCrest: false);
             var lobbyAvatarArt = AddArt(Rect("Avatar activo inicio", lobbySlot, Vector2.zero, lobbySlot.sizeDelta),
                 HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
             lobbyAvatarArt.preserveAspect = true;
             _lobbyAvatar = lobbyAvatarArt;
 
-            _lobbyPlayerName = Label("Nombre jugador inicio", pill, "", new Vector2(48, 18), new Vector2(366, 40), 31, Cream, true);
+            _lobbyPlayerName = Label("Nombre jugador inicio", pill, "", new Vector2(48, 18), new Vector2(274, 40), 31, Cream, true);
             _lobbyPlayerName.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_lobbyPlayerName, PlumInk, 2);
 
-            _lobbyAccountBadge = Label("Insignia cuenta inicio", pill, "", new Vector2(48, -20), new Vector2(366, 34), 24, NovvinAqua, true);
+            _lobbyAccountBadge = Label("Insignia cuenta inicio", pill, "", new Vector2(48, -20), new Vector2(274, 34), 24, NovvinAqua, true);
             _lobbyAccountBadge.alignment = TextAnchor.MiddleLeft;
         }
 
         private void RefreshLobbyIdentityChip()
         {
             if (_lobbyPlayerName == null || _lobbyAccountBadge == null || _profile == null) return;
-            _lobbyPlayerName.supportRichText = false;
-            _lobbyPlayerName.text = _profile.identity?.IsNovvinLinked == true ? NovvinDisplayName : DisplayName;
+            _lobbyPlayerName.text = DisplayName;
             int lvl = JourneyRules.GuardianLevel(_profile.journey.experience);
             if (_profile.identity != null && _profile.identity.IsNovvinLinked)
             {
@@ -414,7 +379,6 @@ namespace CapyMergeDefense.Core
                 return;
             }
 
-            ++_identityGeneration;
             _pendingSsoIsLinking = isLinkingFromGuest;
             _activeNovvinTask = RunNovvinPkceSignInFlowAsync(isLinkingFromGuest);
         }
@@ -786,8 +750,6 @@ namespace CapyMergeDefense.Core
             bool applyCloudOverwrite,
             CancellationToken ct)
         {
-            int generation = _identityGeneration;
-            string account = tokenDto.user?.CanonicalAccountId;
             byte[] avatarBytes = null;
             string avatarUrl = tokenDto.user?.avatarUrl ?? "";
             if (!string.IsNullOrWhiteSpace(avatarUrl))
@@ -803,21 +765,13 @@ namespace CapyMergeDefense.Core
                 novvinAccountId = tokenDto.user?.CanonicalAccountId ?? "",
                 accessTokenExpiresAtUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Math.Max(60, tokenDto.expiresIn)
             };
-            if (ct.IsCancellationRequested || generation != _identityGeneration) return;
             _tokenVault?.Save(stored);
 
             var purchasesRes = await _novvinClient.FetchVerifiedPurchasesAsync(tokenDto.accessToken, ct);
 
-            string attestedPlayerId = linkedProfile != null && CapyPlayerIdentity.IsPlayerId(linkedProfile.playerId)
-                ? linkedProfile.playerId
-                : (_profile?.playerId ?? "");
-            if (!Application.isBatchMode && !string.IsNullOrWhiteSpace(attestedPlayerId))
-                _ = AttestAndroidDeviceIntegrityAsync(tokenDto.accessToken, attestedPlayerId, "session");
-
             var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             EnqueueMainThread(() =>
             {
-                if (ct.IsCancellationRequested || generation != _identityGeneration) { done.TrySetResult(false); return; }
                 if (applyCloudOverwrite && linkedProfile != null)
                 {
                     ApplyCloudLinkedProfile(linkedProfile);
@@ -833,15 +787,21 @@ namespace CapyMergeDefense.Core
                 _profile.identity.sessionState = "active";
                 _profile.identity.authMethod = "novvin_pkce_sso";
                 _profile.identity.novvinAccountId = tokenDto.user?.CanonicalAccountId ?? "";
+                _profile.identity.novvinDisplayName = tokenDto.user?.BestDisplayName ?? "Guardián NOVVIN";
+                _profile.identity.novvinAvatarUrl = avatarUrl;
                 if (string.IsNullOrWhiteSpace(_profile.identity.linkedAtUtc))
                     _profile.identity.linkedAtUtc = DateTime.UtcNow.ToString("O");
 
-                ApplySocialIdentity(account, tokenDto.user, avatarBytes, avatarUrl);
+                if (string.IsNullOrWhiteSpace(_profile.journey.displayName) && !string.IsNullOrWhiteSpace(_profile.identity.novvinDisplayName))
+                    _profile.journey.displayName = JourneyRules.CleanName(_profile.identity.novvinDisplayName);
+
+                if (avatarBytes != null)
+                    ApplyNovvinAvatarBytes(avatarBytes, avatarUrl);
 
                 if (linkedProfile != null && !string.IsNullOrWhiteSpace(linkedProfile.avatarSource))
                     _profile.identity.avatarSource = linkedProfile.avatarSource;
                 else
-                    _profile.identity.avatarSource = !string.IsNullOrWhiteSpace(avatarUrl) ? "novvin" : "game";
+                    _profile.identity.avatarSource = _novvinAvatarTexture != null ? "novvin" : "game";
 
                 _profile.identity.selectedAvatarId = _profile.avatarStage > 0
                     ? $"{_profile.avatarUnitId}#e{_profile.avatarStage}"
@@ -852,7 +812,6 @@ namespace CapyMergeDefense.Core
 
                 SaveProfile();
                 CacheCurrentAccountInRegistry();
-                _billing?.RestorePurchases();
 
                 _novvinAuthBusy = false;
                 _linkConflictPanel?.gameObject.SetActive(false);
@@ -915,35 +874,28 @@ namespace CapyMergeDefense.Core
         {
             if (_profile?.identity?.IsNovvinLinked != true) return Task.CompletedTask;
             if (Application.isBatchMode && !_novvinEndpointOverridden) return Task.CompletedTask;
-            if (_novvinAuthBusy) return _activeNovvinTask ?? Task.CompletedTask;
-            if (_restoringNovvinSession != null && !_restoringNovvinSession.IsCompleted) return _restoringNovvinSession;
-            _restoringNovvinSession = RunRestoreNovvinSessionAsync();
-            _activeNovvinTask = _restoringNovvinSession;
+            _activeNovvinTask = RunRestoreNovvinSessionAsync();
             return _activeNovvinTask;
         }
 
         private async Task RunRestoreNovvinSessionAsync()
         {
-            int generation = _identityGeneration;
-            string account = _profile.identity.novvinAccountId;
             var stored = _tokenVault?.Load();
-            if (stored == null || stored.novvinAccountId != account || string.IsNullOrWhiteSpace(stored.refreshToken))
+            if (stored == null || string.IsNullOrWhiteSpace(stored.refreshToken))
             {
-                EnqueueMainThread(() => { if (SameIdentity(generation, account)) HandleInvalidatedSession(
+                EnqueueMainThread(() => HandleInvalidatedSession(
                     AuthFailureReason.SessionExpired,
-                    "Tu sesión de NOVVIN requiere autorización de nuevo. Tu progreso local sigue a salvo."); });
+                    "Tu sesión de NOVVIN requiere autorización de nuevo. Tu progreso local sigue a salvo."));
                 return;
             }
 
             var refreshRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
-            if (!SameIdentity(generation, account)) return;
             if (!refreshRes.Ok)
             {
                 if (refreshRes.Reason == AuthFailureReason.NoInternet || refreshRes.Reason == AuthFailureReason.ServerUnavailable)
                 {
                     EnqueueMainThread(() =>
                     {
-                        if (!SameIdentity(generation, account)) return;
                         if (_profile?.identity != null && _profile.identity.IsNovvinLinked)
                         {
                             _profile.identity.sessionState = "offline_grace";
@@ -956,7 +908,7 @@ namespace CapyMergeDefense.Core
                     return;
                 }
 
-                EnqueueMainThread(() => { if (SameIdentity(generation, account)) HandleInvalidatedSession(refreshRes.Reason, refreshRes.UserMessage); });
+                EnqueueMainThread(() => HandleInvalidatedSession(refreshRes.Reason, refreshRes.UserMessage));
                 return;
             }
 
@@ -970,35 +922,27 @@ namespace CapyMergeDefense.Core
             };
             _tokenVault?.Save(rotated);
 
-            var profRes = await _novvinClient.FetchGameProfileAsync(rotated.accessToken, CancellationToken.None);
-            if (!SameIdentity(generation, account)) return;
-            var social = profRes.Ok ? profRes.Data?.user : null;
-            if (social != null && social.CanonicalAccountId != account) return;
+            // Optionally refresh avatar photo if URL is stored and texture isn't loaded yet
             byte[] avatarBytes = null;
-            string avatarUrl = (social != null ? social.avatarUrl : _profile.identity.novvinAvatarUrl) ?? "";
-            if (!string.IsNullOrWhiteSpace(avatarUrl) && (!HasCurrentNovvinPhoto || _novvinAvatarLoadedUrl != avatarUrl ||
-                    DateTimeOffset.UtcNow.ToUnixTimeSeconds() - _profile.identity.lastAvatarSyncUnixUtc >= 600))
+            string avatarUrl = _profile?.identity?.novvinAvatarUrl ?? "";
+            if (!string.IsNullOrWhiteSpace(avatarUrl) && _novvinAvatarTexture == null)
             {
                 var imgRes = await _novvinClient.DownloadAvatarBytesAsync(avatarUrl, rotated.accessToken, CancellationToken.None);
                 if (imgRes.Ok) avatarBytes = imgRes.Data;
             }
 
+            var profRes = await _novvinClient.FetchGameProfileAsync(rotated.accessToken, CancellationToken.None);
             var purchasesRes = await _novvinClient.FetchVerifiedPurchasesAsync(rotated.accessToken, CancellationToken.None);
-            if (!SameIdentity(generation, account)) return;
-            if (!Application.isBatchMode && !string.IsNullOrWhiteSpace(_profile?.playerId))
-                _ = AttestAndroidDeviceIntegrityAsync(rotated.accessToken, _profile.playerId, "session");
 
             EnqueueMainThread(() =>
             {
-                if (!SameIdentity(generation, account)) return;
                 if (_profile?.identity != null && _profile.identity.IsNovvinLinked)
                 {
                     _profile.identity.sessionState = "active";
-                    ApplySocialIdentity(account, social, avatarBytes, avatarUrl);
+                    if (avatarBytes != null) ApplyNovvinAvatarBytes(avatarBytes, avatarUrl);
                     if (purchasesRes.Ok && purchasesRes.Data?.entitlements != null)
                         ApplyServerPurchaseEntitlements(purchasesRes.Data.entitlements);
                     SaveProfile();
-                    _billing?.RestorePurchases();
                 }
                 string statusMsg = profRes.Ok && profRes.Data?.linked == true
                     ? "Sesión de NOVVIN restaurada y rotada correctamente."
@@ -1012,27 +956,19 @@ namespace CapyMergeDefense.Core
 
         private void HandleInvalidatedSession(AuthFailureReason reason, string message)
         {
-            ++_identityGeneration;
-            _restoringNovvinSession = null;
-            _novvinAuthBusy = false;
             _tokenVault?.Clear();
             ClearNovvinAvatarTexture();
             if (_profile?.identity != null)
             {
-                RemoveSocialNameFromGuest();
                 _profile.identity.sessionState = reason == AuthFailureReason.SessionRevoked ? "revoked" : "expired";
                 _profile.identity.accountMode = "guest";
                 _profile.identity.novvinAccountId = "";
-                _profile.identity.novvinDisplayName = "";
-                _profile.identity.novvinAvatarUrl = "";
-                _profile.identity.novvinUsername = "";
                 _profile.identity.avatarSource = "game";
                 _profile.guestEntered = false;
                 SaveProfile();
             }
             SetAuthStatus(reason, message);
             RefreshLobbyIdentityChip();
-            RefreshJourneyProfile();
             RefreshAccountSettingsView();
             ShowGuestAccess(requireChoice: true);
             if (_accessStatus != null) _accessStatus.text = message;
@@ -1041,25 +977,18 @@ namespace CapyMergeDefense.Core
         internal async Task SyncLinkedNovvinProfileAndAvatarAsync()
         {
             if (_profile?.identity?.IsNovvinLinked != true) return;
-            int generation = _identityGeneration;
-            string account = _profile.identity.novvinAccountId;
-            if (_restoringNovvinSession != null && !_restoringNovvinSession.IsCompleted)
-                await _restoringNovvinSession;
-            if (!SameIdentity(generation, account) || _novvinAuthBusy) return;
             _novvinAuthBusy = true;
             EnqueueMainThread(() =>
             {
-                if (!SameIdentity(generation, account)) return;
                 SetAuthStatus(AuthFailureReason.None, "Sincronizando perfil y foto de NOVVIN...");
                 RefreshAccountSettingsView();
             });
 
             var stored = _tokenVault?.Load();
-            if (stored == null || stored.novvinAccountId != account || string.IsNullOrWhiteSpace(stored.accessToken))
+            if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
             {
                 EnqueueMainThread(() =>
                 {
-                    if (!SameIdentity(generation, account)) return;
                     _novvinAuthBusy = false;
                     HandleInvalidatedSession(AuthFailureReason.SessionExpired, "Sesión expirada. Vuelve a iniciar sesión con NOVVIN.");
                 });
@@ -1070,12 +999,10 @@ namespace CapyMergeDefense.Core
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= stored.accessTokenExpiresAtUnixUtc - 30)
             {
                 var refRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
-                if (!SameIdentity(generation, account)) return;
                 if (!refRes.Ok)
                 {
                     EnqueueMainThread(() =>
                     {
-                        if (!SameIdentity(generation, account)) return;
                         _novvinAuthBusy = false;
                         if (refRes.Reason == AuthFailureReason.NoInternet || refRes.Reason == AuthFailureReason.ServerUnavailable)
                         {
@@ -1107,7 +1034,6 @@ namespace CapyMergeDefense.Core
             var snapTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             EnqueueMainThread(() =>
             {
-                if (!SameIdentity(generation, account)) { snapTcs.TrySetResult(false); return; }
                 summary = BuildCurrentProgressSummary();
                 pid = _profile.playerId;
                 name = DisplayName;
@@ -1116,23 +1042,10 @@ namespace CapyMergeDefense.Core
                 avatarUrl = _profile.identity.novvinAvatarUrl ?? "";
                 snapTcs.TrySetResult(true);
             });
-            if (!await snapTcs.Task || !SameIdentity(generation, account)) return;
+            await snapTcs.Task;
 
             var syncRes = await _novvinClient.SyncProfileAsync(access, pid, name, src, sel, summary, CancellationToken.None);
-            if (!SameIdentity(generation, account)) return;
             var cloudPush = await _cloudSync.PushWithConflictRecoveryAsync(_novvinClient, access, _profile, _save, Time.realtimeSinceStartup, CancellationToken.None);
-            if (!SameIdentity(generation, account)) return;
-            var analyticsSink = AnalyticsAndRetentionTracker.ActiveSink;
-            if (analyticsSink != null && analyticsSink.IsExternalBackendConnected && analyticsSink.QueuedRemoteBatchCount > 0)
-            {
-                string installHash = ConsentAwareRemoteAnalyticsSink.ComputeAnonymousInstallHash(pid);
-                await analyticsSink.FlushBatchAsync(_novvinClient.SharedHttpClient, installHash, TelemetryDataOrigin.RealHumanSession, CancellationToken.None);
-            }
-            var presentation = await _novvinClient.FetchGameProfileAsync(access, CancellationToken.None);
-            if (!SameIdentity(generation, account)) return;
-            var social = presentation.Ok ? presentation.Data?.user : null;
-            if (social?.CanonicalAccountId == account) avatarUrl = social.avatarUrl ?? "";
-            else social = null;
             byte[] avatarBytes = null;
             if (!string.IsNullOrWhiteSpace(avatarUrl))
             {
@@ -1142,8 +1055,8 @@ namespace CapyMergeDefense.Core
 
             EnqueueMainThread(() =>
             {
-                if (!SameIdentity(generation, account)) return;
                 _novvinAuthBusy = false;
+                if (avatarBytes != null) ApplyNovvinAvatarBytes(avatarBytes, avatarUrl);
                 if (cloudPush.ServerUnixUtc > 0)
                     _clockGuard.SyncServerUtc(cloudPush.ServerUnixUtc, Time.realtimeSinceStartup);
                 if (cloudPush.Ok && cloudPush.MergedProfile != null && !ReferenceEquals(cloudPush.MergedProfile, _profile))
@@ -1153,10 +1066,10 @@ namespace CapyMergeDefense.Core
                     _economy.permanentGold = _profile.gold;
                     _economy.gems = _profile.gems;
                 }
-                ApplySocialIdentity(account, social, avatarBytes, avatarUrl);
                 if (syncRes.Ok || cloudPush.Ok)
                 {
                     _profile.identity.sessionState = "active";
+                    _profile.identity.lastAvatarSyncUnixUtc = _clockGuard.GetTrustedUnixUtc(Time.realtimeSinceStartup);
                     SaveProfile();
                     CacheCurrentAccountInRegistry();
                     int rev = cloudPush.Ok ? _cloudSync.LastSyncedServerRevision : (syncRes.Data?.revision ?? 1);
@@ -1167,18 +1080,19 @@ namespace CapyMergeDefense.Core
                     SetAuthStatus(syncRes.Reason, syncRes.UserMessage);
                 }
                 RefreshLobbyIdentityChip();
-                RefreshJourneyProfile();
                 RefreshAccountSettingsView();
             });
         }
 
         internal async Task ConfirmNovvinLogoutAsync()
         {
-            ++_identityGeneration;
-            _restoringNovvinSession = null;
-            _novvinAuthBusy = true;
             var stored = _tokenVault?.Load();
             string refresh = stored?.refreshToken ?? "";
+            if (!string.IsNullOrWhiteSpace(refresh))
+            {
+                await _novvinClient.LogoutGameSessionAsync(refresh, CancellationToken.None);
+            }
+
             var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             EnqueueMainThread(() =>
             {
@@ -1190,17 +1104,14 @@ namespace CapyMergeDefense.Core
 
                 if (_profile?.identity != null)
                 {
-                    RemoveSocialNameFromGuest();
                     _profile.identity.accountMode = "guest";
                     _profile.identity.sessionState = "signed_out";
                     _profile.identity.novvinAccountId = "";
                     _profile.identity.novvinDisplayName = "";
                     _profile.identity.novvinAvatarUrl = "";
-                    _profile.identity.novvinUsername = "";
                     _profile.identity.avatarSource = "game";
                 }
                 _profile.guestEntered = false;
-                _novvinAuthBusy = false;
                 SaveProfile();
 
                 SetAuthStatus(AuthFailureReason.None, "Sesión de NOVVIN cerrada. Tu progreso local sigue a salvo.");
@@ -1212,50 +1123,19 @@ namespace CapyMergeDefense.Core
                 done.TrySetResult(true);
             });
             await done.Task;
-            if (!string.IsNullOrWhiteSpace(refresh))
-                await _novvinClient.LogoutGameSessionAsync(refresh, CancellationToken.None);
         }
 
-        private bool HasCurrentNovvinPhoto => _novvinAvatarTexture != null && _profile?.identity?.IsNovvinLinked == true &&
-            _novvinAvatarOwner == _profile.identity.novvinAccountId;
-
-        private void RemoveSocialNameFromGuest()
-        {
-            // Old saves seeded the editable guardian nickname with the social account's name.
-            if (_profile.journey != null && _profile.identity != null &&
-                _profile.journey.displayName == JourneyRules.CleanName(_profile.identity.novvinDisplayName))
-                _profile.journey.displayName = "";
-        }
-
-        private void ApplySocialIdentity(string owner, NovvinUserDto social, byte[] bytes, string sourceUrl)
-        {
-            var identity = _profile?.identity;
-            if (identity?.IsNovvinLinked != true || owner != identity.novvinAccountId ||
-                (social != null && social.CanonicalAccountId != owner)) return;
-            if (_novvinAvatarOwner != owner || _novvinAvatarLoadedUrl != sourceUrl)
-                ClearNovvinAvatarTexture();
-            if (social != null)
-            {
-                string name = social.NameForDisplay;
-                if (identity.novvinDisplayName != name) RemoveSocialNameFromGuest();
-                identity.novvinDisplayName = name;
-                identity.novvinAvatarUrl = sourceUrl ?? "";
-            }
-            if (!string.IsNullOrEmpty(sourceUrl) && bytes != null) ApplyNovvinAvatarBytes(bytes, sourceUrl, owner);
-        }
-
-        private void ApplyNovvinAvatarBytes(byte[] bytes, string sourceUrl, string owner)
+        private void ApplyNovvinAvatarBytes(byte[] bytes, string sourceUrl)
         {
             if (bytes == null || bytes.Length == 0) return;
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "NOVVIN_Synced_Avatar" };
-            if (!tex.LoadImage(bytes, markNonReadable: true))
+            if (!tex.LoadImage(bytes, markNonReadable: false))
             {
                 Destroy(tex);
                 return;
             }
             ClearNovvinAvatarTexture();
             _novvinAvatarTexture = tex;
-            _novvinAvatarOwner = owner;
             _novvinAvatarLoadedUrl = sourceUrl ?? "";
             if (_profile?.identity != null)
                 _profile.identity.lastAvatarSyncUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -1265,19 +1145,10 @@ namespace CapyMergeDefense.Core
         {
             if (_novvinAvatarTexture != null)
             {
-                void Detach(RawImage view)
-                {
-                    if (view != null && view.texture == _novvinAvatarTexture) view.texture = null;
-                }
-                Detach(_lobbyAvatar);
-                Detach(_profileAvatar);
-                Detach(_avatarPreview);
-                foreach (var choice in _avatarChoices) Detach(choice.Portrait);
                 Destroy(_novvinAvatarTexture);
                 _novvinAvatarTexture = null;
             }
             _novvinAvatarLoadedUrl = "";
-            _novvinAvatarOwner = "";
         }
 
         private ProfileProgressSummary BuildCurrentProgressSummary()
@@ -1310,42 +1181,6 @@ namespace CapyMergeDefense.Core
         }
 
         private TaskCompletionSource<string> _pendingIntegrityTokenTcs;
-        private string _cachedIntegrityReceiverGoName = "";
-
-        private async Task AttestAndroidDeviceIntegrityAsync(string accessToken, string playerId, string purpose = "session")
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try
-            {
-                if (_novvinClient == null || string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(playerId))
-                    return;
-                string goName = _cachedIntegrityReceiverGoName;
-                if (string.IsNullOrWhiteSpace(goName)) return;
-
-                await _playIntegrity.AttestWithBackendAsync(
-                    _novvinClient,
-                    accessToken,
-                    playerId,
-                    purpose,
-                    async serverNonce =>
-                    {
-                        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-                        _pendingIntegrityTokenTcs = tcs;
-                        EnqueueMainThread(() =>
-                        {
-                            try { _playIntegrity.RequestNativeAndroidToken(goName, serverNonce); }
-                            catch { tcs.TrySetResult(""); }
-                        });
-                        var completed = await Task.WhenAny(tcs.Task, Task.Delay(12000));
-                        return completed == tcs.Task ? await tcs.Task : "";
-                    },
-                    CancellationToken.None);
-            }
-            catch { }
-#else
-            await Task.CompletedTask;
-#endif
-        }
 
         [UnityEngine.Scripting.Preserve]
         public void OnPlayIntegrityTokenReceived(string token)
@@ -1372,10 +1207,7 @@ namespace CapyMergeDefense.Core
                 };
             }
             var stored = _tokenVault?.Load();
-            string accountId = _profile.identity?.novvinAccountId;
-            string playerId = _profile.playerId;
-            if (_profile.identity?.IsNovvinLinked != true || stored == null ||
-                stored.novvinAccountId != accountId || string.IsNullOrWhiteSpace(stored.accessToken))
+            if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
             {
                 return new Economy.ServerBillingVerificationOutcome
                 {
@@ -1389,7 +1221,7 @@ namespace CapyMergeDefense.Core
                 !string.IsNullOrWhiteSpace(stored.refreshToken))
             {
                 var refRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
-                if (refRes.Ok && refRes.Data != null && _profile?.identity?.novvinAccountId == accountId)
+                if (refRes.Ok && refRes.Data != null)
                 {
                     access = refRes.Data.accessToken;
                     _tokenVault?.Save(new StoredAuthTokens
@@ -1403,7 +1235,7 @@ namespace CapyMergeDefense.Core
             }
 
             var verifyRes = await _novvinClient.VerifyGooglePlayPurchaseAsync(
-                access, playerId, sku, purchaseToken, orderId, CancellationToken.None);
+                access, _profile.playerId, sku, purchaseToken, orderId, CancellationToken.None);
 
             if (verifyRes.StatusCode == 503)
             {
@@ -1428,18 +1260,91 @@ namespace CapyMergeDefense.Core
                         : verifyRes.UserMessage
                 };
             }
-            bool sameAccount = _profile?.playerId == playerId && _profile.identity?.IsNovvinLinked == true &&
-                               _profile.identity.novvinAccountId == accountId;
-            bool serverOk = sameAccount && verifyRes.Data.verifiedByServer &&
-                            (verifyRes.Data.status == "granted" || verifyRes.Data.status == "already_granted");
+            bool serverOk = verifyRes.Data.verifiedByServer ||
+                            string.Equals(verifyRes.Data.status, "granted", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(verifyRes.Data.status, "already_granted", StringComparison.OrdinalIgnoreCase);
             LastPurchaseVerificationStatus = verifyRes.Data.status;
             return new Economy.ServerBillingVerificationOutcome
             {
                 Accepted = serverOk,
                 VerifiedByAuthoritativeServer = serverOk,
-                Reason = serverOk ? "Verificado por NOVVIN." : "El pedido queda pendiente de confirmación en la cuenta que lo compró.",
+                Reason = serverOk ? "Verificado por servidor NOVVIN." : "Estado de recibo no aprobado.",
                 ServerPayload = verifyRes.Data
             };
+        }
+
+        private void HandlePlayBillingPurchaseTokenDelivered(string sku, string purchaseToken, string orderId)
+        {
+            if (string.IsNullOrWhiteSpace(sku) || string.IsNullOrWhiteSpace(purchaseToken)) return;
+            if (_profile?.identity?.IsNovvinLinked != true) return;
+            if (Application.isBatchMode && !_novvinEndpointOverridden) return;
+            _activePurchaseSyncTask = VerifyAndRecordPurchaseWithNovvinAsync(sku, purchaseToken, orderId, _profile.playerId);
+        }
+
+        private async Task VerifyAndRecordPurchaseWithNovvinAsync(string sku, string purchaseToken, string orderId, string playerId)
+        {
+            try
+            {
+                var stored = _tokenVault?.Load();
+                if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
+                {
+                    LastPurchaseVerificationStatus = "local_only_no_session";
+                    return;
+                }
+
+                string access = stored.accessToken;
+                if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= stored.accessTokenExpiresAtUnixUtc - 30 &&
+                    !string.IsNullOrWhiteSpace(stored.refreshToken))
+                {
+                    var refRes = await _novvinClient.RefreshGameSessionAsync(stored.refreshToken, CancellationToken.None);
+                    if (refRes.Ok && refRes.Data != null)
+                    {
+                        access = refRes.Data.accessToken;
+                        _tokenVault?.Save(new StoredAuthTokens
+                        {
+                            accessToken = refRes.Data.accessToken,
+                            refreshToken = refRes.Data.refreshToken,
+                            novvinAccountId = stored.novvinAccountId,
+                            accessTokenExpiresAtUnixUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Math.Max(60, refRes.Data.expiresIn)
+                        });
+                    }
+                }
+
+                var verifyRes = await _novvinClient.VerifyGooglePlayPurchaseAsync(
+                    access,
+                    playerId,
+                    sku,
+                    purchaseToken,
+                    orderId,
+                    CancellationToken.None);
+
+                EnqueueMainThread(() =>
+                {
+                    if (verifyRes.Ok && verifyRes.Data != null)
+                    {
+                        LastPurchaseVerificationStatus = string.IsNullOrWhiteSpace(verifyRes.Data.status)
+                            ? "verified"
+                            : verifyRes.Data.status;
+                        if (verifyRes.Data.noAdsUnlocked && _profile != null && !_profile.noAdsPassPurchased)
+                        {
+                            _profile.noAdsPassPurchased = true;
+                            SaveProfile();
+                            RefreshMarket();
+                        }
+                        if (_checkoutStatus != null && _recharge != null && _recharge.gameObject.activeInHierarchy)
+                            _checkoutStatus.text = "Compra verificada y registrada en tu cuenta NOVVIN.";
+                    }
+                    else
+                    {
+                        // Local purchase delivery remains preserved; server ledger will retry when deployed/online.
+                        LastPurchaseVerificationStatus = $"deferred_{verifyRes.StatusCode}";
+                    }
+                });
+            }
+            catch
+            {
+                LastPurchaseVerificationStatus = "deferred_error";
+            }
         }
 
         private void SetAuthStatus(AuthFailureReason reason, string message)

@@ -53,7 +53,7 @@ namespace CapyMergeDefense.Core
 
         private void CreatePurchaseCelebrationModal()
         {
-            _celebrationOverlay = FullHubPage("Celebracion de compra");
+            _celebrationOverlay = Rect("Celebracion de compra", _stage, Vector2.zero, new Vector2(1080, 1920));
             AddPortraitShade(_celebrationOverlay, new Color(0.03f, 0.02f, 0.09f, 0.90f));
 
             // Radial animated confetti layer behind card edges & across screen
@@ -78,26 +78,26 @@ namespace CapyMergeDefense.Core
                 };
             }
 
-            _celebrationCard = Rect("Panel celebracion", _celebrationOverlay, Vector2.zero, new Vector2(984, 1770));
-            AddClose("Cerrar celebración", _celebrationOverlay, 448, 792, ClosePurchaseCelebration);
+            _celebrationCard = FramedPlate("Panel celebracion", _celebrationOverlay, Vector2.zero, new Vector2(936, 1228),
+                new Color32(24, 20, 52, 252), GoldStar);
+            confettiLayer.SetAsLastSibling();
 
             // Top confirmation pill
-            var pill = HubCard("Sello confirmacion", _celebrationCard, new Vector2(0, 732), new Vector2(550, 66),
+            var pill = HubCard("Sello confirmacion", _celebrationCard, new Vector2(0, 504), new Vector2(460, 54),
                 new Color32(34, 62, 58, 250), Mint);
             _celebrationBadge = Label("Texto sello", pill, "COMPRA CONFIRMADA", Vector2.zero, new Vector2(430, 44), 24, Mint, true);
             AddLabelOutline(_celebrationBadge, PlumInk, 2);
 
-            _celebrationHeadline = Label("Titulo felicidades", _celebrationCard, "¡FELICIDADES!", new Vector2(0, 575),
+            _celebrationHeadline = Label("Titulo felicidades", _celebrationCard, "¡FELICIDADES!", new Vector2(0, 412),
                 new Vector2(860, 102), 78, GoldStar, true);
             AddLabelOutline(_celebrationHeadline, PlumInk, 4);
 
-            _celebrationSubtitle = Label("Subtitulo felicidades", _celebrationCard, "", new Vector2(0, 452),
+            _celebrationSubtitle = Label("Subtitulo felicidades", _celebrationCard, "", new Vector2(0, 326),
                 new Vector2(840, 58), 32, NovvinAqua, true);
             AddLabelOutline(_celebrationSubtitle, PlumInk, 2);
 
             // Centered glowing showcase pedestal + rotating golden sunburst rays
-            var pedestal = Rect("Pedestal premio", _celebrationCard, new Vector2(0, 166), new Vector2(360, 360));
-            pedestal.localScale = Vector3.one * 1.22f;
+            var pedestal = Rect("Pedestal premio", _celebrationCard, new Vector2(0, 114), new Vector2(360, 360));
             _celebrationSunburst = Rect("Rayos solares", pedestal, Vector2.zero, new Vector2(360, 360));
             for (int i = 0; i < 12; i++)
             {
@@ -106,33 +106,26 @@ namespace CapyMergeDefense.Core
                 ray.localRotation = Quaternion.Euler(0, 0, deg);
                 AddArt(ray, null, new Color(1f, 0.85f, 0.34f, i % 2 == 0 ? 0.24f : 0.14f));
             }
-            _celebrationPedestalRing = Rect("Aro premio", pedestal, Vector2.zero, new Vector2(354, 354));
-            AddArt(_celebrationPedestalRing, V2Tex("UI/TacticalRingV4") ?? _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.86f, 0.36f, 0.84f));
+            _celebrationPedestalRing = Rect("Aro premio", pedestal, Vector2.zero, new Vector2(308, 308));
+            AddArt(_celebrationPedestalRing, _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.86f, 0.36f, 0.78f));
 
             var pedestalBack = HubCard("Fondo pedestal", pedestal, Vector2.zero, new Vector2(270, 270),
                 new Color32(36, 30, 74, 245), GoldStar);
-            Texture2D crownTop = V2Tex("UI/StarCrownGoldV4");
-            if (crownTop != null)
-            {
-                var topCrown = AddArt(Rect("Corona premio V4", pedestal, new Vector2(0, 160), Vector2.one * 60f), crownTop, Color.white);
-                topCrown.preserveAspect = true;
-                topCrown.raycastTarget = false;
-            }
             _celebrationArt = AddArt(Rect("Arte premio", pedestalBack, Vector2.zero, new Vector2(228, 228)),
                 V2Tex("UI/IconGem"), Color.white);
             _celebrationArt.preserveAspect = true;
 
-            _celebrationItemTitle = Label("Nombre premio", _celebrationCard, "", new Vector2(0, -137),
+            _celebrationItemTitle = Label("Nombre premio", _celebrationCard, "", new Vector2(0, -118),
                 new Vector2(856, 70), 46, Cream, true);
             AddLabelOutline(_celebrationItemTitle, PlumInk, 3);
 
-            _celebrationItemDetail = Label("Detalle premio", _celebrationCard, "", new Vector2(0, -274),
-                new Vector2(866, 154), 34, Parchment);
+            _celebrationItemDetail = Label("Detalle premio", _celebrationCard, "", new Vector2(0, -206),
+                new Vector2(836, 102), 29, Parchment);
 
             // Verified persistence card + live balance
-            var trustStrip = HubCard("Garantia cuenta", _celebrationCard, new Vector2(0, -460), new Vector2(904, 120),
+            var trustStrip = HubCard("Garantia cuenta", _celebrationCard, new Vector2(0, -322), new Vector2(842, 108),
                 new Color32(22, 42, 54, 245), Mint);
-            _celebrationVerifiedNote = Label("Nota guardada", trustStrip, "Guardado en este dispositivo",
+            _celebrationVerifiedNote = Label("Nota guardada", trustStrip, "✓ Guardado permanentemente en tu cuenta",
                 new Vector2(0, 22), new Vector2(796, 40), 25, Mint, true);
             AddLabelOutline(_celebrationVerifiedNote, PlumInk, 1);
             _celebrationBalance = Label("Saldo actualizado", trustStrip, "", new Vector2(0, -22),
@@ -140,12 +133,12 @@ namespace CapyMergeDefense.Core
             AddLabelOutline(_celebrationBalance, PlumInk, 1);
 
             // Primary + Secondary buttons (cleanly stacked with zero overlap)
-            _celebrationPrimaryBtn = MakeButton("Accion principal celebracion", _celebrationCard, new Vector2(0, -655),
-                new Vector2(904, 108), Saffron, TriggerPurchaseCelebrationPrimaryAction, out _celebrationPrimaryLabel);
+            _celebrationPrimaryBtn = MakeButton("Accion principal celebracion", _celebrationCard, new Vector2(0, -438),
+                new Vector2(760, 96), Saffron, TriggerPurchaseCelebrationPrimaryAction, out _celebrationPrimaryLabel);
             _celebrationPrimaryLabel.fontSize = _celebrationPrimaryLabel.resizeTextMaxSize = 36;
 
-            _celebrationSecondaryBtn = MakeButton("Accion secundaria celebracion", _celebrationCard, new Vector2(0, -810),
-                new Vector2(704, 86), DeepTeal, TriggerPurchaseCelebrationSecondaryAction, out _celebrationSecondaryLabel);
+            _celebrationSecondaryBtn = MakeButton("Accion secundaria celebracion", _celebrationCard, new Vector2(0, -536),
+                new Vector2(580, 68), DeepTeal, TriggerPurchaseCelebrationSecondaryAction, out _celebrationSecondaryLabel);
             _celebrationSecondaryLabel.fontSize = _celebrationSecondaryLabel.resizeTextMaxSize = 27;
 
             _celebrationOverlay.gameObject.SetActive(false);
@@ -171,8 +164,8 @@ namespace CapyMergeDefense.Core
             _celebrationItemTitle.text = itemTitle ?? "Recompensa desbloqueada";
             _celebrationItemDetail.text = itemDetail ?? "";
             _celebrationVerifiedNote.text = _profile?.identity?.IsNovvinLinked == true
-                ? "Guardado en la partida vinculada a NOVVIN"
-                : "Guardado en este dispositivo";
+                ? "✓ Guardado en tu cuenta NOVVIN y en este dispositivo"
+                : "✓ Guardado permanentemente en tu cuenta";
             _celebrationBalance.text = $"Tu saldo actual: {_economy.permanentGold:N0} oro  ·  {_economy.gems:N0} gemas";
 
             Color accent = accentColor ?? GoldStar;
@@ -202,12 +195,9 @@ namespace CapyMergeDefense.Core
                 ApplyButtonSkin(_celebrationSecondaryBtn, "BtnJade", Color.white, darkText: false);
             }
 
-            foreach (var particle in _celebrationConfetti)
-                particle.Rect.gameObject.SetActive(!IsReducedMotionPreferred);
             _celebrationOpenedAt = Time.unscaledTime;
-            _celebrationCard.localScale = Vector3.one * (IsReducedMotionPreferred ? 1f : 0.92f);
+            _celebrationCard.localScale = Vector3.one * 0.72f;
             _celebrationOverlay.SetAsLastSibling();
-            TriggerHaptic(2);
             _celebrationOverlay.gameObject.SetActive(true);
             _audioManager?.PlaySfx("sfx_victory", 0.92f, 0.04f);
         }
@@ -238,21 +228,13 @@ namespace CapyMergeDefense.Core
         private void AnimatePurchaseCelebration(float now)
         {
             if (!IsPurchaseCelebrationVisible) return;
-            if (IsReducedMotionPreferred)
-            {
-                _celebrationCard.localScale = Vector3.one;
-                _celebrationSunburst.localRotation = Quaternion.identity;
-                _celebrationPedestalRing.localScale = Vector3.one;
-                _celebrationArt.rectTransform.anchoredPosition = Vector2.zero;
-                return;
-            }
             float elapsed = Mathf.Max(0f, now - _celebrationOpenedAt);
 
-            // Keep the close button stationary while the reward appears.
+            // Smooth spring-overshoot entrance (0.72 -> 1.06 -> 1.00)
             float scale = elapsed < 0.24f
-                ? Mathf.Lerp(0.92f, 1.025f, Mathf.SmoothStep(0f, 1f, elapsed / 0.24f))
+                ? Mathf.Lerp(0.72f, 1.06f, Mathf.SmoothStep(0f, 1f, elapsed / 0.24f))
                 : elapsed < 0.40f
-                    ? Mathf.Lerp(1.025f, 1.00f, Mathf.SmoothStep(0f, 1f, (elapsed - 0.24f) / 0.16f))
+                    ? Mathf.Lerp(1.06f, 1.00f, Mathf.SmoothStep(0f, 1f, (elapsed - 0.24f) / 0.16f))
                     : 1f;
             _celebrationCard.localScale = Vector3.one * scale;
 

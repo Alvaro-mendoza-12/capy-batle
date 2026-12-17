@@ -40,7 +40,7 @@ namespace CapyMergeDefense.Core
 
             // Stretched full-screen illustrated Sanctuary card table!
             var table = CreateFramedPlayfield(_memoryPanel, "Mesa de memoria", 1044f, 1412f,
-                new Color32(138, 128, 166, 255), StoryImage("Lodge/Interior") ?? StoryImage("Refuge"));
+                new Color32(138, 128, 166, 255), FlightArt("Cabin"));
             var tableInner = Rect("Tablero memoria", table, Vector2.zero, new Vector2(980f, 1140f));
             StretchPortraitBand(table, topReserved: 234f, bottomReserved: 252f, minHeight: 960f, maxHeight: 1700f,
                 scaledChild: tableInner, designChildSize: new Vector2(980f, 1140f));

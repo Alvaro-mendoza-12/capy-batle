@@ -47,8 +47,8 @@ namespace CapyMergeDefense.Economy
 
         public float GetNextSummonManaCost()
         {
-            float accel = Mathf.Max(0, summonsInMatch - 3) * 5f;
-            return Mathf.Min(MaxMatchMana, 10f + 10f * summonsInMatch + accel);
+            int accel = summonsInMatch >= 4 ? (summonsInMatch - 3) * 5 : 0;
+            return 10f + (10f * summonsInMatch) + accel;
         }
 
         public void ResetMatchEconomy()

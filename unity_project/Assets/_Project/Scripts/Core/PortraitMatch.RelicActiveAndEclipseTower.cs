@@ -376,12 +376,8 @@ namespace CapyMergeDefense.Core
             RefreshQaDiagnosticsModal();
             if (_qaCopyNotice != null)
             {
-                bool connected = AnalyticsAndRetentionTracker.ActiveSink != null &&
-                                 AnalyticsAndRetentionTracker.ActiveSink.IsExternalBackendConnected;
                 _qaCopyNotice.text = next
-                    ? (connected
-                        ? "Opt-in activado · Colector anónimo NOVVIN conectado."
-                        : "Opt-in activado (cola anónima lista; sin servidor externo configurado aún).")
+                    ? "Opt-in activado (cola anónima lista; sin servidor externo configurado aún)."
                     : "Opt-in desactivado · Cola remota vaciada; modo 100% local.";
             }
         }

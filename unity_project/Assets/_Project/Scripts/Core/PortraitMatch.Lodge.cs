@@ -33,22 +33,22 @@ namespace CapyMergeDefense.Core
             hit.targetGraphic = area;
             hit.transition = Selectable.Transition.None;
             hit.onClick.AddListener(BeginLodgeVisit);
-            _enterHouse = MakeButton("Entrar a la casa", _home, new Vector2(376, 116), new Vector2(225, 76), Moss,
+            _enterHouse = MakeButton("Entrar a la casa", _home, new Vector2(-412,245), new Vector2(175,108), Moss,
                 BeginLodgeVisit, out var label);
-            label.text = "Cabaña";
+            DeckShortcut(label,"Cabaña",9);
             label.resizeTextMaxSize = 30;
         }
 
         private void CreateLodge()
         {
             _lodge = Rect("Casa de las termas", _stage, Vector2.zero, _stage.sizeDelta);
-            var inside = StoryImage("Lodge/Interior");
+            var inside = FlightArt("Cabin");
             var interior = AddArt(_lodge, inside, inside != null ? Color.white : HubCoal);
             interior.raycastTarget = true;
             _portraitScenes.Add(interior);
             CreateRoomLife();
             var plaque = CedarCard("Nombre de la casa", _lodge, new Vector2(0, 813), new Vector2(905, 125));
-            Label("Título", plaque, "Casa de las termas", Vector2.zero, new Vector2(841, 94), 64, Cream, true);
+            Label("Título", plaque, "Camarote de la tripulación", Vector2.zero, new Vector2(841, 94), 64, Cream, true);
 
             var actor = AddArt(Rect("Capi en casa", _lodge, new Vector2(-212, -80), Vector2.one * 331),
                 HeroPortrait("mascot"), Color.white);

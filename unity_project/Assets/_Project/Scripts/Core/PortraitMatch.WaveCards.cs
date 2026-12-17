@@ -475,7 +475,6 @@ namespace CapyMergeDefense.Core
         private void InterruptRoar(EnemyEntity enemy)
         {
             if (enemy != _activeBoss || _bossTelegraphCountdown <= 0) return;
-            if (enemy.bossArchetype == 4) _campaignTactics.roarInterrupted = true;
             _bossTelegraphCountdown = 0;
             _bossSpecialTimer = 8.5f;
             _bossTelegraphRing.gameObject.SetActive(false);
@@ -508,7 +507,6 @@ namespace CapyMergeDefense.Core
                     // Execute telegraphed boss shockwave: delays nearby defenders slightly unless stunned!
                     if (_activeBoss.stunTimer <= 0f)
                     {
-                        ReleaseBossRoarPose();
                         int affected = 0;
                         Vector3 bossPos = _activeBoss.transform.position;
                         foreach (UnitView slot in _units)

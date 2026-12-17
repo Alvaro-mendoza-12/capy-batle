@@ -7,13 +7,12 @@ namespace CapyMergeDefense.Core
     public sealed partial class PortraitMatch
     {
         private RectTransform _journeyMap, _weeklyPanel;
-        private Text _mapTitle, _mapInfo, _mapReward, _mapTactic, _weeklyInfo, _weeklyClaimLabel;
+        private Text _mapTitle, _mapInfo, _mapReward, _weeklyInfo, _weeklyClaimLabel;
         private Button _mapPlay, _mapPrev, _mapNext, _weeklyClaim;
         private readonly Button[] _mapNodes = new Button[JourneyRules.StagesPerRegion];
         private readonly Text[] _mapNodeLabels = new Text[JourneyRules.StagesPerRegion];
         private int _mapRegion, _selectedStage, _routeLevel = 1;
         private string _journeyResult = "";
-        private int _starsThisRun, _journeyBonusFragments;
         private RawImage _mapLandscape;
         private Text _homeLevel, _mapPlayLabel;
         private RectTransform _orchardModes, _orchardList;
@@ -66,7 +65,7 @@ namespace CapyMergeDefense.Core
             ApplyTabStyle(_orchardTab, false);
             _orchardModes = Rect("Modos del huerto", _routesPanel, Vector2.zero, Vector2.zero);
             _orchardList = VerticalHubList(_orchardModes, "Lista del huerto", new Vector2(0, -55),
-                new Vector2(960, 1179), 1925);
+                new Vector2(960, 1179), 1620);
             AddOrchardGame(0, "Saltos del Junco", "Plataformas · 3 niveles", "Jugar Saltos del Junco",
                 OpenJuncoJump, LoadJumpArt("Jump"));
             AddOrchardGame(1, "Cruce de corrientes", "Esquiva cajas · 3 tramos", "Jugar cruce de corrientes",
@@ -85,8 +84,6 @@ namespace CapyMergeDefense.Core
                 OpenHarvest, StoryImage("Lodge/OrchardFruit2") ?? StoryImage("Lodge/OrchardFruit0"));
             AddOrchardGame(9, "Paseo de huellas", "Recoge 3 frutas y vuelve a casa", "Jugar paseo desde Huerto",
                 OpenGardenTrail, StoryImage("Lodge/OrchardFruit1") ?? V2Tex("UI/IconMap"));
-            AddOrchardGame(10, "Acequias del huerto", "Gira los cauces y riega el brote", "Jugar acequias", OpenCanal,
-                V2Tex("UI/IconMana"));
             _orchardModes.gameObject.SetActive(false);
             MakeButton("Ver ruta de campaña", _routesPanel, new Vector2(0, -727), new Vector2(890, 100), Saffron,
                 OpenCampaignMap, out var trail);
@@ -96,13 +93,14 @@ namespace CapyMergeDefense.Core
                 OpenWeeklyFestival, out var weekly);
             weekly.text = "Expedición semanal";
 
-            MakeButton("Abrir huerto de juegos", _home, new Vector2(-336, -716), new Vector2(278, 92), Moss,
+            MakeButton("Abrir huerto de juegos", _home, new Vector2(-409, -684), new Vector2(175, 126), Moss,
                 OpenPetPark, out var arcade);
-            arcade.text = "Jardín";
+            DeckShortcut(arcade, "Jardín", 10);
             arcade.resizeTextMaxSize = 31;
-            MakeButton("Ver niveles desde inicio", _home, new Vector2(146, -716), new Vector2(656, 104), Saffron,
+            MakeButton("Ver niveles desde inicio", _home, new Vector2(29, -684), new Vector2(273, 126), Saffron,
                 OpenCampaignMap, out _homeLevel);
-            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 39;
+            _homeLevel.font = _flightFont;
+            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 41;
             PinPortraitEdge((RectTransform)arcade.transform.parent, upper: false);
             PinPortraitEdge((RectTransform)_homeLevel.transform.parent, upper: false);
         }
@@ -142,7 +140,6 @@ namespace CapyMergeDefense.Core
         private void RecordJourneyBattle(bool won, bool abandoned)
         {
             _journeyResult = "";
-            _starsThisRun = _journeyBonusFragments = 0;
             if (abandoned) return;
             var progress = _profile.journey;
             if (_clearedWaves > 0 || won)
@@ -165,21 +162,12 @@ namespace CapyMergeDefense.Core
             int stars = JourneyRules.RecordStage(progress, _routeLevel, _clearedWaves, _wave.crystalLives,
                 Mathf.CeilToInt(_matchClock), won);
             if (!won) return;
-            _starsThisRun = stars;
             _journeyResult = $"\n{stars}/3 estrellas" + _journeyResult;
-            var clearedSpec = CampaignStageCatalog.Get(_routeLevel);
-            var score = JourneyRules.Score(progress, _routeLevel);
-            if (!score.tacticRewardClaimed && _campaignTactics.Achieved(clearedSpec.Tactic, _wave.crystalLives, _bossDefeated))
-            {
-                score.tacticRewardClaimed = true;
-                progress.food += 2;
-                RecordTelemetryFruitsEarned(2);
-                _journeyResult += "\nObjetivo táctico cumplido · +2 frutas";
-            }
             if (_routeLevel != _economy.currentChapter) return;
 
             _economy.currentChapter++;
             _earnedGold += JourneyRules.FirstClearGold(_routeLevel);
+            var clearedSpec = CampaignStageCatalog.Get(_routeLevel);
             if (clearedSpec.FirstClearGems > 0)
             {
                 _economy.AddGems(clearedSpec.FirstClearGems);
@@ -188,17 +176,22 @@ namespace CapyMergeDefense.Core
             if (clearedSpec.FirstClearShards > 0 && !string.IsNullOrEmpty(clearedSpec.FeaturedShardUnitId))
             {
                 PlayerProgression.AddFragments(_profile, clearedSpec.FeaturedShardUnitId, clearedSpec.FirstClearShards);
-                _journeyBonusFragments += clearedSpec.FirstClearShards;
+                _journeyResult += $" · +{clearedSpec.FirstClearShards} frag.";
+            }
+            if (_routeLevel >= 2 && (_wave.crystalLives >= 6 || _matchElementalCombos >= 1))
+            {
+                progress.food += 2;
+                RecordTelemetryFruitsEarned(2);
+                _journeyResult += " · Obj. 2.º ✓ (+2 frutas)";
             }
             if (clearedSpec.GrantsPantryChest)
             {
                 _profile.localContent.pantryChests++;
-                _journeyResult += " · +1 cofre de provisiones";
+                _journeyResult += " · +1 cofre hito 10";
             }
             if (_routeLevel == 1 && !_profile.journey.adopted.Contains("capi_pyro"))
             {
                 PlayerProgression.AddFragments(_profile, "capi_pyro", 2);
-                _journeyBonusFragments += 2;
                 _journeyResult += "\nPiromante de Yuzu · Desbloqueado";
             }
             if (JourneyRules.LocalStage(_routeLevel) == JourneyRules.StagesPerRegion)
@@ -207,7 +200,7 @@ namespace CapyMergeDefense.Core
                 progress.tickets += 3;
                 _profile.evolutionEssence += 2;
                 _earnedGold += 350;
-                _journeyResult += "\nRegión completada · +18 frutas · +3 semillas · +2 esencias";
+                _journeyResult = $"\n{stars}/3 estrellas · Región completada\n+22 frutas · +3 semillas · +2 esencias";
             }
             else
                 _journeyResult += $" · Abierto {JourneyRules.StageName(_economy.currentChapter)}";
@@ -223,23 +216,25 @@ namespace CapyMergeDefense.Core
         private void CreateCampaignMap()
         {
             _journeyMap = HubDestination("Mapa de campaña", out var page);
-            _mapLandscape = ScenePreview(page, null, new Vector2(0, 20), new Vector2(936, 1138));
-            _mapLandscape.color = new Color(.78f, .86f, .80f, 1f);
-            _mapTitle = Label("Región", page, "", new Vector2(-43, 699), new Vector2(803, 92), 60, GoldStar, true);
+            _mapLandscape = AddArt(Rect("Archipiélago",page,Vector2.zero,_stage.sizeDelta), FlightArt("Sky"),Color.white);
+            FillPortraitViewport(_mapLandscape.rectTransform,_mapLandscape);
+            Weather(page, FlightWeather.Sky.Archipelago);
+            Surface(Rect("Cabecera de ruta",page,new Vector2(0,766),new Vector2(1010,239)),FlightInk);
+            _mapTitle = Label("Región", page, "", new Vector2(-43, 807), new Vector2(803, 92), 60, GoldStar, true);
             AddLabelOutline(_mapTitle, PlumInk, 3);
-            AddClose("Cerrar mapa", page, 431, 703, () => _journeyMap.gameObject.SetActive(false));
-            _mapReward = Label("Premio de región", page, "", new Vector2(0, 608), new Vector2(920, 74), 29, Cream, true);
+            AddClose("Cerrar mapa", page, 431, 811, () => { ChooseContract(false); _journeyMap.gameObject.SetActive(false); });
+            _mapReward = Label("Premio de región", page, "", new Vector2(0, 706), new Vector2(920, 74), 29, Cream, true);
             AddLabelOutline(_mapReward, PlumInk, 2);
 
             Vector2[] points =
             {
-                new Vector2(-245, -441), new Vector2(-100, -311), new Vector2(155, -181), new Vector2(203, -51),
-                new Vector2(32, 79), new Vector2(-205, 209), new Vector2(-176, 339), new Vector2(80, 469)
+                new Vector2(-318, -365), new Vector2(-105, -175), new Vector2(220, -286), new Vector2(349, -22),
+                new Vector2(32, 96), new Vector2(-305, 154), new Vector2(-116, 400), new Vector2(224, 487)
             };
             for (int i = 1; i < points.Length; i++)
             {
                 Vector2 start = points[i - 1], end = points[i], line = end - start;
-                var trail = Rect("Tramo", page, (start + end) * .5f, new Vector2(line.magnitude, 14));
+                var trail = Rect("Tramo", page, (start + end) * .5f, new Vector2(line.magnitude, 6));
                 Surface(trail, new Color32(252, 212, 112, 235));
                 var trailRim = trail.gameObject.AddComponent<Outline>();
                 trailRim.effectColor = PlumInk;
@@ -249,26 +244,33 @@ namespace CapyMergeDefense.Core
             for (int i = 0; i < points.Length; i++)
             {
                 int index = i;
-                _mapNodes[i] = MakeButton("Nivel de la ruta " + (i + 1), page, points[i], new Vector2(232, 101), Moss,
+                _mapNodes[i] = MakeButton("Nivel de la ruta " + (i + 1), page, points[i], new Vector2(191, 118), Moss,
                     () => SelectMapStage(StageFromNode(index)), out _mapNodeLabels[i]);
                 _mapNodes[i].transition = Selectable.Transition.None;
                 _mapNodeLabels[i].fontSize = _mapNodeLabels[i].resizeTextMaxSize = 29;
             }
 
-            var controls = HubCard("Ficha de nivel", page, new Vector2(0, -651), new Vector2(932, 304), HubSlate, HubAmber);
-            _mapInfo = Label("Desempeño", controls, "", new Vector2(0, 88), new Vector2(884, 82), 28, Cream, true);
+            _contract = MakeButton("Contrato de vuelo",page,new Vector2(0,-521),new Vector2(963,90),DeepTeal,
+                () => ChooseContract(!_stormSelected), out _contractLabel);
+            _contractLabel.resizeTextMaxSize = 28;
+            ChooseContract(false);
+            var controls = HubCard("Ficha de nivel", page, new Vector2(0, -730), new Vector2(966, 276), HubSlate, HubAmber);
+            _mapInfo = Label("Desempeño", controls, "", new Vector2(0, 48), new Vector2(884, 112), 28, Cream, true);
             AddLabelOutline(_mapInfo, PlumInk, 2);
-            _mapTactic = Label("Objetivo táctico del nivel", controls, "", new Vector2(0, -3), new Vector2(880, 79), 28, Mint, false);
-            _mapPrev = MakeButton("Región anterior", controls, new Vector2(-346, -96), new Vector2(168, 88),
+            _mapPrev = MakeButton("Región anterior", controls, new Vector2(-346, -64), new Vector2(168, 88),
                 DeepTeal, () => SetMapRegion(_mapRegion - 1), out var prev);
             prev.text = "Anterior";
-            _mapNext = MakeButton("Región siguiente", controls, new Vector2(346, -96), new Vector2(168, 88),
+            _mapNext = MakeButton("Región siguiente", controls, new Vector2(346, -64), new Vector2(168, 88),
                 DeepTeal, () => SetMapRegion(_mapRegion + 1), out var next);
             next.text = "Siguiente";
-            _mapPlay = MakeButton("Jugar nivel del mapa", controls, new Vector2(0, -96), new Vector2(476, 88),
+            _mapPlay = MakeButton("Jugar nivel del mapa", controls, new Vector2(0, -64), new Vector2(476, 88),
                 Clay, () =>
                 {
-                    if (_selectedStage <= _economy.currentChapter) StartDefense(DefenseMode.Campaign, _selectedStage);
+                    if (_selectedStage <= _economy.currentChapter)
+                    {
+                        StartDefense(DefenseMode.Campaign, _selectedStage);
+                        ChooseContract(false);
+                    }
                 }, out _mapPlayLabel);
         }
 
@@ -276,6 +278,7 @@ namespace CapyMergeDefense.Core
 
         private void OpenCampaignMap()
         {
+            ChooseContract(false);
             SetMapRegion(JourneyRules.Region(_economy.currentChapter));
             _journeyMap.SetAsLastSibling();
             _journeyMap.gameObject.SetActive(true);
@@ -288,19 +291,10 @@ namespace CapyMergeDefense.Core
             _mapRegion = Mathf.Clamp(region, 1, regionCount);
             _mapPrev.interactable = _mapRegion > 1;
             _mapNext.interactable = _mapRegion < regionCount;
-            string landscape = ((_mapRegion - 1) % 5) switch
-            {
-                1 => "Lodge/Winter",
-                2 => "Lodge/Jungle",
-                3 => "Lodge/ArenaVolcano",
-                4 => "Lodge/ArenaAstralV4",
-                _ => "JourneyMap"
-            };
-            _mapLandscape.texture = StoryImage(landscape) ?? StoryImage("JourneyMap");
-            _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.62f, .68f, .78f, 1f) : new Color(.78f, .86f, .80f, 1f);
+            _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.52f,.62f,.72f) : Color.white;
             _mapTitle.text = JourneyRules.RegionName(StageFromNode(0));
             string regionStatus = _mapRegion > unlockedRegion ? $"Completa la región {_mapRegion - 1} para entrar"
-                : _mapRegion < unlockedRegion ? "Región completada" : "Premio regional · 350 oro · 18 frutas · 3 semillas · 2 esencias";
+                : _mapRegion < unlockedRegion ? "Región completada" : "450 oro · 22 frutas · 3 semillas · 2 esencias";
             _mapReward.text = $"REGIÓN {_mapRegion}/{regionCount} · {regionStatus}";
             SelectMapStage(Mathf.Clamp(_economy.currentChapter, StageFromNode(0), StageFromNode(7)));
         }
@@ -333,14 +327,14 @@ namespace CapyMergeDefense.Core
             string timing = best?.bestSeconds > 0 && best.waves <= waves
                 ? $" · {best.bestSeconds / 60}:{best.bestSeconds % 60:00}" : "";
             var spec = CampaignStageCatalog.Get(stage);
+            string bossTag = spec.Boss == CampaignBossArchetype.ObsidianColossus ? " · JEFE: Coloso Obsidiana" : "";
+            string modText = JourneyRules.UsesTwoTowers(stage) ? "Dos rutas · Defiende ambas torres" : spec.Modifier;
+            string gemReward = spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
             int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
-            string bestMark = (best?.stars ?? 0) > 0 ? $" · {best.stars}/3 estrellas{timing}" : "";
-            string firstPrize = stage < _economy.currentChapter ? "Primera victoria cobrada" :
-                $"Primera victoria · {JourneyRules.FirstClearGold(stage)} oro" + (spec.FirstClearGems > 0 ? $" + {spec.FirstClearGems} gemas" : "");
-            string routes = JourneyRules.UsesTwoTowers(stage) ? " · Dos rutas" : "";
-            _mapInfo.text = $"{spec.Code} · {spec.Title}{routes} · {cleared}/{waves} oleadas{bestMark}\n{firstPrize} · Poder {squadPwr}/{spec.RecommendedPower}";
-            string prize = spec.Tactic == CampaignTactic.FirstDefense ? "" : best?.tacticRewardClaimed == true ? " · Premio cobrado" : " · +2 frutas";
-            _mapTactic.text = spec.SecondaryObjective + prize;
+            string pwrHint = squadPwr >= spec.RecommendedPower
+                ? $"PWR {squadPwr}/{spec.RecommendedPower}"
+                : $"PWR {squadPwr}/{spec.RecommendedPower} (Mejora recomendada)";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText} · +{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
         }
 
         private static string CampaignEncounterHint(int stage)

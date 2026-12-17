@@ -12,7 +12,6 @@ namespace CapyMergeDefense.Core
         private Text _fieldName, _fieldStats, _fieldHealText;
         private Button _fieldHeal;
         private int _lastInspectedLife, _lastInspectedMana, _lastInspectedLevel;
-        private bool _lastInspectedMergeReady;
         private bool FirstTowerDefense => _mode == DefenseMode.Campaign && _routeLevel == 12 && TwoTowers;
         private bool HasEnemyCounterattacks => (_mode == DefenseMode.Campaign ? _routeLevel >= 2 : true) && !FirstTowerDefense;
         private int SquadBoostSteps => Mathf.Clamp(_economy.matchSummonLevel - 1, 0, 3);
@@ -73,52 +72,33 @@ namespace CapyMergeDefense.Core
             {
                 _fieldCard.gameObject.SetActive(false);
                 if (_cue != null) _cue.anchoredPosition = new Vector2(0, -514);
-                if (_status != null) _status.canvasRenderer.SetAlpha(1f);
-                RefreshStudioV4MergePartnerHalos();
                 return;
             }
 
             GridUnitInstance unit = slot.Unit;
             int currentLife = Mathf.CeilToInt(unit.BattleHealth);
             int mana = Mathf.FloorToInt(_economy.currentMana);
-            bool mergeReady = FindBestMergePartnerSlot(unit.slotIndex) >= 0;
             if (!force && _fieldCard.gameObject.activeSelf && currentLife == _lastInspectedLife &&
-                mana == _lastInspectedMana && SquadBoostSteps == _lastInspectedLevel &&
-                mergeReady == _lastInspectedMergeReady) return;
+                mana == _lastInspectedMana && SquadBoostSteps == _lastInspectedLevel) return;
             _lastInspectedLife = currentLife;
             _lastInspectedMana = mana;
             _lastInspectedLevel = SquadBoostSteps;
-            _lastInspectedMergeReady = mergeReady;
 
             _catalog.TryGetValue(unit.unitId, out var stats);
             string name = stats?.name ?? unit.unitId;
             int unitLv = PlayerProgression.Level(_profile, unit.unitId);
             _fieldName.text = $"{name} · Nv.{unitLv} · R{unit.rank}";
-            int atk = Mathf.RoundToInt(slot.Combat.AttackPower);
-            int liveDps = atk > 0 && slot.Combat.EffectiveAttackInterval > 0.05f
-                ? Mathf.RoundToInt(slot.Combat.AttackPower / slot.Combat.EffectiveAttackInterval)
-                : 0;
             string power = stats?.CombatAbility switch
             {
                 "capi_wind_totem" => $"+{Mathf.RoundToInt(stats.adjacent_attack_speed_bonus * PlayerProgression.SupportAuraMultiplier(unitLv, slot.Combat.evolutionStage) * 100)}% ritmo a vecinos",
                 "capi_alchemist" => $"+{Mathf.RoundToInt((stats.mana_generation_amount > 0 ? stats.mana_generation_amount : 6f) * unit.rank * PlayerProgression.ManaGenerationMultiplier(unitLv, slot.Combat.evolutionStage))} maná/ciclo",
-                _ => $"Ataque {atk} ({liveDps}/s)"
+                _ => $"Ataque {Mathf.RoundToInt(slot.Combat.AttackPower)}"
             };
-            string runeTag = SlotRuneAt(unit.slotIndex) switch
-            {
-                TerrainRuneKind.ThermalVent => " · Veta (+22% vel)",
-                TerrainRuneKind.SolarAltar => " · Altar (+24% atq)",
-                TerrainRuneKind.SacredSprout => " · Brote (+4% HP/s)",
-                _ => ""
-            };
-            string mergeTag = mergeReady ? " · ★ Par listo" : "";
-            _fieldStats.text = $"{currentLife}/{Mathf.RoundToInt(unit.BattleMaxHealth)} vida · {power} · {BattleElements.DisplayName(slot.Combat.Element)}{runeTag}{mergeTag}";
+            _fieldStats.text = $"{currentLife}/{Mathf.RoundToInt(unit.BattleMaxHealth)} vida · {power} · {BattleElements.DisplayName(slot.Combat.Element)}";
             _fieldHealText.text = $"Curar · {HealManaCost(unit)}";
             _fieldHeal.interactable = unit.BattleHealth < unit.BattleMaxHealth && mana >= HealManaCost(unit);
             RefreshFieldPriorityUi(slot);
             _fieldCard.gameObject.SetActive(true);
-            RefreshStudioV4MergePartnerHalos();
-            if (_status != null) _status.canvasRenderer.SetAlpha(0f);
             if (_cue != null) _cue.anchoredPosition = new Vector2(0, -464);
         }
 
@@ -185,8 +165,7 @@ namespace CapyMergeDefense.Core
             unit.NextEnemyHit = _matchClock + 1.05f;
             int guard = PlayerProgression.Find(_profile, unit.unitId)?.guardTraining ?? 0;
             float damage = (view.Enemy.isBoss ? 18f : 8.5f) + Mathf.Min(_routeLevel, 40) * .30f;
-            float guardianMit = GuardianDamageMitigationFor(unit.slotIndex);
-            damage *= BattleElements.Multiplier(view.Enemy.Element, target.Combat.Element) * (1f - Mathf.Clamp(guard, 0, 12) * .02f) * (1f - guardianMit) * (1f - _boardStoneMitigation);
+            damage *= BattleElements.Multiplier(view.Enemy.Element, target.Combat.Element) * (1f - Mathf.Clamp(guard, 0, 12) * .02f);
             unit.BattleHealth = Mathf.Max(0, unit.BattleHealth - damage);
             Vector2 at = SlotCenter(unit.slotIndex);
             FlashAttack(origin, target.Combat.transform.position, "marsh_slinger");

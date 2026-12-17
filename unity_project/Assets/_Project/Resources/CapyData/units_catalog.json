@@ -10,11 +10,7 @@
       "attack_interval": 0.65,
       "attack_range": 6.0,
       "boss_damage_multiplier": 1.35,
-      "special_mechanic": "Alta cadencia y daño extra contra jefes.",
-      "heroClass": "Tirador",
-      "signatureId": "sig_twin_arrow",
-      "signatureTitle": "Flecha Doble de Bambú",
-      "signatureSummary": "Cada 3 disparos lanza una flecha doble adicional (+55% daño) y +35% contra jefes."
+      "special_mechanic": "Alta cadencia y daño extra contra jefes."
     },
     {
       "unit_id": "capi_pyro",
@@ -25,11 +21,7 @@
       "attack_interval": 1.15,
       "attack_range": 5.4,
       "aoe_radius": 1.4,
-      "special_mechanic": "Lanza yuzus ígneos que dañan grupos pequeños.",
-      "heroClass": "Artillero",
-      "signatureId": "sig_yuzu_ember",
-      "signatureTitle": "Yuzu Piroclástico",
-      "signatureSummary": "Yuzus explosivos en área + quemadura continua (detona Vapor Termal)."
+      "special_mechanic": "Lanza yuzus ígneos que dañan grupos pequeños."
     },
     {
       "unit_id": "capi_frost",
@@ -41,11 +33,7 @@
       "attack_range": 5.6,
       "slow_factor": 0.3,
       "slow_duration": 2.0,
-      "special_mechanic": "Ralentiza un 30% a los enemigos golpeados.",
-      "heroClass": "Conjurador",
-      "signatureId": "sig_deep_zero",
-      "signatureTitle": "Cero Profundo",
-      "signatureSummary": "Ralentiza 30% y aplica Fragilidad (+15% daño recibido por el enemigo)."
+      "special_mechanic": "Ralentiza un 30% a los enemigos golpeados."
     },
     {
       "unit_id": "capi_wind_totem",
@@ -56,11 +44,7 @@
       "attack_interval": 1.0,
       "attack_range": 5.4,
       "adjacent_attack_speed_bonus": 0.2,
-      "special_mechanic": "Toca acordes de viento que dañan enemigos y dan +20% velocidad a aliados adyacentes.",
-      "heroClass": "Bardo",
-      "signatureId": "sig_reed_melody",
-      "signatureTitle": "Melodía del Junco",
-      "signatureSummary": "Acelera un 20% a los aliados en cruz ortogonal y carga Sobrecarga +15%."
+      "special_mechanic": "Toca acordes de viento que dañan enemigos y dan +20% velocidad a aliados adyacentes."
     },
     {
       "unit_id": "capi_alchemist",
@@ -72,11 +56,7 @@
       "attack_range": 5.0,
       "mana_generation_amount": 6,
       "mana_generation_interval": 4.0,
-      "special_mechanic": "Genera Maná extra periódicamente durante la partida.",
-      "heroClass": "Alquimista",
-      "signatureId": "sig_mana_distill",
-      "signatureTitle": "Destilado Termal",
-      "signatureSummary": "Genera 6 maná c/4 s por rango y amplifica curaciones/efectos de maná."
+      "special_mechanic": "Genera Maná extra periódicamente durante la partida."
     },
     {
       "unit_id": "capi_lightning",
@@ -88,11 +68,7 @@
       "attack_range": 5.6,
       "chain_bounces": 4,
       "chain_damage_falloff": 0.8,
-      "special_mechanic": "Sus ataques rebotan hasta en 4 enemigos cercanos.",
-      "heroClass": "Conjurador",
-      "signatureId": "sig_voltaic_chain",
-      "signatureTitle": "Cadena Voltaica",
-      "signatureSummary": "Salta hasta en 4 enemigos, daña escudos ×1,5 y detona Electrocución."
+      "special_mechanic": "Sus ataques rebotan hasta en 4 enemigos cercanos."
     },
     {
       "unit_id": "capi_seismic_golem",
@@ -105,11 +81,7 @@
       "stun_every_n_hits": 5,
       "stun_duration": 1.5,
       "stun_radius": 1.8,
-      "special_mechanic": "Cada 5 golpes aturde en área durante 1.5 segundos.",
-      "heroClass": "Guardián",
-      "signatureId": "sig_seismic_pulse",
-      "signatureTitle": "Pulso Sísmico",
-      "signatureSummary": "Rompe 20% de armadura y aturde en área cada 5 golpes."
+      "special_mechanic": "Cada 5 golpes aturde en área durante 1.5 segundos."
     },
     {
       "unit_id": "capi_solar_valkyrie",
@@ -121,11 +93,7 @@
       "attack_range": 6.2,
       "execute_hp_threshold": 0.3,
       "execute_damage_multiplier": 3.0,
-      "special_mechanic": "Daño crítico masivo a enemigos con menos del 30% de vida.",
-      "heroClass": "Conjurador",
-      "signatureId": "sig_solar_judgement",
-      "signatureTitle": "Juicio Solar",
-      "signatureSummary": "Ejecución crítica ×3 bajo 30% vida con descargas solares."
+      "special_mechanic": "Daño crítico masivo a enemigos con menos del 30% de vida."
     },
     {
       "unit_id": "nutria_marina",
@@ -139,11 +107,7 @@
       "slow_duration": 1.5,
       "special_mechanic": "Su ola ralentiza un 42% durante 1,5 s.",
       "ability": "capi_frost",
-      "unlock_chapter": 2,
-      "heroClass": "Conjurador",
-      "signatureId": "sig_tidal_orb",
-      "signatureTitle": "Orbe de Marea",
-      "signatureSummary": "Salpica ola de agua fría hasta a 2 enemigos cercanos para preparar Electrocución/Vapor."
+      "unlock_chapter": 2
     },
     {
       "unit_id": "fenec",
@@ -156,11 +120,7 @@
       "aoe_radius": 0.86,
       "special_mechanic": "Lanza brasas rápidas de poco radio.",
       "ability": "capi_pyro",
-      "unlock_chapter": 2,
-      "heroClass": "Tirador",
-      "signatureId": "sig_solar_snipe",
-      "signatureTitle": "Francotirador Solar",
-      "signatureSummary": "+28% daño contra enemigos aislados + quemadura de brasa precisa."
+      "unlock_chapter": 2
     },
     {
       "unit_id": "liebre_artica",
@@ -174,11 +134,7 @@
       "slow_duration": 1.35,
       "special_mechanic": "Dispara cristales rápidos que acortan el paso enemigo.",
       "ability": "capi_frost",
-      "unlock_chapter": 2,
-      "heroClass": "Tirador",
-      "signatureId": "sig_blizzard_dart",
-      "signatureTitle": "Dardo Ventisca",
-      "signatureSummary": "+22% daño contra enemigos ya ralentizados y extiende su escarcha."
+      "unlock_chapter": 2
     },
     {
       "unit_id": "panda_rojo",
@@ -191,11 +147,7 @@
       "adjacent_attack_speed_bonus": 0.24,
       "special_mechanic": "Lanza hojas cortantes y acelera un 24% a los aliados adyacentes.",
       "ability": "capi_wind_totem",
-      "unlock_chapter": 2,
-      "heroClass": "Bardo",
-      "signatureId": "sig_willow_dance",
-      "signatureTitle": "Danza del Sauce",
-      "signatureSummary": "+24% velocidad a vecinos ortogonales y hojas que rebotan en área."
+      "unlock_chapter": 2
     },
     {
       "unit_id": "armadillo",
@@ -210,11 +162,7 @@
       "stun_radius": 1.35,
       "special_mechanic": "Cada cuarto golpe aturde a los enemigos cercanos.",
       "ability": "capi_seismic_golem",
-      "unlock_chapter": 3,
-      "heroClass": "Artillero",
-      "signatureId": "sig_ricochet_shell",
-      "signatureTitle": "Caparazón Rebote",
-      "signatureSummary": "Rebota a 1 objetivo extra y hace +35% de daño directo a escudos y Divisibles."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "mapache",
@@ -228,11 +176,7 @@
       "mana_generation_interval": 2.8,
       "special_mechanic": "Sus hierbas aportan 4 de maná cada 2,8 s por rango.",
       "ability": "capi_alchemist",
-      "unlock_chapter": 2,
-      "heroClass": "Alquimista",
-      "signatureId": "sig_herbal_tonic",
-      "signatureTitle": "Tónico Rápido",
-      "signatureSummary": "Ciclo corto (+4 maná c/2,8 s) y debilita un 12% la defensa del objetivo."
+      "unlock_chapter": 2
     },
     {
       "unit_id": "colibri",
@@ -246,11 +190,7 @@
       "chain_damage_falloff": 0.72,
       "special_mechanic": "Su destello salta hasta a 2 enemigos adicionales.",
       "ability": "capi_lightning",
-      "unlock_chapter": 3,
-      "heroClass": "Tirador",
-      "signatureId": "sig_hum_cadence",
-      "signatureTitle": "Cadencia Zumbido",
-      "signatureSummary": "Acumula +5% velocidad por disparo (máx +30%) y aporta +1 maná cada 12 tiros."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "tejon",
@@ -264,11 +204,7 @@
       "chain_damage_falloff": 0.72,
       "special_mechanic": "Su martillo encadena hasta 5 impactos decrecientes.",
       "ability": "capi_lightning",
-      "unlock_chapter": 3,
-      "heroClass": "Guardián",
-      "signatureId": "sig_thunder_claw",
-      "signatureTitle": "Garra del Trueno",
-      "signatureSummary": "Encadena trueno y aplica Grieta (-20% defensa) a Élites y Jefes."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "bisonte",
@@ -283,11 +219,7 @@
       "stun_radius": 2.2,
       "special_mechanic": "Cada quinto golpe aturde en un área amplia.",
       "ability": "capi_seismic_golem",
-      "unlock_chapter": 3,
-      "heroClass": "Guardián",
-      "signatureId": "sig_stampede_knockback",
-      "signatureTitle": "Estampida",
-      "signatureSummary": "Al aturdir en el 5.º golpe empuja hacia atrás (-0,08 de ruta) a no-jefes."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "buho_nival",
@@ -301,11 +233,7 @@
       "slow_duration": 2.4,
       "special_mechanic": "Cubre de hielo al objetivo y lo ralentiza un 58%.",
       "ability": "capi_frost",
-      "unlock_chapter": 4,
-      "heroClass": "Conjurador",
-      "signatureId": "sig_winter_nova",
-      "signatureTitle": "Nova Invernal",
-      "signatureSummary": "Cada 4 ataques desata pulso glacial de área que congela 0,45 s."
+      "unlock_chapter": 4
     },
     {
       "unit_id": "coati",
@@ -318,11 +246,7 @@
       "boss_damage_multiplier": 1.65,
       "special_mechanic": "Su ballesta hace un 65% más de daño a los jefes.",
       "ability": "capi_archer",
-      "unlock_chapter": 3,
-      "heroClass": "Tirador",
-      "signatureId": "sig_boss_bolt",
-      "signatureTitle": "Virote Perforajefes",
-      "signatureSummary": "Ballesta pesada con ×1,65 daño a jefes y ventaja contra Polillas voladoras."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "iguana",
@@ -335,11 +259,7 @@
       "aoe_radius": 1.75,
       "special_mechanic": "Su llamarada daña grupos en un radio amplio.",
       "ability": "capi_pyro",
-      "unlock_chapter": 3,
-      "heroClass": "Alquimista",
-      "signatureId": "sig_thermal_acid",
-      "signatureTitle": "Ácido Termal",
-      "signatureSummary": "Quemadura + ácido que vuelve al objetivo +15% vulnerable durante 2,5 s."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "tortuga",
@@ -353,11 +273,7 @@
       "mana_generation_interval": 5.4,
       "special_mechanic": "Aporta 9 de maná cada 5,4 s por rango.",
       "ability": "capi_alchemist",
-      "unlock_chapter": 3,
-      "heroClass": "Guardián",
-      "signatureId": "sig_jade_bastion",
-      "signatureTitle": "Bastión de Jade",
-      "signatureSummary": "Genera 9 maná c/5,4 s y cura un 5% de vida a capibaras adyacentes."
+      "unlock_chapter": 3
     },
     {
       "unit_id": "ajolote",
@@ -371,11 +287,7 @@
       "slow_duration": 3.0,
       "special_mechanic": "Su ola termal ralentiza durante 3 s.",
       "ability": "capi_frost",
-      "unlock_chapter": 4,
-      "heroClass": "Alquimista",
-      "signatureId": "sig_healing_mist",
-      "signatureTitle": "Bruma Curativa",
-      "signatureSummary": "Escarcha 3 s y cada 3 ataques regenera un 6% de vida al aliado más herido."
+      "unlock_chapter": 4
     },
     {
       "unit_id": "lince",
@@ -389,11 +301,7 @@
       "execute_damage_multiplier": 2.0,
       "special_mechanic": "Su chispa duplica el daño contra rivales por debajo del 45%.",
       "ability": "capi_solar_valkyrie",
-      "unlock_chapter": 5,
-      "heroClass": "Tirador",
-      "signatureId": "sig_storm_mark",
-      "signatureTitle": "Marca de Tormenta",
-      "signatureSummary": "Sus golpes críticos marcan al enemigo (+20% daño recibido de todo el equipo)."
+      "unlock_chapter": 5
     },
     {
       "unit_id": "panda_gigante",
@@ -408,11 +316,7 @@
       "stun_radius": 1.64,
       "special_mechanic": "Cada tercer golpe crea una onda que aturde.",
       "ability": "capi_seismic_golem",
-      "unlock_chapter": 5,
-      "heroClass": "Guardián",
-      "signatureId": "sig_ancestral_slam",
-      "signatureTitle": "Guardián Ancestral",
-      "signatureSummary": "Aturde cada 3 golpes y recupera un 6% de su propia vida máxima."
+      "unlock_chapter": 5
     },
     {
       "unit_id": "erizo",
@@ -425,11 +329,7 @@
       "aoe_radius": 1.17,
       "special_mechanic": "Sus orbes de luz estallan en un radio medio.",
       "ability": "capi_pyro",
-      "unlock_chapter": 4,
-      "heroClass": "Artillero",
-      "signatureId": "sig_pyro_quills",
-      "signatureTitle": "Púas Piroclásticas",
-      "signatureSummary": "Cadencia alta en área con ventaja +30% contra enjambres Divisibles."
+      "unlock_chapter": 4
     }
   ]
 }

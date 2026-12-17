@@ -115,7 +115,7 @@ namespace CapyMergeDefense.Core
 
         private void CreateHubNavigation()
         {
-            _hubNav = FramedPlate("Navegación principal", _stage, new Vector2(0, -881),
+            _hubNav = FramedPlate("Navegación principal", _stage, new Vector2(0, -879),
                 new Vector2(1032, 138), Ink, NovvinAqua);
             PinPortraitEdge(_hubNav, upper: false);
             AddHubTab(HubPage.Home, "Inicio", "UI/IconHeart");
@@ -129,12 +129,14 @@ namespace CapyMergeDefense.Core
         private void AddHubTab(HubPage page, string title, string icon)
         {
             int index = (int)page;
-            float x = (index - 2.5f) * 164;
+            int order = page switch { HubPage.Team => 0, HubPage.Battles => 1, HubPage.Home => 2,
+                HubPage.Market => 3, HubPage.Events => 4, _ => 5 };
+            float x = (order - 2.5f) * 168;
             var tab = Rect(page == HubPage.Battles ? "Batallas" : title, _hubNav, new Vector2(x, 2), new Vector2(159, 120));
             var face = Surface(tab, new Color32(46, 36, 84, 215));
             face.raycastTarget = true;
             _hubIndicators[index] = Surface(Rect("Sección seleccionada", tab, new Vector2(0, -49), new Vector2(114, 7)), NovvinAqua);
-            AddV2Icon(tab, icon, new Vector2(0, 21), new Vector2(61, 61));
+            FlightIcon(tab, index, new Vector2(0, 20), 72);
             var lbl = Label("Nombre", tab, title, new Vector2(0, -28), new Vector2(155, 40), 30, Cream, true);
             AddLabelOutline(lbl, PlumInk, 2);
             var button = tab.gameObject.AddComponent<Button>();
@@ -168,10 +170,9 @@ namespace CapyMergeDefense.Core
             {
                 var tab = _hubButtons[i];
                 var active = i == (int)page;
-                tab.targetGraphic.color = active ? new Color32(66, 56, 128, 240) : new Color(0.14f, 0.11f, 0.25f, 0.35f);
+                tab.targetGraphic.color = active ? new Color32(12, 112, 125, 255) : Color.clear;
                 _hubIndicators[i].enabled = active;
             }
-            UpdateHubNavActiveArch((int)page, _hubButtons.Length);
             _hubNav.gameObject.SetActive(true);
             _hubNav.SetAsLastSibling();
         }
@@ -207,11 +208,6 @@ namespace CapyMergeDefense.Core
 
         private bool BackFromHubOverlay()
         {
-            if (_purchasePrompt.gameObject.activeSelf)
-            {
-                CloseConfirmationPrompt();
-                return true;
-            }
             if (_logoutConfirmPanel != null && _logoutConfirmPanel.gameObject.activeSelf)
             {
                 _logoutConfirmPanel.gameObject.SetActive(false);
@@ -346,7 +342,7 @@ namespace CapyMergeDefense.Core
             _walletPanel.gameObject.SetActive(false);
             _lastChestClaim = 0;
             _chestOpenedAt = -1;
-            Animation.FrameStripLibrary.ApplyFrame(_chestPreview, _stripLib.Get("refuge_chest"), 0);
+            RewardCel(_chestPreview,0,0);
             RefreshChest();
             _chestPanel.SetAsLastSibling();
             _chestPanel.gameObject.SetActive(true);
@@ -363,7 +359,7 @@ namespace CapyMergeDefense.Core
         {
             if (_chestOpenedAt < 0 || !_chestPanel.gameObject.activeInHierarchy) return;
             float reveal = (now - _chestOpenedAt) / .78f;
-            Animation.FrameStripLibrary.ApplyNormalized(_chestPreview, _stripLib.Get("refuge_chest"), reveal);
+            RewardCel(_chestPreview,0,Mathf.Clamp((int)(reveal*5),0,3));
             if (reveal >= 1f) _chestOpenedAt = -1f;
         }
 

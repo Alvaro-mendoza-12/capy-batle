@@ -32,18 +32,14 @@ namespace CapyMergeDefense.Core
         private float _boardSynergyAoeBonus;
         private float _boardSynergySlowBonus;
         private float _boardSynergyManaKillMult = 1f;
-        private float _boardStoneMitigation;
-        private float _boardElementOverdriveMult = 1f;
         private string _activeSynergySummary = "";
         private int _matchElementalCombos;
         private int _matchSupremeMerges;
         private int _matchShieldsBroken;
-        private CampaignTacticProgress _campaignTactics;
 
         internal string ActiveSynergySummary => _activeSynergySummary;
         internal int MatchElementalCombos => _matchElementalCombos;
         internal int MatchSupremeMerges => _matchSupremeMerges;
-        internal float BoardStoneMitigation => _boardStoneMitigation;
 
         private void CreateCombatDepthHud()
         {
@@ -87,9 +83,7 @@ namespace CapyMergeDefense.Core
             _matchElementalCombos = 0;
             _matchSupremeMerges = 0;
             _matchShieldsBroken = 0;
-            _campaignTactics = default;
             if (_bossShieldBack != null) _bossShieldBack.gameObject.SetActive(false);
-            ResetStudioV4TacticalState();
             RecalculateBoardSynergies();
         }
 
@@ -133,10 +127,8 @@ namespace CapyMergeDefense.Core
             _boardSynergyAoeBonus = 0f;
             _boardSynergySlowBonus = 0f;
             _boardSynergyManaKillMult = 1f;
-            _boardStoneMitigation = 0f;
-            _boardElementOverdriveMult = 1f;
 
-            var tags = new List<string>(6);
+            var tags = new List<string>(4);
             if (distinct >= 3)
             {
                 _boardSynergyDamageBonus += 0.12f;
@@ -159,22 +151,6 @@ namespace CapyMergeDefense.Core
                 _boardSynergyManaKillMult = 1.15f;
                 tags.Add("Brote ×2: +15% maná");
             }
-            if (lightning >= 2)
-            {
-                _boardSynergySpeedBonus += 0.14f;
-                _boardElementOverdriveMult = 1.10f;
-                tags.Add("Tormenta ×2: +14% vel.");
-            }
-            if (stone >= 2)
-            {
-                _boardSynergyDamageBonus += 0.15f;
-                _boardStoneMitigation = 0.16f;
-                tags.Add("Monolito ×2: +15% daño, -16% recib.");
-            }
-
-            ComputeClassBoardSynergies(out _boardClassCritChance, out _boardClassComboBonus,
-                out _boardClassSpeedBonus, out _boardClassAoeBonus, out _boardClassSlowBonus,
-                out _boardClassManaMult, out _activeClassSynergySummary);
 
             float stageLightningBonus = _mode == DefenseMode.Campaign ? CampaignStageCatalog.Get(_routeLevel).LightningSpeedBonus : 0f;
 
@@ -183,24 +159,17 @@ namespace CapyMergeDefense.Core
                 var slot = _units[i];
                 if (slot?.Combat == null) continue;
                 slot.Combat.synergyDamageBonus = _boardSynergyDamageBonus;
-                slot.Combat.synergyAoeBonus = _boardSynergyAoeBonus + _boardClassAoeBonus;
-                slot.Combat.synergySlowDurationBonus = _boardSynergySlowBonus + _boardClassSlowBonus;
-                slot.Combat.classCritChance = _boardClassCritChance;
-                slot.Combat.classComboPotencyBonus = _boardClassComboBonus;
-                float extraSpd = _boardSynergySpeedBonus + _boardClassSpeedBonus;
+                slot.Combat.synergyAoeBonus = _boardSynergyAoeBonus;
+                slot.Combat.synergySlowDurationBonus = _boardSynergySlowBonus;
+                float extraSpd = _boardSynergySpeedBonus;
                 if (stageLightningBonus > 0f && slot.Unit != null &&
                     (slot.Combat.Element == BattleElement.Lightning || slot.Unit.unitId == "capi_wind_totem"))
                     extraSpd += stageLightningBonus;
                 slot.Combat.attackSpeedBonusFromSynergy += extraSpd;
             }
 
-            string combined = _activeClassSynergySummary.Length > 0 && tags.Count > 0
-                ? $"{string.Join("  ·  ", tags)}  ·  {_activeClassSynergySummary}"
-                : tags.Count > 0 ? string.Join("  ·  ", tags) : _activeClassSynergySummary;
-            if (combined.Length > 0) _campaignTactics.synergy = true;
-            _activeSynergySummary = combined;
+            _activeSynergySummary = tags.Count > 0 ? string.Join("  ·  ", tags) : "";
             RefreshSynergyBannerVisibility();
-            RefreshWaveThreatIntelUi();
         }
 
         private void RefreshSynergyBannerVisibility()
@@ -234,8 +203,6 @@ namespace CapyMergeDefense.Core
         private void HandleElementalCombo(Vector3 worldPos, string label, Color color)
         {
             _matchElementalCombos++;
-            _campaignTactics.synergy = true;
-            AddOverdriveCharge(12f);
             Vector2 pos = (Vector2)worldPos * 100f;
             SpawnFloatingText(pos + Vector2.up * 36f, label, color, 34, 0.85f, 1.38f);
             SpawnRingBurst(pos, color, 230f, 0.36f);
@@ -245,18 +212,13 @@ namespace CapyMergeDefense.Core
 
         private void TriggerMergeOverdrive(GridUnitInstance merged)
         {
-            if (!_playing || merged == null) return;
-            if (merged.rank >= 2) _campaignTactics.merged = true;
-            AddOverdriveCharge(merged.rank >= 3 ? 40f : 28f);
-            RefreshHeroOverdriveUi();
-            if (merged.rank < 3) return;
+            if (!_playing || merged == null || merged.rank < 3) return;
             _matchSupremeMerges++;
             Vector2 center = SlotCenter(merged.slotIndex);
             Color vfxTint = EquippedMergeVfxColor(GoldStar);
             SpawnRingBurst(center, vfxTint, 340f, 0.48f);
             StageBurst(center, vfxTint, 18);
             TriggerScreenShake(0.16f, 9f);
-            TriggerHaptic(2);
             _audioManager?.PlaySfx("sfx_merge_nova", 0.90f, 0.05f);
 
             int manaBonus = 4 + merged.rank;
@@ -324,8 +286,8 @@ namespace CapyMergeDefense.Core
                 if (colossusTex != null)
                 {
                     view.Animation = new[] { colossusTex };
-                    view.WalkStrip = _stripLib.Get("enemy_ObsidianColossus_walk");
-                    view.RoarStrip = _stripLib.Get("enemy_ObsidianColossus_roar");
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
                     view.Art.texture = colossusTex;
                     view.Art.uvRect = WholeImage;
                 }
@@ -338,18 +300,13 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Element = BattleElement.Nature;
                 view.Enemy.stunResistance = 0.15f;
                 Texture2D hydraTex = StoryImage("Enemies/VenomHydra");
-                var hydraWalk = _stripLib.Get("enemy_VenomHydra_walk");
-                if (hydraTex != null || hydraWalk != null)
+                if (hydraTex != null)
                 {
-                    view.Animation = new[] { hydraTex ?? StoryImage("Enemies/Queen") };
-                    view.WalkStrip = hydraWalk;
-                    view.RoarStrip = _stripLib.Get("enemy_VenomHydra_roar");
-                    if (hydraWalk != null) FrameStripLibrary.ApplyFrame(view.Art, hydraWalk, 0);
-                    else
-                    {
-                        view.Art.texture = hydraTex;
-                        view.Art.uvRect = WholeImage;
-                    }
+                    view.Animation = new[] { hydraTex };
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
+                    view.Art.texture = hydraTex;
+                    view.Art.uvRect = WholeImage;
                     view.Tint = Color.white;
                 }
                 else
@@ -367,19 +324,14 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Element = BattleElement.Fire;
                 view.Enemy.stunResistance = 0.25f;
                 Texture2D magmaTex = StoryImage("Enemies/MagmaEmperor") ?? StoryImage("Enemies/ObsidianColossus");
-                var magmaWalk = _stripLib.Get("enemy_MagmaEmperor_walk");
-                if (magmaTex != null || magmaWalk != null)
+                if (magmaTex != null)
                 {
-                    view.Animation = new[] { magmaTex ?? StoryImage("Enemies/Queen") };
-                    view.WalkStrip = magmaWalk;
-                    view.RoarStrip = _stripLib.Get("enemy_MagmaEmperor_roar");
-                    if (magmaWalk != null) FrameStripLibrary.ApplyFrame(view.Art, magmaWalk, 0);
-                    else
-                    {
-                        view.Art.texture = magmaTex;
-                        view.Art.uvRect = WholeImage;
-                    }
-                    view.Tint = (magmaWalk != null || magmaTex.name == "MagmaEmperor") ? Color.white : new Color32(255, 134, 92, 255);
+                    view.Animation = new[] { magmaTex };
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
+                    view.Art.texture = magmaTex;
+                    view.Art.uvRect = WholeImage;
+                    view.Tint = magmaTex.name == "MagmaEmperor" ? Color.white : new Color32(255, 134, 92, 255);
                 }
                 else
                 {
@@ -400,19 +352,14 @@ namespace CapyMergeDefense.Core
                 view.Enemy.Element = BattleElement.Lightning;
                 view.Enemy.stunResistance = 0.28f;
                 Texture2D eclipseTex = StoryImage("Enemies/EclipseSovereign") ?? StoryImage("Enemies/ObsidianColossus");
-                var eclipseWalk = _stripLib.Get("enemy_EclipseSovereign_walk");
-                if (eclipseTex != null || eclipseWalk != null)
+                if (eclipseTex != null)
                 {
-                    view.Animation = new[] { eclipseTex ?? StoryImage("Enemies/Queen") };
-                    view.WalkStrip = eclipseWalk;
-                    view.RoarStrip = _stripLib.Get("enemy_EclipseSovereign_roar");
-                    if (eclipseWalk != null) FrameStripLibrary.ApplyFrame(view.Art, eclipseWalk, 0);
-                    else
-                    {
-                        view.Art.texture = eclipseTex;
-                        view.Art.uvRect = WholeImage;
-                    }
-                    view.Tint = (eclipseWalk != null || eclipseTex.name == "EclipseSovereign") ? Color.white : new Color32(198, 144, 255, 255);
+                    view.Animation = new[] { eclipseTex };
+                    view.WalkStrip = null;
+                    view.RoarStrip = null;
+                    view.Art.texture = eclipseTex;
+                    view.Art.uvRect = WholeImage;
+                    view.Tint = eclipseTex.name == "EclipseSovereign" ? Color.white : new Color32(198, 144, 255, 255);
                 }
                 else
                 {
@@ -434,7 +381,6 @@ namespace CapyMergeDefense.Core
         {
             if (boss == null) return;
             _matchShieldsBroken++;
-            if (boss.isBoss && boss.bossArchetype is 1 or 4) _campaignTactics.shieldBroken = true;
             boss.ApplyStun(1.25f);
             Vector2 pos = (Vector2)boss.transform.localPosition * 100f;
             SpawnRingBurst(pos, NovvinAqua, 320f, 0.45f);
@@ -442,11 +388,11 @@ namespace CapyMergeDefense.Core
             SpawnFloatingText(pos + Vector2.up * 52f, "¡ESCUDO ROTO!", NovvinAqua, 40, 1.05f, 1.45f);
             TriggerScreenShake(0.22f, 12f);
             _audioManager?.PlaySfx("sfx_boss_shield_break", 0.95f, 0.04f);
-            if (boss.isBoss) BattleCue("¡Escudo roto!", "El jefe queda expuesto", null);
+            BattleCue("¡Escudo de Obsidiana destrozado!", "El Coloso queda aturdido y expuesto", null);
             RefreshBossShieldHud();
         }
 
-        private void AdvanceMultiPhaseBoss(EnemyView view, float delta)
+        private void AdvanceMultiPhaseBoss(EnemyView view)
         {
             if (!view.Enemy.isBoss) return;
             float hpPct = view.Enemy.maxHp > 0f ? view.Enemy.currentHp / view.Enemy.maxHp : 0f;
@@ -454,13 +400,11 @@ namespace CapyMergeDefense.Core
             if (view.Enemy.bossArchetype == 2)
             {
                 // BOSS 3: Hidra del Manglar — regenerates 3.5% HP every 4.5s unless Burning or Frosted!
-                view.ActionDelay -= delta;
+                view.ActionDelay -= Time.deltaTime;
                 if (view.ActionDelay <= 0f)
                 {
                     view.ActionDelay = 4.5f;
-                    if (hpPct < 1f && (view.Enemy.IsBurning || view.Enemy.IsWetOrFrosted))
-                        _campaignTactics.regenerationStopped = true;
-                    else if (hpPct < 1f && view.Enemy.stunTimer <= 0f)
+                    if (!view.Enemy.IsBurning && !view.Enemy.IsWetOrFrosted && view.Enemy.stunTimer <= 0f)
                     {
                         float heal = view.Enemy.maxHp * 0.035f;
                         view.Enemy.currentHp = Mathf.Min(view.Enemy.maxHp, view.Enemy.currentHp + heal);
@@ -489,7 +433,6 @@ namespace CapyMergeDefense.Core
 
             if (view.Enemy.bossArchetype == 3)
             {
-                if (view.Enemy.shieldHp > 0f && view.Enemy.IsWetOrFrosted) _campaignTactics.armorChilled = true;
                 // BOSS 4: Emperador Magma — Phase 2 (<= 65%): Refreshes 15% Magma Shell + Escorts
                 if (view.Enemy.bossPhase < 1 && hpPct <= 0.65f)
                 {
@@ -625,7 +568,8 @@ namespace CapyMergeDefense.Core
                 FrameStripLibrary.ApplyFrame(view.Art, view.WalkStrip, 0);
                 view.Art.rectTransform.sizeDelta = Vector2.one * 132f;
                 Vector2 startAt = (Vector2)route[0] * 100f;
-                ShowEnemyArt(view, startAt);
+                view.Art.rectTransform.anchoredPosition = startAt;
+                view.Art.gameObject.SetActive(true);
                 if (view.Shadow != null)
                 {
                     view.Shadow.rectTransform.sizeDelta = new Vector2(90f, 30f);

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using CapyMergeDefense.Combat;
-using CapyMergeDefense.Data;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -60,9 +59,6 @@ namespace CapyMergeDefense.Core
         private readonly RectTransform[] _gateShrines = new RectTransform[2];
         private readonly RectTransform[] _frontlinePortals = new RectTransform[3];
         private RawImage _battleBackdrop;
-        private ArenaTerrainFill _arenaTerrainFill;
-        private PortraitArtwork _arenaCrystalArt;
-        private Texture2D _campaignBackground;
         private Text _battleTitle, _leftTower, _rightTower, _aidLabel;
         private Button _aidButton;
         private RectTransform _towerHud;
@@ -81,7 +77,7 @@ namespace CapyMergeDefense.Core
                     lane == 1 ? NovvinViolet : NovvinAqua);
                 _frontlinePortals[lane].gameObject.SetActive(false);
             }
-            _matchTimerLabel = Label("Tiempo restante", _battle, "", new Vector2(0, 730), new Vector2(950, 36), 30, Cream, true);
+            _matchTimerLabel = Label("Tiempo restante", _battle, "", new Vector2(300, 785), new Vector2(386, 46), 29, Cream, true);
             AddLabelOutline(_matchTimerLabel, Ink, 3);
             _towerHud = Rect("Estado de las torres", _battle, Vector2.zero, Vector2.zero);
             _leftTower = ResourceChip("Torre izquierda", _towerHud, new Vector2(-254, 671), 433, Sigil.Shield, Peach);
@@ -90,65 +86,6 @@ namespace CapyMergeDefense.Core
                 () => RequestCoopAid(), out _aidLabel);
             _aidLabel.resizeTextMaxSize = 32;
             ConfigureMode(DefenseMode.Campaign);
-        }
-
-        private void ApplyArenaRouteEnding()
-        {
-            var arena = _battleBackdrop.texture;
-            (Rect removal, float terrainX) = arena?.name switch
-            {
-                "Arena" => (UnityEngine.Rect.MinMaxRect(.087f, .252f, .169f, .347f), .238f),
-                "ArenaFrost" => (UnityEngine.Rect.MinMaxRect(.095f, .257f, .174f, .355f), .238f),
-                "ArenaJungle" => (UnityEngine.Rect.MinMaxRect(.091f, .257f, .187f, .371f), .238f),
-                "ArenaDesert" => (UnityEngine.Rect.MinMaxRect(.085f, .251f, .195f, .363f), .238f),
-                "ArenaVolcano" => (UnityEngine.Rect.MinMaxRect(.030f, .255f, .224f, .407f), .260f),
-                "ArenaRuinsV4" => (UnityEngine.Rect.MinMaxRect(.079f, .248f, .257f, .401f), .263f),
-                "ArenaAstralV4" => (UnityEngine.Rect.MinMaxRect(.050f, .251f, .243f, .402f), .231f),
-                _ => default
-            };
-            if (removal.width == 0f)
-            {
-                if (_arenaTerrainFill != null) _arenaTerrainFill.gameObject.SetActive(false);
-                return;
-            }
-            if (_arenaTerrainFill == null)
-            {
-                var layer = Rect("Terreno entre el portal y el cristal", _battle, Vector2.zero, Vector2.zero);
-                layer.SetAsFirstSibling();
-                _arenaTerrainFill = layer.gameObject.AddComponent<ArenaTerrainFill>();
-                _arenaTerrainFill.raycastTarget = false;
-            }
-
-            Vector2 size = _battle.sizeDelta;
-            _arenaTerrainFill.texture = arena;
-            _arenaTerrainFill.color = _battleBackdrop.color;
-            _arenaTerrainFill.rectTransform.sizeDelta = Vector2.Scale(removal.size, size);
-            _arenaTerrainFill.rectTransform.anchoredPosition = Vector2.Scale(
-                new Vector2(removal.center.x - .5f, .5f - removal.center.y), size);
-            Rect backdrop = _battleBackdrop.uvRect;
-            _arenaTerrainFill.uvRect = new Rect(backdrop.x + terrainX * backdrop.width,
-                backdrop.y + (1f - removal.yMax) * backdrop.height, removal.width * backdrop.width, removal.height * backdrop.height);
-            _arenaTerrainFill.gameObject.SetActive(true);
-        }
-
-        private void ApplyArenaCrystalArtwork()
-        {
-            bool showCrystal = _crystal.gameObject.activeSelf &&
-                (_battleBackdrop.texture?.name is "ArenaRuinsV4" or "ArenaAstralV4" or "ArenaVolcano");
-            if (showCrystal && _arenaCrystalArt == null)
-            {
-                Texture2D crystal = V2Tex("Props/PropNovvinCrystal");
-                if (crystal != null)
-                {
-                    var art = Rect("Cristal de defensa", _battleWorld,
-                        _crystal.anchoredPosition + Vector2.up * 46f, new Vector2(108f, 138f));
-                    art.SetSiblingIndex(_crystal.GetSiblingIndex() + 1);
-                    _arenaCrystalArt = AddArt(art, crystal, Color.white);
-                    _arenaCrystalArt.preserveAspect = true;
-                    _arenaCrystalArt.raycastTarget = false;
-                }
-            }
-            if (_arenaCrystalArt != null) _arenaCrystalArt.gameObject.SetActive(showCrystal);
         }
 
         private void ConfigureMode(DefenseMode mode)
@@ -162,35 +99,6 @@ namespace CapyMergeDefense.Core
 
             bool frontline = IsWaveCardsMode;
             DefenseMode climate = mode == DefenseMode.Campaign ? CampaignClimate : mode;
-            int regionTheme = (JourneyRules.Region(_routeLevel) - 1) % 5;
-            Texture2D themed = mode switch
-            {
-                DefenseMode.Campaign when regionTheme == 4 && !TwoTowers => StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"),
-                DefenseMode.Campaign when regionTheme == 3 && !TwoTowers => StoryImage("Lodge/ArenaVolcano") ?? StoryImage("Lodge/ArenaDesert"),
-                DefenseMode.Campaign when regionTheme == 2 && JourneyRules.LocalStage(_routeLevel) >= 5 && !TwoTowers => StoryImage("Lodge/ArenaRuinsV4") ?? StoryImage("Lodge/ArenaJungle"),
-                DefenseMode.Campaign => climate switch
-                {
-                    DefenseMode.Frost => StoryImage(TwoTowers ? "Lodge/TowersFrost" : "Lodge/ArenaFrost"),
-                    DefenseMode.Jungle => StoryImage(TwoTowers ? "Lodge/TowersJungle" : "Lodge/ArenaJungle"),
-                    DefenseMode.Desert => StoryImage(TwoTowers ? "Lodge/Desert" : "Lodge/ArenaDesert"),
-                    _ => null
-                },
-                DefenseMode.EclipseTower => _eclipseTowerCurrentFloor >= 8
-                    ? (StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost"))
-                    : (StoryImage("Lodge/ArenaEclipse") ?? StoryImage("Lodge/ArenaFrost")),
-                DefenseMode.BossRush => StoryImage("Lodge/ArenaAstralV4") ?? StoryImage("Lodge/ArenaEclipse"),
-                DefenseMode.TimeTrial => StoryImage("Lodge/ArenaRuinsV4"),
-                DefenseMode.Frost => StoryImage("Lodge/FrostArena"),
-                DefenseMode.Jungle => StoryImage("Lodge/Jungle"),
-                DefenseMode.Desert => StoryImage("Lodge/Desert"),
-                _ => null
-            };
-            _battleBackdrop.texture = themed ?? (frontline ? V2Tex("Arenas/ArenaOleada") :
-                TwoTowers ? StoryImage("Towers") : _campaignBackground) ?? _campaignBackground;
-            // The basalt causeway was painted inside a wider cliff. Align its centreline to StoryTrail.
-            _battleBackdrop.uvRect = _battleBackdrop.texture?.name == "ArenaVolcano"
-                ? new Rect(.08f, -.036f, .844f, .991f) : WholeImage;
-            ApplyArenaRouteEnding();
             _battleTitle.text = mode switch
             {
                 DefenseMode.Campaign => Data.JourneyRules.RegionName(_routeLevel),
@@ -208,7 +116,6 @@ namespace CapyMergeDefense.Core
 
             _portal.gameObject.SetActive(!TwoTowers && !frontline);
             _crystal.gameObject.SetActive(!TwoTowers && !frontline);
-            ApplyArenaCrystalArtwork();
             _lifeLabel.transform.parent.gameObject.SetActive(!TwoTowers);
             _goldLabel.transform.parent.gameObject.SetActive(!TwoTowers);
             _towerHud.gameObject.SetActive(TwoTowers);
@@ -234,8 +141,8 @@ namespace CapyMergeDefense.Core
                 }
                 else
                 {
-                    prt.anchoredPosition = new Vector2(304, -762);
-                    prt.sizeDelta = new Vector2(316, 126);
+                    prt.anchoredPosition = new Vector2(339, -766);
+                    prt.sizeDelta = new Vector2(294, 119);
                     _pulseLabel.rectTransform.sizeDelta = new Vector2(288, 104);
                     _pulseLabel.resizeTextMaxSize = 42;
                 }
@@ -248,9 +155,7 @@ namespace CapyMergeDefense.Core
 
             _status.rectTransform.anchoredPosition = new Vector2(0, -514);
             ApplyBiomeAtmosphere(climate);
-            _battleBackdrop.color = mode == DefenseMode.Campaign && themed == null ? CampaignPalette(climate) : Color.white;
-            if (_arenaTerrainFill != null && _arenaTerrainFill.gameObject.activeSelf)
-                _arenaTerrainFill.color = _battleBackdrop.color;
+            ConfigureFlight(mode, climate);
             ConfigureCompetitiveMode(mode);
             if (frontline) ResetWaveCardsHand();
             RefreshWaveCardsUi();
@@ -356,34 +261,32 @@ namespace CapyMergeDefense.Core
         private Text AddModeCard(RectTransform panel, string title, string desc, float y, Color tint,
             UnityEngine.Events.UnityAction onClick, string icon, string buttonName)
         {
+            if (panel == _regularBattles)
+            {
+                int sequence = panel.childCount;
+                var origin = new Vector2(sequence%2==0 ? -239 : 239, sequence<2 ? 287 : -234);
+                var tile = HubCard(title,panel,origin,new Vector2(451,493),HubSlate,HubAccent);
+                string cover = sequence switch { 0=>"Cover", 1=>"Sky", 2=>"Ice", _=>"Eclipse" };
+                var scene = AddArt(Rect("Vista de misión",tile,new Vector2(0,117),new Vector2(430,227)),FlightArt(cover),Color.white);
+                scene.uvRect = new UnityEngine.Rect(0,sequence==0?.31f:.38f,1,sequence<2?.30f:.53f);
+                Label("Modo",tile,title,new Vector2(0,-32),new Vector2(422,69),49,Cream,true);
+                var rules = Label("Reglas",tile,desc,new Vector2(0,-103),new Vector2(405,78),27,Parchment);
+                MakeButton(buttonName,tile,new Vector2(0,-186),new Vector2(368,83),sequence==0?Saffron:Moss,onClick,out var action);
+                SetHubAction(action, "Jugar");
+                return rules;
+            }
             RectTransform card = HubCard(title, panel, new Vector2(0, y), new Vector2(946, 218), HubSlate,
                 tint == Clay || tint == Saffron ? HubAmber : HubAccent);
-            bool jumpCourse = buttonName == "Jugar Saltos del Junco";
-            Texture2D art = jumpCourse ? LoadJumpArt("Background")
-                : title == "Asedio solar" || icon == "UI/IconCards" ? V2Tex("Arenas/ArenaOleada") : icon switch
+            var emblem = icon switch
             {
-                "UI/IconFestival" or "UI/IconCoin" => StoryImage("JourneyMap"),
-                "UI/IconMap" or "UI/IconHeart" => StoryImage("Towers"),
-                _ => StoryImage("Arena")
+                "UI/IconCards" => 5, "UI/IconFestival" => 3, "UI/IconCoin" => 12, "UI/IconMap" => 1,
+                "UI/IconHeart" => 14, "UI/IconMana" => 15, "UI/IconBoss" => 2, _ => 0
             };
-            var preview = ScenePreview(card, art, new Vector2(-338, 0), new Vector2(211, 177));
-            if (jumpCourse)
-            {
-                preview.uvRect = new UnityEngine.Rect(0, 0, 2.35f, 2);
-                AddJumpLedge(preview.rectTransform, new UnityEngine.Rect(-60, -52, 153, 24), LoadJumpArt("Terrain"));
-                var frog = AddArt(Rect("Rana", preview.transform, new Vector2(-28, 3), Vector2.one * 100),
-                    LoadJumpArt("Jump"), Color.white);
-                DrawJumpFrames(frog, frog.texture as Texture2D, 0);
-                var fruit = AddArt(Rect("Fruta", preview.transform, new Vector2(53, 26), Vector2.one * 49),
-                    LoadJumpArt("Bananas"), Color.white);
-                DrawJumpFrames(fruit, fruit.texture as Texture2D, 0);
-            }
-            AddV2Icon(card, icon, new Vector2(-384, -51), new Vector2(67, 64));
-            Surface(Rect("Color del modo", card, new Vector2(-457, 0), new Vector2(8, 148)), tint);
-            var heading = Label("Modo", card, title, new Vector2(-40, 48), new Vector2(360, 65), 40, Cream, true);
+            FlightIcon(card, emblem, new Vector2(-353, 0), 184);
+            var heading = Label("Modo", card, title, new Vector2(-37, 45), new Vector2(410, 74), 51, Cream, true);
             heading.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(heading, PlumInk, 2);
-            var description = Label("Reglas", card, desc, new Vector2(-40, -39), new Vector2(360, 92), 31, Parchment);
+            var description = Label("Reglas", card, desc, new Vector2(-37, -39), new Vector2(410, 88), 29, Parchment);
             description.alignment = TextAnchor.MiddleLeft;
             MakeButton(buttonName, card, new Vector2(312, 0), new Vector2(218, 98), Saffron, onClick, out Text play);
             SetHubAction(play, "Jugar");

@@ -299,7 +299,7 @@ namespace CapyMergeDefense.Data
             new MarketSupplyBundleSpec(
                 "supply_guardian_shards",
                 "Cofre de Fragmentos del Escuadrón",
-                "FRAGMENTOS DEL HÉROE",
+                "+25% VALOR · SIN AZAR",
                 "+6 Fragmentos para tu héroe seleccionado + 250 Oro + 4 Frutas\nProgreso directo garantizado sin cajas sorpresa.",
                 usesGems: true, price: 45, dailyLimit: 3,
                 grantGold: 250, grantFruits: 4, grantTickets: 0, grantEssences: 0, grantShards: 6,
@@ -307,7 +307,7 @@ namespace CapyMergeDefense.Data
             new MarketSupplyBundleSpec(
                 "supply_master_evolution",
                 "Kit de Evolución del Maestro",
-                "MATERIALES DE EVOLUCIÓN",
+                "+35% VALOR · RECOMENDADO",
                 "+3 Esencias + 12 Frutas Especiales + 8 Fragmentos + 600 Oro\nTodo lo necesario para acelerar tu próxima Evolución.",
                 usesGems: true, price: 95, dailyLimit: 2,
                 grantGold: 600, grantFruits: 12, grantTickets: 0, grantEssences: 3, grantShards: 8,
@@ -407,40 +407,29 @@ namespace CapyMergeDefense.Data
         /// </summary>
         public static bool TryConsumeDailyRepeatableAllowance(PlayerSavePayload profile, int utcDay, string activityKey, int maxFullRuns)
         {
-            if (profile == null) return false;
+            if (profile == null || maxFullRuns <= 0 || utcDay <= 0) return false;
             RollCounters(profile, utcDay);
             var c = profile.commercial;
-            switch (activityKey)
+            return activityKey switch
             {
-                case "orchard":
-                    c.dailyOrchardRewardRuns++;
-                    return c.dailyOrchardRewardRuns <= maxFullRuns;
-                case "stealth":
-                    c.dailyStealthRewardRuns++;
-                    return c.dailyStealthRewardRuns <= maxFullRuns;
-                case "viking":
-                    c.dailyVikingRewardRuns++;
-                    return c.dailyVikingRewardRuns <= maxFullRuns;
-                case "firefly":
-                    c.dailyFireflyRewardRuns++;
-                    return c.dailyFireflyRewardRuns <= maxFullRuns;
-                case "campaign_replay":
-                    c.dailyCampaignReplayRuns++;
-                    return c.dailyCampaignReplayRuns <= maxFullRuns;
-                case "boss_rush":
-                    c.dailyBossRushRewardRuns++;
-                    return c.dailyBossRushRewardRuns <= maxFullRuns;
-                case "time_trial":
-                    c.dailyTimeTrialRewardRuns++;
-                    return c.dailyTimeTrialRewardRuns <= maxFullRuns;
-                case "lane_siege":
-                    c.dailyLaneSiegeRewardRuns++;
-                    return c.dailyLaneSiegeRewardRuns <= maxFullRuns;
-                case "arena_duel":
-                    c.dailyArenaDuelRewardRuns++;
-                    return c.dailyArenaDuelRewardRuns <= maxFullRuns;
-                default:
-                    return true;
+                "orchard" => Consume(ref c.dailyOrchardRewardRuns),
+                "stealth" => Consume(ref c.dailyStealthRewardRuns),
+                "viking" => Consume(ref c.dailyVikingRewardRuns),
+                "firefly" => Consume(ref c.dailyFireflyRewardRuns),
+                "campaign_replay" => Consume(ref c.dailyCampaignReplayRuns),
+                "boss_rush" => Consume(ref c.dailyBossRushRewardRuns),
+                "time_trial" => Consume(ref c.dailyTimeTrialRewardRuns),
+                "lane_siege" => Consume(ref c.dailyLaneSiegeRewardRuns),
+                "arena_duel" => Consume(ref c.dailyArenaDuelRewardRuns),
+                _ => false
+            };
+
+            bool Consume(ref int used)
+            {
+                // Keep existing exhausted counters intact, even on very old saves.
+                if (used < 0 || used >= maxFullRuns) return false;
+                used++;
+                return true;
             }
         }
 
