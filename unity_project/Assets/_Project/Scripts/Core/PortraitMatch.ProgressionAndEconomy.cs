@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CapyMergeDefense.Animation;
 using CapyMergeDefense.Combat;
 using CapyMergeDefense.Data;
 using UnityEngine;
@@ -22,7 +23,9 @@ namespace CapyMergeDefense.Core
         // Hero Upgrade & Evolution Preview Inspector Modal
         private RectTransform _heroUpgradePreviewModal;
         private string _inspectedHeroId = "capi_archer";
-        private PortraitArtwork _inspCurrentArt, _inspNextArt, _inspNextAura;
+        private PortraitArtwork _inspCurrentArt;
+        private readonly Image[] _inspSteps = new Image[PlayerProgression.MaxEvolutionStage + 1];
+        private Coroutine _inspectorAnimation;
         private Text _inspHeaderTitle, _inspRarityRole, _inspUnlockState;
         private Text _inspBeforeTitle, _inspAfterTitle;
         private Text _inspStatsCompare, _inspPassivePreview;
@@ -55,29 +58,28 @@ namespace CapyMergeDefense.Core
 
             _inspUnlockState = Label("Estado desbloqueo inspector", shell, "", new Vector2(0, 504), new Vector2(884, 38), 24, Mint, true);
 
-            // Side-by-side Before -> After Visual Preview Cards
-            var beforeCard = HubCard("EstadoActualCard", shell, new Vector2(-232, 342), new Vector2(428, 254), HubSlate, HubAccent);
-            _inspBeforeTitle = Label("TituloActual", beforeCard, "", new Vector2(0, 92), new Vector2(396, 38), 24, Cream, true);
-            _inspCurrentArt = AddArt(Rect("ArteActual", beforeCard, new Vector2(0, -14), Vector2.one * 158f), null, Color.white);
+            var hero = HubCard("Senda del guardián", shell, new Vector2(0, 342), new Vector2(892, 254), HubSlate, HubAmber);
+            _inspCurrentArt = AddArt(Rect("ArteActual", hero, new Vector2(-303, 0), Vector2.one * 218f), null, Color.white);
             _inspCurrentArt.preserveAspect = true;
-
-            var afterCard = HubCard("ResultadoPrevistoCard", shell, new Vector2(232, 342), new Vector2(428, 254), HubSlate, HubAmber);
-            _inspAfterTitle = Label("TituloResultado", afterCard, "", new Vector2(0, 92), new Vector2(396, 38), 24, GoldStar, true);
-            _inspNextAura = AddArt(Rect("AuraResultado", afterCard, new Vector2(0, -14), Vector2.one * 176f),
-                _pulseTexture ?? CreateRingTexture(), new Color(1f, 0.82f, 0.28f, 0.42f));
-            _inspNextArt = AddArt(Rect("ArteResultado", afterCard, new Vector2(0, -14), Vector2.one * 164f), null, Color.white);
-            _inspNextArt.preserveAspect = true;
+            _inspBeforeTitle = Label("TituloActual", hero, "", new Vector2(114, 78), new Vector2(584, 48), 34, Cream, true);
+            for (int i = 0; i < _inspSteps.Length; i++)
+            {
+                float x = 114 + (i - 2) * 112;
+                Label("Etapa", hero, EvolutionStageRoman(i), new Vector2(x, 22), new Vector2(100, 40), 26, Cream, true);
+                _inspSteps[i] = Surface(Rect("Avance de evolución", hero, new Vector2(x, -11), new Vector2(101, 13)), FlightInk);
+            }
+            _inspAfterTitle = Label("TituloResultado", hero, "", new Vector2(114, -71), new Vector2(584, 60), 24, GoldStar, true);
 
             // Stats Comparison Card (Current Stats -> Next Level & Next Evolution Stats)
             var statsCard = HubCard("ComparativaEstadisticasCard", shell, new Vector2(0, 74), new Vector2(892, 236), HubCoal, NovvinAqua);
-            var stHdr = Label("HeaderStats", statsCard, "ESTADÍSTICAS DE COMBATE (ACTUAL → SIGUIENTE NIVEL)", new Vector2(0, 86), new Vector2(844, 34), 23, GoldStar, true);
+            var stHdr = Label("HeaderStats", statsCard, "PODER EN COMBATE", new Vector2(0, 86), new Vector2(844, 34), 26, GoldStar, true);
             AddLabelOutline(stHdr, PlumInk, 1);
             _inspStatsCompare = Label("TablaStats", statsCard, "", new Vector2(0, 6), new Vector2(848, 118), 23, Cream);
             _inspPassivePreview = Label("PasivaEvolucion", statsCard, "", new Vector2(0, -82), new Vector2(848, 42), 22, NovvinAqua, true);
 
             // Resource Requirements Table Card (Required / Available / Missing)
             var reqCard = HubCard("RequisitosRecursosCard", shell, new Vector2(0, -196), new Vector2(892, 258), HubSlate, HubAmber);
-            var rqHdr = Label("HeaderRequisitos", reqCard, "RECURSOS NECESARIOS · DISPONIBLES · FALTANTES", new Vector2(0, 96), new Vector2(844, 34), 23, GoldStar, true);
+            var rqHdr = Label("HeaderRequisitos", reqCard, "COSTE DE LAS MEJORAS", new Vector2(0, 96), new Vector2(844, 34), 26, GoldStar, true);
             AddLabelOutline(rqHdr, PlumInk, 1);
             _inspResourceTable = Label("TablaRecursos", reqCard, "", new Vector2(0, 6), new Vector2(848, 134), 22, Cream);
             _inspMissingHint = Label("AvisoFaltantes", reqCard, "", new Vector2(0, -92), new Vector2(848, 46), 22, Peach, true);
@@ -102,9 +104,19 @@ namespace CapyMergeDefense.Core
             if (string.IsNullOrEmpty(unitId) || !_catalog.ContainsKey(unitId))
                 unitId = _collectionSelectedId ?? "capi_archer";
             _inspectedHeroId = unitId;
-            RefreshHeroUpgradePreviewModal();
             _heroUpgradePreviewModal.SetAsLastSibling();
             _heroUpgradePreviewModal.gameObject.SetActive(true);
+            RefreshHeroUpgradePreviewModal();
+        }
+
+        private System.Collections.IEnumerator AnimateInspectorHero(FrameStripLibrary.Strip strip)
+        {
+            while (_heroUpgradePreviewModal != null && _heroUpgradePreviewModal.gameObject.activeInHierarchy)
+            {
+                FrameStripLibrary.ApplyLoop(_inspCurrentArt, strip, Time.unscaledTime, 7f);
+                yield return null;
+            }
+            _inspectorAnimation = null;
         }
 
         private void RefreshHeroUpgradePreviewModal()
@@ -149,11 +161,12 @@ namespace CapyMergeDefense.Core
 
             _inspHeaderTitle.text = $"{u.name}  ·  {RarityEs(u.rarity)}";
             _inspHeaderTitle.color = RarityColor(u.rarity);
-            _inspRarityRole.text = $"Elemento: {elemName}   ·   Rol: {roleName}   ·   Poder: {curPwr} → {nextPwr} PWR (+{Mathf.Max(0, nextPwr - curPwr)})";
+            string power = cappedLv ? $"{curPwr}" : $"{curPwr} → {nextPwr}";
+            _inspRarityRole.text = $"{elemName}   ·   {roleName}   ·   Poder {power}";
 
             if (unlocked)
             {
-                _inspUnlockState.text = $"Estado: Desbloqueado  ·  Etapa actual: {EvolutionStageTitle(u.unit_id, evo)}";
+                _inspUnlockState.text = EvolutionStageTitle(u.unit_id, evo);
                 _inspUnlockState.color = Mint;
             }
             else
@@ -162,18 +175,25 @@ namespace CapyMergeDefense.Core
                 _inspUnlockState.color = GoldStar;
             }
 
-            // Visual Before -> After cards
-            _inspBeforeTitle.text = $"Actual: Nv. {lv} · Etapa {EvolutionStageRoman(evo)}";
-            _inspAfterTitle.text = cappedLv
-                ? $"Máximo: Nv. {lv} · Etapa {EvolutionStageRoman(nextEvo)}"
-                : $"Vista previa: Nv. {nextLv} · Etapa {EvolutionStageRoman(evo < PlayerProgression.MaxEvolutionStage && nextLv >= PlayerProgression.EvolutionRequiredLevel(evo) ? nextEvo : evo)}";
+            _inspBeforeTitle.text = $"Nivel {lv}  ·  Etapa {EvolutionStageRoman(evo)}";
+            for (int i = 0; i < _inspSteps.Length; i++)
+                _inspSteps[i].color = i <= evo ? FlightSun : FlightInk;
+            int unlockLevel = PlayerProgression.EvolutionRequiredLevel(evo);
+            _inspAfterTitle.text = cappedEvo ? "Guardián ancestral"
+                : lv < unlockLevel ? $"Evolución {EvolutionStageRoman(nextEvo)} a partir del nivel {unlockLevel}"
+                : $"Evolución {EvolutionStageRoman(nextEvo)}  ·  Nivel requerido alcanzado";
 
-            Texture2D heroTex = HeroPortrait(u.unit_id);
-            _inspCurrentArt.texture = heroTex;
-            _inspNextArt.texture = heroTex;
-            int previewAuraStage = Mathf.Clamp(evo + 1, 1, PlayerProgression.MaxEvolutionStage);
-            if (_inspNextAura != null)
-                _inspNextAura.color = EvoAuraColors[previewAuraStage];
+            if (_inspectorAnimation != null) StopCoroutine(_inspectorAnimation);
+            var strip = TryGetEvolutionStrip(u.unit_id, evo) ?? _stripLib.Get(u.unit_id + "_idle")
+                ?? _stripLib.Get(u.unit_id + "_attack") ?? _stripLib.Get(u.unit_id + "_walk");
+            if (strip != null)
+                _inspectorAnimation = StartCoroutine(AnimateInspectorHero(strip));
+            else
+            {
+                _inspectorAnimation = null;
+                _inspCurrentArt.texture = HeroPortrait(u.unit_id);
+                _inspCurrentArt.uvRect = WholeImage;
+            }
 
             // Combat Stats Current -> Next Level calculation
             float baseHp = BattleElements.ForAbility(u.CombatAbility) == BattleElement.Stone ? 148f
@@ -213,10 +233,11 @@ namespace CapyMergeDefense.Core
             }
 
             float curRange = (u.attack_range > 0f ? u.attack_range : 5.2f) + (evo >= 3 ? 0.45f : 0f);
-            _inspStatsCompare.text =
-                $"Nivel: Nv. {lv}  →  Nv. {nextLv}   ·   Vida en combate: {curHp:0}  →  {nxtHp:0} HP (+{nxtHp - curHp:0})\n" +
-                $"{primaryLine}\n" +
-                $"Cadencia: {curCadence:0.00}  →  {nxtCadence:0.00} disp/s (+1,5% vel.)   ·   Alcance: {curRange:0.0} m";
+            _inspStatsCompare.text = cappedLv
+                ? $"Nivel máximo  ·  {curHp:0} de vida  ·  {curDmg:0.0} de daño\nCadencia {curCadence:0.00}/s  ·  Alcance {curRange:0.0} m"
+                : $"Nv. {lv}  →  Nv. {nextLv}   ·   Vida {curHp:0}  →  {nxtHp:0} (+{nxtHp - curHp:0})\n" +
+                  $"{primaryLine}\n" +
+                  $"Cadencia {curCadence:0.00}  →  {nxtCadence:0.00}/s   ·   Alcance {curRange:0.0} m";
 
             _inspPassivePreview.text = cappedEvo
                 ? $"Activa: {PlayerProgression.EvolutionPassiveDescription(evo)}"
@@ -231,16 +252,14 @@ namespace CapyMergeDefense.Core
             int missFrag = Mathf.Max(0, reqFrag - frags);
             int missFruit = Mathf.Max(0, reqFruit - food);
 
-            string goldLine = $"Oro: {gold:N0} / {reqGold:N0} " + (missGold == 0 ? "(✓ Listo)" : $"(Faltan {missGold:N0})");
-            string fragLine = $"Fragmentos: {frags} / {reqFrag} " + (missFrag == 0 ? "(✓ Listo)" : $"(Faltan {missFrag})");
-            string fruitLine = reqFruit > 0
-                ? $"Manzanas/Frutas: {food} / {reqFruit} " + (missFruit == 0 ? "(✓ Listo)" : $"(Faltan {missFruit})")
-                : $"Manzanas/Frutas: 0 requeridas en Nv. 1→2 (Tienes {food})";
+            string upgradeCost = cappedLv ? "Nivel máximo alcanzado"
+                : $"Nv. {nextLv}   ·   Oro {gold:N0}/{reqGold:N0}   ·   Fragmentos {frags}/{reqFrag}"
+                  + (reqFruit > 0 ? $"   ·   Frutas {food}/{reqFruit}" : "   ·   Sin coste de frutas");
 
             string evoReqLine;
             if (cappedEvo)
             {
-                evoReqLine = "Evolución V (Guardián Ancestral) alcanzada (Máxima etapa completada).";
+                evoReqLine = "Evolución V completada";
             }
             else
             {
@@ -252,13 +271,11 @@ namespace CapyMergeDefense.Core
                 int eNectar = PlayerProgression.EvolutionNectarCost(evo, u.rarity);
                 int nectar = _profile.commercial?.ascensionNectar ?? 0;
                 string nectarTxt = eNectar > 0 ? $" · Néctar {nectar}/{eNectar}" : "";
-                evoReqLine = $"Requisitos Evo. {EvolutionStageRoman(evo + 1)}: Nv.{lv}/{eLv} · Oro {gold:N0}/{eGold:N0} · Frag {frags}/{eFrag} · Frutas {food}/{eFruit} · Esencias {essences}/{eEss}{nectarTxt}";
+                evoReqLine = $"Evolución {EvolutionStageRoman(nextEvo)}   ·   Nv. {lv}/{eLv}   ·   Oro {gold:N0}/{eGold:N0}   ·   Fragmentos {frags}/{eFrag}\n" +
+                             $"Frutas {food}/{eFruit}   ·   Esencias {essences}/{eEss}{nectarTxt}";
             }
 
-            _inspResourceTable.text =
-                $"[Subir a Nv. {nextLv}]  {goldLine}   ·   {fragLine}\n" +
-                $"{fruitLine}\n" +
-                $"{evoReqLine}";
+            _inspResourceTable.text = $"{upgradeCost}\n{evoReqLine}";
 
             bool canUpgrade = unlocked && !cappedLv && PlayerProgression.CanUpgrade(_profile, u.unit_id, u.rarity);
             bool canEvolve = unlocked && !cappedEvo && PlayerProgression.CanEvolve(_profile, u.unit_id, u.rarity);
@@ -267,31 +284,37 @@ namespace CapyMergeDefense.Core
             {
                 _inspMissingHint.text = $"Bloqueado: {JourneyRules.DiscoveryHint(u.unit_id)} o reúne {JourneyRules.AdoptionFragments} fragmentos.";
                 _inspMissingHint.color = GoldStar;
-                _inspFarmShortcutLbl.text = "Ir a Campaña / Huerto para desbloquear";
+                _inspFarmShortcutLbl.text = "Ver mapa de campaña";
+            }
+            else if (cappedLv)
+            {
+                _inspMissingHint.text = cappedEvo ? "Has completado la senda del guardián." : "Todavía puedes evolucionar a tu guardián.";
+                _inspMissingHint.color = Mint;
+                _inspFarmShortcutLbl.text = "Ver misiones";
             }
             else if (canUpgrade)
             {
                 _inspMissingHint.text = $"¡Todos los recursos listos para subir a Nivel {nextLv}!";
                 _inspMissingHint.color = Mint;
-                _inspFarmShortcutLbl.text = "Ver Hoja de Ruta (Corto / Medio / Largo Plazo)";
+                _inspFarmShortcutLbl.text = "Ver misiones";
             }
             else if (missFruit > 0)
             {
-                _inspMissingHint.text = $"Te faltan {missFruit} Manzanas/Frutas. Consíguelas en Cosecha, Huerto o Cesta del Mercado.";
+                _inspMissingHint.text = $"Te faltan {missFruit} frutas. Cosecha en el huerto para conseguirlas.";
                 _inspMissingHint.color = Peach;
-                _inspFarmShortcutLbl.text = $"Ir a Cosecha del Huerto (+Frutas)";
+                _inspFarmShortcutLbl.text = "Ir al huerto";
             }
             else if (missFrag > 0)
             {
                 _inspMissingHint.text = $"Te faltan {missFrag} Fragmentos de {ShortHeroName(u.unit_id)}. Consíguelos en Campaña, Santuario o Mercado.";
                 _inspMissingHint.color = Peach;
-                _inspFarmShortcutLbl.text = "Ir a Suministros del Mercado (+Fragmentos)";
+                _inspFarmShortcutLbl.text = "Ver fragmentos del mercado";
             }
             else if (missGold > 0)
             {
                 _inspMissingHint.text = $"Te faltan {missGold:N0} de Oro. Gana batallas, abre el Cofre del Refugio o reclama Misiones.";
                 _inspMissingHint.color = Peach;
-                _inspFarmShortcutLbl.text = "Ir al Mapa de Campaña (+Oro)";
+                _inspFarmShortcutLbl.text = "Ver mapa de campaña";
             }
             else
             {
@@ -311,7 +334,7 @@ namespace CapyMergeDefense.Core
             _inspEvolveBtn.interactable = canEvolve;
             ApplyButtonSkin(_inspEvolveBtn, cappedEvo ? "BtnGold" : canEvolve ? "BtnGold" : "TabInactive",
                 canEvolve || cappedEvo ? Color.white : new Color32(184, 188, 214, 220), darkText: canEvolve || cappedEvo);
-            _inspEvolveBtnLbl.text = cappedEvo ? "Etapa IV Ascendida"
+            _inspEvolveBtnLbl.text = cappedEvo ? "Etapa V completada"
                 : canEvolve ? $"Evolucionar a Etapa {EvolutionStageRoman(evo + 1)}"
                 : $"Evo. {EvolutionStageRoman(evo + 1)} (Nv.{PlayerProgression.EvolutionRequiredLevel(evo)}+)";
         }
@@ -358,9 +381,13 @@ namespace CapyMergeDefense.Core
 
             _heroUpgradePreviewModal.gameObject.SetActive(false);
 
-            if (!IsUnitUnlocked(u) || missGold > 0)
+            if (!IsUnitUnlocked(u))
             {
                 OpenCampaignMap();
+            }
+            else if (lv >= PlayerProgression.MaxLevel)
+            {
+                OpenMissionsPanel(3);
             }
             else if (missFruit > 0)
             {
@@ -370,6 +397,10 @@ namespace CapyMergeDefense.Core
             {
                 ShowHubPage(HubPage.Market);
                 SelectMarketTab(false);
+            }
+            else if (missGold > 0)
+            {
+                OpenCampaignMap();
             }
             else
             {

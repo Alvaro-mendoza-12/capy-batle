@@ -127,7 +127,7 @@ namespace CapyMergeDefense.Core
 
             // Live interactive preview stage
             var stageFrame = HubCard("Escenario vista previa", shell, new Vector2(0, 145), new Vector2(888, 530), HubSlate, HubAmber);
-            _previewBackdrop = ScenePreview(stageFrame, StoryImage("Refuge"), Vector2.zero, new Vector2(842, 484));
+            _previewBackdrop = ScenePreview(stageFrame, FlightArt("Bazaar"), Vector2.zero, new Vector2(842, 484));
             _previewBackdrop.color = new Color(0.76f, 0.84f, 0.86f, 1f);
             _previewRingArt = AddArt(Rect("Onda vista previa", stageFrame, Vector2.zero, Vector2.one * 320f),
                 _pulseTexture ?? CreateRingTexture(), Color.clear);
@@ -352,7 +352,7 @@ namespace CapyMergeDefense.Core
                     _previewOverlayArt.rectTransform.sizeDelta = Vector2.one * 380f;
                     break;
                 case CosmeticCategory.RefugeDecor:
-                    _previewBaseArt.texture = tex ?? StoryImage("Refuge");
+                    _previewBaseArt.texture = tex ?? FlightArt("Bazaar");
                     _previewBaseArt.rectTransform.anchoredPosition = new Vector2(0, -10);
                     _previewBaseArt.rectTransform.sizeDelta = Vector2.one * 380f;
                     _previewRingArt.color = new Color(spec.AccentColor.r, spec.AccentColor.g, spec.AccentColor.b, 0.42f);

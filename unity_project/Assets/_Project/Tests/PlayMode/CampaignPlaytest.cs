@@ -881,13 +881,13 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(SceneButton("Iniciar ronda de cosecha").interactable);
         }
 
-        [TestCase(1, "Arena", false)]
-        [TestCase(9, "ArenaFrost", false)]
-        [TestCase(12, "TowersFrost", true)]
-        [TestCase(17, "ArenaJungle", false)]
-        [TestCase(20, "TowersJungle", true)]
-        [TestCase(25, "ArenaDesert", false)]
-        [TestCase(28, "Desert", true)]
+        [TestCase(1, "Meadow", false)]
+        [TestCase(9, "Ice", false)]
+        [TestCase(12, "Ice", true)]
+        [TestCase(17, "Meadow", false)]
+        [TestCase(20, "Meadow", true)]
+        [TestCase(25, "Eclipse", false)]
+        [TestCase(28, "Eclipse", true)]
         public void CampaignKeepsItsArenaAlignedWithTheRegionAndRoute(int stage, string textureName, bool twoTowers)
         {
             var saved = _save.LoadLocal();
@@ -896,32 +896,51 @@ namespace CapyMergeDefense.Tests.PlayMode
             _game.SendMessage("LoadProfile");
             Press("Ver niveles desde inicio");
             Press("Jugar nivel del mapa");
-
-            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Defensa" && art.texture?.name == textureName);
-            Assert.AreEqual(stage == 1 ? 1054 : 1080, arena.texture.width);
-            Assert.AreEqual(stage == 1 ? 1493 : 1920, arena.texture.height);
-            Assert.AreEqual(Color.white, arena.color);
-            var landscapeBreak = _root.GetComponentsInChildren<ArenaTerrainFill>(false).SingleOrDefault();
-            Assert.AreEqual(!twoTowers, landscapeBreak != null);
-            if (landscapeBreak != null)
+            var arena = _root.GetComponentsInChildren<RawImage>().Single(art => art.name == "Isla");
+            Assert.AreEqual(textureName, arena.texture.name);
+            Assert.AreEqual(arena.texture.width,arena.texture.height);
+            Assert.IsFalse(_root.GetComponentsInChildren<AirLaneGraphic>().Single().raycastTarget);
+            Assert.AreEqual(twoTowers ? 0 : -1,_game.SpawnLane(1,0));
+            if (twoTowers) Assert.AreEqual(1,_game.SpawnLane(1,1));
+            else
             {
-                Assert.AreSame(arena.texture, landscapeBreak.texture);
-                Assert.IsFalse(landscapeBreak.raycastTarget);
-                Assert.AreEqual(_wave.waypoints[0].y, _wave.waypoints[1].y);
-                Assert.Greater(_wave.waypoints[1].x, _wave.waypoints[0].x);
-                Assert.Less(_wave.waypoints.Last().y, _wave.waypoints[0].y);
+                Assert.Greater(_wave.waypoints.Count,10);
+                var nodes = _root.GetComponentsInChildren<RectTransform>();
+                Assert.AreEqual((Vector2)_wave.waypoints.First()*100,nodes.Single(n=>n.name=="Pulso del portal").anchoredPosition);
+                Assert.AreEqual((Vector2)_wave.waypoints.Last()*100,nodes.Single(n=>n.name=="Pulso del cristal").anchoredPosition);
+                Assert.IsTrue(_wave.waypoints.All(v => Mathf.Abs(v.x)<4.8f && v.y < 5.4f && v.y > -4f));
             }
-            if (twoTowers)
-            {
-                Assert.AreEqual(0, _game.SpawnLane(1, 0));
-                Assert.AreEqual(1, _game.SpawnLane(1, 1));
-            }
-            else Assert.AreEqual(-1, _game.SpawnLane(1, 0));
+        }
 
-            var props = _root.GetComponentsInChildren<RectTransform>(true)
-                .Single(item => item.name == "Naturaleza animada de arena");
-            Assert.AreEqual(stage == 1,
-                props.GetComponentsInChildren<RawImage>().Any(art => art.name == "PropMushrooms"));
+        [Test]
+        public void WindChangesPostAndGivesManaOncePerWave()
+        {
+            Assert.AreEqual(12,Enumerable.Range(1,12).Select(w=>FlightRoute.WindSlot(1,w)).Distinct().Count());
+            StartCampaign();
+            Press("Invocar");
+            Press("Invocar");
+            int slot = FlightRoute.WindSlot(1,1);
+            Assert.IsTrue(_grid.TryMoveOrMerge(0,slot));
+            Assert.IsTrue(_grid.TryMoveOrMerge(1,slot));
+            Assert.AreEqual(8,_economy.currentMana);
+            Assert.IsTrue(_grid.TrySpawnUnitAt(0,_grid.GetUnitAt(slot).unitId,2,out _));
+            Assert.IsTrue(_grid.TryMoveOrMerge(0,slot));
+            Assert.AreEqual(8 + 7,_economy.currentMana, "Only the rank III bonus may stack, not a second gust.");
+        }
+
+        [Test]
+        public void TempestAddsTwoIntrudersAndResetsOutsideTheContract()
+        {
+            Press("Ver niveles desde inicio");
+            Press("Contrato de vuelo");
+            Press("Jugar nivel del mapa");
+            var planned = typeof(PortraitMatch).GetField("_plannedEnemies",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            Assert.AreEqual(8,planned.GetValue(_game));
+            Press("Pausa");
+            Press("Volver al refugio");
+            Press("Cerrar resultado");
+            StartCampaign();
+            Assert.AreEqual(6,planned.GetValue(_game));
         }
 
         [Test]
@@ -1152,10 +1171,11 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Jugar valle nevado");
             var mask = _root.GetComponentsInChildren<RectMask2D>().Single(m => m.name == "Recorte de la arena");
             Assert.IsTrue(mask.GetComponentsInChildren<RectTransform>(true).Any(t => t.name == "Clima de bioma"));
-            var env = _root.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "Naturaleza animada de arena");
-            var mushrooms = env.GetComponentsInChildren<RawImage>(true).Where(r => r.name == "PropMushrooms").ToArray();
-            Assert.IsNotEmpty(mushrooms);
-            Assert.IsTrue(mushrooms.All(m => !m.gameObject.activeSelf), "Summer mushrooms must hide in snowy Frost biome.");
+            var weather = mask.GetComponentsInChildren<FlightWeather>().Single();
+            Assert.AreEqual(FlightWeather.Sky.Alpine,weather.sky);
+            Assert.IsFalse(weather.raycastTarget);
+            Assert.IsFalse(mask.GetComponentsInChildren<RawImage>().Any(r=>r.name=="PropMushrooms"));
+            Assert.AreEqual("Ice",mask.GetComponentsInChildren<RawImage>().Single(r=>r.name=="Isla").texture.name);
         }
 
         [Test]
@@ -2003,6 +2023,38 @@ namespace CapyMergeDefense.Tests.PlayMode
 
         private Button SceneButton(string name) =>
             _root.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+
+        [TestCase("Brasa",0)]
+        [TestCase("Escarcha",1)]
+        [TestCase("Céfiro",2)]
+        public void LocalCupPausesAndReturnsToDeck(string role,int index)
+        {
+            Press("Iniciar partida");
+            Press("Jugar con "+role);
+            var cup=_game.CurrentCup;
+            Assert.AreEqual(16,cup.Remaining);
+            Assert.AreEqual(index,cup.Fighters[0].Class);
+            var viewport=_root.GetComponentsInChildren<RawImage>().Single(x=>x.name=="Ventana al reino");
+            Assert.IsInstanceOf<RenderTexture>(viewport.texture);
+            var world=_root.GetComponentInChildren<SkyWorld>();
+            Vector2 start=world.Forward;
+            world.Orbit(90,0);
+            Assert.AreEqual(0f,Vector2.Dot(start,world.Forward),.001f);
+            Press("Saltar en la copa");
+            Assert.Greater(cup.Fighters[0].JumpCooldown,0);
+            _game.AdvanceCup(.1f,Vector2.up,Vector2.zero,true,true);
+            Press("Pausa de la copa");
+            float time=cup.Elapsed;
+            _game.AdvanceCup(.1f,Vector2.up,Vector2.zero,true,true);
+            Assert.AreEqual(time,cup.Elapsed);
+            Press("Pausa de vuelo aceptar");
+            for(int i=0;i<2200 && !cup.Finished;i++)
+                _game.AdvanceCup(.1f,-cup.Fighters[0].Pos.normalized,Vector2.zero,true,i%17==0);
+            Assert.IsTrue(cup.Finished);
+            Assert.AreEqual(1,_save.LoadLocal().journey.cupGames);
+            Press("Fin de la copa salir");
+            Assert.IsTrue(SceneButton("Iniciar partida").gameObject.activeInHierarchy);
+        }
 
         private void StartCampaign()
         {

@@ -627,6 +627,88 @@ namespace CapyMergeDefense.Tests.PlayMode
             PlayerPrefs.DeleteKey(save.StorageKey + "_backup");
         }
 
+        [UnityTest]
+        public IEnumerator FlightReel()
+        {
+            string dir = Environment.GetEnvironmentVariable("CAPY_REEL_DIR");
+            if (string.IsNullOrEmpty(dir)) yield break;
+            Directory.CreateDirectory(dir);
+            int oldRate = Time.captureFramerate;
+            var cameraRoot = new GameObject("Flight QA", typeof(Camera), typeof(AudioListener));
+            var cam = cameraRoot.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.transform.position = new Vector3(0,0,-10);
+            var target = new RenderTexture(540,960,24,RenderTextureFormat.ARGB32);
+            cam.targetTexture = target;
+            var root = new GameObject("Flight QA Session");
+            root.SetActive(false);
+            var save = root.AddComponent<CapyMergeDefense.Data.SaveAndBackendSyncService>();
+            string id = "CAPY_REEL_" + Guid.NewGuid().ToString("N");
+            save.StorageKey = id;
+            var game = root.AddComponent<PortraitMatch>();
+            var frame = new Texture2D(540,960,TextureFormat.RGB24,false);
+            try
+            {
+                Time.captureFramerate = 24;
+                root.SetActive(true);
+                var canvas = root.GetComponentInChildren<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 5;
+                for(int i=0;i<36;i++) { game.AdvanceIntro(.10f); yield return null; }
+                for(int f=0;f<720;f++)
+                {
+                    if(f==34) Press(root,"Continuar como invitado");
+                    if(f==127) Press(root,"Ver niveles desde inicio");
+                    if(f==158) Press(root,"Contrato de vuelo");
+                    if(f==179) Press(root,"Jugar nivel del mapa");
+                    if(f==191 || f==201) Press(root,"Invocar");
+                    if(f==205) game.CallNextWaveEarly();
+                    if(f==246) root.GetComponent<CapyMergeDefense.Grid.MergeGridManager>().TryMoveOrMerge(0,2);
+                    if(f==270) root.GetComponent<CapyMergeDefense.Grid.MergeGridManager>().TryMoveOrMerge(1,2);
+                    if(f==319) Press(root,"Invocar");
+                    if(f==360)
+                    {
+                        Press(root,"Pausa");
+                        Press(root,"Volver al refugio");
+                        Press(root,"Cerrar resultado");
+                        Press(root,"Iniciar partida");
+                    }
+                    if(f==411) Press(root,"Jugar con Escarcha");
+                    if(f>=412)
+                    {
+                        var cup = game.CurrentCup;
+                        var me = cup.Fighters[0];
+                        if (f==458 || f==568) Press(root,"Saltar en la copa");
+                        if (f==521) Press(root,"Gesto");
+                        if (f>596 && f<680) root.GetComponentInChildren<SkyWorld>().Orbit(1.1f,0);
+                        Vector2 drive = f<468 ? (cup.Loot[0].Pos-me.Pos).normalized : (cup.Center-me.Pos).normalized;
+                        game.AdvanceCup(.025f,drive,Vector2.zero,true,f==502);
+                    }
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    cam.Render();
+                    var prev = RenderTexture.active;
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0,0,540,960),0,0);
+                    RenderTexture.active = prev;
+                    File.WriteAllBytes(Path.Combine(dir,$"frame{f:D4}.jpg"),frame.EncodeToJPG(94));
+                }
+            }
+            finally
+            {
+                Time.captureFramerate = oldRate;
+                cam.targetTexture = null;
+                target.Release();
+                Object.DestroyImmediate(frame);
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(cameraRoot);
+                PlayerPrefs.DeleteKey(id);
+                PlayerPrefs.DeleteKey(id+"_backup");
+            }
+        }
+
         private static void Snap(Camera cam, RenderTexture rt, string dir, string filename)
         {
             Canvas.ForceUpdateCanvases();

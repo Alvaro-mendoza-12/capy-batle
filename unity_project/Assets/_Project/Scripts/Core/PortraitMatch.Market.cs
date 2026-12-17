@@ -21,12 +21,20 @@ namespace CapyMergeDefense.Core
         private RectTransform FullHubPage(string name)
         {
             var page = HubThemeRoot(name);
-            var bgTex = V2Tex("UI/HubBackdrop");
+            var bgTex = FlightArt(name switch
+            {
+                "Refugio" or "Mi perfil" => "Crew",
+                "Catálogo de la tienda" or "Boutique del Santuario" => "Bazaar",
+                "Caminos del Junco" => "Cover",
+                _ => "Sky"
+            });
             if (bgTex != null)
             {
-                var bg = AddArt(Rect("Ilustración de sección", page, Vector2.zero, _stage.sizeDelta), bgTex, Color.white);
+                var bg = AddArt(Rect("Ilustración de sección", page, Vector2.zero, _stage.sizeDelta), bgTex, new Color32(82,113,142,255));
                 FillPortraitViewport(bg.rectTransform, bg);
                 bg.raycastTarget = true;
+                if (name == "Catálogo de la tienda" || name == "Boutique del Santuario")
+                    Weather(page,FlightWeather.Sky.Meadow);
             }
             else
             {
@@ -105,7 +113,7 @@ namespace CapyMergeDefense.Core
             }
 
             var refills = HubCard("Recargar gemas", _offersGroup, new Vector2(0, -48), new Vector2(925, 344), HubSlate, HubAmber);
-            AddV2Icon(refills, "UI/IconGem", new Vector2(-282, 46), new Vector2(124, 124));
+            FlightIcon(refills, 13, new Vector2(-282, 46), 156);
             var refillTitle = Label("Título", refills, "Gemas del manantial", new Vector2(86, 88), new Vector2(600, 74), 48, GoldStar, true);
             AddLabelOutline(refillTitle, PlumInk, 2);
             Label("Contenido", refills, "Seis recargas con Google Play · Bono ×2 en tu primera compra.", new Vector2(86, 16), new Vector2(606, 68), 28, Parchment);
@@ -114,7 +122,7 @@ namespace CapyMergeDefense.Core
             refillsLabel.text = "Ver recargas de gemas";
 
             var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 446), new Vector2(931, 204), HubSlate, HubAmber);
-            AddV2Icon(canje, "UI/IconCoin", new Vector2(-378, 10), new Vector2(92, 92));
+            FlightIcon(canje, 12, new Vector2(-378,10), 108);
             var canjeTitle = Label("Título", canje, "Canje Rápido de Oro", new Vector2(-106, 48), new Vector2(416, 48), 36, GoldStar, true);
             canjeTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(canjeTitle, PlumInk, 2);

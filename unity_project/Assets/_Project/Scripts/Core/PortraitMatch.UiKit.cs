@@ -14,12 +14,12 @@ namespace CapyMergeDefense.Core
         private const string V2 = "CapyV2/";
 
         // Harmonized Novvin + Capy Brand Palette
-        private static readonly Color NovvinAqua = new Color32(37, 241, 216, 255);
+        private static readonly Color NovvinAqua = new Color32(100, 242, 222, 255);
         private static readonly Color NovvinAzure = new Color32(55, 140, 230, 255);
         private static readonly Color NovvinViolet = new Color32(142, 65, 243, 255);
         private static readonly Color NovvinNavy = new Color32(5, 37, 91, 255);
         private static readonly Color Parchment = new Color32(253, 241, 214, 255);
-        private static readonly Color PlumInk = new Color32(44, 28, 58, 255);
+        private static readonly Color PlumInk = new Color32(8, 30, 49, 255);
         private static readonly Color GoldStar = new Color32(255, 204, 68, 255);
         private static readonly Color RarityCommon = new Color32(111, 168, 114, 255);
         private static readonly Color RarityRare = new Color32(55, 140, 230, 255);
@@ -75,65 +75,16 @@ namespace CapyMergeDefense.Core
         };
 
         private Image IllustratedPanel(RectTransform frame, bool wooden)
-        {
-            Sprite sp = V2NineSlice(wooden ? "PanelWood" : "PanelIndigo", new Vector4(52, 52, 52, 52));
-            if (sp == null) return null;
-            var img = frame.gameObject.AddComponent<Image>();
-            img.sprite = sp;
-            img.type = Image.Type.Sliced;
-            float minDim = Mathf.Min(frame.sizeDelta.x, frame.sizeDelta.y);
-            img.pixelsPerUnitMultiplier = minDim < 72f ? 2.85f
-                : minDim < 105f ? 2.25f
-                : minDim < 165f ? 1.75f
-                : minDim < 280f ? 1.38f
-                : 1.12f;
-            img.color = Color.white;
-            img.raycastTarget = false;
-            return img;
-        }
+            => Surface(frame, wooden ? new Color32(34, 69, 86, 255) : FlightInk);
 
         private Image IllustratedCardSurface(RectTransform frame, bool featured, bool indigoModal = false)
         {
-            string key = indigoModal ? "PanelIndigo" : featured ? "PanelFeatured" : "PanelCard";
-            Vector4 border = indigoModal ? new Vector4(52, 52, 52, 52)
-                : featured ? new Vector4(58, 58, 58, 58)
-                : new Vector4(42, 42, 42, 42);
-            Sprite sp = V2NineSlice(key, border);
-            if (sp == null) sp = V2NineSlice("PanelIndigo", new Vector4(52, 52, 52, 52));
-            if (sp == null) return null;
-
-            var img = frame.gameObject.AddComponent<Image>();
-            img.sprite = sp;
-            img.type = Image.Type.Sliced;
-            float minDim = Mathf.Min(frame.sizeDelta.x, frame.sizeDelta.y);
-            if (indigoModal)
-            {
-                img.pixelsPerUnitMultiplier = minDim < 72f ? 2.85f
-                    : minDim < 105f ? 2.25f
-                    : minDim < 165f ? 1.75f
-                    : minDim < 280f ? 1.38f
-                    : 1.08f;
-            }
-            else if (featured)
-            {
-                img.pixelsPerUnitMultiplier = minDim < 110f ? 2.35f
-                    : minDim < 175f ? 1.75f
-                    : minDim < 280f ? 1.38f
-                    : 1.12f;
-            }
-            else
-            {
-                img.pixelsPerUnitMultiplier = minDim < 92f ? 2.15f
-                    : minDim < 155f ? 1.65f
-                    : minDim < 250f ? 1.32f
-                    : 1.10f;
-            }
-            img.color = Color.white;
-            img.raycastTarget = false;
+            var face = Surface(frame, indigoModal ? FlightInk : featured
+                ? new Color32(23, 76, 96, 251) : new Color32(19, 53, 76, 246));
             var shadow = frame.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.05f, 0.03f, 0.11f, 0.54f);
-            shadow.effectDistance = new Vector2(0, indigoModal ? -10 : -6);
-            return img;
+            shadow.effectColor = new Color32(2,19,38,115);
+            shadow.effectDistance = new Vector2(0,-5);
+            return face;
         }
 
         private string ButtonSkinFor(Color tint)
@@ -144,52 +95,38 @@ namespace CapyMergeDefense.Core
             return "BtnMagic";
         }
 
+        private static Color FlightTint(string key) => key switch
+        {
+            "BtnGold" => FlightSun,
+            "BtnJade" => new Color32(0, 119, 120, 255),
+            "BtnCoral" => new Color32(209, 66, 38, 255),
+            "TabInactive" => new Color32(31, 59, 82, 255),
+            _ => new Color32(23, 89, 128, 255)
+        };
+
         private Image IllustratedButtonSurface(RectTransform frame, Color tint)
         {
-            string key = ButtonSkinFor(tint);
-            Sprite sp = V2NineSlice(key, new Vector4(48, 34, 48, 34));
-            if (sp == null) return null;
-            var img = frame.gameObject.AddComponent<Image>();
-            img.sprite = sp;
-            img.type = Image.Type.Sliced;
-            float minDim = Mathf.Min(frame.sizeDelta.x, frame.sizeDelta.y);
-            img.pixelsPerUnitMultiplier = minDim < 78f ? 1.80f
-                : minDim < 102f ? 1.38f
-                : 1.12f;
-            img.color = Color.white;
-            img.raycastTarget = true;
+            var face = Surface(frame, FlightTint(ButtonSkinFor(tint)));
             var shadow = frame.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.11f, 0.06f, 0.18f, 0.55f);
-            shadow.effectDistance = new Vector2(0, -6);
-            return img;
+            shadow.effectColor = new Color32(3, 24, 39, 164);
+            shadow.effectDistance = new Vector2(0, -5);
+            face.raycastTarget = true;
+            return face;
         }
 
         private void ApplyButtonSkin(Button button, string uiKey, Color? tint = null, bool darkText = false)
         {
             if (button == null) return;
             button.transition = Selectable.Transition.None;
-            var img = button.targetGraphic as Image;
-            if (img != null)
+            if (button.targetGraphic is Image img)
             {
-                Vector4 border = uiKey == "TabInactive"
-                    ? new Vector4(44, 28, 44, 28)
-                    : new Vector4(48, 34, 48, 34);
-                Sprite sp = V2NineSlice(uiKey, border);
-                if (sp != null)
-                {
-                    img.sprite = sp;
-                    img.type = Image.Type.Sliced;
-                    var rt = button.GetComponent<RectTransform>();
-                    float minDim = rt != null ? Mathf.Min(rt.sizeDelta.x, rt.sizeDelta.y) : 90f;
-                    img.pixelsPerUnitMultiplier = minDim < 78f ? 1.80f
-                        : minDim < 102f ? 1.38f
-                        : 1.12f;
-                }
-                img.color = tint ?? Color.white;
+                img.sprite = RoundedSurface();
+                img.type = Image.Type.Sliced;
+                img.color = FlightTint(uiKey) * (tint ?? Color.white);
                 img.CrossFadeColor(Color.white, 0f, true, true);
             }
-            Text lbl = button.GetComponentInChildren<Text>(true);
-            if (lbl != null) SetButtonLabelContrast(lbl, darkText);
+            var label = button.GetComponentInChildren<Text>(true);
+            if (label != null) SetButtonLabelContrast(label, darkText || uiKey == "BtnGold");
         }
 
         private void SetButtonLabelContrast(Text label, bool darkText)
@@ -220,22 +157,12 @@ namespace CapyMergeDefense.Core
         private RectTransform AddHeaderRibbon(Transform parent, string title, Vector2 at, Vector2 size, int fontSize = 52)
         {
             var holder = Rect("Cinta " + title, parent, at, size);
-            Texture2D ribbonTex = V2Tex("UI/HeaderRibbon");
-            if (ribbonTex != null)
-            {
-                var bg = AddArt(holder, ribbonTex, Color.white);
-                bg.raycastTarget = false;
-                var sh = holder.gameObject.AddComponent<Shadow>();
-                sh.effectColor = new Color(0.04f, 0.02f, 0.10f, 0.62f);
-                sh.effectDistance = new Vector2(0, -7);
-            }
-            else
-            {
-                IllustratedCardSurface(holder, true, false);
-            }
-            var lbl = Label("Título", holder, title, new Vector2(0, 6), new Vector2(size.x * 0.72f, size.y * 0.68f),
-                fontSize, Cream, true);
-            AddLabelOutline(lbl, PlumInk, 3);
+            Surface(Rect("Distintivo", holder, new Vector2(-size.x * .46f,0),new Vector2(12,size.y*.58f)), FlightSun);
+            var lbl = Label("Título", holder, title.ToUpperInvariant(), new Vector2(size.x*.04f, 0),
+                new Vector2(size.x * .9f, size.y), fontSize + 14, Cream, true);
+            lbl.font = _flightFont;
+            lbl.alignment = TextAnchor.MiddleLeft;
+            AddLabelOutline(lbl, PlumInk, 2);
             return holder;
         }
 
@@ -444,7 +371,7 @@ namespace CapyMergeDefense.Core
         IPointerEnterHandler, IPointerExitHandler
     {
         private Button _button;
-        private float _scale = 1f;
+        private float _scale = 1f, _velocity;
         private bool _pressed;
         private bool _hovered;
 
@@ -454,8 +381,11 @@ namespace CapyMergeDefense.Core
         {
             bool interactable = _button != null && _button.interactable;
             float target = !interactable ? 0.985f : _pressed ? 0.935f : _hovered ? 1.035f : 1f;
-            if (Mathf.Abs(_scale - target) < 0.001f) return;
-            _scale = Mathf.MoveTowards(_scale, target, Time.unscaledDeltaTime * 1.15f);
+            if (Mathf.Abs(_scale - target) < 0.001f && Mathf.Abs(_velocity)<.01f) return;
+            float dt = Mathf.Min(.033f,Time.unscaledDeltaTime);
+            _velocity += (target - _scale)*540*dt;
+            _velocity *= Mathf.Exp(-19*dt);
+            _scale += _velocity*dt;
             transform.localScale = Vector3.one * _scale;
         }
 
@@ -463,6 +393,7 @@ namespace CapyMergeDefense.Core
         {
             _pressed = false;
             _hovered = false;
+            _velocity = 0;
             _scale = 1f;
             transform.localScale = Vector3.one;
         }

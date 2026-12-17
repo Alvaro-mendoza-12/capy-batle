@@ -160,7 +160,8 @@ namespace CapyMergeDefense.Core
 
         private void CreateLobbyIdentityChip()
         {
-            var pill = HubCard("Identidad del jugador", _home, new Vector2(-8, 218), new Vector2(490, 96), HubCoal, NovvinAqua);
+            var pill = HubCard("Identidad del jugador", _home, new Vector2(-306, 877), new Vector2(396, 94), HubCoal, NovvinAqua);
+            PinPortraitEdge(pill, true);
             var hit = pill.GetComponent<Image>();
             hit.raycastTarget = true;
             var btn = pill.gameObject.AddComponent<Button>();
@@ -169,18 +170,18 @@ namespace CapyMergeDefense.Core
             pill.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(btn);
             btn.onClick.AddListener(() => { PlayCue(0); ShowHubPage(HubPage.Profile); });
 
-            CreateStudioMedallion("Marco avatar inicio", pill, new Vector2(-190, 0), 78f, GoldStar,
+            CreateStudioMedallion("Marco avatar inicio", pill, new Vector2(-147, 0), 76f, GoldStar,
                 out _lobbyAvatarRim, out var lobbySlot, out _, showCrest: false);
             var lobbyAvatarArt = AddArt(Rect("Avatar activo inicio", lobbySlot, Vector2.zero, lobbySlot.sizeDelta),
                 HeroPortrait(CapyPlayerIdentity.DefaultAvatar), Color.white);
             lobbyAvatarArt.preserveAspect = true;
             _lobbyAvatar = lobbyAvatarArt;
 
-            _lobbyPlayerName = Label("Nombre jugador inicio", pill, "", new Vector2(48, 18), new Vector2(366, 40), 31, Cream, true);
+            _lobbyPlayerName = Label("Nombre jugador inicio", pill, "", new Vector2(48, 18), new Vector2(274, 40), 31, Cream, true);
             _lobbyPlayerName.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_lobbyPlayerName, PlumInk, 2);
 
-            _lobbyAccountBadge = Label("Insignia cuenta inicio", pill, "", new Vector2(48, -20), new Vector2(366, 34), 24, NovvinAqua, true);
+            _lobbyAccountBadge = Label("Insignia cuenta inicio", pill, "", new Vector2(48, -20), new Vector2(274, 34), 24, NovvinAqua, true);
             _lobbyAccountBadge.alignment = TextAnchor.MiddleLeft;
         }
 

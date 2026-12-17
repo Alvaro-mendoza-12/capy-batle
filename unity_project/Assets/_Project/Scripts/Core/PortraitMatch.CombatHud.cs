@@ -11,27 +11,20 @@ namespace CapyMergeDefense.Core
         {
             mesh.Clear();
             Rect rect = GetPixelAdjustedRect();
-            const float corner = 12f;
-            for (int layer = 0; layer < 3; layer++)
-            {
-                float inset = 5 * layer;
-                Rect box = Rect.MinMaxRect(rect.xMin + inset, rect.yMin + inset, rect.xMax - inset, rect.yMax - inset);
-                if (box.width <= 2 * corner || box.height <= 2 * corner) return;
-                Color shade = layer switch
-                {
-                    0 => new Color(.09f, .06f, .16f, color.a),
-                    1 => Color.Lerp(color, new Color(0.96f, 0.78f, 0.34f, color.a), .52f),
-                    _ => color
-                };
-                AddQuad(mesh, box.xMin, box.yMin + corner, box.xMax, box.yMax - corner, shade);
-                AddQuad(mesh, box.xMin + corner, box.yMax - corner, box.xMax - corner, box.yMax, shade);
-                AddQuad(mesh, box.xMin + corner, box.yMin, box.xMax - corner, box.yMin + corner, shade);
-                if (layer == 2 && box.height > 34f && box.width > 40f)
-                {
-                    Color sheen = new Color(1f, 0.96f, 0.86f, 0.14f * color.a);
-                    AddQuad(mesh, box.xMin + corner + 4f, box.yMax - 6f, box.xMax - corner - 4f, box.yMax - 2f, sheen);
-                }
-            }
+            float cut = Mathf.Min(22,rect.height*.20f);
+            float l = rect.xMin, r = rect.xMax, b = rect.yMin, t = rect.yMax;
+            AddQuad(mesh,l+cut,b,r-cut,t,color);
+            AddQuad(mesh,l,b,l+cut,t-cut,color);
+            AddQuad(mesh,r-cut,b+cut,r,t,color);
+            int start = mesh.currentVertCount;
+            mesh.AddVert(new Vector2(l,t-cut),color,Vector2.zero);
+            mesh.AddVert(new Vector2(l+cut,t),color,Vector2.zero);
+            mesh.AddVert(new Vector2(l+cut,t-cut),color,Vector2.zero);
+            mesh.AddVert(new Vector2(r-cut,b),color,Vector2.zero);
+            mesh.AddVert(new Vector2(r-cut,b+cut),color,Vector2.zero);
+            mesh.AddVert(new Vector2(r,b+cut),color,Vector2.zero);
+            mesh.AddTriangle(start,start+1,start+2);
+            mesh.AddTriangle(start+3,start+4,start+5);
         }
 
         private static void AddQuad(VertexHelper mesh, float left, float bottom, float right, float top, Color shade)
@@ -51,12 +44,12 @@ namespace CapyMergeDefense.Core
         private Text _summonCostCaption, _summonAvailabilityCaption;
         private static readonly Color SummonReadyFill = new Color32(246, 186, 58, 255);
         private static readonly Color SummonReadyInk = new Color32(44, 26, 56, 255);
-        private static readonly Color SummonBlockedFill = new Color32(34, 34, 76, 255);
+        private static readonly Color SummonBlockedFill = new Color32(28, 65, 86, 255);
         private static readonly Color SummonBlockedHint = new Color32(255, 212, 118, 255);
 
         private Button MakeClassicSummonButton(Transform parent)
         {
-            var button = MakeCombatButton("Invocar", parent, new Vector2(-304, -762), new Vector2(316, 126),
+            var button = MakeCombatButton("Invocar", parent, new Vector2(0, -766), new Vector2(350, 146),
                 Moss, Summon, out _summonLabel);
             // Keep the original touch area and listener while preventing vertical truncation of any line.
             _summonLabel.text = "Invocar";
@@ -108,7 +101,7 @@ namespace CapyMergeDefense.Core
         {
             var node = Rect(name, parent, position, size);
             var plate = node.gameObject.AddComponent<CombatPlateGraphic>();
-            plate.color = new Color32(25, 23, 56, 248);
+            plate.color = new Color32(8, 32, 53, 239);
             plate.raycastTarget = false;
             var sh = node.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0.04f, 0.02f, 0.10f, 0.62f);
@@ -121,8 +114,8 @@ namespace CapyMergeDefense.Core
             var node = Rect(name, parent, position, size);
             var plate = node.gameObject.AddComponent<CombatPlateGraphic>();
             plate.color = action == Moss ? new Color32(36, 134, 98, 255)
-                : action == Clay ? new Color32(198, 84, 62, 255)
-                : new Color32(52, 60, 128, 255);
+                : action == Clay ? new Color32(198, 68, 39, 255)
+                : new Color32(16, 116, 133, 255);
             var sh = node.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0.05f, 0.03f, 0.12f, 0.56f);
             sh.effectDistance = new Vector2(0, -5);

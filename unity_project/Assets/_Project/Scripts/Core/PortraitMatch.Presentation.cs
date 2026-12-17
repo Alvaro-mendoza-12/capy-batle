@@ -309,35 +309,44 @@ namespace CapyMergeDefense.Core
         private void CreateBattleControls()
         {
             _effectLayer = Rect("Destellos de combate", _battleWorld, Vector2.zero, Vector2.zero);
-            _pauseButton = MakeCombatButton("Pausa", _battle, new Vector2(394, 833), new Vector2(174, 88), DeepTeal, PauseMatch, out var pauseLabel);
+            _pauseButton = MakeCombatButton("Pausa", _battle, new Vector2(390, 872), new Vector2(174, 88), DeepTeal, PauseMatch, out var pauseLabel);
             AddV2Icon(_pauseButton.transform, "UI/IconPause", new Vector2(-50, 1), new Vector2(46, 46));
             pauseLabel.text = "Pausa";
             pauseLabel.rectTransform.anchoredPosition = new Vector2(22, 1);
             pauseLabel.rectTransform.sizeDelta = new Vector2(106, 56);
             pauseLabel.resizeTextMaxSize = 30;
 
-            _pausePanel = HubPanel("Partida en pausa", out var menu, 618);
-            AddClose("Cerrar pausa", menu, 425, 228, ResumeMatch);
-            Label("Título", menu, "Partida en pausa", new Vector2(-30, 191), new Vector2(710, 92), 59, Cream, true);
-            MakeCombatButton("Continuar", menu, new Vector2(0, 32), new Vector2(665, 102), Moss, ResumeMatch, out var resume);
+            _pausePanel = HubPanel("Partida en pausa", out var menu, 969);
+            FlightPanorama(menu, "Cabin", new Vector2(0, 278), new Vector2(962, 367), .73f, FlightWeather.Sky.Meadow);
+            var sleeper = AddArt(Rect("Siesta", menu, new Vector2(-245, 234), Vector2.one * 302), null, Color.white);
+            var sleep = PostcardActor(sleeper, "mascot_sleep");
+            AddClose("Cerrar pausa", menu, 412, 385, ResumeMatch);
+            Label("Título", menu, "Partida en pausa", new Vector2(0, 19), new Vector2(887, 111), 85, Cream, true);
+            var standby = Label("Situación actual", menu, "", new Vector2(0, -71), new Vector2(882, 57), 32, NovvinAqua, true);
+            sleep.onShow = () => standby.text = $"{_battleTitle.text}    /    Oleada {_wave.currentWave}    /    {_matchDefeated} derrotados";
+            MakeButton("Continuar", menu, new Vector2(0, -195), new Vector2(852, 127), Saffron, ResumeMatch, out var resume);
             resume.text = "Continuar";
-            MakeCombatButton("Volver al refugio", menu, new Vector2(0, -100), new Vector2(665, 96), Clay, () => EndMatch(false, true), out var leave);
+            MakeButton("Volver al refugio", menu, new Vector2(225, -361), new Vector2(404, 96), DeepTeal, () => EndMatch(false, true), out var leave);
             leave.text = "Volver al refugio";
-            Label("Aviso", menu, "Conservas las recompensas de las oleadas superadas.", new Vector2(0, -225), new Vector2(730, 62), 26, Mint);
+            leave.resizeTextMaxSize = 32;
+            Label("Aviso", menu, "Al salir conservas las recompensas de las oleadas superadas.", new Vector2(-215, -361), new Vector2(420, 122), 27, Mint);
             _pausePanel.gameObject.SetActive(false);
 
-            _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 1120));
-            _resultHero = AddArt(Rect("Guardián", result, new Vector2(0, 384), Vector2.one * 224), null, Color.white);
-            _resultHero.preserveAspect = true;
-            _resultTitle = Label("Título", result, "", new Vector2(0, 214), new Vector2(840, 88), 66, GoldStar, true);
-            AddLabelOutline(_resultTitle, PlumInk, 3);
-            _resultSummary = Label("Progreso", result, "", new Vector2(0, 108), new Vector2(840, 112), 32, Mint);
-            var breakdownCard = HubCard("Resumen táctico", result, new Vector2(0, -14), new Vector2(844, 108), new Color32(20, 32, 48, 245), NovvinAqua);
-            _resultBreakdown = Label("Métricas partida", breakdownCard, "", Vector2.zero, new Vector2(804, 92), 25, Cream);
-            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-220, -146), 354, Sigil.Coin, Saffron);
-            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(220, -146), 355, Sigil.Shield, Mint);
-
-            MakeButton("Reintentar defensa", result, new Vector2(-216, -286), new Vector2(408, 92), Moss, () =>
+            _resultPanel = Modal("Resultado de la defensa", out var result, new Vector2(950, 1420));
+            _outcomeScene = FlightPanorama(result, "Sky", new Vector2(0, 495), new Vector2(920, 399), .70f, FlightWeather.Sky.Meadow);
+            _resultHero = AddArt(Rect("Guardián", result, new Vector2(4, 490), Vector2.one * 361), null, Color.white);
+            _outcomeActor = PostcardActor(_resultHero, "mascot_play");
+            var seal = Rect("Parte de vuelo", result, new Vector2(0, 296), new Vector2(464, 65));
+            Surface(seal, FlightInk);
+            _outcomeStamp = Label("Resultado", seal, "", Vector2.zero, new Vector2(423, 53), 31, FlightSun, true);
+            _resultTitle = Label("Título", result, "", new Vector2(0, 196), new Vector2(870, 107), 81, GoldStar, true);
+            AddLabelOutline(_resultTitle, PlumInk, 2);
+            _resultSummary = Label("Progreso", result, "", new Vector2(0, 43), new Vector2(864, 185), 32, Cream, true);
+            _resultGold = ResourceChip("Oro ganado", result, new Vector2(-220, -129), 397, Sigil.Coin, Saffron);
+            _resultPieces = ResourceChip("Fragmentos", result, new Vector2(220, -129), 397, Sigil.Shield, Mint);
+            var breakdownCard = HubCard("Resumen táctico", result, new Vector2(0, -274), new Vector2(863, 151), HubSlate, HubAccent);
+            _resultBreakdown = Label("Métricas partida", breakdownCard, "", Vector2.zero, new Vector2(817, 133), 29, Cream);
+            MakeButton("Reintentar defensa", result, new Vector2(-223, -591), new Vector2(416, 97), Moss, () =>
             {
                 _resultPanel.gameObject.SetActive(false);
                 StartDefense(_mode, _mode == DefenseMode.Campaign ? _routeLevel : 0);
@@ -345,7 +354,7 @@ namespace CapyMergeDefense.Core
             retryLbl.text = "Reintentar";
             retryLbl.resizeTextMaxSize = 32;
 
-            _resultNextActionBtn = MakeButton("Acción táctica resultado", result, new Vector2(216, -286), new Vector2(408, 92), Saffron, () =>
+            _resultNextActionBtn = MakeButton("Acción táctica resultado", result, new Vector2(0, -446), new Vector2(863, 125), Saffron, () =>
             {
                 _resultPanel.gameObject.SetActive(false);
                 if (_resultNextIsCampaignAdvance && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter)
@@ -354,10 +363,11 @@ namespace CapyMergeDefense.Core
                     ShowHubPage(HubPage.Team);
             }, out _resultNextActionLabel);
             _resultNextActionLabel.text = "Mejorar equipo";
-            _resultNextActionLabel.resizeTextMaxSize = 30;
+            _resultNextActionLabel.resizeTextMaxSize = 43;
 
-            MakeButton("Cerrar resultado", result, new Vector2(0, -414), new Vector2(654, 90), Clay, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
+            MakeButton("Cerrar resultado", result, new Vector2(223, -591), new Vector2(416, 97), DeepTeal, () => _resultPanel.gameObject.SetActive(false), out var resultBack);
             resultBack.text = "Volver al refugio";
+            resultBack.resizeTextMaxSize = 32;
             _resultPanel.gameObject.SetActive(false);
         }
 
@@ -460,6 +470,7 @@ namespace CapyMergeDefense.Core
 
         private void ShowMerge(int from, int to, GridUnitInstance result)
         {
+            ReleaseGust(to);
             RollFestivalDay();
             _profile.festivalMerges = Mathf.Min(FestivalGoal, _profile.festivalMerges + 1);
             if (result.rank > _profile.bestMergeRank)
@@ -515,21 +526,26 @@ namespace CapyMergeDefense.Core
             if (_resultBreakdown != null)
             {
                 int secs = Mathf.Max(0, Mathf.RoundToInt(_matchClock));
-                string metrics = $"Invasores: {_matchDefeated}  ·  Combos: {_matchElementalCombos}  ·  Fusiones R3+: {_matchSupremeMerges}  ·  {secs / 60}:{secs % 60:00}";
+                string metrics = $"{_matchDefeated} invasores   ·   {_matchElementalCombos} combos   ·   {_matchSupremeMerges} fusiones R3+   ·   {secs / 60}:{secs % 60:00}";
                 string tip = won || record
-                    ? "¡Buena estrategia! Aprovecha tus recompensas para evolucionar al equipo."
+                    ? "Usa tus fragmentos para mejorar a la tripulación."
                     : _economy.summonsInMatch < 2
-                        ? "Consejo: invoca dos capis al inicio y fusiónalos antes de la oleada 2."
-                        : "Consejo: combina Hielo + Rayo/Fuego y guarda el Pulso termal para el jefe.";
-                _resultBreakdown.text = metrics + "\n" + tip;
+                        ? "Invoca dos capis al comenzar y fusiónalos antes de la segunda oleada."
+                        : "Combina hielo con rayo o fuego. Guarda el Pulso termal para el jefe.";
+                _resultBreakdown.text = _stormGold > 0
+                    ? $"Tempestad   +{_stormGold} oro   ·   {_gusts} ráfagas\n" + metrics
+                    : metrics + "\n" + tip;
             }
             _resultNextIsCampaignAdvance = won && _mode == DefenseMode.Campaign && _routeLevel + 1 <= _economy.currentChapter;
             if (_resultNextActionLabel != null)
                 _resultNextActionLabel.text = _resultNextIsCampaignAdvance
                     ? $"Nivel {JourneyRules.StageName(_routeLevel + 1)}"
                     : "Mejorar equipo";
-            _resultHero.texture = HeroPortrait(won || record ? "mascot" : "capi_frost");
-            _resultHero.color = _resultHero.texture != null ? Color.white : Color.clear;
+            _outcomeStamp.text = record ? "NUEVA MARCA" : won ? "VICTORIA" : abandoned ? "REGRESO A BORDO" : "DERROTA";
+            _outcomeScene.color = won || record ? Color.white : new Color32(143, 162, 190, 255);
+            _resultTitle.color = won || record ? FlightSun : Cream;
+            _outcomeActor.strip = _stripLib.Get(won || record ? "mascot_play" : abandoned ? "mascot_sleep" : "capi_frost_walk");
+            CapyMergeDefense.Animation.FrameStripLibrary.ApplyFrame(_resultHero, _outcomeActor.strip, 0);
             _audioManager?.PlaySfx(won || record ? "sfx_victory" : "sfx_defeat", 0.92f, 0f);
             _resultPanel.SetAsLastSibling();
             _resultPanel.gameObject.SetActive(true);
@@ -603,27 +619,29 @@ namespace CapyMergeDefense.Core
             altarLabel.resizeTextMaxSize = 31;
 
             CreateLineupSummary();
-            int rosterRows = (_catalogOrder.Count + 1) / 2;
+            int rosterRows = _catalogOrder.Count;
             var rosterList = VerticalHubList(_rosterPanel, "Lista del equipo", new Vector2(0, -239),
-                new Vector2(948, 894), rosterRows * 289);
+                new Vector2(948, 894), rosterRows * 250);
             for (int i = 0; i < _catalogOrder.Count; i++)
             {
                 var unit = _catalogOrder[i];
-                float x = i % 2 == 0 ? -235 : 235;
-                float y = -143 - i / 2 * 289;
-                var card = HubCard(unit.name, rosterList, new Vector2(x, y), new Vector2(443, 264),
+                float x = 0;
+                float y = -125 - i * 250;
+                var card = HubCard(unit.name, rosterList, new Vector2(x, y), new Vector2(920, 228),
                     HubSlate, RarityColor(unit.rarity));
                 card.anchorMin = card.anchorMax = new Vector2(.5f, 1f);
                 card.anchoredPosition = new Vector2(x, y);
-                AddRarityPortraitBadge(card, unit.rarity, new Vector2(-130, 60), new Vector2(104, 115));
-                var art = AddArt(Rect("Retrato", card, new Vector2(-130, 60), new Vector2(97, 97)),
-                    HeroPortrait(unit.unit_id), Color.white);
-                art.preserveAspect = true;
-                var heroName = Label("Nombre", card, ShortHeroName(unit.unit_id), new Vector2(81, 79), new Vector2(240, 63), 39, Cream, true);
-                AddLabelOutline(heroName, PlumInk, 2);
-                _rosterLabels.Add(Label("Progreso", card, "", new Vector2(83, 22), new Vector2(235, 56), 27, Parchment));
+                var art = AddArt(Rect("Retrato",card,new Vector2(-343,0),Vector2.one*194),HeroPortrait(unit.unit_id),Color.white);
+                var strip = _stripLib.Get(unit.unit_id+"_idle") ?? _stripLib.Get(unit.unit_id+"_walk") ?? _stripLib.Get(unit.unit_id+"_attack");
+                if (strip != null) _flightRoster.Add((art,strip));
+                else art.preserveAspect = true;
+                var heroName = Label("Nombre",card,ShortHeroName(unit.unit_id),new Vector2(-69,62),new Vector2(341,68),49,Cream,true);
+                heroName.alignment = TextAnchor.MiddleLeft;
+                var stats = Label("Progreso",card,"",new Vector2(-69,-27),new Vector2(341,100),26,Parchment);
+                stats.alignment = TextAnchor.MiddleLeft;
+                _rosterLabels.Add(stats);
                 AddLineupButton(card, unit);
-                _rosterButtons.Add(MakeButton("Mejorar " + unit.unit_id, card, new Vector2(0, -100), new Vector2(382, 59), Moss,
+                _rosterButtons.Add(MakeButton("Mejorar " + unit.unit_id, card, new Vector2(287,-45), new Vector2(304,85), Moss,
                     () => UpgradeRoster(unit.unit_id), out Text cost));
                 cost.resizeTextMaxSize = 29;
                 _rosterCosts.Add(cost);
@@ -633,7 +651,7 @@ namespace CapyMergeDefense.Core
             CreateMasteryTab(body);
 
             var altarHead = HubCard("Ritual del yuzu", _altarPanel, new Vector2(0, 284), new Vector2(930, 413), HubSlate, HubAmber);
-            var garden = ScenePreview(altarHead, StoryImage("Refuge"), new Vector2(0, 47), new Vector2(860, 264));
+            var garden = ScenePreview(altarHead, FlightArt("Sky"), new Vector2(0, 47), new Vector2(860, 264));
             garden.color = new Color(.45f, .48f, .54f, 1);
             AddV2Icon(altarHead, "UI/IconGem", new Vector2(0, 125), new Vector2(83, 86));
             var altarTitle = Label("Título", altarHead, "Altar del yuzu", new Vector2(0, 27), new Vector2(822, 88), 61, GoldStar, true);

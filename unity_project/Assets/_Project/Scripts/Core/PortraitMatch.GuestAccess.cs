@@ -18,30 +18,16 @@ namespace CapyMergeDefense.Core
         {
             _guestAccess = Rect("Acceso a CAPY-BATTLE", _stage, Vector2.zero, _stage.sizeDelta);
             var scenery = AddArt(Rect("Ilustración de acceso", _guestAccess, Vector2.zero, _stage.sizeDelta),
-                StoryImage("Loading") ?? StoryImage("Refuge"), Color.white);
+                FlightArt("Cover"), Color.white);
             FillPortraitViewport(scenery.rectTransform, scenery);
             scenery.raycastTarget = true;
-            AddPortraitShade(_guestAccess, new Color(.05f, .04f, .13f, .35f));
+            Weather(_guestAccess,FlightWeather.Sky.Launch);
+            FlightLogo(_guestAccess);
             _guestAccessFade = _guestAccess.gameObject.AddComponent<CanvasGroup>();
 
-            var logo = V2Tex("UI/GameLogo");
-            if (logo != null)
-                AddArt(Rect("Marca CAPY-BATTLE", _guestAccess, new Vector2(0, 532), new Vector2(868, 521)), logo, Color.white);
-            else
-                OutlinedTitle("Marca CAPY-BATTLE", _guestAccess, "CAPY-BATTLE", new Vector2(0, 540), new Vector2(944, 155), 112, Cream);
-
-            var panel = HubCard("Opciones de acceso", _guestAccess, new Vector2(0, -448), new Vector2(936, 636), HubSlate, HubAmber);
-            var tag = Label("Sello acceso", panel, "DEFENSA TÁCTICA · SANTUARIO DE JUNCO", new Vector2(0, 260), new Vector2(840, 36), 22, GoldStar, true);
-            AddLabelOutline(tag, PlumInk, 2);
-            var welcome = Label("Bienvenida", panel, "Tu aventura empieza aquí", new Vector2(0, 202), new Vector2(872, 76), 50, Cream, true);
-            AddLabelOutline(welcome, PlumInk, 3);
-
-            var trustBar = HubCard("Beneficios NOVVIN", panel, new Vector2(0, 116), new Vector2(832, 62), new Color32(22, 34, 58, 240), NovvinAqua);
-            var trustLbl = Label("Texto beneficios", trustBar, "☁ Progreso en la nube  ·  ✓ Compras protegidas  ·  ✦ 100% gratis",
-                Vector2.zero, new Vector2(800, 46), 23, NovvinAqua, true);
-            AddLabelOutline(trustLbl, PlumInk, 1);
-
-            _novvinSignInBtn = MakeButton("Iniciar sesión con NOVVIN", panel, new Vector2(0, 12), new Vector2(808, 108),
+            var panel = Rect("Opciones de acceso", _guestAccess, new Vector2(0,-634),new Vector2(940,344));
+            Surface(panel, FlightInk);
+            _novvinSignInBtn = MakeButton("Iniciar sesión con NOVVIN", panel, new Vector2(0, -28), new Vector2(848, 88),
                 DeepTeal, () => BeginNovvinSignIn(isLinkingFromGuest: false), out _novvinSignInLabel);
             _novvinSignInLabel.text = "Iniciar sesión con NOVVIN";
             _novvinSignInLabel.rectTransform.anchoredPosition += new Vector2(31, 0);
@@ -49,14 +35,16 @@ namespace CapyMergeDefense.Core
             if (mark != null)
                 AddArt(Rect("Icono oficial de NOVVIN", _novvinSignInBtn.transform, new Vector2(-330, 0), Vector2.one * 63), mark, Color.white);
 
-            MakeButton("Continuar como invitado", panel, new Vector2(0, -118), new Vector2(808, 108),
-                Moss, EnterGuest, out var guest);
-            guest.text = "Continuar como invitado";
+            MakeButton("Continuar como invitado", panel, new Vector2(0, 87), new Vector2(848, 112),
+                Saffron, EnterGuest, out var guest);
+            guest.text = "JUGAR COMO INVITADO";
+            guest.font = _flightFont;
+            guest.fontSize = guest.resizeTextMaxSize = 51;
 
             _accessStatus = Label("Estado de acceso", panel, "Empieza al instante · Vincula NOVVIN cuando quieras respaldar tu cuenta.",
-                new Vector2(0, -236), new Vector2(836, 82), 27, Parchment);
+                new Vector2(0, -119), new Vector2(836, 82), 27, Parchment);
 
-            _cancelAccessSsoBtn = MakeButton("Cancelar acceso NOVVIN", _guestAccess, new Vector2(0, -834), new Vector2(520, 74),
+            _cancelAccessSsoBtn = MakeButton("Cancelar acceso NOVVIN", _guestAccess, new Vector2(0, -863), new Vector2(520, 74),
                 Clay, () => CancelPendingNovvinSso(silent: false), out var cancelLbl);
             cancelLbl.text = "Cancelar autorización";
             _cancelAccessSsoBtn.gameObject.SetActive(false);

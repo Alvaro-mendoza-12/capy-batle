@@ -19,10 +19,10 @@ namespace CapyMergeDefense.Core
     {
         private const string HouseArt = "Lodge/";
         private const int RoomOptionCount = 4;
-        private static readonly Color Cedar = new Color32(61, 38, 30, 255);
+        private static readonly Color Cedar = new Color32(12, 40, 60, 238);
         private static readonly Color Linen = new Color32(255, 228, 184, 255);
-        private static readonly Color Fern = new Color32(37, 93, 79, 255);
-        private static readonly Color Brass = new Color32(222, 165, 90, 255);
+        private static readonly Color Fern = new Color32(16, 109, 123, 255);
+        private static readonly Color Brass = new Color32(68, 147, 147, 255);
         private RawImage _fire, _springSteam, _springWater, _windowWater, _bird, _rug, _roomDecor, _windowTint;
         private Texture2D _portalAtlas;
         private RawImage[] _portalCels;
@@ -66,17 +66,17 @@ namespace CapyMergeDefense.Core
 
         private void CreateRoomLife()
         {
-            _fire = RoomLayer("Llamas dibujadas", "Fire", new Vector2(-362, 107), new Vector2(183, 259));
-            _springWater = RoomLayer("Caída dibujada", "Water", new Vector2(76, 306), new Vector2(146, 137));
-            _springSteam = RoomLayer("Vapor dibujado", "Steam", new Vector2(98, 382), new Vector2(147, 209));
+            _fire = RoomLayer("Llamas dibujadas", "Fire", new Vector2(-397, 708), new Vector2(43, 56));
+            _springWater = RoomLayer("Caída dibujada", "Water", new Vector2(-303, 334), new Vector2(22, 30));
+            _springSteam = RoomLayer("Vapor dibujado", "Steam", new Vector2(-374, 240), new Vector2(113, 159));
             _springSteam.color = new Color(1, .98f, .93f, .53f);
-            _windowTint = AddArt(Rect("Hora de la ventana", _lodge, new Vector2(177, 523), new Vector2(176, 266)),
+            _windowTint = AddArt(Rect("Hora de la ventana", _lodge, new Vector2(0, 593), new Vector2(402, 405)),
                 StoryImage(HouseArt + "WindowLight"), Color.clear);
-            _windowWater = RoomLayer("Cascada junto a la ventana", "Water", new Vector2(229, 469), new Vector2(61, 79));
+            _windowWater = RoomLayer("Cascada junto a la ventana", "Water", new Vector2(-45, 451), new Vector2(121, 83));
             _windowWater.color = _windowWater.texture == null ? Color.clear : new Color(.75f, .9f, 1, .37f);
             _bird = RoomLayer("Pájaro al otro lado", "Birds", new Vector2(140, 537), new Vector2(47, 47));
-            _rug = AddArt(Rect("Tapete elegido", _lodge, new Vector2(89, 61), new Vector2(330, 100)), null, Color.clear);
-            _roomDecor = AddArt(Rect("Decoración elegida", _lodge, new Vector2(358, 189), new Vector2(87, 106)), null, Color.clear);
+            _rug = AddArt(Rect("Tapete elegido", _lodge, new Vector2(0, -179), new Vector2(575, 183)), null, Color.clear);
+            _roomDecor = AddArt(Rect("Decoración elegida", _lodge, new Vector2(356, 251), new Vector2(87, 106)), null, Color.clear);
             var floor = Rect("Suelo transitable", _lodge, new Vector2(0, -95), new Vector2(960, 387));
             var surface = floor.gameObject.AddComponent<Image>();
             surface.color = Color.clear;
@@ -131,10 +131,10 @@ namespace CapyMergeDefense.Core
 
             _roomStory = HubDestination("Historia del refugio", out var lore);
             AddClose("Cerrar historia", lore, 424, 470, () => _roomStory.gameObject.SetActive(false));
-            Label("Título", lore, "La casa de los guardianes", new Vector2(-38, 414), new Vector2(774, 102), 59, Linen, true);
+            Label("Título", lore, "La tripulación del Junco", new Vector2(-38, 414), new Vector2(774, 102), 59, Linen, true);
             AddV2Icon(lore, "UI/IconTeam", new Vector2(0, 261), new Vector2(155, 143));
             Label("Historia", lore,
-                "Capi encontró el primer cristal bajo el manantial. Desde entonces protege las termas con el Arquero de Bambú, que vigila los puentes, y la Mago de Hielo, que enfría las corrientes cuando crecen.\n\n"
+                "Capi transportaba cartas entre islas cuando descubrió que los cristales de las termas mantenían a flote el archipiélago. El Arquero de Bambú y la Maga de Hielo se sumaron a su primera guardia.\n\n"
                 + "El panda rojo llegó desde los bosques de montaña. Se acerca a la casa cuando demuestras que puedes cuidar del refugio.",
                 new Vector2(0, -89), new Vector2(778, 470), 37, Linen);
             ShowRoomTab(false);
@@ -196,7 +196,7 @@ namespace CapyMergeDefense.Core
             _bird.gameObject.SetActive(flight < 2.1f && _bird.texture != null);
             if (flight < 2.1f)
             {
-                _bird.rectTransform.anchoredPosition = new Vector2(116 + flight * 76, 541 + 19 * Mathf.Sin(2.7f * flight));
+                _bird.rectTransform.anchoredPosition = new Vector2(-139 + flight * 129, 551 + 19 * Mathf.Sin(2.7f * flight));
                 DrawCel(_bird, (int)(now * 15));
             }
         }
@@ -220,6 +220,8 @@ namespace CapyMergeDefense.Core
 
         private void CreatePortalCels()
         {
+            FlightIcon(_crystal, 13, Vector2.zero, 116);
+            foreach (var shrine in _gateShrines) FlightIcon(shrine, 13, Vector2.zero, 112);
             _portalAtlas = StoryImage(HouseArt + "Portal");
             if (_portalAtlas == null) return;
             _portalCels = new RawImage[6];

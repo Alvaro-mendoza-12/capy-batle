@@ -52,24 +52,16 @@ namespace CapyMergeDefense.Core
         private void CreateLobbyQuickBar()
         {
             if (_home == null) return;
-            // Clean 3-pill Sanctuary bar positioned at y=-586 (well above Jardín/Nivel at y=-716, leaves meadow wide open!)
-            var bar = Rect("Barra rápida del refugio", _home, new Vector2(0, -586), new Vector2(960, 76));
-            PinPortraitEdge(bar, upper: false);
-
-            var emoteBtn = MakeButton("Saludar en refugio", bar, new Vector2(-320, 0), new Vector2(294, 72),
-                Moss, TriggerLobbyEmote, out var emoteLbl);
-            emoteLbl.text = "Saludar ♥";
-            emoteLbl.fontSize = emoteLbl.resizeTextMaxSize = 27;
-
-            var misBtn = MakeButton("Misiones desde inicio", bar, new Vector2(0, 0), new Vector2(304, 72),
+            MakeButton("Saludar en refugio", _home, new Vector2(-412, 112), new Vector2(175, 106),
+                DeepTeal, TriggerLobbyEmote, out var greet);
+            DeckShortcut(greet, "Saludar", 14);
+            MakeButton("Misiones desde inicio", _home, new Vector2(-412, 516), new Vector2(175, 108),
                 DeepTeal, () => OpenMissionsPanel(0), out _lobbyMissionsBtnLabel);
-            _lobbyMissionsBtnLabel.text = "Misiones";
-            _lobbyMissionsBtnLabel.fontSize = _lobbyMissionsBtnLabel.resizeTextMaxSize = 27;
-
-            var boutBtn = MakeButton("Boutique desde inicio", bar, new Vector2(320, 0), new Vector2(294, 72),
-                Saffron, OpenBoutique, out var boutLbl);
-            boutLbl.text = "Boutique ★";
-            boutLbl.fontSize = boutLbl.resizeTextMaxSize = 27;
+            DeckShortcut(_lobbyMissionsBtnLabel, "Misiones", 8);
+            var shop = MakeButton("Boutique desde inicio", _home, new Vector2(-215, -684), new Vector2(175, 126),
+                DeepTeal, OpenBoutique, out var boutLbl);
+            PinPortraitEdge((RectTransform)shop.transform, false);
+            DeckShortcut(boutLbl, "Boutique", 11);
         }
 
         private void SpawnDynamicFourthLobbyCamper()

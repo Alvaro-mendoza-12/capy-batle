@@ -13,7 +13,53 @@ namespace CapyMergeDefense.Core
         private readonly PortraitArtwork[] _lineupPortraits = new PortraitArtwork[LineupLimit];
         private readonly Text[] _lineupNames = new Text[LineupLimit];
         private List<UnitCatalogEntry> _battleLineup;
-        private Text _lineupTitle, _lineupNote;
+        private Text _lineupTitle, _lineupNote, _suggestCaption;
+        private List<string> _previousFormation;
+        private readonly List<(RawImage art, Animation.FrameStripLibrary.Strip strip)> _flightRoster = new();
+
+        private void AnimateFormation(float now)
+        {
+            if (!_rosterPanel.gameObject.activeInHierarchy) return;
+            for (int i=0; i<_flightRoster.Count; ++i)
+            {
+                var actor=_flightRoster[i];
+                if (!actor.art.canvasRenderer.cull)
+                    Animation.FrameStripLibrary.ApplyLoop(actor.art, actor.strip, now + i*.47f, 8);
+            }
+        }
+
+        private void SuggestFormation()
+        {
+            if (_playing) return;
+            if (_previousFormation != null)
+            {
+                _profile.battleLineup = _previousFormation;
+                _previousFormation = null;
+            }
+            else
+            {
+                var roster = _catalogOrder.FindAll(IsUnitUnlocked);
+                int Power(UnitCatalogEntry entry) =>
+                    PlayerProgression.CalculateUnitPower(entry,PlayerProgression.Find(_profile,entry.unit_id));
+                roster.Sort((a,b) => Power(b).CompareTo(Power(a)));
+                var team = new List<UnitCatalogEntry>(LineupLimit);
+                void Include(System.Predicate<UnitCatalogEntry> test)
+                {
+                    var candidate = roster.Find(u=>!team.Contains(u) && test(u));
+                    if (candidate!=null && team.Count < LineupLimit) team.Add(candidate);
+                }
+                Include(IsUnitAttacker);
+                if (team.Count==0) return;
+                Include(u=>u.slow_factor>0);
+                Include(u=>u.adjacent_attack_speed_bonus>0 || u.mana_generation_amount>0);
+                for (int i=team.Count; i<LineupLimit; i++) Include(IsUnitAttacker);
+                _previousFormation = new List<string>(_profile.battleLineup);
+                _profile.battleLineup = team.ConvertAll(u=>u.unit_id);
+            }
+            _suggestCaption.text = _previousFormation==null ? "Autoequipo" : "Deshacer";
+            SaveProfile();
+            RefreshCamp();
+        }
 
         private List<UnitCatalogEntry> ActiveLineup()
         {
@@ -40,7 +86,10 @@ namespace CapyMergeDefense.Core
         private void CreateLineupSummary()
         {
             var panel = HubCard("Formación de combate", _rosterPanel, new Vector2(0, 358), new Vector2(928, 280), HubCoal, HubAmber);
-            _lineupTitle = Label("Cupos de combate", panel, "", new Vector2(0, 91), new Vector2(870, 54), 40, GoldStar, true);
+            _lineupTitle = Label("Cupos de combate", panel, "", new Vector2(-140, 91), new Vector2(560, 65), 45, GoldStar, true);
+            MakeButton("Sugerir formación",panel,new Vector2(309,92),new Vector2(262,65),Moss,SuggestFormation,out _suggestCaption);
+            _suggestCaption.text = "Autoequipo";
+            _suggestCaption.resizeTextMaxSize = 28;
             for (int i = 0; i < LineupLimit; i++)
             {
                 float x = -365 + i * 146;
@@ -55,7 +104,7 @@ namespace CapyMergeDefense.Core
 
         private void AddLineupButton(Transform card, UnitCatalogEntry unit)
         {
-            var button = MakeButton("Alineación " + unit.unit_id, card, new Vector2(0, -34), new Vector2(382, 64),
+            var button = MakeButton("Alineación " + unit.unit_id, card, new Vector2(287, 51), new Vector2(304, 82),
                 Moss, () => ToggleLineupUnit(unit), out var text);
             button.transition = Selectable.Transition.None;
             text.resizeTextMaxSize = 27;
@@ -78,6 +127,8 @@ namespace CapyMergeDefense.Core
                 team.Add(unit);
             }
 
+            _previousFormation = null;
+            _suggestCaption.text = "Autoequipo";
             _profile.battleLineup = team.ConvertAll(entry => entry.unit_id);
             SaveProfile();
             RefreshLineup();

@@ -361,11 +361,11 @@ namespace CapyMergeDefense.Core
             var list = VerticalHubList(_leagueEvents, "Lista Liga y Pase", new Vector2(0, -129), new Vector2(960, 1272), 1460);
 
             // 1. Competitive League Ladder Card
-            var leagueCard = HubCard("Liga Competitiva", list, new Vector2(0, -210), new Vector2(920, 396), HubSlate, HubAmber);
+            var leagueCard = HubCard("Liga Competitiva", list, new Vector2(0, -594), new Vector2(920, 396), HubSlate, HubAmber);
             leagueCard.anchorMin = leagueCard.anchorMax = new Vector2(0.5f, 1f);
-            leagueCard.anchoredPosition = new Vector2(0, -210);
-            AddV2Icon(leagueCard, "UI/IconBoss", new Vector2(-366, 124), new Vector2(78, 84));
-            Label("TituloLiga", leagueCard, "Liga local · Contra la IA", new Vector2(20, 134), new Vector2(680, 62), 46, GoldStar, true);
+            leagueCard.anchoredPosition = new Vector2(0, -594);
+            FlightIcon(leagueCard, 2, new Vector2(-366, 124), 112);
+            Label("TituloLiga", leagueCard, "Liga de pilotos · Contra la IA", new Vector2(20, 134), new Vector2(680, 62), 46, GoldStar, true);
             _leagueSummary = Label("ResumenLiga", leagueCard, "", new Vector2(0, 62), new Vector2(840, 56), 30, NovvinAqua, true);
             _leagueBoardText = Label("Clasificacion", leagueCard, "", new Vector2(0, -24), new Vector2(840, 108), 24, Parchment);
             MakeButton("Jugar duelo desde liga", leagueCard, new Vector2(0, -134), new Vector2(660, 86), Clay,
@@ -374,11 +374,11 @@ namespace CapyMergeDefense.Core
             duelLbl.resizeTextMaxSize = 31;
 
             // 2. 30-Day Season Pass ("Pase del Santuario") Card
-            var seasonCard = HubCard("Pase del Santuario", list, new Vector2(0, -610), new Vector2(920, 344), HubSlate, HubAccent);
+            var seasonCard = HubCard("Pase del Santuario", list, new Vector2(0, -188), new Vector2(920, 344), HubSlate, HubAccent);
             seasonCard.anchorMin = seasonCard.anchorMax = new Vector2(0.5f, 1f);
-            seasonCard.anchoredPosition = new Vector2(0, -610);
-            AddV2Icon(seasonCard, "UI/IconFestival", new Vector2(-366, 104), new Vector2(76, 80));
-            Label("TituloPase", seasonCard, "Pase del Santuario · Temporada 1", new Vector2(28, 108), new Vector2(720, 58), 40, Cream, true);
+            seasonCard.anchoredPosition = new Vector2(0, -188);
+            FlightIcon(seasonCard, 3, new Vector2(-366, 104), 109);
+            Label("TituloPase", seasonCard, "Pase de vuelo · Temporada 1", new Vector2(28, 108), new Vector2(720, 58), 40, Cream, true);
             _seasonStatus = Label("ProgresoPase", seasonCard, "", new Vector2(0, 36), new Vector2(840, 56), 28, HubAmber, true);
             var barBg = Rect("BarraPaseBg", seasonCard, new Vector2(0, -20), new Vector2(780, 22));
             Surface(barBg, HubCoal);
@@ -387,7 +387,7 @@ namespace CapyMergeDefense.Core
             _seasonBarFill.anchorMax = Vector2.up;
             _seasonBarFill.pivot = new Vector2(0, 0.5f);
             Surface(_seasonBarFill, NovvinAqua);
-            _seasonClaimButton = MakeButton("Cobrar pase", seasonCard, new Vector2(0, -104), new Vector2(660, 84),
+            _seasonClaimButton = MakeButton("Cobrar pase", seasonCard, new Vector2(0, -104), new Vector2(814, 84),
                 Moss, ClaimNextSeasonTier, out _seasonClaimLabel);
             _seasonClaimLabel.resizeTextMaxSize = 31;
 
@@ -395,7 +395,7 @@ namespace CapyMergeDefense.Core
             var skinCard = HubCard("Vestidor de Skins", list, new Vector2(0, -1100), new Vector2(920, 580), HubSlate, HubAmber);
             skinCard.anchorMin = skinCard.anchorMax = new Vector2(0.5f, 1f);
             skinCard.anchoredPosition = new Vector2(0, -1100);
-            Label("TituloSkins", skinCard, "Skins de Capi · Eventos y Liga", new Vector2(0, 232), new Vector2(840, 58), 40, Cream, true);
+            Label("TituloSkins", skinCard, "Vestidor de la tripulación", new Vector2(0, 232), new Vector2(840, 58), 40, Cream, true);
 
             for (int i = 0; i < SkinNames.Length; i++)
             {
@@ -407,6 +407,7 @@ namespace CapyMergeDefense.Core
                 var preview = AddArt(Rect("VistaSkin", cell, new Vector2(-132, 16), new Vector2(110, 110)),
                     HeroPortrait("mascot"), SkinTints[i]);
                 preview.preserveAspect = true;
+                PostcardActor(preview, "mascot_walk", 6f + i);
                 var title = Label("NombreSkin", cell, SkinNames[i], new Vector2(58, 44), new Vector2(246, 48), 26, Cream, true);
                 title.alignment = TextAnchor.MiddleLeft;
                 var hint = Label("Desbloqueo", cell, SkinUnlockHints[i], new Vector2(58, -4), new Vector2(246, 42), 21, Parchment);
@@ -445,8 +446,8 @@ namespace CapyMergeDefense.Core
             _seasonClaimLabel.text = nextTier > SeasonMaxTier
                 ? "Temporada 1 completada"
                 : canClaim
-                    ? $"Cobrar Nv {nextTier}: +{150 + nextTier * 40} oro · +1 esencia"
-                    : $"Juega batallas y duelos para alcanzar Nv {nextTier}";
+                    ? $"Cobrar {150 + nextTier * 40} oro · 1 esencia · 6 frutas" + (nextTier % 3 == 0 ? " · 15 gemas" : "")
+                    : $"Faltan {nextTier * SeasonXpPerTier - _profile.seasonXp} XP para el nivel {nextTier}";
 
             for (int i = 0; i < _skinButtons.Length; i++)
             {

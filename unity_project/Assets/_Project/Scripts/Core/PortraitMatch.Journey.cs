@@ -93,13 +93,14 @@ namespace CapyMergeDefense.Core
                 OpenWeeklyFestival, out var weekly);
             weekly.text = "Expedición semanal";
 
-            MakeButton("Abrir huerto de juegos", _home, new Vector2(-336, -716), new Vector2(278, 92), Moss,
+            MakeButton("Abrir huerto de juegos", _home, new Vector2(-409, -684), new Vector2(175, 126), Moss,
                 OpenPetPark, out var arcade);
-            arcade.text = "Jardín";
+            DeckShortcut(arcade, "Jardín", 10);
             arcade.resizeTextMaxSize = 31;
-            MakeButton("Ver niveles desde inicio", _home, new Vector2(146, -716), new Vector2(656, 104), Saffron,
+            MakeButton("Ver niveles desde inicio", _home, new Vector2(29, -684), new Vector2(273, 126), Saffron,
                 OpenCampaignMap, out _homeLevel);
-            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 39;
+            _homeLevel.font = _flightFont;
+            _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 41;
             PinPortraitEdge((RectTransform)arcade.transform.parent, upper: false);
             PinPortraitEdge((RectTransform)_homeLevel.transform.parent, upper: false);
         }
@@ -215,23 +216,25 @@ namespace CapyMergeDefense.Core
         private void CreateCampaignMap()
         {
             _journeyMap = HubDestination("Mapa de campaña", out var page);
-            _mapLandscape = ScenePreview(page, null, new Vector2(0, 20), new Vector2(936, 1138));
-            _mapLandscape.color = new Color(.78f, .86f, .80f, 1f);
-            _mapTitle = Label("Región", page, "", new Vector2(-43, 699), new Vector2(803, 92), 60, GoldStar, true);
+            _mapLandscape = AddArt(Rect("Archipiélago",page,Vector2.zero,_stage.sizeDelta), FlightArt("Sky"),Color.white);
+            FillPortraitViewport(_mapLandscape.rectTransform,_mapLandscape);
+            Weather(page, FlightWeather.Sky.Archipelago);
+            Surface(Rect("Cabecera de ruta",page,new Vector2(0,766),new Vector2(1010,239)),FlightInk);
+            _mapTitle = Label("Región", page, "", new Vector2(-43, 807), new Vector2(803, 92), 60, GoldStar, true);
             AddLabelOutline(_mapTitle, PlumInk, 3);
-            AddClose("Cerrar mapa", page, 431, 703, () => _journeyMap.gameObject.SetActive(false));
-            _mapReward = Label("Premio de región", page, "", new Vector2(0, 608), new Vector2(920, 74), 29, Cream, true);
+            AddClose("Cerrar mapa", page, 431, 811, () => { ChooseContract(false); _journeyMap.gameObject.SetActive(false); });
+            _mapReward = Label("Premio de región", page, "", new Vector2(0, 706), new Vector2(920, 74), 29, Cream, true);
             AddLabelOutline(_mapReward, PlumInk, 2);
 
             Vector2[] points =
             {
-                new Vector2(-245, -441), new Vector2(-100, -311), new Vector2(155, -181), new Vector2(203, -51),
-                new Vector2(32, 79), new Vector2(-205, 209), new Vector2(-176, 339), new Vector2(80, 469)
+                new Vector2(-318, -365), new Vector2(-105, -175), new Vector2(220, -286), new Vector2(349, -22),
+                new Vector2(32, 96), new Vector2(-305, 154), new Vector2(-116, 400), new Vector2(224, 487)
             };
             for (int i = 1; i < points.Length; i++)
             {
                 Vector2 start = points[i - 1], end = points[i], line = end - start;
-                var trail = Rect("Tramo", page, (start + end) * .5f, new Vector2(line.magnitude, 14));
+                var trail = Rect("Tramo", page, (start + end) * .5f, new Vector2(line.magnitude, 6));
                 Surface(trail, new Color32(252, 212, 112, 235));
                 var trailRim = trail.gameObject.AddComponent<Outline>();
                 trailRim.effectColor = PlumInk;
@@ -241,13 +244,17 @@ namespace CapyMergeDefense.Core
             for (int i = 0; i < points.Length; i++)
             {
                 int index = i;
-                _mapNodes[i] = MakeButton("Nivel de la ruta " + (i + 1), page, points[i], new Vector2(232, 101), Moss,
+                _mapNodes[i] = MakeButton("Nivel de la ruta " + (i + 1), page, points[i], new Vector2(191, 118), Moss,
                     () => SelectMapStage(StageFromNode(index)), out _mapNodeLabels[i]);
                 _mapNodes[i].transition = Selectable.Transition.None;
                 _mapNodeLabels[i].fontSize = _mapNodeLabels[i].resizeTextMaxSize = 29;
             }
 
-            var controls = HubCard("Ficha de nivel", page, new Vector2(0, -638), new Vector2(932, 246), HubSlate, HubAmber);
+            _contract = MakeButton("Contrato de vuelo",page,new Vector2(0,-521),new Vector2(963,90),DeepTeal,
+                () => ChooseContract(!_stormSelected), out _contractLabel);
+            _contractLabel.resizeTextMaxSize = 28;
+            ChooseContract(false);
+            var controls = HubCard("Ficha de nivel", page, new Vector2(0, -730), new Vector2(966, 276), HubSlate, HubAmber);
             _mapInfo = Label("Desempeño", controls, "", new Vector2(0, 48), new Vector2(884, 112), 28, Cream, true);
             AddLabelOutline(_mapInfo, PlumInk, 2);
             _mapPrev = MakeButton("Región anterior", controls, new Vector2(-346, -64), new Vector2(168, 88),
@@ -259,7 +266,11 @@ namespace CapyMergeDefense.Core
             _mapPlay = MakeButton("Jugar nivel del mapa", controls, new Vector2(0, -64), new Vector2(476, 88),
                 Clay, () =>
                 {
-                    if (_selectedStage <= _economy.currentChapter) StartDefense(DefenseMode.Campaign, _selectedStage);
+                    if (_selectedStage <= _economy.currentChapter)
+                    {
+                        StartDefense(DefenseMode.Campaign, _selectedStage);
+                        ChooseContract(false);
+                    }
                 }, out _mapPlayLabel);
         }
 
@@ -267,6 +278,7 @@ namespace CapyMergeDefense.Core
 
         private void OpenCampaignMap()
         {
+            ChooseContract(false);
             SetMapRegion(JourneyRules.Region(_economy.currentChapter));
             _journeyMap.SetAsLastSibling();
             _journeyMap.gameObject.SetActive(true);
@@ -279,10 +291,7 @@ namespace CapyMergeDefense.Core
             _mapRegion = Mathf.Clamp(region, 1, regionCount);
             _mapPrev.interactable = _mapRegion > 1;
             _mapNext.interactable = _mapRegion < regionCount;
-            int theme = (_mapRegion - 1) % 4;
-            string[] images = { "JourneyMap", "Lodge/Winter", "Lodge/Jungle", "Lodge/Desert" };
-            _mapLandscape.texture = StoryImage(images[theme]) ?? StoryImage("Refuge");
-            _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.62f, .68f, .78f, 1f) : new Color(.78f, .86f, .80f, 1f);
+            _mapLandscape.color = _mapRegion > unlockedRegion ? new Color(.52f,.62f,.72f) : Color.white;
             _mapTitle.text = JourneyRules.RegionName(StageFromNode(0));
             string regionStatus = _mapRegion > unlockedRegion ? $"Completa la región {_mapRegion - 1} para entrar"
                 : _mapRegion < unlockedRegion ? "Región completada" : "450 oro · 22 frutas · 3 semillas · 2 esencias";

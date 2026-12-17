@@ -407,40 +407,29 @@ namespace CapyMergeDefense.Data
         /// </summary>
         public static bool TryConsumeDailyRepeatableAllowance(PlayerSavePayload profile, int utcDay, string activityKey, int maxFullRuns)
         {
-            if (profile == null) return false;
+            if (profile == null || maxFullRuns <= 0 || utcDay <= 0) return false;
             RollCounters(profile, utcDay);
             var c = profile.commercial;
-            switch (activityKey)
+            return activityKey switch
             {
-                case "orchard":
-                    c.dailyOrchardRewardRuns++;
-                    return c.dailyOrchardRewardRuns <= maxFullRuns;
-                case "stealth":
-                    c.dailyStealthRewardRuns++;
-                    return c.dailyStealthRewardRuns <= maxFullRuns;
-                case "viking":
-                    c.dailyVikingRewardRuns++;
-                    return c.dailyVikingRewardRuns <= maxFullRuns;
-                case "firefly":
-                    c.dailyFireflyRewardRuns++;
-                    return c.dailyFireflyRewardRuns <= maxFullRuns;
-                case "campaign_replay":
-                    c.dailyCampaignReplayRuns++;
-                    return c.dailyCampaignReplayRuns <= maxFullRuns;
-                case "boss_rush":
-                    c.dailyBossRushRewardRuns++;
-                    return c.dailyBossRushRewardRuns <= maxFullRuns;
-                case "time_trial":
-                    c.dailyTimeTrialRewardRuns++;
-                    return c.dailyTimeTrialRewardRuns <= maxFullRuns;
-                case "lane_siege":
-                    c.dailyLaneSiegeRewardRuns++;
-                    return c.dailyLaneSiegeRewardRuns <= maxFullRuns;
-                case "arena_duel":
-                    c.dailyArenaDuelRewardRuns++;
-                    return c.dailyArenaDuelRewardRuns <= maxFullRuns;
-                default:
-                    return true;
+                "orchard" => Consume(ref c.dailyOrchardRewardRuns),
+                "stealth" => Consume(ref c.dailyStealthRewardRuns),
+                "viking" => Consume(ref c.dailyVikingRewardRuns),
+                "firefly" => Consume(ref c.dailyFireflyRewardRuns),
+                "campaign_replay" => Consume(ref c.dailyCampaignReplayRuns),
+                "boss_rush" => Consume(ref c.dailyBossRushRewardRuns),
+                "time_trial" => Consume(ref c.dailyTimeTrialRewardRuns),
+                "lane_siege" => Consume(ref c.dailyLaneSiegeRewardRuns),
+                "arena_duel" => Consume(ref c.dailyArenaDuelRewardRuns),
+                _ => false
+            };
+
+            bool Consume(ref int used)
+            {
+                // Keep existing exhausted counters intact, even on very old saves.
+                if (used < 0 || used >= maxFullRuns) return false;
+                used++;
+                return true;
             }
         }
 

@@ -20,20 +20,9 @@ namespace CapyMergeDefense.Core
     {
         public const int WavesPerMatch = 10;
         private const string Art = "CapyArt/";
-        private static readonly Vector3[] Trail =
-        {
-            new Vector3(-4.12f, 5.35f), new Vector3(3.98f, 5.35f), new Vector3(3.98f, -4.30f),
-            new Vector3(-4.12f, -4.30f), new Vector3(-4.12f, 1.95f)
-        };
-        private static readonly Vector3[] StoryTrail =
-        {
-            new Vector3(-4.03f, 5.10f), new Vector3(3.98f, 5.10f), new Vector3(3.98f, -3.08f),
-            new Vector3(-4.03f, -3.08f), new Vector3(-4.03f, 1.89f)
-        };
-
-        private static readonly Color Cream = new Color32(255, 240, 208, 255);
+        private static readonly Color Cream = new Color32(250, 252, 249, 255);
         private static readonly Color Mint = new Color32(190, 239, 194, 255);
-        private static readonly Color Ink = new Color32(51, 37, 68, 255);
+        private static readonly Color Ink = new Color32(10, 31, 49, 255);
         private static readonly Color Copper = new Color32(255, 187, 127, 255);
         private static readonly Color Moss = new Color32(52, 116, 96, 255);
 
@@ -154,10 +143,11 @@ namespace CapyMergeDefense.Core
             _gacha = GetComponent<GachaSystem>();
             _save = GetComponent<SaveAndBackendSyncService>();
             _perfProfiler = GetComponent<RuntimePerformanceProfiler>() ?? gameObject.AddComponent<RuntimePerformanceProfiler>();
-            _wave.waypoints = new List<Vector3>(StoryImage("Arena") != null ? StoryTrail : Trail);
+            _wave.waypoints = FlightRoute.Build(1);
             _hubHeadingFont = Resources.Load<Font>(Art + "NunitoHeavy");
             _font = Resources.Load<Font>(Art + "Nunito") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _displayFont = Resources.Load<Font>(Story + "LilitaOne");
+            _flightFont = Resources.Load<Font>("Flight/BarlowCondensed-ExtraBoldItalic") ?? _hubHeadingFont;
+            _displayFont = _hubHeadingFont;
             LoadCatalog();
             LoadProfile();
             AnalyticsAndRetentionTracker.RecordSessionStart(_profile, UtcDay());
@@ -207,6 +197,7 @@ namespace CapyMergeDefense.Core
             _paused = paused;
             if (paused)
             {
+                if (RoyaleVisible) PauseRoyale(true);
                 if (_playing && !_matchPaused) PauseMatch();
                 SaveActivity();
             }
@@ -295,15 +286,12 @@ namespace CapyMergeDefense.Core
             FitSafeArea();
             _battle = Rect("Defensa", _stage, Vector2.zero, _stage.sizeDelta);
             _battle.gameObject.AddComponent<RectMask2D>();
-            Texture2D storyArena = StoryImage("Arena");
-            _campaignBackground = storyArena ?? Resources.Load<Texture2D>(Art + "thermal_grove_sun") ??
-                                   Resources.Load<Texture2D>(Art + "thermal_grove");
-            _battleBackdrop = AddArt(_battle, _campaignBackground, _campaignBackground == null ? Ink : Color.white);
+            _battleBackdrop = AddArt(_battle, FlightArt("Sky"), Color.white);
             _portraitScenes.Add(_battleBackdrop);
             var arenaContrastVeil = AddArt(Rect("Velo contraste arena", _battle, Vector2.zero, _battle.sizeDelta),
                 null, new Color(0.05f, 0.04f, 0.12f, 0.08f));
             arenaContrastVeil.raycastTarget = false;
-            BuildModularArenaEnvironment();
+            CreateSkyWeather();
             // Everything in world units shares the arena mask AND its own child Canvas,
             // isolating 60-FPS combat rebuilds from static backdrops and Hub UI.
             var viewport = Rect("Recorte de la arena", _battle, new Vector2(0, 73), new Vector2(1080, 1090));
@@ -311,6 +299,7 @@ namespace CapyMergeDefense.Core
             viewport.gameObject.AddComponent<GraphicRaycaster>();
             viewport.gameObject.AddComponent<RectMask2D>();
             _battleWorld = Rect("Tablero", viewport, ArenaCenter, Vector2.zero);
+            CreateAirfield();
             _portal = Ring("Pulso del portal", _wave.waypoints[0] * 100, NovvinAqua);
             _crystal = Ring("Pulso del cristal", _wave.waypoints[_wave.waypoints.Count - 1] * 100, GoldStar);
             _selectionRange = AddArt(Rect("Alcance del capi", _battleWorld, Vector2.zero, Vector2.zero), null,
@@ -323,21 +312,15 @@ namespace CapyMergeDefense.Core
             RectTransform dragLayer = Rect("Arrastre", _battleWorld, Vector2.zero, Vector2.zero);
             for (int i = 0; i < _units.Length; i++)
             {
-                float height = storyArena != null ? 278 - (i / 3) * 146 : 244 - (i / 3) * 156;
+                float height = 278 - (i / 3) * 146;
                 Vector2 pos = new Vector2((i % 3 - 1) * 186, height);
-                if (storyArena != null)
-                {
-                    RectTransform stoneSeat = Rect("Piedra " + (i + 1), seatsLayer, pos, new Vector2(160, 132));
-                    CreateRuneSeat(stoneSeat);
-                }
+                CreateRuneSeat(Rect("Piedra " + (i + 1), seatsLayer, pos, new Vector2(160, 132)));
                 RectTransform slot = Rect("Casilla " + (i + 1), _battleWorld, pos, new Vector2(160, 132));
                 var touch = slot.gameObject.AddComponent<Image>();
                 touch.sprite = RoundedSurface();
                 touch.type = Image.Type.Sliced;
                 touch.color = Color.clear;
-                Image selection = storyArena != null
-                    ? Surface(Rect("Casilla enfocada", slot, Vector2.zero, new Vector2(150, 118)), Color.clear)
-                    : touch;
+                Image selection = Surface(Rect("Casilla enfocada", slot, Vector2.zero, new Vector2(150, 118)), Color.clear);
                 var drop = slot.gameObject.AddComponent<DragDropUnitController>();
                 drop.slotIndex = i;
                 drop.gridManager = _grid;
@@ -378,12 +361,15 @@ namespace CapyMergeDefense.Core
                 };
                 CreateDefenderLifeBar(_units[i], slot);
             }
+            CreateWeatherVane(seatsLayer);
             dragLayer.SetAsLastSibling();
 
-            FramedPlate("Encabezado", _battle, new Vector2(0, 828), new Vector2(1008, 192), Ink, NovvinAqua);
-            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-96, 859), new Vector2(690, 87), 66, Cream, true);
+            FramedPlate("Encabezado", _battle, new Vector2(0, 789), new Vector2(1048, 298), Ink, NovvinAqua);
+            _battleTitle = Label("Lugar", _battle, "Aguas de Junco", new Vector2(-112, 872), new Vector2(755, 94), 76, Cream, true);
+            _battleTitle.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(_battleTitle, PlumInk, 2);
-            _waveLabel = Label("Oleada", _battle, "", new Vector2(-96, 783), new Vector2(680, 51), 36, NovvinAqua, true);
+            _waveLabel = Label("Oleada", _battle, "", new Vector2(-187, 785), new Vector2(603, 55), 34, NovvinAqua, true);
+            _waveLabel.alignment = TextAnchor.MiddleLeft;
             _lifeLabel = ResourceChip("Cristal", _battle, new Vector2(-253, 671), 402, Sigil.Heart, Peach);
             _goldLabel = ResourceChip("Oro", _battle, new Vector2(253, 671), 402, Sigil.Coin, Saffron);
             _bossMeter = FramedPlate("Indicador del caimán", _battle, new Vector2(0, 605), new Vector2(610, 55), Ink, NovvinViolet);
@@ -394,7 +380,7 @@ namespace CapyMergeDefense.Core
             AddArt(_bossFill, null, Clay);
             _bossMeter.gameObject.SetActive(false);
 
-            AddCombatPanel("Bandeja de combate", _battle, new Vector2(0, -746), new Vector2(1026, 384));
+            AddCombatPanel("Bandeja de combate", _battle, new Vector2(0, -718), new Vector2(1064, 455));
             RectTransform rail = Rect("Riel de oleada", _battle, new Vector2(0, -562), new Vector2(886, 14));
             AddArt(rail, null, new Color32(42, 34, 68, 255));
             _progress = Rect("Progreso de oleada", rail, Vector2.zero, Vector2.zero);
@@ -410,7 +396,7 @@ namespace CapyMergeDefense.Core
             _manaBarImage = AddArt(_manaBarFill, null, NovvinAqua);
             _classicControlsRoot = Rect("Controles clásicos", _battle, Vector2.zero, Vector2.zero);
             _summon = MakeClassicSummonButton(_classicControlsRoot);
-            _upgrade = MakeCombatButton("Mejorar", _classicControlsRoot, new Vector2(0, -762), new Vector2(270, 126), DeepTeal, Upgrade, out _upgradeLabel);
+            _upgrade = MakeCombatButton("Mejorar", _classicControlsRoot, new Vector2(-339, -766), new Vector2(294, 119), DeepTeal, Upgrade, out _upgradeLabel);
             _earlyWaveBtn = MakeCombatButton("Llamar oleada ya", _battle, new Vector2(0, -882), new Vector2(460, 70), Saffron, () => CallNextWaveEarly(), out _earlyWaveLabel);
             _earlyWaveLabel.fontSize = _earlyWaveLabel.resizeTextMaxSize = 27;
             _earlyWaveLabel.resizeTextMinSize = 16;
@@ -439,6 +425,7 @@ namespace CapyMergeDefense.Core
             CreateBattleReadout();
             CreateCombatDepthHud();
             CreateTowerHud();
+            CreateRoyaleEntry();
             CreatePortalCels();
             CreatePurchaseCelebrationModal();
             ShowHome();
@@ -506,6 +493,9 @@ namespace CapyMergeDefense.Core
                 or DefenseMode.LocalCoop or DefenseMode.TimeTrial or DefenseMode.BossRush or DefenseMode.EclipseTower
                 || (mode == DefenseMode.Campaign && TwoTowers))
                 _economy.AddMana(15); // 45 starting mana for multi-lane/high-pressure openings (down from 100!)
+            // A third recruit bridges the jump from the two training levels to mixed formations.
+            if (mode == DefenseMode.Campaign && _routeLevel >= 3 && _routeLevel <= 7)
+                _economy.AddMana(_routeLevel == 4 ? 62 : _routeLevel == 3 ? 30 : 20);
             _trialKills = 0;
             _deployedFennec = false;
             _matchDefeated = 0;
@@ -575,12 +565,21 @@ namespace CapyMergeDefense.Core
         private void BeginWave(int wave, float delay)
         {
             _wave.currentWave = wave;
+            StartWind(wave);
+            if (_mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2 && wave > 1)
+            {
+                _economy.AddMana(15);
+                RecordTelemetryManaGenerated(15);
+                SpawnFloatingText(Vector2.zero, "Reserva del puente   +15", FlightSun, 34, .95f, 1.3f);
+            }
             if (IsBossRushMode) _bossDefeated = false;
             _plannedEnemies = _mode == DefenseMode.TimeTrial ? 7 + wave * 2 : IsBossRushMode
                 ? 4 + wave * 2
                 : _horde ? Mathf.Min(10 + (wave - 1) * 2, 46)
+                : _mode == DefenseMode.DailyChallenge && _dailyChallengeRule == 2 ? 4 + wave * 2
                 : _mode == DefenseMode.Campaign && _routeLevel == 1 ? 4 + wave * 2
                 : _mode == DefenseMode.Campaign && _routeLevel == 2 ? 6 + wave * 2
+                : _mode == DefenseMode.Campaign && _routeLevel is 3 or 4 ? 7 + wave + wave / 2
                 : FirstTowerDefense ? 6 + wave
                 : _mode == DefenseMode.Campaign && TwoTowers ? 7 + wave + JourneyRules.CampaignExtraEnemies(_routeLevel)
                 : TwoTowers ? 8 + wave
@@ -588,6 +587,7 @@ namespace CapyMergeDefense.Core
                 : _mode == DefenseMode.Campaign
                     ? 10 + (wave - 1) * 2 + JourneyRules.CampaignExtraEnemies(_routeLevel)
                     : 10 + (wave - 1) * 2;
+            if (_stormActive) _plannedEnemies += 2;
             _remainingToSpawn = _plannedEnemies;
             _spawnDelay = delay;
             if (IsBossWave)
@@ -619,6 +619,7 @@ namespace CapyMergeDefense.Core
         {
             if (_stage == null) return;
             FitSafeArea();
+            if (RoyaleVisible) { TickRoyale(); return; }
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
             if (_playing && !_matchPaused)
             {
@@ -849,7 +850,7 @@ namespace CapyMergeDefense.Core
             if (_mode == DefenseMode.Campaign)
             {
                 var stageSpec = CampaignStageCatalog.Get(_routeLevel);
-                hp *= stageSpec.HpMult;
+                hp *= stageSpec.HpMult * (_stormActive ? 1.15f : 1f);
                 speed *= stageSpec.SpeedMult;
             }
             hp *= toughness;
@@ -1039,6 +1040,11 @@ namespace CapyMergeDefense.Core
                 RecordTelemetryFruitsEarned(4);
             }
             RecordJourneyBattle(won, abandoned);
+            if (_stormActive && won && !abandoned)
+            {
+                _stormGold = Mathf.CeilToInt(_earnedGold * .30f);
+                _earnedGold += _stormGold;
+            }
             AwardDailyChallenge(won);
             AwardEclipseTowerRewards(won);
             if (won && IsBossRushMode)
@@ -1197,6 +1203,7 @@ namespace CapyMergeDefense.Core
                     }
                 }
                 float newSpeed = bonus + MasteryGlobalSpeedBonus() + ActiveRelicSpeedSurgeBonus;
+                if (i == _windSlot) newSpeed += .25f;
                 float gainedSpeed = newSpeed - _units[i].Combat.attackSpeedBonusFromSynergy;
                 _units[i].Combat.attackSpeedBonusFromSynergy = newSpeed;
                 if (_playing && _units[i].Unit != null && gainedSpeed > .01f && bonus > .01f)
@@ -1392,6 +1399,7 @@ namespace CapyMergeDefense.Core
             label.text = value;
             bool journal = UsesHubTheme(parent);
             label.font = bold ? (journal ? _hubHeadingFont : _displayFont) ?? _font : _font;
+            if (bold && fontSize >= 45) label.font = _flightFont;
             label.fontSize = fontSize;
             label.fontStyle = bold && label.font == _font ? FontStyle.Bold : FontStyle.Normal;
             label.color = color;
