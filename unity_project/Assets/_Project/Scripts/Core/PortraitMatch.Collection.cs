@@ -24,7 +24,7 @@ namespace CapyMergeDefense.Core
         private Text _musicVolLabel, _sfxVolLabel, _ambVolLabel, _fpsModeLabel;
         private int _displayMode;
         private int _effectsQuality;
-        private Button _audioSettingsTab, _displaySettingsTab;
+        private Button _audioSettingsTab, _displaySettingsTab, _reviewTutorial;
         private RectTransform _audioSettings, _displaySettings;
         private Text _effectsQualityLabel, _displayExplanation;
 
@@ -222,12 +222,29 @@ namespace CapyMergeDefense.Core
             CreateAccountSettingsCard(settings);
             Label("Versión", settings, $"CAPY-BATTLE  ·  {Application.version}",
                 new Vector2(0, -407), new Vector2(841, 54), 29, Cream);
-            MakeButton("Repetir la guía de defensa", settings, new Vector2(0, -521), new Vector2(833, 91),
+            _reviewTutorial = MakeButton("Repetir la guía de defensa", settings, new Vector2(0, -521), new Vector2(833, 91),
                 DeepTeal, StartGuidedDefense, out var review);
             review.text = "Repetir la guía de defensa";
             AddClose("Cerrar ajustes", settings, 426, 565, () => _settingsPanel.gameObject.SetActive(false));
             SwitchSettingsTab(0);
             RefreshSettingsLabels();
+        }
+
+        private void OpenPauseOptions()
+        {
+            OpenSettingsPanel(true);
+            SwitchSettingsTab(0);
+        }
+
+        private void OpenSettingsPanel(bool inSession)
+        {
+            _accountSettingsTab.gameObject.SetActive(!inSession);
+            _reviewTutorial.gameObject.SetActive(!inSession);
+            ((RectTransform)_audioSettingsTab.transform).anchoredPosition = new Vector2(inSession ? -151 : -292, 404);
+            ((RectTransform)_displaySettingsTab.transform).anchoredPosition = new Vector2(inSession ? 151 : 0, 404);
+            RefreshSettingsLabels();
+            _settingsPanel.SetAsLastSibling();
+            _settingsPanel.gameObject.SetActive(true);
         }
 
         private void SwitchSettings(bool display) => SwitchSettingsTab(display ? 1 : 0);

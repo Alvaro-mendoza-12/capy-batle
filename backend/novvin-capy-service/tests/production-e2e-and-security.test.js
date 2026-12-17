@@ -47,6 +47,21 @@ test('The eight storefront products and server grants use the same amounts and p
   }
 })
 
+test('Missing Play credentials keep checkout closed without hiding account entitlements', async () => {
+  const srv = createNovvinCapyServer({ env: { CAPY_PLAY_CHECKOUT_ENABLED: 'true' } })
+  const { baseUrl } = await srv.listen()
+  try {
+    const session = srv.seedUserAndSession('reader', 'Piloto', 'cb_1023456789abcdef')
+    const response = await jsonReq(baseUrl, 'GET', '/v1/games/capy-battle/purchases', { token: session.accessToken })
+    assert.equal(response.status, 200)
+    assert.equal(response.body.checkoutReady, false)
+    assert.deepEqual(response.body.entitlements.claimedFirstRechargeSkus, [])
+    assert.equal(response.body.entitlements.noAdsPassPurchased, false)
+  } finally {
+    await srv.close()
+  }
+})
+
 test('Concurrent purchase and restore return one grant, preserve the first bonus and enforce account ownership', { timeout: 7000 }, async () => {
   const playerId = 'cb_1023456789abcdef'
   const accountId = crypto.createHash('sha256').update('capy-battle:' + playerId).digest('hex')
@@ -62,6 +77,9 @@ test('Concurrent purchase and restore return one grant, preserve the first bonus
   const { baseUrl } = await srv.listen()
   try {
     const user = srv.seedUserAndSession('buyer', 'Guardian', playerId)
+    const catalog = await jsonReq(baseUrl, 'GET', '/v1/games/capy-battle/purchases', { token: user.accessToken })
+    assert.equal(catalog.status, 200)
+    assert.equal(catalog.body.checkoutReady, false)
     const verify = (sku, receipt, session = user, id = playerId) => jsonReq(baseUrl, 'POST', '/v1/games/capy-battle/purchases/verify', {
       token: session.accessToken, body: { playerId: id, sku, purchaseToken: receipt },
     })
@@ -75,6 +93,9 @@ test('Concurrent purchase and restore return one grant, preserve the first bonus
     const same = await deliverTogether('gems_handful_099', 'test_purchase_100', 'test_purchase_100')
     assert.deepEqual(same.map(r => r.body.status).sort(), ['already_granted', 'granted'])
     assert.ok(same.every(r => r.status === 200 && r.body.grantedGems === 120))
+    const history = await jsonReq(baseUrl, 'GET', '/v1/games/capy-battle/purchases', { token: user.accessToken })
+    const unityDigest = crypto.createHash('sha256').update('test_purchase_100').digest('hex').toUpperCase()
+    assert.deepEqual(history.body.entitlements.activeReceiptHashes, [unityDigest])
     const packs = await deliverTogether('pack_welcome_099', 'test_purchase_101', 'test_purchase_102')
     assert.deepEqual(packs.map(r => r.status).sort(), [200, 409])
     const gems = await deliverTogether('gems_bag_199', 'test_purchase_103', 'test_purchase_104')

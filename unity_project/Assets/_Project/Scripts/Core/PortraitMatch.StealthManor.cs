@@ -223,6 +223,7 @@ namespace CapyMergeDefense.Core
 
         private void OpenStealthManor()
         {
+            if (!CanPlayArcade(6)) return;
             _stealthPaused = false;
             if (_stealthPausePanel != null) _stealthPausePanel.gameObject.SetActive(false);
             _stealthPanel.SetAsLastSibling();

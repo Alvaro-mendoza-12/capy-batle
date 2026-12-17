@@ -130,6 +130,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Volver al refugio");
             Press("Cerrar resultado");
 
+            _root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>().currentChapter = 3;
             Press("Batallas");
             Press("Jugar asedio solar");
             AuditScreen("Combate -> Asedio Solar");

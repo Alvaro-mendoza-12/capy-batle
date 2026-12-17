@@ -115,7 +115,8 @@ function getUserEntitlements(store, novvinUserId) {
       noAdsPassPurchased: owns('pass_noads_299'),
       claimedFirstRechargeSkus: bySku.filter(row => row.claimed_first).map(row => row.sku),
       revokedSkus: bySku.filter(row => row.revoked && !(CAPY_BATTLE_SKUS.get(row.sku)?.oneTime && row.active)).map(row => row.sku),
-      activeReceiptHashes: rows.filter(row => row.status === 'verified').map(row => row.purchase_token_hash),
+      // Unity persists BitConverter hex with uppercase letters. Keep DB keys untouched.
+      activeReceiptHashes: rows.filter(row => row.status === 'verified').map(row => row.purchase_token_hash.toUpperCase()),
     },
     purchases: rows.map(r => ({
       sku: r.sku,
@@ -193,6 +194,9 @@ function createPurchasesHandlers({
       status: 200,
       body: {
         ...data,
+        // A disabled storefront must still verify previously paid orders.
+        checkoutReady: env.CAPY_PLAY_CHECKOUT_ENABLED === 'true' &&
+          Boolean(await getGoogleAccessToken(PLAY_SCOPE, { env }).catch(() => null)),
         serverUnixUtc: Math.floor(Date.now() / 1000),
       },
     }

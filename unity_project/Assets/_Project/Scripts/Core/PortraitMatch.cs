@@ -467,6 +467,8 @@ namespace CapyMergeDefense.Core
         private void StartDefense(DefenseMode mode, int stageNumber = 0)
         {
             if (_playing || _guestAccess.gameObject.activeSelf) return;
+            if (mode == DefenseMode.Campaign && (stageNumber < 0 || stageNumber > _economy.currentChapter)) return;
+            if (_economy.currentChapter <= RequiredClear(mode)) return;
             FinishIntro();
             ShowHubPage(HubPage.Home);
             _hubNav.gameObject.SetActive(false);

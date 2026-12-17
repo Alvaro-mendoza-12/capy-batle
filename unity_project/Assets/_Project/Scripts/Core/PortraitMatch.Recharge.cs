@@ -12,13 +12,28 @@ namespace CapyMergeDefense.Core
         private RectTransform _recharge;
         private Text _rechargeBalance;
         private readonly List<(RawImage Image, Animation.FrameStripLibrary.Strip Strip)> _animatedGemPacks = new();
-        private readonly List<(PlayStoreProduct Product, Button Button, Text Label, Text BonusLabel)> _gemPackageActions = new();
+        private readonly List<(PlayStoreProduct Product, Button Button, Text Label, Text BonusLabel, Text Quantity)> _gemPackageActions = new();
         private readonly Dictionary<string, PlayStoreProduct> _shopProductsBySku = new(StringComparer.Ordinal);
         private GooglePlayBillingService _billing;
         private Button _buyFragment;
         private Text _fragmentCost;
         private Text _checkoutStatus;
         private string _selectedRechargeSku;
+        private string _checkoutAccount;
+        private bool CanUseStore => _billing != null && (!_billing.RequireAuthoritativeServerVerification ||
+            (_billing.IsServerReceiptVerificationActive && _profile?.identity?.IsNovvinLinked == true &&
+             _profile.identity.sessionState == "active" && _checkoutAccount == _profile.identity.novvinAccountId));
+
+        private string StoreStatus => CanUseStore ? _billing.LastStatusMessage :
+            _profile?.identity?.IsNovvinLinked != true ? "Vincula tu cuenta NOVVIN para comprar en Google Play." :
+            "Compras en pausa hasta que el servidor pueda verificar los pedidos.";
+
+        private void ApplyStoreSession(Auth.NovvinPurchasesListResponseDto list)
+        {
+            _checkoutAccount = list?.checkoutReady == true && list.entitlements != null ? _profile.identity.novvinAccountId : null;
+            if (list?.entitlements != null) ApplyServerPurchaseEntitlements(list.entitlements);
+            RefreshBillingPricesUi();
+        }
         private const int FragmentGold = 200;
 
         private void CreateGemsRecharge()
@@ -37,9 +52,9 @@ namespace CapyMergeDefense.Core
 
             _recharge = FullHubPage("Recarga de gemas");
             var panel = _recharge;
-            AddHeaderRibbon(panel, "Tienda · Google Play", new Vector2(-34, 788), new Vector2(760, 124), 46);
-            AddClose("Cerrar recarga", panel, 452, 788, () => _recharge.gameObject.SetActive(false));
-            var balance = HubCard("Saldo", panel, new Vector2(0, 608), new Vector2(935, 163), HubSlate, HubAmber);
+            AddHeaderRibbon(panel, "Tesoro de gemas", new Vector2(-34, 833), new Vector2(760, 124), 46);
+            AddClose("Cerrar recarga", panel, 452, 833, () => _recharge.gameObject.SetActive(false));
+            var balance = HubCard("Saldo", panel, new Vector2(0, 679), new Vector2(935, 163), HubSlate, HubAmber);
             AddV2Icon(balance, "UI/IconGem", new Vector2(-358, 0), new Vector2(93, 92));
             var balanceTitle = Label("Etiqueta", balance, "Tu saldo", new Vector2(-115, 37), new Vector2(351, 48), 32, NovvinAqua, true);
             balanceTitle.alignment = TextAnchor.MiddleLeft;
@@ -65,28 +80,18 @@ namespace CapyMergeDefense.Core
             }
             _billing.Initialize(products);
 
-            var list = VerticalHubList(panel, "Lista de recargas", new Vector2(0, 4), new Vector2(960, 996),
-                Mathf.Max(996, gemProducts.Count * 165 + 3));
+            const float step = 382;
+            var list = VerticalHubList(panel, "Lista de recargas", new Vector2(0, 0), new Vector2(980, 1150),
+                Mathf.Max(1150, ((gemProducts.Count + 1) / 2) * step));
             for (int index = 0; index < gemProducts.Count; index++)
             {
                 var product = gemProducts[index];
                 bool featured = index == gemProducts.Count - 1;
-                var row = HubCard(product.sku, list, new Vector2(0, -84 - 165 * index), new Vector2(935, 154),
-                    HubSlate, featured ? HubAmber : HubAccent);
-                if (featured)
-                {
-                    var img = row.GetComponent<Image>();
-                    var featSp = V2NineSlice("PanelFeatured", new Vector4(58, 58, 58, 58));
-                    if (img != null && featSp != null)
-                    {
-                        img.sprite = featSp;
-                        img.pixelsPerUnitMultiplier = 1.75f;
-                    }
-                }
-                row.anchorMin = row.anchorMax = new Vector2(0.5f, 1f);
-                row.anchoredPosition = new Vector2(0, -84 - 165 * index);
-                float iconSize = product.base_gems < 100 ? 100f : product.base_gems < 200 ? 118f : 128f;
-                var art = AddArt(Rect("Bolsa", row, new Vector2(-324, 0), Vector2.one * iconSize), OfferArtwork(product), Color.white);
+                var row = HubCard(product.sku, list, Vector2.zero, new Vector2(458, 364), HubSlate, featured ? HubAmber : HubAccent);
+                row.anchorMin = row.anchorMax = new Vector2(.5f, 1f);
+                row.anchoredPosition = new Vector2(index % 2 == 0 ? -239 : 239, -192 - step * (index / 2));
+                Postcard(row, "Vault", 2, 3, Mathf.Min(index, 5), new Vector2(0, 86), new Vector2(417, 153), FlightWeather.Sky.Meadow);
+                var art = AddArt(Rect("Bolsa", row, new Vector2(-158, -30), Vector2.one * 81), OfferArtwork(product), Color.white);
                 art.preserveAspect = true;
                 var strip = _stripLib.Get(product.sku);
                 if (strip != null)
@@ -95,28 +100,25 @@ namespace CapyMergeDefense.Core
                     Animation.FrameStripLibrary.ApplyFrame(art, strip, 0);
                     _animatedGemPacks.Add((art, strip));
                 }
-                var quantity = Label("Cantidad", row, $"{product.base_gems:N0} gemas", new Vector2(-36, 31), new Vector2(390, 59), 44, featured ? GoldStar : Cream, true);
-                quantity.alignment = TextAnchor.MiddleLeft;
+                var quantity = Label("Cantidad", row, "", new Vector2(43, -24), new Vector2(319, 61), 43, featured ? GoldStar : Cream, true);
                 AddLabelOutline(quantity, PlumInk, 2);
-                var bonus = Label("Primera recarga", row, GemPackSubtitle(product, index), new Vector2(-11, -34), new Vector2(435, 58), 28, featured ? NovvinAqua : HubAmber);
-                bonus.alignment = TextAnchor.MiddleLeft;
-                var action = MakeButton("Recarga " + product.sku, row, new Vector2(309, 0), new Vector2(239, 88), Moss,
+                var bonus = Label("Primera recarga", row, "", new Vector2(0, -74), new Vector2(414, 41), 26, NovvinAqua, true);
+                var action = MakeButton("Recarga " + product.sku, row, new Vector2(0, -132), new Vector2(395, 72), Moss,
                     () => PurchaseGemPack(product), out var button);
                 action.transition = Selectable.Transition.None;
-                _gemPackageActions.Add((product, action, button, bonus));
-                button.text = _billing.GetDisplayPrice(product);
+                _gemPackageActions.Add((product, action, button, bonus, quantity));
             }
-            var checkout = HubCard("Estado de Google Play", panel, new Vector2(0, -589), new Vector2(935, 160), HubSlate, HubAccent);
-            _checkoutStatus = Label("Disponibilidad", checkout, _billing.LastStatusMessage, new Vector2(-190, 0), new Vector2(490, 118), 25, Parchment);
-            _checkoutStatus.alignment = TextAnchor.MiddleLeft;
-            MakeButton("Restaurar compras Google Play", checkout, new Vector2(180, 0), new Vector2(204, 82), Moss,
+            var checkout = HubCard("Estado de Google Play", panel, new Vector2(0, -731), new Vector2(935, 251), HubSlate, HubAccent);
+            _checkoutStatus = Label("Disponibilidad", checkout, _billing.LastStatusMessage, new Vector2(0, 55), new Vector2(846, 96), 29, Parchment);
+            var restore = MakeButton("Restaurar compras Google Play", checkout, new Vector2(-205, -53), new Vector2(439, 91), Moss,
                 TriggerManualPlayRestore, out var restoreBtnLbl);
-            restoreBtnLbl.text = "Restaurar\ncompras";
-            restoreBtnLbl.resizeTextMaxSize = 23;
-            MakeButton("Política y reembolsos Google Play", checkout, new Vector2(364, 0), new Vector2(142, 82), DeepTeal,
+            restoreBtnLbl.text = "Restaurar compras";
+            restoreBtnLbl.resizeTextMaxSize = 30;
+            restore.interactable = Application.platform == RuntimePlatform.Android;
+            MakeButton("Política y reembolsos Google Play", checkout, new Vector2(238, -53), new Vector2(364, 91), DeepTeal,
                 OpenPlayRefundPolicyDialog, out var refundBtnLbl);
-            refundBtnLbl.text = "Ayuda";
-            refundBtnLbl.resizeTextMaxSize = 23;
+            refundBtnLbl.text = "Ayuda y reembolsos";
+            refundBtnLbl.resizeTextMaxSize = 29;
         }
 
         internal void TriggerManualPlayRestore()
@@ -127,7 +129,6 @@ namespace CapyMergeDefense.Core
 
         private void OpenPlayRefundPolicyDialog()
         {
-            _billing?.RestorePurchases();
             OpenConfirmation(
                 "Abrir Google Play",
                 "Política de reembolsos y soporte\nTodas las compras se procesan con Google Play.\nPuedes pedir un reembolso desde tu historial de Google Play o escribiendo a soporte@novvinapp.com con tu ID de pedido (GPA).",
@@ -135,12 +136,11 @@ namespace CapyMergeDefense.Core
                 () => Application.OpenURL("https://play.google.com/store/account/orderhistory"));
         }
 
-        private string GemPackSubtitle(PlayStoreProduct product, int tierIndex)
+        private int GemPackTotal(PlayStoreProduct product, int tier)
         {
-            bool claimed = _profile?.localContent != null && (_profile.localContent.firstRechargeMask & (1 << tierIndex)) != 0;
-            if (!claimed && product.first_purchase_multiplier > 1f)
-                return $"{(int)(product.base_gems * product.first_purchase_multiplier):N0} gemas en 1.ª recarga (×2)";
-            return $"{product.name} · Entrega inmediata";
+            bool first = tier >= 0 && _profile?.localContent != null && (_profile.localContent.firstRechargeMask & (1 << tier)) == 0;
+            return first && product.first_purchase_multiplier > 1f
+                ? Mathf.RoundToInt(product.base_gems * product.first_purchase_multiplier) : product.base_gems;
         }
 
         private void AnimateGemPacks(float time)
@@ -155,40 +155,46 @@ namespace CapyMergeDefense.Core
 
         private void PurchaseGemPack(PlayStoreProduct product)
         {
-            if (product == null || _billing?.IsProductAvailable(product.sku) != true) return;
+            if (!CanUseStore || product == null || !_billing.IsProductAvailable(product.sku)) return;
             AnalyticsAndRetentionTracker.RecordProductConsulted(_profile, product.sku);
             _selectedRechargeSku = product.sku;
             RefreshRechargeSelection();
             int tierIdx = _gemPackageActions.FindIndex(x => x.Product.sku == product.sku);
-            bool firstTime = tierIdx >= 0 && (_profile.localContent.firstRechargeMask & (1 << tierIdx)) == 0;
-            int totalGems = firstTime && product.first_purchase_multiplier > 1f
-                ? Mathf.RoundToInt(product.base_gems * product.first_purchase_multiplier)
-                : product.base_gems;
+            int totalGems = GemPackTotal(product, tierIdx);
             string price = _billing.GetDisplayPrice(product);
-            string bonusTag = firstTime && product.first_purchase_multiplier > 1f ? " (incluye bono ×2)" : "";
+            string bonusTag = totalGems > product.base_gems ? $" (incluye {totalGems - product.base_gems:N0} de regalo)" : "";
             OpenConfirmation(
                 "Sí, ir a pagar",
                 $"¿Estás seguro de realizar esta compra?\n{product.name} · {totalGems:N0} gemas{bonusTag}\nPrecio: {price}\nSe abrirá Google Play para pagar.",
                 true,
-                () => ExecutePlayStorePurchase(product));
+                () =>
+                {
+                    if (GemPackTotal(product, tierIdx) != totalGems || price != _billing.GetDisplayPrice(product))
+                    {
+                        RefreshRechargeSelection();
+                        _checkoutStatus.text = "La oferta cambió. Revisa el importe antes de volver a confirmar.";
+                        return;
+                    }
+                    ExecutePlayStorePurchase(product);
+                });
         }
 
         private void ExecutePlayStorePurchase(PlayStoreProduct product)
         {
-            if (product == null || _billing?.IsProductAvailable(product.sku) != true) return;
+            if (!CanUseStore || product == null || !_billing.IsProductAvailable(product.sku)) return;
             AnalyticsAndRetentionTracker.RecordRealIapLifecycle(_profile, product.sku, "initiated");
             string price = _billing.GetDisplayPrice(product);
             string status = $"Abriendo Google Play · {product.name} ({price})...";
             if (_checkoutStatus != null) _checkoutStatus.text = status;
             if (_productStatus != null) _productStatus.text = status;
-            _billing.Purchase(product.sku);
+            _billing.Purchase(product.sku, _profile.playerId, price);
         }
 
         private void RefreshBillingPricesUi()
         {
             RefreshRechargeSelection();
             if (_checkoutStatus != null && _billing != null)
-                _checkoutStatus.text = _billing.LastStatusMessage;
+                _checkoutStatus.text = StoreStatus;
             if (_productPanel != null && _productPanel.gameObject.activeSelf && _selectedOffer != null)
                 ShowProduct(_selectedOffer);
         }
@@ -197,13 +203,18 @@ namespace CapyMergeDefense.Core
         {
             for (int i = 0; i < _gemPackageActions.Count; i++)
             {
-                var (product, button, label, bonusLabel) = _gemPackageActions[i];
+                var (product, button, label, bonusLabel, quantity) = _gemPackageActions[i];
                 bool selected = product.sku == _selectedRechargeSku;
                 ApplyButtonSkin(button, selected ? "BtnGold" : "BtnJade", Color.white, darkText: selected);
-                bool available = _billing?.IsProductAvailable(product.sku) == true;
+                bool available = CanUseStore && _billing.IsProductAvailable(product.sku);
                 button.interactable = available;
                 label.text = available ? _billing.GetDisplayPrice(product) : "No disponible";
-                if (bonusLabel != null) bonusLabel.text = GemPackSubtitle(product, i);
+                int total = GemPackTotal(product, i);
+                quantity.text = $"{total:N0} gemas";
+                bonusLabel.text = total > product.base_gems
+                    ? $"{product.base_gems:N0} + {total - product.base_gems:N0} en la 1.ª compra"
+                    : "Recarga estándar";
+                if (!available) Glaze((Image)button.targetGraphic, Finish.Hull);
             }
         }
 
@@ -508,11 +519,10 @@ namespace CapyMergeDefense.Core
             RefreshRechargeSelection();
             _walletPanel.gameObject.SetActive(false);
             _productPanel.gameObject.SetActive(false);
-            _checkoutStatus.text = _billing != null ? _billing.LastStatusMessage : "Google Play";
+            _checkoutStatus.text = StoreStatus;
             _rechargeBalance.text = $"{_economy.gems:N0} gemas";
             _recharge.SetAsLastSibling();
             _recharge.gameObject.SetActive(true);
-            _billing?.RestorePurchases();
         }
 
         private void AddClose(string name, Transform panel, float x, float y, UnityEngine.Events.UnityAction close)

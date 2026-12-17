@@ -258,9 +258,59 @@ namespace CapyMergeDefense.Core
             }
         }
 
-        private Text AddModeCard(RectTransform panel, string title, string desc, float y, Color tint,
-            UnityEngine.Events.UnityAction onClick, string icon, string buttonName)
+        // Each milestone belongs to a first clear. Replaying a stage never moves the frontier.
+        private static readonly (int Clear, DefenseMode? Mode, int Arcade, string Title)[] RouteRewards =
         {
+            (1, DefenseMode.Towers, -1, "Dos torres"),
+            (2, DefenseMode.LaneSiege, -1, "Asedio solar"),
+            (3, DefenseMode.TimeTrial, -1, "Contrarreloj"),
+            (4, DefenseMode.BossRush, -1, "Asalto de jefes"),
+            (5, null, 6, "Sigilo en la Mansión"),
+            (6, null, 7, "Incursión Vikinga")
+        };
+
+        private readonly List<(Button Button, Text Label, int Clear, int Arcade, string Caption)> _modeKeys = new();
+
+        private static int RequiredClear(DefenseMode mode)
+        {
+            foreach (var reward in RouteRewards)
+                if (reward.Mode == mode) return reward.Clear;
+            return 0;
+        }
+
+        private bool CanPlayArcade(int position)
+        {
+            // Retain access for profiles with records predating the route.
+            if (position == 6 && _profile.commercial?.stealthBestFloor > 0 ||
+                position == 7 && _profile.commercial?.vikingBestWave > 0) return true;
+            foreach (var reward in RouteRewards)
+                if (reward.Arcade == position) return _economy.currentChapter > reward.Clear;
+            return true;
+        }
+
+        private void RefreshModeKeys()
+        {
+            foreach (var key in _modeKeys)
+            {
+                bool open = key.Arcade >= 0 ? CanPlayArcade(key.Arcade) : _economy.currentChapter > key.Clear;
+                key.Button.interactable = open;
+                key.Label.text = open ? key.Caption : $"Supera {Data.JourneyRules.StageName(key.Clear)}";
+                key.Label.color = open ? (key.Arcade >= 0 ? NovvinAqua : Cream) : FlightSun;
+                if (key.Arcade < 0) Glaze((Image)key.Button.targetGraphic, open ? Finish.Lagoon : Finish.Hull);
+            }
+        }
+
+        private void RegisterDefenseKey(Button button, Text label, DefenseMode mode)
+        {
+            SetHubAction(label, "Jugar");
+            int clear = RequiredClear(mode);
+            if (clear > 0) _modeKeys.Add((button, label, clear, -1, "Jugar"));
+        }
+
+        private Text AddModeCard(RectTransform panel, string title, string desc, float y, Color tint,
+            DefenseMode mode, string buttonName)
+        {
+            UnityEngine.Events.UnityAction onClick = () => StartDefense(mode);
             if (panel == _regularBattles)
             {
                 int sequence = panel.childCount;
@@ -270,8 +320,8 @@ namespace CapyMergeDefense.Core
                     sequence == 3 ? FlightWeather.Sky.Cinders : FlightWeather.Sky.Meadow);
                 Label("Modo",tile,title,new Vector2(0,-32),new Vector2(422,69),49,Cream,true);
                 var rules = Label("Reglas",tile,desc,new Vector2(0,-103),new Vector2(405,78),27,Parchment);
-                MakeButton(buttonName,tile,new Vector2(0,-186),new Vector2(368,83),sequence==0?Saffron:Moss,onClick,out var action);
-                SetHubAction(action, "Jugar");
+                var start = MakeButton(buttonName,tile,new Vector2(0,-186),new Vector2(368,83),sequence==0?Saffron:Moss,onClick,out var action);
+                RegisterDefenseKey(start, action, mode);
                 return rules;
             }
             RectTransform card = HubCard(title, panel, new Vector2(0, y), new Vector2(946, 218), HubSlate,
@@ -282,8 +332,8 @@ namespace CapyMergeDefense.Core
             AddLabelOutline(heading, PlumInk, 2);
             var description = Label("Reglas", card, desc, new Vector2(-7, -39), new Vector2(399, 88), 29, Parchment);
             description.alignment = TextAnchor.MiddleLeft;
-            MakeButton(buttonName, card, new Vector2(312, 0), new Vector2(218, 98), Saffron, onClick, out Text play);
-            SetHubAction(play, "Jugar");
+            var challenge = MakeButton(buttonName, card, new Vector2(312, 0), new Vector2(218, 98), Saffron, onClick, out Text play);
+            RegisterDefenseKey(challenge, play, mode);
             return description;
         }
     }

@@ -807,8 +807,7 @@ namespace CapyMergeDefense.Core
                     ? $"{_profile.avatarUnitId}#e{_profile.avatarStage}"
                     : _profile.avatarUnitId;
 
-                if (purchasesRes.Ok && purchasesRes.Data?.entitlements != null)
-                    ApplyServerPurchaseEntitlements(purchasesRes.Data.entitlements);
+                ApplyStoreSession(purchasesRes.Ok ? purchasesRes.Data : null);
 
                 SaveProfile();
                 CacheCurrentAccountInRegistry();
@@ -940,8 +939,7 @@ namespace CapyMergeDefense.Core
                 {
                     _profile.identity.sessionState = "active";
                     if (avatarBytes != null) ApplyNovvinAvatarBytes(avatarBytes, avatarUrl);
-                    if (purchasesRes.Ok && purchasesRes.Data?.entitlements != null)
-                        ApplyServerPurchaseEntitlements(purchasesRes.Data.entitlements);
+                    ApplyStoreSession(purchasesRes.Ok ? purchasesRes.Data : null);
                     SaveProfile();
                 }
                 string statusMsg = profRes.Ok && profRes.Data?.linked == true
@@ -1086,6 +1084,7 @@ namespace CapyMergeDefense.Core
 
         internal async Task ConfirmNovvinLogoutAsync()
         {
+            _checkoutAccount = null;
             var stored = _tokenVault?.Load();
             string refresh = stored?.refreshToken ?? "";
             if (!string.IsNullOrWhiteSpace(refresh))
@@ -1197,7 +1196,9 @@ namespace CapyMergeDefense.Core
         internal async Task<Economy.ServerBillingVerificationOutcome> VerifyPurchaseAuthoritativelyBeforeDeliveryAsync(
             string sku, string purchaseToken, string orderId)
         {
-            if (_novvinClient == null || _profile == null)
+            string owner = _profile?.identity?.novvinAccountId;
+            string playerId = _profile?.playerId;
+            if (_novvinClient == null || _profile?.identity?.IsNovvinLinked != true)
             {
                 return new Economy.ServerBillingVerificationOutcome
                 {
@@ -1207,7 +1208,7 @@ namespace CapyMergeDefense.Core
                 };
             }
             var stored = _tokenVault?.Load();
-            if (stored == null || string.IsNullOrWhiteSpace(stored.accessToken))
+            if (stored == null || stored.novvinAccountId != owner || string.IsNullOrWhiteSpace(stored.accessToken))
             {
                 return new Economy.ServerBillingVerificationOutcome
                 {
@@ -1235,7 +1236,7 @@ namespace CapyMergeDefense.Core
             }
 
             var verifyRes = await _novvinClient.VerifyGooglePlayPurchaseAsync(
-                access, _profile.playerId, sku, purchaseToken, orderId, CancellationToken.None);
+                access, playerId, sku, purchaseToken, orderId, CancellationToken.None);
 
             if (verifyRes.StatusCode == 503)
             {
@@ -1260,9 +1261,9 @@ namespace CapyMergeDefense.Core
                         : verifyRes.UserMessage
                 };
             }
-            bool serverOk = verifyRes.Data.verifiedByServer ||
-                            string.Equals(verifyRes.Data.status, "granted", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(verifyRes.Data.status, "already_granted", StringComparison.OrdinalIgnoreCase);
+            bool serverOk = _profile?.playerId == playerId && _profile.identity?.novvinAccountId == owner &&
+                            verifyRes.Data.verifiedByServer && verifyRes.Data.sku == sku &&
+                            (verifyRes.Data.status == "granted" || verifyRes.Data.status == "already_granted");
             LastPurchaseVerificationStatus = verifyRes.Data.status;
             return new Economy.ServerBillingVerificationOutcome
             {

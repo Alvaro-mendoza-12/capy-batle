@@ -280,7 +280,7 @@ namespace CapyMergeDefense.Core
             else if (_journeyArcade.gameObject.activeSelf) CloseArcade();
             else if (_journeyPet.gameObject.activeSelf) _journeyPet.gameObject.SetActive(false);
             else if (_weeklyPanel.gameObject.activeSelf) _weeklyPanel.gameObject.SetActive(false);
-            else if (_journeyMap.gameObject.activeSelf) _journeyMap.gameObject.SetActive(false);
+            else if (_journeyMap.gameObject.activeSelf) { ChooseContract(false); _journeyMap.gameObject.SetActive(false); }
             else if (_productPanel.gameObject.activeSelf) _productPanel.gameObject.SetActive(false);
             else if (_roomStory.gameObject.activeSelf) _roomStory.gameObject.SetActive(false);
             else if (_memoryPanel.gameObject.activeSelf) _memoryPanel.gameObject.SetActive(false);

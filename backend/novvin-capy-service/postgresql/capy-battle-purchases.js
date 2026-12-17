@@ -154,7 +154,8 @@ async function getUserEntitlements(pool, novvinUserId) {
       noAdsPassPurchased: owns('pass_noads_299'),
       claimedFirstRechargeSkus: bySku.filter(row => row.claimed_first).map(row => row.sku),
       revokedSkus: bySku.filter(row => row.revoked && !(CAPY_BATTLE_SKUS.get(row.sku)?.oneTime && row.active)).map(row => row.sku),
-      activeReceiptHashes: rows.filter(row => row.status === 'verified').map(row => row.purchase_token_hash),
+      // Unity persists BitConverter hex with uppercase letters. Keep DB keys untouched.
+      activeReceiptHashes: rows.filter(row => row.status === 'verified').map(row => row.purchase_token_hash.toUpperCase()),
     },
     purchases: rows.map((r) => ({
       sku: r.sku,
@@ -282,8 +283,11 @@ function registerCapyBattlePurchaseRoutes(app, deps) {
   app.get('/v1/games/capy-battle/purchases', requireGameSession, async (req, res, next) => {
     try {
       const data = await getUserEntitlements(pool, req.auth.sub)
+      const checkoutReady = process.env.CAPY_PLAY_CHECKOUT_ENABLED === 'true' &&
+        Boolean(await getGoogleAccessToken(PLAY_SCOPE, { env: process.env }).catch(() => null))
       return res.set('Cache-Control', 'no-store').json({
         ...data,
+        checkoutReady,
         serverUnixUtc: Math.floor(Date.now() / 1000),
       })
     } catch (error) {

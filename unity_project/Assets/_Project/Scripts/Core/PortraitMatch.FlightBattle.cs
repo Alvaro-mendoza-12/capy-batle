@@ -7,7 +7,11 @@ namespace CapyMergeDefense.Core
     public sealed partial class PortraitMatch
     {
         private RawImage _flightIsland, _airMailBird;
-        private RectTransform _airMail;
+        private RectTransform _airMail, _mailGate;
+        private Text _parcelValue, _gateHint;
+        private int _precisePickups;
+        private const float GateRadius = 66f;
+        private bool IsPrecisionPickup => _routeLevel >= 2 && Mathf.Abs(_airMail.anchoredPosition.x) <= GateRadius;
         private float _deliveryStart;
         private bool _collectedDelivery;
         private AirLaneGraphic _lanes;
@@ -27,6 +31,16 @@ namespace CapyMergeDefense.Core
         // A single optional delivery passes above the formation, outside all twelve drag targets.
         private void CreateDelivery()
         {
+            _mailGate = Rect("Puerta de entrega", _battleWorld, new Vector2(0, 409), new Vector2(224, 125));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CompassMark(_mailGate, new Vector2(side * 91, 0), 30);
+                Surface(Rect("Guía", _mailGate, new Vector2(side * 91, -31), new Vector2(5, 22)), FlightSun);
+            }
+            var gateTip = Rect("Ventana de entrega", _mailGate, Vector2.up * 67, new Vector2(292, 44));
+            Plaque(gateTip, Finish.Hull);
+            _gateHint = Label("Entrega precisa", gateTip, "", Vector2.zero, new Vector2(269, 39), 23, FlightSun, true);
+            _mailGate.gameObject.SetActive(false);
             _airMail=Rect("Correo de maná",_battleWorld,Vector2.zero,new Vector2(143,108));
             var hit=_airMail.gameObject.AddComponent<Image>();
             hit.color=Color.clear;
@@ -36,7 +50,7 @@ namespace CapyMergeDefense.Core
             _airMailBird=FlightIcon(_airMail,0,new Vector2(0,20),125);
             var note=Rect("Paquete",_airMail,new Vector2(0,-33),new Vector2(148,47));
             Plaque(note,Finish.Hull);
-            Label("Recoger",note,"+6 maná",Vector2.zero,new Vector2(131,45),26,FlightSun,true);
+            _parcelValue = Label("Recoger",note,"+6 maná",Vector2.zero,new Vector2(131,45),26,FlightSun,true);
             _airMail.gameObject.SetActive(false);
         }
 
@@ -46,11 +60,22 @@ namespace CapyMergeDefense.Core
             float age=_matchClock-_deliveryStart;
             bool visible=age>=0 && age<7f;
             if (_airMail.gameObject.activeSelf != visible) _airMail.gameObject.SetActive(visible);
+            if (_routeLevel >= 2 && _mailGate.gameObject.activeSelf != visible) _mailGate.gameObject.SetActive(visible);
             if (!visible) return;
             float dir=(_routeLevel + _wave.currentWave)%2==0 ? 1 : -1;
             _airMail.anchoredPosition=new Vector2(dir*Mathf.Lerp(-301,301,age/7f),409+9*Mathf.Sin(age*4));
             _airMailBird.rectTransform.localScale=new Vector3(dir,1,1);
             RewardCel(_airMailBird,3,(int)(age*12));
+            bool perfect = IsPrecisionPickup;
+            string value = perfect ? "+10 maná" : "+6 maná";
+            if (_parcelValue.text != value) _parcelValue.text = value;
+            _parcelValue.color = perfect ? NovvinAqua : FlightSun;
+            if (_routeLevel >= 2)
+            {
+                string hint = perfect ? "¡Ahora!   ·   Pulso −2 s" : age < 3.5f ? "Toca entre los sellos" : "Recoge el envío";
+                if (_gateHint.text != hint) _gateHint.text = hint;
+                _gateHint.color = perfect ? NovvinAqua : FlightSun;
+            }
         }
 
         private void CatchDelivery()
@@ -59,11 +84,20 @@ namespace CapyMergeDefense.Core
             _collectedDelivery=true;
             _airMail.gameObject.SetActive(false);
             float before=_economy.currentMana;
-            _economy.AddMana(6);
+            _mailGate.gameObject.SetActive(false);
+            bool perfect = IsPrecisionPickup;
+            if (perfect)
+            {
+                _precisePickups++;
+                _pulseRemaining = Mathf.Max(0, _pulseRemaining - 2f);
+                StageBurst(_airMail.anchoredPosition, FlightSun, 17);
+            }
+            _economy.AddMana(perfect ? 10 : 6);
             int gain=Mathf.RoundToInt(_economy.currentMana-before);
             RecordTelemetryManaGenerated(gain);
             StageBurst(_airMail.anchoredPosition,NovvinAqua,12);
-            SpawnFloatingText(_airMail.anchoredPosition,gain==0 ? "Maná lleno" : $"+{gain} maná",Cream,40,.8f,1.2f);
+            string reward = gain == 0 ? "Maná lleno" : $"+{gain} maná";
+            SpawnFloatingText(_airMail.anchoredPosition, perfect ? "¡Preciso!  " + reward : reward, perfect ? FlightSun : Cream, 40, .8f, 1.2f);
             PlayCue(0);
             RefreshHud();
         }
@@ -92,7 +126,8 @@ namespace CapyMergeDefense.Core
                 _flightWeather.rectTransform.anchoredPosition = new Vector2(0,73);
             }
             _windSlot = -1;
-            _gusts = _stormGold = 0;
+            _gusts = _stormGold = _precisePickups = 0;
+            _mailGate.gameObject.SetActive(false);
             _stormActive = mode == DefenseMode.Campaign && _stormSelected;
             _stormSelected = false;
             _battleBackdrop.texture = FlightArt("Sky");
@@ -124,6 +159,7 @@ namespace CapyMergeDefense.Core
             if (_mode != DefenseMode.Campaign) return;
             _deliveryStart=_matchClock + 3f;
             _collectedDelivery=false;
+            _mailGate.gameObject.SetActive(false);
             _airMail.gameObject.SetActive(false);
             _windSlot = FlightRoute.WindSlot(_routeLevel, wave);
             _windUsed = false;

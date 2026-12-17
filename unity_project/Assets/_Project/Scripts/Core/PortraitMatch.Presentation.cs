@@ -321,6 +321,10 @@ namespace CapyMergeDefense.Core
             var sleeper = AddArt(Rect("Siesta", menu, new Vector2(-245, 234), Vector2.one * 302), null, Color.white);
             var sleep = PostcardActor(sleeper, "mascot_sleep");
             AddClose("Cerrar pausa", menu, 412, 385, ResumeMatch);
+            MakeButton("Ajustes en pausa", menu, new Vector2(189, 209), new Vector2(442, 106), DeepTeal,
+                OpenPauseOptions, out var optionsLabel);
+            optionsLabel.text = "Sonido y pantalla";
+            optionsLabel.resizeTextMaxSize = 35;
             Label("Título", menu, "Partida en pausa", new Vector2(0, 19), new Vector2(887, 111), 85, Cream, true);
             var standby = Label("Situación actual", menu, "", new Vector2(0, -71), new Vector2(882, 57), 32, NovvinAqua, true);
             sleep.onShow = () =>
@@ -408,6 +412,11 @@ namespace CapyMergeDefense.Core
         private void HandleBack()
         {
             if (_guestAccess.gameObject.activeSelf) return;
+            if (_settingsPanel.gameObject.activeSelf && !_accountSettingsTab.gameObject.activeSelf)
+            {
+                _settingsPanel.gameObject.SetActive(false);
+                return;
+            }
             if (IsPurchaseCelebrationVisible) { ClosePurchaseCelebration(); return; }
             if (_resultPanel.gameObject.activeSelf) _resultPanel.gameObject.SetActive(false);
             else if (_lesson.gameObject.activeSelf) EndFirstPlayTutorial();
@@ -536,6 +545,9 @@ namespace CapyMergeDefense.Core
                     : _economy.summonsInMatch < 2
                         ? "Invoca dos capis al comenzar y fusiónalos antes de la segunda oleada."
                         : "Combina hielo con rayo o fuego. Guarda el Pulso termal para el jefe.";
+                if (_mode == DefenseMode.Campaign && _routeLevel >= 2 && !TwoTowers)
+                    tip = _precisePickups > 0 ? $"Correos precisos ×{_precisePickups}   ·   Molino ×{_gusts}"
+                        : "Toca el correo entre los sellos para ganar 10 de maná.";
                 _resultBreakdown.text = _stormGold > 0
                     ? $"Tempestad   +{_stormGold} oro   ·   {_gusts} ráfagas\n" + metrics
                     : metrics + "\n" + tip;

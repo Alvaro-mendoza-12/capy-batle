@@ -16,10 +16,14 @@ namespace CapyMergeDefense.Core
         private readonly List<(string UnitId, Button Button, Text State, RawImage Portrait)> _avatarChoices = new();
         private readonly Button[] _avatarForms = new Button[4];
         private string _avatarCandidate;
+        private Texture2D _juncoPortraits;
+        private static readonly int[] JuncoMilestones = { 0, 2, 8, 16 };
+        private static readonly string[] JuncoTitles = { "Capi de Junco", "Capitán del Alba", "Hechicero de Bruma", "Reina del Sol" };
         private int _avatarCandidateStage;
 
         private void CreateAvatarGallery()
         {
+            _juncoPortraits = FlightArt("Passport");
             _avatarGallery = HubDestination("Galería de avatares", out var panel);
             AddHeaderRibbon(panel, "Avatares", new Vector2(-38, 640), new Vector2(774, 110), 60);
             AddClose("Cerrar galería de avatares", panel, 428, 647, CloseAvatarGallery);
@@ -66,6 +70,7 @@ namespace CapyMergeDefense.Core
                 out _, out var thumbSlot, out _, showCrest: false);
             var portrait = AddArt(Rect("Retrato", thumbSlot, Vector2.zero, thumbSlot.sizeDelta), iconTex, Color.white);
             portrait.preserveAspect = true;
+            if (id == CapyPlayerIdentity.DefaultAvatar) UpdateAvatarArt(portrait, id, 0, 0);
             var label = Label("Nombre", choice, title, new Vector2(-55, 0), new Vector2(479, 81), 32, Cream, true);
             label.alignment = TextAnchor.MiddleLeft;
             AddLabelOutline(label, PlumInk, 2);
@@ -82,7 +87,12 @@ namespace CapyMergeDefense.Core
         private int MaximumAvatarStage(string id)
         {
             if (id == NovvinPhotoAvatarId) return _profile?.identity?.IsNovvinLinked == true ? 0 : -1;
-            if (id == CapyPlayerIdentity.DefaultAvatar) return 0;
+            if (id == CapyPlayerIdentity.DefaultAvatar)
+            {
+                int rank = 0;
+                while (rank + 1 < JuncoMilestones.Length && _economy.currentChapter > JuncoMilestones[rank + 1]) rank++;
+                return rank;
+            }
             if (string.IsNullOrEmpty(id) || !_catalog.TryGetValue(id, out var unit) || !IsUnitUnlocked(unit)) return -1;
             return Mathf.Clamp(PlayerProgression.EvolutionStage(_profile, id), 0, _avatarForms.Length - 1);
         }
@@ -127,8 +137,9 @@ namespace CapyMergeDefense.Core
             }
             else
             {
-                _avatarTitle.text = mascot ? "Capi de Junco" : ShortHeroName(id);
+                _avatarTitle.text = mascot ? JuncoTitles[stage] : ShortHeroName(id);
                 _avatarDescription.text = maximum < 0 ? JourneyRules.DiscoveryHint(id)
+                    : mascot && stage > maximum ? $"Supera {JourneyRules.StageName(JuncoMilestones[stage])} para conseguir este retrato."
                     : stage > maximum ? $"Evoluciona a la etapa {stage + 1} para usar este avatar."
                     : equipped ? "Avatar de CAPY-BATTLE activo (independiente de NOVVIN)."
                     : "Avatar propio de CAPY-BATTLE · no cambia tu foto de NOVVIN.";
@@ -138,7 +149,7 @@ namespace CapyMergeDefense.Core
 
             for (int i = 0; i < _avatarForms.Length; i++)
             {
-                _avatarForms[i].gameObject.SetActive(!isNovvin && (!mascot || i == 0));
+                _avatarForms[i].gameObject.SetActive(!isNovvin);
                 _avatarForms[i].interactable = i != stage;
                 ApplyTabStyle(_avatarForms[i], i == stage);
             }
@@ -230,6 +241,14 @@ namespace CapyMergeDefense.Core
                 Texture2D novTex = _novvinAvatarTexture != null ? _novvinAvatarTexture : StoryImage("Brand/NovvinMark");
                 if (image.texture != novTex) image.texture = novTex;
                 if (image.uvRect != WholeImage) image.uvRect = WholeImage;
+                if (image.color != Color.white) image.color = Color.white;
+                return;
+            }
+            if (id == CapyPlayerIdentity.DefaultAvatar && _juncoPortraits != null)
+            {
+                var region = new Rect(.005f + stage % 2 * .5f, .505f - stage / 2 * .5f, .49f, .49f);
+                if (image.texture != _juncoPortraits) image.texture = _juncoPortraits;
+                if (image.uvRect != region) image.uvRect = region;
                 if (image.color != Color.white) image.color = Color.white;
                 return;
             }

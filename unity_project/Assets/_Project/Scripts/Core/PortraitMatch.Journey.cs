@@ -67,23 +67,23 @@ namespace CapyMergeDefense.Core
             _orchardList = VerticalHubList(_orchardModes, "Lista del huerto", new Vector2(0, -55),
                 new Vector2(960, 1179), 1620);
             AddOrchardGame(0, "Saltos del Junco", "Plataformas · 3 niveles", "Jugar Saltos del Junco",
-                OpenJuncoJump, LoadJumpArt("Jump"));
+                OpenJuncoJump);
             AddOrchardGame(1, "Cruce de corrientes", "Esquiva cajas · 3 tramos", "Jugar cruce de corrientes",
-                OpenRiverCrossing, V2Tex("UI/IconMana"));
+                OpenRiverCrossing);
             AddOrchardGame(2, "Taller frutal", "Enlaza frutas del mismo tipo", "Jugar taller frutal",
-                () => OpenOrchardArcade(false), StoryImage("Lodge/OrchardFruit0"));
+                () => OpenOrchardArcade(false));
             AddOrchardGame(3, "Tómbola del huerto", "Cambia semillas por premios", "Jugar tómbola",
-                () => OpenOrchardArcade(true), V2Tex("UI/IconCoin"));
+                () => OpenOrchardArcade(true));
             AddOrchardGame(5, "Memoria del refugio", "Encuentra 4 parejas", "Jugar memoria desde Modos",
-                OpenMemory, V2Tex("UI/IconCards"));
+                OpenMemory);
             AddOrchardGame(6, "Sigilo en la Mansión", "Esquiva luces · 3 pisos", "Jugar sigilo en la mansión",
-                OpenStealthManor, StoryImage("Enemies/Moth") ?? V2Tex("UI/IconBoss"));
+                OpenStealthManor);
             AddOrchardGame(7, "Incursión Vikinga", "Acción fiordo · Hachas y runas", "Jugar incursión vikinga",
-                OpenVikingRaid, HeroPortrait("capi_lightning") ?? V2Tex("UI/IconTeam"));
+                OpenVikingRaid);
             AddOrchardGame(8, "Cosecha de temporada", "Atrapa frutas · Premio diario", "Jugar cosecha desde Huerto",
-                OpenHarvest, StoryImage("Lodge/OrchardFruit2") ?? StoryImage("Lodge/OrchardFruit0"));
+                OpenHarvest);
             AddOrchardGame(9, "Paseo de huellas", "Recoge 3 frutas y vuelve a casa", "Jugar paseo desde Huerto",
-                OpenGardenTrail, StoryImage("Lodge/OrchardFruit1") ?? V2Tex("UI/IconMap"));
+                OpenGardenTrail);
             _orchardModes.gameObject.SetActive(false);
             MakeButton("Ver ruta de campaña", _routesPanel, new Vector2(0, -727), new Vector2(890, 100), Saffron,
                 OpenCampaignMap, out var trail);
@@ -120,7 +120,7 @@ namespace CapyMergeDefense.Core
         }
 
         private void AddOrchardGame(int position, string title, string instructions, string name,
-            UnityEngine.Events.UnityAction open, Texture2D icon)
+            UnityEngine.Events.UnityAction open)
         {
             var parent = _orchardList != null ? _orchardList : _orchardModes;
             var at = new Vector2(position % 2 == 0 ? -243 : 243, -158 - position / 2 * 316);
@@ -129,14 +129,16 @@ namespace CapyMergeDefense.Core
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
             rt.anchoredPosition = at;
             empty.gameObject.SetActive(false);
-            var art = AddArt(Rect("Vista del juego", card.transform, new Vector2(0, 66), Vector2.one * 111),
-                icon, Color.white);
-            art.preserveAspect = true;
-            var titleLbl = Label("Nombre del juego", card.transform, title, new Vector2(0, -22), new Vector2(396, 76), 34, Cream, true);
+            int scene = position switch { 3 => 4, 4 => 3, _ => position };
+            Glaze((Image)card.targetGraphic, Finish.Tile);
+            Postcard(rt, "Arcadia", 2, 5, scene, new Vector2(0, 54), new Vector2(413, 147));
+            var titleLbl = Label("Nombre del juego", rt, title, new Vector2(0, -53), new Vector2(413, 61), 37, Cream, true);
             titleLbl.resizeTextMinSize = 20;
             AddLabelOutline(titleLbl, PlumInk, 2);
-            var subLbl = Label("Objetivo", card.transform, instructions, new Vector2(0, -96), new Vector2(404, 68), 27, HubAccent);
+            var subLbl = Label("Objetivo", rt, instructions, new Vector2(0, -103), new Vector2(407, 45), 26, NovvinAqua, true);
             subLbl.resizeTextMinSize = 18;
+            foreach (var reward in RouteRewards)
+                if (reward.Arcade == position) _modeKeys.Add((card, subLbl, reward.Clear, position, instructions));
         }
 
         private void RecordJourneyBattle(bool won, bool abandoned)
@@ -168,6 +170,8 @@ namespace CapyMergeDefense.Core
             if (_routeLevel != _economy.currentChapter) return;
 
             _economy.currentChapter++;
+            foreach (var reward in RouteRewards)
+                if (_routeLevel == reward.Clear) _journeyResult += $"\nNuevo modo · {reward.Title}";
             _earnedGold += JourneyRules.FirstClearGold(_routeLevel);
             var clearedSpec = CampaignStageCatalog.Get(_routeLevel);
             if (clearedSpec.FirstClearGems > 0)
@@ -206,6 +210,8 @@ namespace CapyMergeDefense.Core
             }
             else
                 _journeyResult += $" · Abierto {JourneyRules.StageName(_economy.currentChapter)}";
+            int portrait = System.Array.IndexOf(JuncoMilestones, _routeLevel);
+            if (portrait > 0) _journeyResult += $"\nNuevo retrato · {JuncoTitles[portrait]}";
         }
 
         private void AddWeeklyPoint()
@@ -291,6 +297,8 @@ namespace CapyMergeDefense.Core
         {
             _selectedStage = stage;
             _mapPlay.interactable = stage <= _economy.currentChapter;
+            _contract.interactable = _mapPlay.interactable;
+            if (!_mapPlay.interactable) ChooseContract(false);
             _mapPlay.transition = Selectable.Transition.None;
             ApplyButtonSkin(_mapPlay, _mapPlay.interactable ? "BtnCoral" : "TabInactive", Color.white);
             _mapPlayLabel.text = _mapPlay.interactable ? $"Jugar {JourneyRules.StageName(stage)}" :
@@ -311,12 +319,16 @@ namespace CapyMergeDefense.Core
             var spec = CampaignStageCatalog.Get(stage);
             string bossTag = spec.Boss == CampaignBossArchetype.ObsidianColossus ? " · JEFE: Coloso Obsidiana" : "";
             string modText = JourneyRules.UsesTwoTowers(stage) ? "Dos rutas · Defiende ambas torres" : spec.Modifier;
-            string gemReward = spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
+            bool firstClear = stage >= _economy.currentChapter;
+            string gemReward = firstClear && spec.FirstClearGems > 0 ? $" +{spec.FirstClearGems} gemas" : "";
             int squadPwr = PlayerProgression.CalculateSquadPower(_profile, ActiveLineup());
             string pwrHint = squadPwr >= spec.RecommendedPower
                 ? $"Poder {squadPwr}/{spec.RecommendedPower}"
                 : $"Poder {squadPwr}/{spec.RecommendedPower} · Mejora el equipo";
-            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText}\n+{JourneyRules.FirstClearGold(stage)} oro{gemReward} · {pwrHint}";
+            string prize = firstClear ? $"+{JourneyRules.FirstClearGold(stage)} oro{gemReward}" : "Repetición";
+            foreach (var reward in RouteRewards)
+                if (stage == reward.Clear && firstClear) modText += $" · Abre {reward.Title}";
+            _mapInfo.text = $"{spec.Code} {spec.Title} · {cleared}/{waves} oleadas · {best?.stars ?? 0}/3 estrellas{timing}{bossTag}\n{modText}\n{prize} · {pwrHint}";
         }
 
         private static string CampaignEncounterHint(int stage)

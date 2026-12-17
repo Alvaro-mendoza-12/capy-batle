@@ -91,6 +91,9 @@ namespace CapyMergeDefense.Economy
         public IBillingReceiptVerifier ReceiptVerifier { get; set; } = new ProvisionalClientReceiptVerifier();
         public Func<string, string, string, Task<ServerBillingVerificationOutcome>> ServerReceiptVerifierAsync { get; set; }
         public bool RequireAuthoritativeServerVerification { get; set; }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            = true;
+#endif
         public bool LastServerVerificationSucceeded { get; private set; }
         public bool IsServerReceiptVerificationActive =>
             (ServerReceiptVerifierAsync != null && RequireAuthoritativeServerVerification) ||
@@ -151,7 +154,7 @@ namespace CapyMergeDefense.Economy
             }
 #else
             IsStoreReady = false;
-            LastStatusMessage = "Tienda Google Play (Dinero Real) · Disponible al instalar desde Google Play en Android.";
+            LastStatusMessage = "Las compras con dinero real están disponibles en Android desde Google Play.";
 #endif
         }
 
@@ -167,11 +170,11 @@ namespace CapyMergeDefense.Economy
             return product.FormattedFallbackPrice;
         }
 
-        public void Purchase(string sku)
+        public void Purchase(string sku, string playerId, string price)
         {
             if (string.IsNullOrWhiteSpace(sku)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (!IsProductAvailable(sku))
+            if (!IsProductAvailable(sku) || !IsServerReceiptVerificationActive || string.IsNullOrWhiteSpace(playerId) || _livePrices[sku] != price)
             {
                 OnPurchaseError?.Invoke(sku, LastStatusMessage);
                 return;
@@ -182,7 +185,10 @@ namespace CapyMergeDefense.Economy
                 using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
                 using (var bridge = new AndroidJavaClass(BridgeClass))
                 {
-                    bridge.CallStatic("launchPurchase", activity, sku.Trim());
+                    using var sha = SHA256.Create();
+                    string account = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("capy-battle:" + playerId)))
+                        .Replace("-", "").ToLowerInvariant();
+                    bridge.CallStatic("launchPurchase", activity, sku.Trim(), account, price);
                 }
             }
             catch (Exception ex)
@@ -276,7 +282,7 @@ namespace CapyMergeDefense.Economy
             string orderId = parts.Length > 2 ? parts[2].Trim() : "";
             if (string.IsNullOrEmpty(sku) || string.IsNullOrEmpty(token)) return;
 
-            if (ServerReceiptVerifierAsync != null && RequireAuthoritativeServerVerification)
+            if (RequireAuthoritativeServerVerification || Application.platform == RuntimePlatform.Android)
             {
                 _ = VerifyAndDeliverAuthoritativelyAsync(sku, token, orderId);
                 return;
@@ -315,7 +321,11 @@ namespace CapyMergeDefense.Economy
                 return false;
             }
 
-            if (outcome == null || !outcome.Accepted || !outcome.VerifiedByAuthoritativeServer)
+            var grant = outcome?.ServerPayload;
+            if (outcome == null || !outcome.Accepted || !outcome.VerifiedByAuthoritativeServer ||
+                grant == null || !grant.verifiedByServer || grant.sku != sku ||
+                (grant.status != "granted" && grant.status != "already_granted") ||
+                grant.grantedGems < 0 || grant.grantedGold < 0 || DeliverServerVerifiedPurchase == null)
             {
                 LastServerVerificationSucceeded = false;
                 LastStatusMessage = !string.IsNullOrWhiteSpace(outcome?.Reason)
@@ -335,8 +345,8 @@ namespace CapyMergeDefense.Economy
             {
                 using var sha = SHA256.Create();
                 string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(token))).Replace("-", "");
-                bool delivered = serverPayload != null && DeliverServerVerifiedPurchase != null
-                    ? DeliverServerVerifiedPurchase(sku, digest, serverPayload)
+                bool delivered = serverPayload != null
+                    ? DeliverServerVerifiedPurchase?.Invoke(sku, digest, serverPayload) == true
                     : DeliverPurchase?.Invoke(sku, digest) == true;
                 if (!delivered) return false;
                 bool consumable = IsConsumableSku(sku);

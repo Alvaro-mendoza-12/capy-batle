@@ -42,8 +42,7 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
     private BillingClient billingClient;
     private String unityObjectName = "";
     private String pendingSkusCsv = "";
-    private String pendingLaunchSku = "";
-    private Activity pendingLaunchActivity;
+    private volatile String activePurchaseSku = "";
     private final Map<String, ProductDetails> productMap = new HashMap<>();
     private final Map<String, Purchase> purchasesAwaitingDelivery = new HashMap<>();
     private final Set<String> inFlightTokens = new HashSet<>();
@@ -66,12 +65,12 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
         sInstance.queryProductsInternal();
     }
 
-    public static synchronized void launchPurchase(Activity activity, String sku) {
+    public static synchronized void launchPurchase(Activity activity, String sku, String accountHash, String price) {
         if (sInstance == null || activity == null || sku == null) {
             sendError(sku != null ? sku : "", -1, "Google Play Billing no está inicializado.");
             return;
         }
-        sInstance.launchPurchaseInternal(activity, sku);
+        sInstance.launchPurchaseInternal(activity, sku, accountHash, price);
     }
 
     public static synchronized void restorePurchases() {
@@ -174,36 +173,12 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
                 }
             }
             sendMessage("OnPlayBillingProductsJson", "{\"items\":" + arr.toString() + "}");
-
-            String autoSku;
-            Activity autoActivity;
-            synchronized (this) {
-                autoSku = pendingLaunchSku;
-                autoActivity = pendingLaunchActivity;
-                pendingLaunchSku = "";
-                pendingLaunchActivity = null;
-            }
-            if (autoSku != null && !autoSku.isEmpty() && autoActivity != null) {
-                ProductDetails readyDetails;
-                synchronized (productMap) {
-                    readyDetails = productMap.get(autoSku);
-                }
-                if (readyDetails != null) {
-                    launchBillingFlowForDetails(autoActivity, autoSku, readyDetails);
-                } else {
-                    sendError(autoSku, BillingClient.BillingResponseCode.ITEM_UNAVAILABLE,
-                            "Paquete aún pendiente de activación en Google Play Console (" + autoSku + ").");
-                }
-            }
         });
     }
 
-    private void launchPurchaseInternal(Activity activity, String sku) {
+    private void launchPurchaseInternal(Activity activity, String sku, String accountHash, String price) {
         if (billingClient == null || !billingClient.isReady()) {
-            synchronized (this) {
-                pendingLaunchSku = sku;
-                pendingLaunchActivity = activity;
-            }
+            sendError(sku, BillingClient.BillingResponseCode.SERVICE_DISCONNECTED, "Reconecta la tienda y confirma de nuevo.");
             connectInternal(activity);
             return;
         }
@@ -211,15 +186,12 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
         synchronized (productMap) {
             details = productMap.get(sku);
         }
-        if (details == null) {
-            synchronized (this) {
-                pendingLaunchSku = sku;
-                pendingLaunchActivity = activity;
-            }
+        if (details == null || accountHash == null || !accountHash.matches("[0-9a-f]{64}")) {
+            sendError(sku, BillingClient.BillingResponseCode.ITEM_UNAVAILABLE, "Revisa tu cuenta y vuelve a seleccionar el paquete.");
             queryProductsInternal();
             return;
         }
-        launchBillingFlowForDetails(activity, sku, details);
+        launchBillingFlowForDetails(activity, sku, details, accountHash, price);
     }
 
     private ProductDetails.OneTimePurchaseOfferDetails findPurchaseOption(ProductDetails details) {
@@ -234,9 +206,9 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
         return null;
     }
 
-    private void launchBillingFlowForDetails(Activity activity, String sku, ProductDetails details) {
+    private void launchBillingFlowForDetails(Activity activity, String sku, ProductDetails details, String accountHash, String price) {
         ProductDetails.OneTimePurchaseOfferDetails offer = findPurchaseOption(details);
-        if (offer == null) {
+        if (offer == null || !offer.getFormattedPrice().trim().equals(price)) {
             sendError(sku, BillingClient.BillingResponseCode.ITEM_UNAVAILABLE, "Este paquete no está disponible para tu cuenta.");
             return;
         }
@@ -247,10 +219,12 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
                 .build());
 
         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
+                .setObfuscatedAccountId(accountHash)
                 .setProductDetailsParamsList(paramsList)
                 .build();
 
         activity.runOnUiThread(() -> {
+            activePurchaseSku = sku;
             BillingResult result = billingClient.launchBillingFlow(activity, flowParams);
             if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
                 sendError(sku, result.getResponseCode(),
@@ -284,7 +258,7 @@ public final class CapyPlayBillingBridge implements PurchasesUpdatedListener {
                 handlePurchase(purchase);
             }
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
-            sendMessage("OnPlayBillingPurchaseCanceled", pendingLaunchSku != null ? pendingLaunchSku : "");
+            sendMessage("OnPlayBillingPurchaseCanceled", activePurchaseSku);
         } else {
             sendError("", code, "No se completó la compra en Google Play (código " + code + ").");
         }

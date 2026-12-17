@@ -132,23 +132,30 @@ namespace CapyMergeDefense.Core
         {
             var overlay = Rect("Pausa " + title, parent, Vector2.zero, new Vector2(1080, 1920));
             AddPortraitShade(overlay, new Color(0.04f, 0.03f, 0.10f, 0.84f));
-            var card = FramedPlate("Panel pausa", overlay, Vector2.zero, new Vector2(880, 620), Ink, NovvinAqua);
-            var hdr = Label("Título pausa", card, title + " · Pausa", new Vector2(0, 212), new Vector2(780, 84), 48, GoldStar, true);
+            var card = HubCard("Panel pausa", overlay, Vector2.zero, new Vector2(880, 895), HubSlate, HubAmber);
+            FlightPanorama(card, "Cabin", new Vector2(0, 307), new Vector2(833, 226), .72f, FlightWeather.Sky.Meadow);
+            var mascot = AddArt(Rect("Descanso", card, new Vector2(-218, 305), Vector2.one * 216), null, Color.white);
+            PostcardActor(mascot, "mascot_sleep");
+            MakeButton("Opciones de " + title, card, new Vector2(156, 310), new Vector2(431, 93), DeepTeal,
+                OpenPauseOptions, out var adjust);
+            adjust.text = "Sonido y pantalla";
+            adjust.resizeTextMaxSize = 35;
+            var hdr = Label("Título pausa", card, title + " · Pausa", new Vector2(0, 131), new Vector2(780, 84), 48, GoldStar, true);
             AddLabelOutline(hdr, PlumInk, 3);
             var note = Label("Nota pausa", card, "El reloj y las acciones están detenidos.",
-                new Vector2(0, 130), new Vector2(780, 52), 28, Parchment);
+                new Vector2(0, 54), new Vector2(780, 52), 28, Parchment);
 
-            MakeButton(resumeName, card, new Vector2(0, 24), new Vector2(680, 98), Moss,
+            MakeButton(resumeName, card, new Vector2(0, -56), new Vector2(734, 105), Saffron,
                 () => { overlay.gameObject.SetActive(false); onResume?.Invoke(); }, out var resLbl);
             resLbl.text = "Continuar";
 
-            MakeButton(restartName, card, new Vector2(0, -96), new Vector2(680, 96), DeepTeal,
+            MakeButton(restartName, card, new Vector2(0, -188), new Vector2(734, 100), DeepTeal,
                 () => { overlay.gameObject.SetActive(false); onRestart?.Invoke(); }, out var rstLbl);
             rstLbl.text = "Reiniciar partida";
 
-            MakeButton(exitName, card, new Vector2(0, -214), new Vector2(680, 96), Clay,
+            MakeButton(exitName, card, new Vector2(0, -320), new Vector2(734, 100), Clay,
                 () => { overlay.gameObject.SetActive(false); onExit?.Invoke(); }, out var extLbl);
-            extLbl.text = "Salir al lobby";
+            extLbl.text = "Salir de la partida";
 
             overlay.gameObject.SetActive(false);
             return overlay;

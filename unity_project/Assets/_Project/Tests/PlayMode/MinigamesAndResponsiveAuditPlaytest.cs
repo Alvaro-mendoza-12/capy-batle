@@ -39,6 +39,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             _root.SetActive(true);
             for (int i = 0; i < 45; i++) _game.AdvanceIntro(0.1f);
             Press(_root, "Continuar como invitado");
+            _root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>().currentChapter = 7;
         }
 
         [TearDown]
@@ -248,6 +249,7 @@ namespace CapyMergeDefense.Tests.PlayMode
 
             for (int f = 0; f < 42; f++) { game.AdvanceIntro(0.10f); yield return null; }
             Press(root, "Continuar como invitado");
+            root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>().currentChapter = 7;
             game.ApplyResponsiveLayoutForTest(new Vector2Int(1080, 1920), new Rect(0, 0, 1080, 1920));
             yield return null;
 

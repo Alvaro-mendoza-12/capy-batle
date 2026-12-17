@@ -98,6 +98,23 @@ namespace CapyMergeDefense.Core
         private int _visitedStop;
         private readonly Text[] _starsByStop = new Text[Data.JourneyRules.StagesPerRegion];
 
+        private readonly RectTransform[] _stageLocks = new RectTransform[Data.JourneyRules.StagesPerRegion];
+
+        private RectTransform ChartLock(Transform parent, float y)
+        {
+            var badge = Rect("Candado", parent, Vector2.up * y, new Vector2(50, 54));
+            var arc = Surface(Rect("Arco", badge, Vector2.up * 9, Vector2.one * 35), FlightSun);
+            arc.sprite = HarborSeal();
+            arc.type = Image.Type.Simple;
+            var hole = Surface(Rect("Interior", badge, Vector2.up * 9, Vector2.one * 21), FlightInk);
+            hole.sprite = HarborSeal();
+            hole.type = Image.Type.Simple;
+            Surface(Rect("Borde", badge, Vector2.down * 9, new Vector2(49, 35)), FlightInk);
+            Surface(Rect("Cierre", badge, Vector2.down * 9, new Vector2(43, 29)), FlightSun);
+            Surface(Rect("Llave", badge, Vector2.down * 9, new Vector2(7, 15)), FlightInk);
+            return badge;
+        }
+
         private Sprite HarborSeal()
         {
             if (_sealSprite != null) return _sealSprite;
@@ -144,6 +161,7 @@ namespace CapyMergeDefense.Core
                 button.onClick.AddListener(()=>{PlayCue(0); SelectMapStage(StageFromNode(index));});
                 _mapNodeLabels[i]=Label("Etapa",stop,"",Vector2.up*3,new Vector2(width*.73f,75),46,Cream,true);
                 _starsByStop[i]=OutlinedTitle("Distinción",stop,"",Vector2.down*(width*.51f),new Vector2(218,54),34,FlightSun);
+                _stageLocks[i] = ChartLock(stop, -width * .38f);
                 if (i==7) CompassMark(stop,Vector2.up*87,32);
             }
             _mapCompanion=FlightIcon(page,0,Vector2.zero,110);
@@ -153,12 +171,13 @@ namespace CapyMergeDefense.Core
         {
             var button=_mapNodes[i];
             button.interactable=open;
+            _stageLocks[i].gameObject.SetActive(!open);
             ((RectTransform)button.transform).anchoredPosition=_chart.stops[i];
             button.GetComponent<Image>().color=selected && open ? FlightSun : open ? NovvinAqua : new Color32(185,200,212,255);
             button.targetGraphic.color=selected && open ? new Color32(223,76,34,255) : open ? new Color32(7,114,119,255) : FlightInk;
             _mapNodeLabels[i].text=Data.JourneyRules.StageName(number);
             _mapNodeLabels[i].color=open ? Cream : new Color32(191,214,227,255);
-            _starsByStop[i].text=stars>0 ? new string('★',stars) : selected && open ? "JUGAR" : i==7 ? "FINAL" : "";
+            _starsByStop[i].text=!open ? "" : stars>0 ? new string('★',stars) : selected && open ? "JUGAR" : i==7 ? "FINAL" : "";
             _starsByStop[i].font=_hubHeadingFont;
             if (selected) _visitedStop=i;
         }

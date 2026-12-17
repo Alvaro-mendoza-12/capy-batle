@@ -23,7 +23,7 @@ namespace CapyMergeDefense.Core
             var bgTex = FlightArt(name switch
             {
                 "Refugio" or "Mi perfil" => "Crew",
-                "Catálogo de la tienda" or "Boutique del Santuario" => "Bazaar",
+                "Catálogo de la tienda" or "Boutique del Santuario" or "Recarga de gemas" => "Bazaar",
                 "Caminos del Junco" => "Cover",
                 _ => "Sky"
             });
@@ -111,13 +111,13 @@ namespace CapyMergeDefense.Core
             }
 
             var refills = HubCard("Recargar gemas", _offersGroup, new Vector2(0, -48), new Vector2(925, 344), HubSlate, HubAmber);
-            FlightIcon(refills, 13, new Vector2(-282, 46), 156);
-            var refillTitle = Label("Título", refills, "Gemas del manantial", new Vector2(86, 88), new Vector2(600, 74), 48, GoldStar, true);
+            Postcard(refills, "Vault", 2, 3, 5, new Vector2(-248, 0), new Vector2(387, 296), FlightWeather.Sky.Deck);
+            var refillTitle = Label("Título", refills, "Tesoro de gemas", new Vector2(193, 96), new Vector2(471, 71), 46, GoldStar, true);
             AddLabelOutline(refillTitle, PlumInk, 2);
-            Label("Contenido", refills, "Seis recargas con Google Play · Bono ×2 en tu primera compra.", new Vector2(86, 16), new Vector2(606, 68), 28, Parchment);
-            MakeButton("Ver recargas del mercado", refills, new Vector2(0, -96), new Vector2(760, 88),
+            Label("Contenido", refills, "Seis tamaños con Google Play.\nBono inicial por cada paquete.", new Vector2(193, 14), new Vector2(471, 94), 28, Parchment);
+            MakeButton("Ver recargas del mercado", refills, new Vector2(193, -96), new Vector2(421, 91),
                 Saffron, OpenGemsRecharge, out var refillsLabel);
-            refillsLabel.text = "Ver recargas de gemas";
+            refillsLabel.text = "Ver recargas";
 
             var canje = HubCard("Canje de oro", _resourcesGroup, new Vector2(0, 446), new Vector2(931, 204), HubSlate, HubAmber);
             FlightIcon(canje, 12, new Vector2(-378,10), 108);
@@ -127,7 +127,8 @@ namespace CapyMergeDefense.Core
             var canjeSub = Label("Saldo", canje, "Convierte gemas en oro al instante para mejoras.", new Vector2(-106, -4), new Vector2(416, 46), 22, Parchment);
             canjeSub.alignment = TextAnchor.MiddleLeft;
             _exchangeButton = MakeButton("Canjear gemas", canje, new Vector2(292, 24), new Vector2(284, 74), Moss,
-                ExchangeForGold, out var buyGold);
+                () => OpenConfirmation("Canjear", $"Usar {ExchangeGems} gemas por {ExchangeGold} de oro.\nTe quedarán {_economy.gems - ExchangeGems:N0} gemas y {_economy.permanentGold + ExchangeGold:N0} de oro.",
+                    _economy.gems >= ExchangeGems, ExchangeForGold), out var buyGold);
             SetHubAction(buyGold, $"{ExchangeGems} gemas → {ExchangeGold} oro");
             buyGold.fontSize = buyGold.resizeTextMaxSize = 26;
 
@@ -176,14 +177,23 @@ namespace CapyMergeDefense.Core
 
         private void ConfirmSelectedStoreBundlePurchase()
         {
-            if (_selectedOffer == null || _billing?.IsProductAvailable(_selectedOffer.sku) != true) return;
+            if (!CanUseStore || _selectedOffer == null || !_billing.IsProductAvailable(_selectedOffer.sku)) return;
             string price = _billing.GetDisplayPrice(_selectedOffer);
             var offer = _selectedOffer;
             OpenConfirmation(
                 "Sí, ir a pagar",
                 $"¿Estás seguro de realizar esta compra?\n{offer.name}\nPrecio: {price}\nSe abrirá Google Play para pagar.",
                 true,
-                () => ExecutePlayStorePurchase(offer));
+                () =>
+                {
+                    if (price != _billing.GetDisplayPrice(offer) || (offer.removes_optional_ads ? _profile.noAdsPassPurchased : _profile.welcomePackPurchased))
+                    {
+                        ShowProduct(offer);
+                        _productStatus.text = "La oferta cambió. Revisa el paquete antes de confirmar.";
+                        return;
+                    }
+                    ExecutePlayStorePurchase(offer);
+                });
         }
 
         private void ShowProduct(PlayStoreProduct product)
@@ -208,12 +218,12 @@ namespace CapyMergeDefense.Core
                 SetProductBenefit(0, $"{product.gems:N0} gemas", "Úsalas en Skins, Armas o el Santuario.", V2Tex("UI/IconGem"));
                 SetProductBenefit(1, $"{product.gold:N0} de oro", "Úsalo para subir de nivel a tus defensores.", V2Tex("UI/IconCoin"));
                 SetProductBenefit(2, ShortHeroName(product.guaranteed_unit_id) + " · Épico", "Desbloquea al Caballero Rayo para tu formación.", HeroPortrait(product.guaranteed_unit_id));
-                _productStatus.text = owned ? "Paquete ya reclamado en esta cuenta." : "Entrega inmediata vía Google Play Billing.";
+                _productStatus.text = owned ? "Paquete ya reclamado en esta cuenta." : "Se entrega cuando NOVVIN verifica la compra.";
             }
-            bool available = _billing?.IsProductAvailable(product.sku) == true;
+            bool available = CanUseStore && _billing.IsProductAvailable(product.sku);
             _productBuyButton.interactable = !owned && available;
             _productBuyLabel.text = owned ? "Ya adquirido" : available ? $"Comprar · {price}" : "No disponible";
-            if (!owned && !available) _productStatus.text = _billing?.LastStatusMessage ?? "Producto pendiente en Google Play.";
+            if (!owned && !available) _productStatus.text = StoreStatus;
             _productPanel.SetAsLastSibling();
             _productPanel.gameObject.SetActive(true);
         }

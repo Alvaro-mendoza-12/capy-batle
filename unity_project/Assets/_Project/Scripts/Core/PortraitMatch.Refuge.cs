@@ -145,27 +145,27 @@ namespace CapyMergeDefense.Core
             specialLabel.text = "Desafíos";
 
             _regularBattles = Rect("Defensa", panel, Vector2.zero, Vector2.zero);
-            _campaignProgress = AddModeCard(_regularBattles, "Campaña", "", 410, Clay, BeginMatch, "UI/IconTeam", "Empezar defensa");
+            _campaignProgress = AddModeCard(_regularBattles, "Campaña", "", 410, Clay, DefenseMode.Campaign, "Empezar defensa");
             AddModeCard(_regularBattles, "Oleada de cartas", "4 cartas para cubrir 3 carriles · 5 min", 153,
-                Moss, () => StartDefense(DefenseMode.WaveCards), "UI/IconCards", "Jugar oleada");
+                Moss, DefenseMode.WaveCards, "Jugar oleada");
             AddModeCard(_regularBattles, "Dos torres", "Mantén ambas torres en pie · 6 oleadas / 5 min", -104,
-                DeepTeal, () => StartDefense(DefenseMode.Towers), "UI/IconMap", "Jugar dos torres");
+                DeepTeal, DefenseMode.Towers, "Jugar dos torres");
             AddModeCard(_regularBattles, "Asedio solar", "3 barricadas · Recoge orbes solares en vivo · 5 oleadas", -361,
-                Saffron, () => StartDefense(DefenseMode.LaneSiege), "UI/IconMana", "Jugar asedio solar");
+                Saffron, DefenseMode.LaneSiege, "Jugar asedio solar");
 
             _specialBattles = Rect("Desafíos", panel, Vector2.zero, Vector2.zero);
             var specialList = VerticalHubList(_specialBattles, "Lista de desafíos", new Vector2(0, -55),
                 new Vector2(948, 1179), 1240);
             _challengeRecord = AddModeCard(specialList, "Horda", "", -120, Moss,
-                () => StartDefense(DefenseMode.Horde), "UI/IconMana", "Jugar horda");
+                DefenseMode.Horde, "Jugar horda");
             AddModeCard(specialList, "Asalto de jefes", "Interrumpe a 3 jefes con Pulso termal · 4 min", -358, Clay,
-                () => StartDefense(DefenseMode.BossRush), "UI/IconBoss", "Jugar jefes");
+                DefenseMode.BossRush, "Jugar jefes");
             AddModeCard(specialList, "Coop. local", "Mismo dispositivo · J1 defiende y J2 apoya · 5 min", -596,
-                DeepTeal, () => StartDefense(DefenseMode.LocalCoop), "UI/IconHeart", "Jugar coop. local");
+                DeepTeal, DefenseMode.LocalCoop, "Jugar coop. local");
             AddModeCard(specialList, "Contrarreloj", "90 s · Vence a 16 invasores y conserva tu cristal.", -834,
-                Saffron, () => StartDefense(DefenseMode.TimeTrial), "UI/IconFestival", "Jugar contrarreloj");
+                Saffron, DefenseMode.TimeTrial, "Jugar contrarreloj");
             AddModeCard(specialList, "Duelo de liga vs. IA", "Partida local · Fusiona para enviar presión · +Trofeos", -1072,
-                Clay, () => StartDefense(DefenseMode.ArenaDuel), "UI/IconBoss", "Jugar duelo de liga");
+                Clay, DefenseMode.ArenaDuel, "Jugar duelo de liga");
             for (int c = 0; c < specialList.childCount; c++)
             {
                 var rt = (RectTransform)specialList.GetChild(c);
@@ -194,6 +194,7 @@ namespace CapyMergeDefense.Core
 
         private void RefreshBattleMenu()
         {
+            RefreshModeKeys();
             _campaignProgress.text = $"Nivel {Data.JourneyRules.StageName(_economy.currentChapter)} · {Data.JourneyRules.StageWaves(_economy.currentChapter)} oleadas\n{Data.JourneyRules.Stars(_profile.journey)} estrellas en la ruta";
             _challengeRecord.text = $"Récord en 6 min · Jefe cada 5 oleadas\nRécord personal: {_profile.hordeRecord}";
         }

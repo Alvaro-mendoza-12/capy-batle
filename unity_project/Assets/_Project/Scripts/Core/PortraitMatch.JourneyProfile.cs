@@ -14,7 +14,9 @@ namespace CapyMergeDefense.Core
         private RectTransform _profileFeedbackBar;
         private Text _profileRoute, _profileStars, _profileTrophies, _profileTower, _ownTabLabel, _visitTabLabel;
         private Image _profileAvatarRim;
-        private Text _profileAvatarCrest;
+        private Text _profileAvatarCrest, _profileRank, _collectionHeading, _petFilterLabel;
+        private RawImage _profilePanorama;
+        private bool _showOwnedPets;
         private static readonly Color ProfileIndigo = new Color32(28, 26, 62, 248);
         private static readonly Color ProfileMint = new Color32(164, 231, 199, 255);
         private static readonly Color ProfilePaper = new Color32(255, 244, 214, 255);
@@ -44,8 +46,10 @@ namespace CapyMergeDefense.Core
             var paper = ProfilePaper;
             var banner = HubCard("Registro de jugador", _ownerProfile, new Vector2(0, 410),
                 new Vector2(932, 350), HubSlate, HubAmber);
-            var identityTag = ProfileText("Identidad", banner, "GUARDIÁN DE JUNCO", new Vector2(115, 126), new Vector2(610, 34), 21, GoldStar, true);
-            AddLabelOutline(identityTag, PlumInk, 2);
+            _profilePanorama = Postcard(banner, "Harbors", 1, 4, 0, Vector2.zero, new Vector2(893, 312), FlightWeather.Sky.Deck);
+            Surface(Rect("Bitácora", banner, new Vector2(115, 0), new Vector2(654, 312)), new Color32(6, 24, 49, 251));
+            _profileRank = ProfileText("Identidad", banner, "", new Vector2(115, 128), new Vector2(610, 40), 26, GoldStar, true);
+            AddLabelOutline(_profileRank, PlumInk, 2);
 
             CreateStudioMedallion("Marco del avatar", banner, new Vector2(-325, 39), 206f, GoldStar,
                 out _profileAvatarRim, out var avatarSlot, out _profileAvatarCrest, showCrest: true);
@@ -76,12 +80,12 @@ namespace CapyMergeDefense.Core
             _profileXpFill.offsetMin = new Vector2(3, 3);
             _profileXpFill.offsetMax = new Vector2(-3, -3);
             _profileSummary = ProfileText("Recursos e identificador", banner, "", new Vector2(115, -116),
-                new Vector2(610, 52), 20, Parchment);
+                new Vector2(610, 58), 24, Cream);
 
-            _profileRoute = ProfileStat("Ruta", -348, 222, paper, GoldStar);
-            _profileStars = ProfileStat("Estrellas", -116, 222, paper, GoldStar);
-            _profileTrophies = ProfileStat("Trofeos", 116, 222, paper, GoldStar);
-            _profileTower = ProfileStat("Torre", 348, 222, NovvinAqua, NovvinAqua);
+            _profileRoute = ProfileStat("Ruta", -348, 222, paper, GoldStar, OpenCampaignMap);
+            _profileStars = ProfileStat("Estrellas", -116, 222, paper, GoldStar, () => OpenMissionsPanel(2));
+            _profileTrophies = ProfileStat("Trofeos", 116, 222, paper, GoldStar, () => { ShowHubPage(HubPage.Events); SelectEventTabIndex(2); });
+            _profileTower = ProfileStat("Torre", 348, 222, NovvinAqua, NovvinAqua, OpenEclipseTowerPanel);
             MakeProfileAction("Copiar mi perfil", "Copiar código", _ownerProfile, new Vector2(-310, 40), new Vector2(292, 88),
                 true, CopyJourneyProfile, out _);
             var homeAction = MakeProfileAction("Cambiar destino de Inicio", "Cambiar Inicio", _ownerProfile,
@@ -100,11 +104,16 @@ namespace CapyMergeDefense.Core
             _profileFeedback = ProfileText("Confirmación del perfil", _profileFeedbackBar, "", Vector2.zero,
                 new Vector2(900, 40), 24, Mint, true);
             _profileFeedbackBar.gameObject.SetActive(false);
-            var petsHdr = Label("Mascotas", _ownerProfile, "Mis mascotas", new Vector2(-225, -110), new Vector2(455, 76), 44, GoldStar, true);
-            AddLabelOutline(petsHdr, PlumInk, 2);
-            var feedHint = Label("Comida de entrenamiento", _ownerProfile, "Toca para entrenar", new Vector2(289, -110),
-                new Vector2(361, 66), 29, NovvinAqua, true);
-            AddLabelOutline(feedHint, PlumInk, 2);
+            _collectionHeading = Label("Mascotas", _ownerProfile, "", new Vector2(-206, -110), new Vector2(506, 76), 43, GoldStar, true);
+            AddLabelOutline(_collectionHeading, PlumInk, 2);
+            MakeProfileAction("Filtrar mascotas", "", _ownerProfile, new Vector2(278, -110), new Vector2(360, 81),
+                false, () =>
+                {
+                    _showOwnedPets = !_showOwnedPets;
+                    _profileList.GetComponentInParent<ScrollRect>().StopMovement();
+                    _profileList.anchoredPosition = Vector2.zero;
+                    RefreshJourneyProfile();
+                }, out _petFilterLabel);
             _profileList = VerticalHubList(_ownerProfile, "Colección del perfil", new Vector2(0, -438),
                 new Vector2(948, 530), ((_catalogOrder.Count + 2) / 3) * 222);
             foreach (var unit in _catalogOrder)
@@ -167,10 +176,15 @@ namespace CapyMergeDefense.Core
             return text;
         }
 
-        private Text ProfileStat(string caption, float x, float width, Color valueColor, Color headerColor)
+        private Text ProfileStat(string caption, float x, float width, Color valueColor, Color headerColor, UnityEngine.Events.UnityAction visit)
         {
             var tile = HubCard("Estadística " + caption, _ownerProfile, new Vector2(x, 160), new Vector2(width, 102), HubSlate, HubAccent);
-            var hdr = ProfileText("Categoría", tile, caption.ToUpperInvariant(), new Vector2(0, 25), new Vector2(width - 24f, 34), 20, headerColor, true);
+            var link = tile.gameObject.AddComponent<Button>();
+            link.targetGraphic = tile.GetComponent<Image>();
+            link.targetGraphic.raycastTarget = true;
+            tile.gameObject.AddComponent<EnhancedButtonMotion>().Initialize(link);
+            link.onClick.AddListener(() => { PlayCue(0); visit(); });
+            var hdr = ProfileText("Categoría", tile, caption.ToUpperInvariant() + "  ›", new Vector2(0, 25), new Vector2(width - 24f, 34), 20, headerColor, true);
             AddLabelOutline(hdr, PlumInk, 1);
             var value = Label("Valor", tile, "", new Vector2(0, -16), new Vector2(width - 24f, 52), 34, valueColor, true);
             value.resizeTextMinSize = 18;
@@ -232,6 +246,14 @@ namespace CapyMergeDefense.Core
             long nextLevelXp = 40L * guardianLevel * guardianLevel;
             bool linked = _profile.identity?.IsNovvinLinked == true;
             bool offline = linked && string.Equals(_profile.identity.sessionState, "offline_grace", System.StringComparison.OrdinalIgnoreCase);
+            _profileRank.text = guardianLevel switch
+            {
+                < 3 => "GRUMETE DEL JUNCO", < 6 => "PILOTO DEL ESTUARIO", < 10 => "NAVEGANTE DE LAS ISLAS",
+                < 16 => "CAPITÁN DEL ALBA", _ => "ALMIRANTE CELESTE"
+            };
+            var crop = _profilePanorama.uvRect;
+            crop.y = (3 - _refugeDestination + .5f) / 4f - crop.height * .5f;
+            _profilePanorama.uvRect = crop;
             _profileLevel.text = $"Guardián · Nivel {guardianLevel}";
             if (_profileAvatarCrest != null) _profileAvatarCrest.text = $"Nv. {guardianLevel}";
             if (_profileAvatarRim != null)
@@ -271,12 +293,18 @@ namespace CapyMergeDefense.Core
                 int levels = PlayerProgression.Level(_profile, b.Unit.unit_id).CompareTo(PlayerProgression.Level(_profile, a.Unit.unit_id));
                 return levels != 0 ? levels : string.CompareOrdinal(a.Unit.unit_id, b.Unit.unit_id);
             });
+            int ownedCount = _profilePets.FindAll(p => IsUnitUnlocked(p.Unit)).Count;
+            _collectionHeading.text = $"Mascotas  {ownedCount}/{_profilePets.Count}";
+            _petFilterLabel.text = _showOwnedPets ? "Ver todas" : "Solo las mías";
+            int visibleCount = _showOwnedPets ? ownedCount : _profilePets.Count;
+            _profileList.sizeDelta = new Vector2(948, Mathf.Max(530, (visibleCount + 2) / 3 * 222));
             for (int i = 0; i < _profilePets.Count; i++)
             {
                 var pet = _profilePets[i];
                 int level = PlayerProgression.Level(_profile, pet.Unit.unit_id);
                 int evolution = PlayerProgression.EvolutionStage(_profile, pet.Unit.unit_id);
                 bool owned = IsUnitUnlocked(pet.Unit);
+                pet.Card.gameObject.SetActive(!_showOwnedPets || owned);
                 pet.Card.anchoredPosition = new Vector2(-317 + i % 3 * 317, -107 - i / 3 * 222);
                 Glaze(pet.Card.GetComponent<Image>(), owned ? Finish.Brass : Finish.Tile);
                 pet.State.color = owned ? NovvinAqua : new Color32(192,216,230,255);

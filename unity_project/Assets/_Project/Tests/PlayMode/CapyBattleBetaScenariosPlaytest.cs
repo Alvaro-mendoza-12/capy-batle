@@ -737,6 +737,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Object.DestroyImmediate(alchGo);
             Object.DestroyImmediate(enemyGo);
 
+            _economy.currentChapter = 7;
             // 3. Open Modos -> Huerto -> Sigilo en la Mansión & Incursión Vikinga and run ticks cleanly
             Press("Batallas");
             Press("Elegir juegos del huerto");

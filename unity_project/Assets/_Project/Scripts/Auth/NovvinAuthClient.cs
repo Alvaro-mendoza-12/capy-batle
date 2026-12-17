@@ -170,6 +170,7 @@ namespace CapyMergeDefense.Auth
     public sealed class NovvinPurchasesListResponseDto
     {
         public NovvinPurchaseEntitlementsDto entitlements;
+        public bool checkoutReady;
         public long serverUnixUtc;
         public string error = "";
     }

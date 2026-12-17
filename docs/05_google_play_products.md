@@ -13,14 +13,20 @@ El identificador de Capy Battle en Android y Play Console es `com.novvin.capybat
 | `gems_chest_2100` | Consumible | 2.100 gemas, 4.200 en la primera compra | S/ 22 |
 | `gems_chest_5500` | Consumible | 5.500 gemas, 11.000 en la primera compra | S/ 30 |
 
-Los ocho productos tienen la opción `compra` guardada en borrador. Play Console calculó los precios regionales a partir del importe en soles. El cliente muestra el precio y usa el token de la opción que Play devuelve para la cuenta.
+La tabla recoge los importes de referencia del proyecto. El precio que el jugador confirma procede de Google Play. Si ese precio cambia antes de abrir el pago, el jugador debe volver a confirmar. En Windows se pueden consultar las cantidades y las bonificaciones. Los pagos están deshabilitados.
+
+## Activación en Android
+
+El cliente necesita una sesión NOVVIN vinculada y activa. La respuesta autenticada de `GET /v1/games/capy-battle/purchases` debe incluir los derechos de la cuenta y `checkoutReady: true`. Los adaptadores de referencia y PostgreSQL devuelven ese valor si el entorno del servidor tiene `CAPY_PLAY_CHECKOUT_ENABLED=true` y puede obtener un token OAuth de Android Publisher. Un servidor anterior que omita ese campo mantiene desactivadas las compras nuevas. La verificación de recibos ya pagados funciona independientemente de ese interruptor.
+
+La disponibilidad de OAuth por sí sola no verifica los permisos sobre la aplicación ni el estado de publicación de los productos. Prueba el flujo en un canal interno antes de habilitarlo para jugadores. Consulta la [integración de NOVVIN](../backend/novvin-capy-service/PURCHASE_FULFILLMENT.md), las [recomendaciones de Google sobre verificación](https://developer.android.com/google/play/billing/security) y el [identificador de cuenta ofuscado](https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder).
 
 ## Vinculación y prueba interna
 
 1. Usa un AAB firmado en un canal de pruebas de la aplicación y cuentas de prueba de licencia.
 2. El puente nativo de Google Play Billing 8.3 consulta los ocho ID y habilita el botón cuando Play ofrece la opción de compra.
 3. Valida el token en el servidor con la API de Google Play. Asocia cada compra con la cuenta del jugador y, en una sola transacción, registra el token y concede el producto. Lleva el bono de primera compra por cuenta y por SKU.
-4. La beta guarda el contenido y la huella del token en el mismo perfil antes de consumir o confirmar. La verificación y el registro por cuenta en el servidor siguen pendientes para la activación comercial. Conserva las credenciales de Play exclusivamente en el servidor.
+4. En Android, Unity espera una respuesta verificada para el mismo producto y la misma cuenta. Guarda el contenido y la huella del token en el perfil antes de consumir o confirmar. Conserva las credenciales de Play exclusivamente en el servidor.
 5. Prueba compras aprobadas, canceladas, pendientes, repetidas y restauradas. Comprueba en dos dispositivos que los consumibles se conceden una vez y que el pase vuelve a aparecer al restaurar.
 
 [Opciones de compra y ofertas](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers) · [Probar Google Play Billing](https://developer.android.com/google/play/billing/test)

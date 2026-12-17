@@ -131,6 +131,47 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void TimedDeliveryInSecondLevelGrantsTenAndShortensPulse()
+        {
+            _economy.currentChapter = 2;
+            StartCampaign();
+            for (int step = 0; step < 130; step++) _game.AdvanceMatch(.05f);
+            Press("Pulso termal");
+            Assert.IsTrue(_game.CastPulse(Vector2.zero));
+            var remaining = typeof(PortraitMatch).GetField("_pulseRemaining", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            float cooldown = (float)remaining.GetValue(_game);
+            float before = _economy.currentMana;
+            Press("Correo de maná");
+            Assert.AreEqual(before + 10, _economy.currentMana, .001f);
+            Assert.AreEqual(cooldown - 2, (float)remaining.GetValue(_game), .001f);
+            Assert.IsFalse(SceneButton("Correo de maná").gameObject.activeSelf);
+        }
+
+        [Test]
+        public void ServerOnlyBillingCannotDeliverWhenVerificationIsMissingOrForAnotherPack()
+        {
+            var billing = _root.GetComponent<GooglePlayBillingService>();
+            billing.RequireAuthoritativeServerVerification = true;
+            billing.ServerReceiptVerifierAsync = null;
+            billing.OnPlayBillingPurchaseReceived("gems_handful_099|missing_test_token_100|GPA.MISSING");
+            Assert.AreEqual(0, _economy.gems);
+            billing.ServerReceiptVerifierAsync = (sku, token, order) => System.Threading.Tasks.Task.FromResult(
+                new ServerBillingVerificationOutcome
+                {
+                    Accepted = true, VerifiedByAuthoritativeServer = true,
+                    ServerPayload = new CapyMergeDefense.Auth.NovvinPurchaseVerifyResponseDto
+                    {
+                        status = "granted", sku = "gems_bag_199", verifiedByServer = true, grantedGems = 300
+                    }
+                });
+            billing.OnPlayBillingPurchaseReceived("gems_handful_099|mismatch_test_token_100|GPA.WRONG");
+            Assert.AreEqual(0, _economy.gems);
+            billing.OnPlayBillingPurchaseReceived("gems_bag_199|verified_test_token_100|GPA.OK");
+            billing.OnPlayBillingPurchaseReceived("gems_bag_199|verified_test_token_100|GPA.OK");
+            Assert.AreEqual(300, _economy.gems);
+        }
+
+        [Test]
         public void FirstLevelAirMailCanOnlyBeClaimedOnceAndRespectsPause()
         {
             Press("Ver niveles desde inicio");
@@ -504,6 +545,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsFalse(AdsReadinessService.TryShowRewardedAd("rewarded_chest", null, out string reason));
             Assert.IsNotEmpty(reason);
 
+            _economy.currentChapter = 5;
             // Verify Collection tab opens cleanly and Boss Rush starts on a boss wave
             Press("Equipo");
             Press("Coleccion");
@@ -649,6 +691,12 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.IsTrue(_game.LastMatchWon, $"Oleada {_wave.currentWave}, cristal {_wave.crystalLives}.");
             Assert.AreEqual(2, _save.LoadLocal().chapter);
             Assert.Less(step * .05f, 110f);
+            Press("Cerrar resultado");
+            Press("Batallas");
+            Assert.IsTrue(SceneButton("Jugar dos torres").interactable);
+            Assert.IsFalse(SceneButton("Jugar asedio solar").interactable);
+            Press("Jugar dos torres");
+            Assert.IsTrue(_game.IsPlaying);
         }
 
         [Test]
@@ -747,6 +795,11 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press("Mercado");
             Press("Canjes del mercado");
             Press("Canjear gemas");
+            Press("Cancelar acción del refugio");
+            Assert.AreEqual(20, _economy.gems);
+            Assert.AreEqual(0, _economy.permanentGold);
+            Press("Canjear gemas");
+            Press("Confirmar acción del refugio");
             Assert.AreEqual(0, _economy.gems);
             Assert.AreEqual(300, _economy.permanentGold);
             Assert.AreEqual(300, _save.LoadLocal().gold);
@@ -1160,6 +1213,8 @@ namespace CapyMergeDefense.Tests.PlayMode
         [TestCase(true)]
         public void TimeTrialUsesKillQuotaAndTimeLimit(bool defeatInvaders)
         {
+            const int firstChapterWithTimeTrial = 4;
+            _economy.currentChapter = firstChapterWithTimeTrial;
             Press("Batallas");
             Press("Elegir desafíos");
             Press("Jugar contrarreloj");
@@ -1172,7 +1227,8 @@ namespace CapyMergeDefense.Tests.PlayMode
             }
             Assert.IsFalse(_game.IsPlaying);
             Assert.AreEqual(defeatInvaders, _game.LastMatchWon);
-            Assert.AreEqual(1, _economy.currentChapter);
+            Assert.AreEqual(firstChapterWithTimeTrial, _economy.currentChapter);
+            Assert.AreEqual(firstChapterWithTimeTrial, _save.LoadLocal().chapter);
         }
 
         [Test]
@@ -1263,6 +1319,7 @@ namespace CapyMergeDefense.Tests.PlayMode
         [Test]
         public void CompetitiveArenaDuelAndSolarLaneSiegeAndSeasonSkinsWorkEndToEnd()
         {
+            _economy.currentChapter = 3;
             // 1. Solar Lane Siege: 3 lanes + 3 barricades + collectible Solar Mana Orb!
             Press("Batallas");
             Press("Jugar asedio solar");
@@ -1732,6 +1789,96 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.That(recipe.text, Does.Contain("1/3"));
             Press("Cerrar huerto de juegos");
             Assert.IsTrue(SceneButton("Cerrar jardín").gameObject.activeInHierarchy);
+        }
+
+        [Test]
+        public void ProgressionRequiresCampaignClearsEvenForDirectClicks()
+        {
+            Press("Batallas");
+            foreach (string action in new[] { "Jugar dos torres", "Jugar asedio solar", "Jugar contrarreloj",
+                "Jugar jefes", "Jugar sigilo en la mansión", "Jugar incursión vikinga" })
+            {
+                Assert.IsFalse(SceneButton(action).interactable, action);
+                SceneButton(action).onClick.Invoke();
+                Assert.IsFalse(_game.IsPlaying);
+            }
+            Assert.IsFalse(SceneButton("Cerrar sigilo").gameObject.activeInHierarchy);
+            Assert.IsFalse(SceneButton("Cerrar incursión vikinga").gameObject.activeInHierarchy);
+            var launch = typeof(PortraitMatch).GetMethod("StartDefense", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            launch.Invoke(_game, new object[] { PortraitMatch.DefenseMode.Campaign, 8 });
+            Assert.IsFalse(_game.IsPlaying);
+            for (int chapter = 2; chapter <= 7; chapter++)
+            {
+                _economy.currentChapter = chapter;
+                Press("Inicio");
+                Press("Batallas");
+                Assert.AreEqual(chapter > 1, SceneButton("Jugar dos torres").interactable);
+                Assert.AreEqual(chapter > 2, SceneButton("Jugar asedio solar").interactable);
+                Assert.AreEqual(chapter > 3, SceneButton("Jugar contrarreloj").interactable);
+                Assert.AreEqual(chapter > 4, SceneButton("Jugar jefes").interactable);
+                Assert.AreEqual(chapter > 5, SceneButton("Jugar sigilo en la mansión").interactable);
+                Assert.AreEqual(chapter > 6, SceneButton("Jugar incursión vikinga").interactable);
+            }
+        }
+
+        [Test]
+        public void PortraitRewardsPersistAndProfileFiltersRestoreEveryCard()
+        {
+            Press("Perfil");
+            int all = _root.GetComponentsInChildren<Button>().Count(b => b.name.StartsWith("Mascota capi_"));
+            Press("Filtrar mascotas");
+            Assert.AreEqual(1, _root.GetComponentsInChildren<Button>().Count(b => b.name.StartsWith("Mascota capi_")));
+            Press("Filtrar mascotas");
+            Assert.Greater(all, 1);
+            Assert.AreEqual(all, _root.GetComponentsInChildren<Button>().Count(b => b.name.StartsWith("Mascota capi_")));
+            Press("Abrir galería de avatares");
+            Press("Elegir avatar mascot");
+            Press("Forma de avatar 1");
+            Assert.IsFalse(SceneButton("Usar avatar de CAPY-BATTLE").interactable);
+            Press("Usar avatar de CAPY-BATTLE");
+            Assert.AreEqual(0, _save.LoadLocal().avatarStage);
+            _economy.currentChapter = 3;
+            Press("Forma de avatar 1");
+            Assert.IsTrue(SceneButton("Usar avatar de CAPY-BATTLE").interactable);
+            Press("Usar avatar de CAPY-BATTLE");
+            Assert.AreEqual(1, _save.LoadLocal().avatarStage);
+            Press("Forma de avatar 2");
+            Assert.IsFalse(SceneButton("Usar avatar de CAPY-BATTLE").interactable);
+        }
+
+        [Test]
+        public void PauseOptionsKeepTheCurrentBattleFrozen()
+        {
+            StartCampaign();
+            Press("Pausa");
+            Press("Ajustes en pausa");
+            Assert.IsFalse(SceneButton("Ver ajustes de cuenta").gameObject.activeInHierarchy);
+            Assert.IsFalse(SceneButton("Repetir la guía de defensa").gameObject.activeInHierarchy);
+            Press("Ver ajustes de pantalla");
+            Press("Cerrar ajustes");
+            int wave = _wave.currentWave;
+            _game.AdvanceMatch(90);
+            Assert.AreEqual(wave, _wave.currentWave);
+            Press("Continuar");
+            Assert.IsTrue(_game.IsPlaying);
+        }
+
+        [Test]
+        public void RechargeHelpAndPriceChangesCannotLaunchCheckout()
+        {
+            var billing = _root.GetComponent<GooglePlayBillingService>();
+            Press("Gemas disponible");
+            billing.OnPlayBillingState("READY");
+            billing.OnPlayBillingProductsJson("{\"items\":[{\"sku\":\"gems_bag_199\",\"price\":\"S/ 5.00\"}]}");
+            string before = billing.LastStatusMessage;
+            Press("Política y reembolsos Google Play");
+            Assert.AreEqual(before, billing.LastStatusMessage);
+            Press("Cancelar acción del refugio");
+            Press("Recarga gems_bag_199");
+            billing.OnPlayBillingProductsJson("{\"items\":[{\"sku\":\"gems_bag_199\",\"price\":\"S/ 6.00\"}]}");
+            Press("Confirmar acción del refugio");
+            Assert.IsTrue(_root.GetComponentsInChildren<Text>().Any(t => t.text.Contains("La oferta cambió")));
+            Assert.AreEqual(0, _economy.gems);
         }
 
         [Test]

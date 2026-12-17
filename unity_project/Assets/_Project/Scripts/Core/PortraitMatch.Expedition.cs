@@ -169,7 +169,7 @@ namespace CapyMergeDefense.Core
                 CloseFireflyRescue);
 
             AddOrchardGame(4, "Rescate de luciérnagas", "Toca el farol encendido", "Jugar rescate de luciérnagas",
-                OpenFireflyRescue, V2Tex("UI/IconFestival"));
+                OpenFireflyRescue);
         }
 
         private void ToggleFireflyPause()

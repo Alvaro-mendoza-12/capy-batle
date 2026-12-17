@@ -205,6 +205,7 @@ namespace CapyMergeDefense.Core
 
         private void OpenVikingRaid()
         {
+            if (!CanPlayArcade(7)) return;
             _vikingPaused = false;
             if (_vikingPausePanel != null) _vikingPausePanel.gameObject.SetActive(false);
             _vikingPanel.SetAsLastSibling();

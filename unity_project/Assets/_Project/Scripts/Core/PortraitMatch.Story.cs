@@ -202,8 +202,7 @@ namespace CapyMergeDefense.Core
         private void OpenSettings()
         {
             RefreshAccountSettingsView();
-            _settingsPanel.SetAsLastSibling();
-            _settingsPanel.gameObject.SetActive(true);
+            OpenSettingsPanel(false);
         }
     }
 

@@ -243,6 +243,12 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press(root, "Perfil");
             yield return null;
             Snap(cam, rt, outDir, "36_perfil_guardian.png");
+            Press(root, "Abrir galería de avatares");
+            Press(root, "Elegir avatar mascot");
+            Press(root, "Forma de avatar 2");
+            yield return null;
+            Snap(cam, rt, outDir, "81_avatar.png");
+            Press(root, "Cerrar galería de avatares");
             Press(root, "Mascota capi_archer");
             for (int f = 0; f < 9; f++) yield return null;
             Snap(cam, rt, outDir, "37_ficha_mascota.png");
@@ -253,6 +259,8 @@ namespace CapyMergeDefense.Tests.PlayMode
             Snap(cam, rt, outDir, "38_ruta_campaign.png");
             Press(root, "Cerrar mapa");
             Press(root, "Elegir juegos del huerto");
+            yield return null;
+            Snap(cam, rt, outDir, "82_huerto.png");
             Press(root, "Jugar taller frutal");
             Press(root, "Empezar receta");
             for (int f = 0; f < 9; f++) yield return null;
@@ -438,6 +446,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Press(root, "Cerrar resultado");
 
             // 28. Live Solar Lane Siege battle (3 Barricades + Tappable Solar Mana Orb!)
+            root.GetComponent<CapyMergeDefense.Economy.EconomyAndOfflineManager>().currentChapter = 3;
             Press(root, "Batallas");
             Press(root, "Jugar asedio solar");
             game.SelectHandCard(0);
@@ -757,13 +766,15 @@ namespace CapyMergeDefense.Tests.PlayMode
                 case 174: Press(root,"Misiones del cofre"); break;
                 case 215: Press(root,"TabMisiones_1"); break;
                 case 249: Press(root,"Ir a CobrarSemanal_1"); break;
-                case 293: Press(root,"Perfil"); break;
-                case 338: Press(root,"Mercado"); break;
-                case 386: Press(root,"Abrir boutique comercial"); break;
-                case 426: Press(root,"Cerrar boutique"); Press(root,"Eventos"); break;
+                case 281: Press(root,"Perfil"); break;
+                case 318: Press(root,"Mercado"); break;
+                case 351: Press(root,"Recargas del mercado"); break;
+                case 399: Press(root,"Cerrar recarga"); Press(root,"Abrir boutique comercial"); break;
+                case 433: Press(root,"Cerrar boutique"); Press(root,"Eventos"); break;
                 case 474: Press(root,"Batallas"); break;
-                case 519: Press(root,"Elegir desafíos"); break;
-                case 557: Press(root,"Ver ruta de campaña"); break;
+                case 504: Press(root,"Elegir desafíos"); break;
+                case 533: Press(root,"Elegir juegos del huerto"); break;
+                case 570: Press(root,"Ver ruta de campaña"); break;
                 case 605: Press(root,"Región siguiente"); break;
                 case 647: Press(root,"Región anterior"); break;
                 case 672: Press(root,"Jugar nivel del mapa"); break;
