@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>Río Ámbar · Capy Battle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#172b35;color:#fff2d5;font:15px system-ui;display:grid;place-items:center;min-height:100dvh}
+main{position:relative;width:min(100vw,177.78dvh);aspect-ratio:16/9;overflow:hidden;background:#659da1}
+canvas{width:100%;height:100%;display:block;touch-action:none}header,footer,output,aside{position:absolute}
+header{top:4%;left:3%;background:#192d30e8;padding:.8rem 1.1rem;border-radius:.4rem}h1{font:600 clamp(16px,3vw,38px) Georgia;margin:0}
+#map{position:absolute;right:3%;top:4%;width:12%;min-width:65px;background:#192d30e8;border:1px solid #f4d69388;border-radius:.35rem}small{color:#eac58a}footer{bottom:4%;right:3%;display:flex;gap:.4rem;flex-wrap:wrap;justify-content:end}
+button{font:inherit;color:inherit;background:#192d30eb;border:1px solid #f4d69388;padding:.45rem .7rem;border-radius:.35rem;touch-action:none;cursor:pointer}
+button:focus-visible{outline:2px solid #fff}output{bottom:5%;left:3%;background:#192d30e8;padding:.5rem .8rem;border-radius:.35rem}
+aside{display:none;left:3%;bottom:13%;gap:.3rem}@media(pointer:coarse){aside{display:flex}button{font-size:12px}}[hidden]{display:none!important}
+</style></head>
+<body><main><header><small>CAPY BATTLE · BRASA</small><h1>Río Ámbar</h1></header>
+<svg id="map" viewBox="-10 6 20 25" role="img" aria-label="Minimapa con el norte arriba"><rect x="-10" y="14.64" width="20" height="2.72" fill="#589d91"/><rect x="-1.78" y="14.16" width="3.56" height="3.68" fill="#d0a875"/><path d="M3.2 14.65v2.7m2-2.7v2.7" stroke="#9ac8ae" stroke-width=".23"/><text x="-8" y="10" fill="#fff2d5" font-size="2.1">N ↑</text><circle id="map-feather" cx=".43" cy="18.48" r=".37" fill="#ffcf61"/><circle id="map-brasa" cx="0" cy="11.6" r=".49" fill="#f25a43" stroke="#ffe6b7" stroke-width=".15"/></svg><output aria-live="polite">WASD · arrastra para girar · Espacio · clic para lanzar</output>
+<aside aria-label="Movimiento táctil"><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></aside>
+<footer><button id="time">Ocaso</button><button id="tour">Recorrido</button><button id="jump">Salto</button><button id="cast">Magia</button><button id="hide">Ocultar interfaz</button></footer>
+</main><script type="module" src="/main.js"></script></body></html>

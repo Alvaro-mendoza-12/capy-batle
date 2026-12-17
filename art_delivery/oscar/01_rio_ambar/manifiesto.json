@@ -1,0 +1,71 @@
+{
+  "id": "oscar_01_rio_ambar",
+  "estado": "maqueta_jugable_web",
+  "escala": {
+    "unidad": "metro",
+    "unidad_simulacion_m": 0.02,
+    "norte": "+Z",
+    "arriba": "+Y"
+  },
+  "piezas": [
+    {
+      "nombre": "Puente sur",
+      "centro_m": [0, 0, -16],
+      "huella_xz_m": [3.56, 3.68],
+      "capa": "tablero y barandillas",
+      "referencia": "SkyRoyale.Bridges; tablero a Y=0"
+    },
+    {
+      "nombre": "Vado este",
+      "centro_m": [4.2, 0, -16],
+      "huella_xz_m": [2, 2.72],
+      "capa": "lecho somero",
+      "referencia": "SkyRoyale.Rivers; 2 m es la franja decorada"
+    },
+    {
+      "nombre": "Arco de ruinas",
+      "centro_m": [-2.9, 0, -23],
+      "huella_xz_m": [2.66, 0.58],
+      "capa": "obstáculo propuesto",
+      "referencia": "Cruzar con huellas de SkyRoyale.Blocks antes de integrar"
+    },
+    {
+      "nombre": "Torre",
+      "centro_m": [4.8, 0, -27],
+      "huella_xz_m": [1.94, 1.94],
+      "capa": "arquitectura propuesta"
+    },
+    {
+      "nombre": "Pluma",
+      "centro_m": [0.43, 0.65, -18.48],
+      "capa": "objeto coleccionable",
+      "referencia": "Posición de ensayo; integrar con SkyRoyale.Drop"
+    }
+  ],
+  "modelos": {
+    "brasa": {"triangulos": 4836, "materiales": 11, "mallas_en_escena": 45, "texturas": 0},
+    "rio_ambar": {"triangulos": 16904, "materiales": 19, "mallas_en_escena": 571, "texturas": 0}
+  },
+  "marcha": {
+    "duracion_s": 0.8,
+    "fps_muestreo": 60,
+    "distancia_ciclo_m": 0.88,
+    "bucle": true,
+    "cuadros_de_contacto": [
+      {"cuadro": 0, "evento": "apoyo diagonal patas 0 y 3"},
+      {"cuadro": 24, "evento": "apoyo diagonal patas 1 y 2"},
+      {"cuadro": 48, "evento": "cierre del bucle"}
+    ]
+  },
+  "recorrido": {
+    "fps": 24,
+    "dimensiones_px": [960, 540],
+    "eventos_por_variante_desde_cero": {
+      "inicio_cruce": 47,
+      "salto": 125,
+      "recogida": 184,
+      "lanzamiento": 237
+    },
+    "inicio_ocaso_en_video": 312
+  }
+}

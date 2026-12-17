@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="690" viewBox="0 0 1000 690" font-family="Segoe UI, sans-serif">
+  <title>Río Ámbar · plano de capas</title>
+  <rect width="1000" height="690" fill="#162b32"/>
+  <text x="42" y="53" fill="#ffe3af" font-size="30">Río Ámbar · puente sur</text>
+  <text x="42" y="81" fill="#b7cbc5" font-size="16">Planta local · +Z al norte · metros de Unity · 20 px/m</text>
+  <g transform="translate(313 -8) scale(20)">
+    <g id="suelo">
+      <rect x="-13" y="6" width="26" height="26" fill="#57754e"/>
+      <path stroke="#a88d62" stroke-width="2.43" d="M0 6V14M0 18V29"/>
+    </g>
+    <g id="rio-y-vado">
+      <rect x="-13" y="14.64" width="26" height="2.72" fill="#43878b"/>
+      <rect x="3.2" y="14.64" width="2" height="2.72" fill="#78b7a8"/>
+      <path d="M-11 15.36h3m.6 1.3h4m10.8-1.35h3m-1 1.42h2" stroke="#bae0d2" stroke-width=".04"/>
+    </g>
+    <g id="puente">
+      <rect x="-1.78" y="14.16" width="3.56" height="3.68" fill="#d8a66e" stroke="#5c4239" stroke-width=".08"/>
+      <path d="M-1.69 14.16v3.68m3.38-3.68v3.68" stroke="#614538" stroke-width=".11"/>
+    </g>
+    <g id="huellas-bloques" stroke="#f9edd6" stroke-width=".07" stroke-dasharray=".17 .1" fill="#263738" fill-opacity=".33">
+      <rect x="-4" y="22" width="2" height="8"/><rect x="2" y="22" width="2" height="8"/>
+      <rect x="-13" y="22" width="3" height="2"/><rect x="10" y="22" width="3" height="2"/>
+    </g>
+    <g id="arquitectura-propuesta" fill="#e4d1a4">
+      <rect x="-4.23" y="22.71" width=".46" height=".58"/><rect x="-2.03" y="22.71" width=".46" height=".58"/>
+      <path d="M-4 23H-1.8" stroke="#e4d1a4" stroke-width=".28" stroke-dasharray=".09 .07"/>
+      <circle cx="4.8" cy="27" r=".92" fill="#55b4b3" stroke="#f2dcad" stroke-width=".1"/>
+    </g>
+    <g id="vegetacion" fill="#2a583f">
+      <circle cx="-3.05" cy="12.4" r="1.45"/><circle cx="5.6" cy="12.1" r="1.28"/>
+      <circle cx="-5.8" cy="20" r="1.10"/><circle cx="-9" cy="25" r="1.42"/>
+      <circle cx="8.5" cy="22" r="1.16"/><circle cx="11" cy="10" r="1.25"/><circle cx="-12" cy="11" r="1.44"/>
+    </g>
+    <g id="recorrido" fill="none" stroke="#ffeead" stroke-width=".10" stroke-dasharray=".24 .16">
+      <path d="M0 11.6V17.2L.43 18.48 .56 22.82"/>
+      <path d="M4.2 12.7v7" stroke="#d5fff3"/>
+    </g>
+    <g id="botin" fill="#ffe36b"><path d="M.43 18.12l.24 .36-.24 .36-.24-.36Z"/></g>
+    <g id="borde-zona" stroke="#fab1dd" stroke-width=".08" stroke-dasharray=".22 .14">
+      <path d="M-13 30.8h26"/>
+    </g>
+    <circle id="brasa" cx="0" cy="11.6" r=".32" fill="#ef7752" stroke="#ffe6b7" stroke-width=".055"/>
+  </g>
+  <g fill="#d7e6dc" font-size="16">
+    <text x="635" y="141" fill="#ffe3af" font-size="22">N ↑</text>
+    <text x="635" y="190">Tablero · 3,56 × 3,68 m</text>
+    <text x="635" y="220">Pivote · (0, 0, −16)</text>
+    <text x="635" y="250">Agua · 2,72 m de ancho</text>
+    <text x="635" y="280">Vado este · X = 4,2 m</text>
+    <text x="635" y="333">Línea amarilla · recorrido de Brasa</text>
+    <text x="635" y="363">Rombo · pluma</text>
+    <text x="635" y="393">Trazo blanco · huellas de Blocks</text>
+    <text x="635" y="423">Trazo rosa · borde visual de zona</text>
+    <text x="635" y="474">Torre, ruinas y vegetación propuestas</text>
+    <text x="635" y="504">Islas fuera del encuadre de planta</text>
+    <text x="635" y="575">5 m</text>
+    <path d="M635 588h100m-100-5v10m100-10v10" stroke="#d7e6dc" fill="none"/>
+  </g>
+</svg>
