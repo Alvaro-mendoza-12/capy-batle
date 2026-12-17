@@ -13,6 +13,7 @@ namespace CapyMergeDefense.Core
         private RectTransform _cupHealth, _cupShield, _cupXp;
         private SkyRoyale _cup;
         internal SkyRoyale CurrentCup => _cup;
+        internal int? PreviewSeed { private get; set; }
         private bool _castSpecial;
         private float _lastHealth, _noticeUntilCup;
         private int _lastFound, _lastLevel, _lastKills;
@@ -109,17 +110,17 @@ namespace CapyMergeDefense.Core
 
         private void CreateCupArena()
         {
-            _cupPanel=Rect("Castillos del cielo",_stage,Vector2.zero,_stage.sizeDelta);
+            _cupPanel=Rect("Castillos del cielo",_stage.parent,Vector2.zero,new Vector2(1920,1080));
             Surface(_cupPanel,FlightInk).raycastTarget=true;
             _view=Rect("Ventana al reino",_cupPanel,Vector2.zero,_stage.sizeDelta).gameObject.AddComponent<RawImage>();
             _look=_view.gameObject.AddComponent<SkyLook>();
             _sky=_cupPanel.gameObject.AddComponent<SkyWorld>();
             _cupHud=Rect("Vuelo",_cupPanel,Vector2.zero,_stage.sizeDelta);
-            var top=HubCard("Marcador",_cupHud,new Vector2(0,861),new Vector2(1032,132),HubCoal,HubAmber);
-            _cupReadout=Label("Supervivientes",top,"",new Vector2(-87,0),new Vector2(830,106),44,Cream,true);
-            MakeButton("Pausa de la copa",top,new Vector2(409,0),new Vector2(167,90),DeepTeal,()=>PauseRoyale(true),out var pause);
+            var top=_topBar=HubCard("Marcador",_cupHud,Vector2.zero,new Vector2(631,88),HubCoal,HubAmber);
+            _cupReadout=Label("Supervivientes",top,"",new Vector2(-65,0),new Vector2(475,62),32,Cream,true);
+            MakeButton("Pausa de la copa",top,new Vector2(245,0),new Vector2(122,69),DeepTeal,()=>PauseRoyale(true),out var pause);
             pause.text="Pausa";
-            var mini=Rect("Radar",_cupHud,new Vector2(389,658),Vector2.one*228);
+            var mini=_miniMap=Rect("Radar",_cupHud,new Vector2(389,658),Vector2.one*228);
             mini.gameObject.AddComponent<RectMask2D>();
             AddArt(mini,FlightArt("Land"),new Color(.61f,.72f,.7f));
             CreateRiver(mini,228);
@@ -145,33 +146,36 @@ namespace CapyMergeDefense.Core
             }
             _radarPin=_dots[0];
             _radarPin.SetAsLastSibling();
-            var bar=HubCard("Estado del mago",_cupHud,new Vector2(-169,700),new Vector2(676,149),HubCoal,HubAmber);
-            _cupLife=Label("Estado",bar,"",new Vector2(0,39),new Vector2(644,50),30,Cream,true);
-            _cupHealth=Gauge(bar,"Salud",new Vector2(0,0),602,17,new Color32(65,222,157,255));
-            _cupShield=Gauge(bar,"Escudo",new Vector2(0,-24),602,11,NovvinAzure);
-            _cupXp=Gauge(bar,"Runas",new Vector2(0,-45),602,11,FlightSun);
-            _region=Label("Zona",_cupHud,"",new Vector2(-162,574),new Vector2(680,82),34,Cream,true);
+            var bar=_heroBar=HubCard("Estado del mago",_cupHud,Vector2.zero,new Vector2(582,108),HubCoal,HubAmber);
+            _cupLife=Label("Estado",bar,"",new Vector2(0,28),new Vector2(552,40),26,Cream,true);
+            _cupHealth=Gauge(bar,"Salud",new Vector2(0,-2),522,14,new Color32(65,222,157,255));
+            _cupShield=Gauge(bar,"Escudo",new Vector2(0,-20),522,9,NovvinAzure);
+            _cupXp=Gauge(bar,"Runas",new Vector2(0,-35),522,7,FlightSun);
+            _region=Label("Zona",_cupHud,"",new Vector2(-162,574),new Vector2(300,67),29,Cream,true);
             AddLabelOutline(_region,FlightInk,3);
-            _cupNotice=Label("Avisos",_cupHud,"",new Vector2(0,486),new Vector2(962,85),41,FlightSun,true);
+            _cupNotice=Label("Avisos",_cupHud,"",new Vector2(0,486),new Vector2(680,69),31,FlightSun,true);
             AddLabelOutline(_cupNotice,FlightInk,3);
             _walkStick=CreateStick("MOVER",new Vector2(-346,-729),NovvinAqua);
             _castStick=CreateStick("MAGIA",new Vector2(346,-729),FlightSun);
-            MakeButton("Talento de la copa",_cupHud,new Vector2(0,-765),new Vector2(332,136),Clay,()=>_castSpecial=true,out _cupSkill);
-            MakeButton("Saltar en la copa",_cupHud,new Vector2(404,-421),new Vector2(194,104),DeepTeal,()=>_cup?.Jump(),out _jumpLabel);
-            MakeButton("Gesto",_cupHud,new Vector2(-407,-421),new Vector2(183,94),DeepTeal,()=>_sky.Salute(),out var gesture);
-            gesture.text="Saludar";
-            _focusLabel=Label("Foco equipado",_cupHud,"",new Vector2(0,-625),new Vector2(362,64),39,FlightSun,true);
+            _talentKey=(RectTransform)MakeButton("Talento de la copa",_cupHud,Vector2.zero,new Vector2(208,86),Clay,()=>_castSpecial=true,out _cupSkill).transform;
+            _jumpKey=(RectTransform)MakeButton("Saltar en la copa",_cupHud,Vector2.zero,new Vector2(152,86),DeepTeal,()=>_cup?.Jump(),out _jumpLabel).transform;
+            _poseKey=(RectTransform)MakeButton("Gesto",_cupHud,Vector2.zero,new Vector2(161,86),DeepTeal,()=>_sky.Salute(),out var gesture).transform;
+            gesture.text=Application.isMobilePlatform?"Saludar":"G   Saludar";
+            gesture.fontSize=gesture.resizeTextMaxSize=26;
+            _jumpLabel.fontSize=_jumpLabel.resizeTextMaxSize=29;
+            _cupSkill.fontSize=_cupSkill.resizeTextMaxSize=32;
+            _focusLabel=Label("Foco equipado",_cupHud,"",new Vector2(0,-625),new Vector2(270,61),31,FlightSun,true);
             AddLabelOutline(_focusLabel,FlightInk,3);
-            var reticle=Label("Mira",_cupHud,"+",new Vector2(-49,59),new Vector2(80,80),50,Cream,true);
+            var reticle=Label("Mira",_cupHud,"+",new Vector2(-37,32),new Vector2(67,67),39,Cream,true);
             AddLabelOutline(reticle,FlightInk,2);
             _cupPause=CupDialog("Pausa de vuelo","Partida en pausa","Continuar",()=>PauseRoyale(false),out _,out var tip);
             tip.text="Arrastra para girar. WASD mueve, F apunta y dispara, Espacio salta, E activa el talento y G saluda.";
-            _cupEnd=CupDialog("Fin de la copa","","Otra partida",()=>{ _cupPanel.gameObject.SetActive(false); OpenRoyale(); },out _cupFinish,out _cupStats);
+            _cupEnd=CupDialog("Fin de la copa","","Otra partida",()=>{ LeaveLandscape(); _cupPanel.gameObject.SetActive(false); OpenRoyale(); },out _cupFinish,out _cupStats);
         }
 
         private RectTransform CupDialog(string id,string header,string action,UnityEngine.Events.UnityAction accept,out Text title,out Text detail)
         {
-            var panel=Rect(id,_cupPanel,Vector2.zero,_stage.sizeDelta);
+            var panel=Rect(id,_cupPanel,Vector2.zero,new Vector2(4200,1080));
             AddPortraitShade(panel,new Color(.03f,.09f,.16f,.77f));
             var body=HubCard("Bitácora",panel,Vector2.zero,new Vector2(928,724),HubCoal,HubAmber);
             FlightIcon(body,0,new Vector2(0,233),216);
@@ -190,12 +194,13 @@ namespace CapyMergeDefense.Core
             if (!_cupPicker.gameObject.activeSelf) return;
             if (_cupPanel == null) CreateCupArena();
             _cupPicker.gameObject.SetActive(false);
+            EnterLandscape();
             _cupPanel.gameObject.SetActive(true);
             _cupPanel.SetAsLastSibling();
             _cupPause.gameObject.SetActive(false);
             _cupEnd.gameObject.SetActive(false);
             _cupHud.gameObject.SetActive(true);
-            _cup = new SkyRoyale(System.Environment.TickCount, role);
+            _cup = new SkyRoyale(PreviewSeed ?? System.Environment.TickCount, role);
             _lastHealth = 100;
             _lastKills = _lastFound = 0;
             _lastLevel = 1;
@@ -205,6 +210,7 @@ namespace CapyMergeDefense.Core
             _audioManager?.SetMusic(MusicTrack.Battle);
             _lastFocus=0;
             _sky.StartRound(_view,_cup);
+            LayoutSky();
             DrawRoyale();
         }
 
@@ -219,6 +225,7 @@ namespace CapyMergeDefense.Core
 
         private void CloseRoyale()
         {
+            LeaveLandscape();
             if (_cupPanel!=null) _cupPanel.gameObject.SetActive(false);
             _cupPicker.gameObject.SetActive(false);
             _cup=null;
@@ -235,6 +242,7 @@ namespace CapyMergeDefense.Core
                 if (Input.GetKeyDown(KeyCode.Escape)) CloseRoyale();
                 return;
             }
+            LayoutSky();
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (_cup.Finished) CloseRoyale();
@@ -311,7 +319,7 @@ namespace CapyMergeDefense.Core
             var hero=_cup.Fighters[0];
             _sky.Present();
             _focusLabel.text=SkyRoyale.FocusName(hero.Focus);
-            _jumpLabel.text=hero.JumpCooldown>.01f?$"{hero.JumpCooldown:0.0} s":"Saltar";
+            _jumpLabel.text=hero.JumpCooldown>.01f?$"{hero.JumpCooldown:0.0} s":Application.isMobilePlatform?"Saltar":"Espacio";
             _region.text=SkyRoyale.Region(hero.Pos)+(hero.Feather>0?$"    /    Pluma   {Mathf.CeilToInt(hero.Feather)} s":SkyRoyale.InWater(hero.Pos)?"    /    Corriente lenta":"");
             const float radar=228/(SkyRoyale.MapHalf*2);
             _radarZone.rectTransform.anchoredPosition=_cup.Center*radar;
@@ -337,7 +345,7 @@ namespace CapyMergeDefense.Core
             int sec=Mathf.CeilToInt(_cup.TimeLeft);
             _cupReadout.text=$"{_cup.Remaining} en pie     /     {hero.Kills} bajas     /     {sec/60}:{sec%60:00}";
             _cupLife.text=$"{MagicNames[hero.Class]}  Nv. {hero.Level}    ·    Vida {Mathf.CeilToInt(Mathf.Max(0,hero.Hp))}    ·    Escudo {Mathf.CeilToInt(hero.Shield)}";
-            _cupSkill.text=MagicSkills[hero.Class]+(hero.SkillCooldown>0?$"  {Mathf.CeilToInt(hero.SkillCooldown)} s":"");
+            _cupSkill.text=(Application.isMobilePlatform?"":"E   ")+MagicSkills[hero.Class]+(hero.SkillCooldown>0?$"  {Mathf.CeilToInt(hero.SkillCooldown)} s":"");
             if((_cup.Center-hero.Pos).magnitude>_cup.Radius)
             {
                 _cupNotice.text="¡Vuelve al círculo del minimapa!";

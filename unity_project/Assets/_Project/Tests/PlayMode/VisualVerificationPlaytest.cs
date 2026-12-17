@@ -674,7 +674,19 @@ namespace CapyMergeDefense.Tests.PlayMode
                         Press(root,"Cerrar resultado");
                         Press(root,"Iniciar partida");
                     }
-                    if(f==411) Press(root,"Jugar con Escarcha");
+                    if(f==411)
+                    {
+                        cam.targetTexture=null;
+                        target.Release();
+                        Object.DestroyImmediate(target);
+                        Object.DestroyImmediate(frame);
+                        target=new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32);
+                        cam.targetTexture=target;
+                        frame=new Texture2D(1280,720,TextureFormat.RGB24,false);
+                        Canvas.ForceUpdateCanvases();
+                        game.PreviewSeed=0;
+                        Press(root,"Jugar con Escarcha");
+                    }
                     if(f>=412)
                     {
                         var cup = game.CurrentCup;
@@ -682,7 +694,9 @@ namespace CapyMergeDefense.Tests.PlayMode
                         if (f==458 || f==568) Press(root,"Saltar en la copa");
                         if (f==521) Press(root,"Gesto");
                         if (f>596 && f<680) root.GetComponentInChildren<SkyWorld>().Orbit(1.1f,0);
-                        Vector2 drive = f<468 ? (cup.Loot[0].Pos-me.Pos).normalized : (cup.Center-me.Pos).normalized;
+                        var targetPos = f<451 ? cup.Loot[0].Pos : me.Pos.y>1420 ? new Vector2(-1300,1340)
+                            : me.Pos.y>640 ? new Vector2(-1300,590) : cup.Center;
+                        Vector2 drive=(targetPos-me.Pos).normalized;
                         game.AdvanceCup(.025f,drive,Vector2.zero,true,f==502);
                     }
                     yield return null;
@@ -690,7 +704,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                     cam.Render();
                     var prev = RenderTexture.active;
                     RenderTexture.active = target;
-                    frame.ReadPixels(new Rect(0,0,540,960),0,0);
+                    frame.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
                     RenderTexture.active = prev;
                     File.WriteAllBytes(Path.Combine(dir,$"frame{f:D4}.jpg"),frame.EncodeToJPG(94));
                 }

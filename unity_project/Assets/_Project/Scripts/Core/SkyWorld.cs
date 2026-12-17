@@ -15,6 +15,19 @@ namespace CapyMergeDefense.Core
         private static readonly Dictionary<(Color,int),Material> Paints = new();
         private static int _users;
         private Camera _lens;
+        private RawImage _display;
+        internal void Resize(float aspect)
+        {
+            if(_lens==null) return;
+            int h=Mathf.Clamp(Mathf.Min(Screen.width,Screen.height),720,1080);
+            int w=Mathf.RoundToInt(h*aspect);
+            if(_image!=null && _image.width==w && _image.height==h) return;
+            if(_image!=null) { _lens.targetTexture=null; _image.Release(); Destroy(_image); }
+            _image=new RenderTexture(w,h,24){name="Castillos en tercera persona",antiAliasing=2};
+            _image.Create();
+            _lens.targetTexture=_image;
+            _display.texture=_image;
+        }
         private RenderTexture _image;
         private Transform _scene, _edge, _crew;
         private SkyRoyale _match;
@@ -81,7 +94,7 @@ namespace CapyMergeDefense.Core
         }
         private static Vector3 World(Vector2 pos,float height=0) =>
             new Vector3(pos.x*Scale,Elevation(pos.y*Scale)+height,pos.y*Scale);
-        private Mesh _land;
+        private Mesh _land, _meadow;
         private void Hills(Material grass)
         {
             const int n=240;
@@ -126,13 +139,10 @@ namespace CapyMergeDefense.Core
             _lens.nearClipPlane=.07f;
             _lens.farClipPlane=215;
             _lens.depth=-55;
-            _lens.fieldOfView=66;
+            _lens.fieldOfView=58;
             _lens.allowHDR=false;
-            int unit=Mathf.Clamp(Mathf.CeilToInt(Screen.height/16f),60,100);
-            _image=new RenderTexture(9*unit,16*unit,24){name="Castillos en tercera persona",antiAliasing=2};
-            _image.Create();
-            _lens.targetTexture=_image;
-            display.texture=_image;
+            _display=display;
+            Resize(16f/9);
             var sky=Part(_scene,PrimitiveType.Sphere,"Bóveda",Vector3.zero,Vector3.one*274,Color.white);
             sky.GetComponent<Renderer>().sharedMaterial=Tint(Color.white,4);
             var grass=Tint(Color.white,3);
@@ -141,9 +151,10 @@ namespace CapyMergeDefense.Core
             foreach(var r in SkyRoyale.Rivers)
                 Ground("Agua",World(r.center,.013f),r.width*Scale,r.height*Scale,Tint(Color.white,2));
             SkyArchitecture.Build(_scene,game);
-            var shade=Veil(new Color(.11f,.085f,.14f,.58f));
+            _meadow=SkyMeadow.Plant(_scene,game,Tint(Color.white,6));
+            var shade=Veil(new Color(.11f,.13f,.23f,.73f));
             foreach(var b in game.Blocks)
-                Ground("Sombra de la fortaleza",World(b.Pos,.018f)+new Vector3(.38f,0,.41f),b.Size.x*.033f+1,b.Size.y*.033f+1,shade);
+                Ground("Sombra de la fortaleza",World(b.Pos,.018f)+new Vector3(.38f,0,.41f),b.Size.x*.041f+1,b.Size.y*.041f+1,shade);
             for(int i=0;i<_shadows.Length;i++) _shadows[i]=Ground("Sombra del mago",Vector3.zero,1.65f,1.1f,shade);
             _edge=Part(_scene,PrimitiveType.Cylinder,"Tempestad",Vector3.zero,Vector3.one,Color.white);
             _edge.GetComponent<Renderer>().sharedMaterial=Veil(new Color(.53f,.18f,.87f,.45f),true);
@@ -236,8 +247,8 @@ namespace CapyMergeDefense.Core
         {
             var me=_match.Fighters[0];
             float t=_match.Elapsed;
-            Vector3 eye=World(me.Pos,2.72f+.75f*me.Height*Scale);
-            _lens.transform.localPosition=eye-World(Forward)*253;
+            Vector3 eye=World(me.Pos,2.96f+.75f*me.Height*Scale);
+            _lens.transform.localPosition=eye-World(Forward)*294;
             _lens.transform.localRotation=Quaternion.Euler(_pitch,_yaw,0);
             _lens.transform.localPosition+=_lens.transform.right*.52f+Vector3.up*(_pitch-11)*.084f;
             Shader.SetGlobalFloat("_SkyTime",t);
@@ -264,8 +275,8 @@ namespace CapyMergeDefense.Core
         internal bool Project(Vector2 pos,out Vector2 label)
         {
             var at=_lens.WorldToViewportPoint(_scene.position+World(pos,2.12f));
-            label=new Vector2((at.x-.5f)*1080,(at.y-.5f)*1920);
-            if(at.z<1 || at.z>21 || Mathf.Abs(label.x)>485 || Mathf.Abs(label.y)>508) return false;
+            label=new Vector2((at.x-.5f)*1080*_image.width/_image.height,(at.y-.5f)*1080);
+            if(at.z<1 || at.z>21 || Mathf.Abs(label.x)>510*_image.width/_image.height || Mathf.Abs(label.y)>415) return false;
             var from=_match.Fighters[0].Pos;
             return !_match.Occluded(from,pos);
         }
@@ -277,6 +288,7 @@ namespace CapyMergeDefense.Core
             _image.Release();
             Destroy(_image);
             Destroy(_land);
+            Destroy(_meadow);
             if(_scene!=null) Destroy(_scene.gameObject);
             foreach(var m in _local) Destroy(m);
             if(--_users==0)

@@ -2036,6 +2036,7 @@ namespace CapyMergeDefense.Tests.PlayMode
             Assert.AreEqual(index,cup.Fighters[0].Class);
             var viewport=_root.GetComponentsInChildren<RawImage>().Single(x=>x.name=="Ventana al reino");
             Assert.IsInstanceOf<RenderTexture>(viewport.texture);
+            Assert.Greater(viewport.texture.width,viewport.texture.height);
             var world=_root.GetComponentInChildren<SkyWorld>();
             Vector2 start=world.Forward;
             world.Orbit(90,0);

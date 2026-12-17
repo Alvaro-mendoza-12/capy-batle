@@ -130,6 +130,19 @@ namespace CapyMergeDefense.Core
             Shape(crest, Crystal, "Este", Gold, 0, 0, 0, .096f, .245f, .048f)
                 .localRotation = Quaternion.Euler(0, 0, 90);
             Shape(crest, Crystal, "Núcleo", jewel, 0, 0, -.026f, .081f, .124f, .045f);
+            // The small travel pack, flask and braided hem are visible over the shoulder.
+            var pouch=Joint(_cape,"Bandolera",-.233f,-.254f,-.322f);
+            pouch.localRotation=Quaternion.Euler(19,-16,-10);
+            Oval(pouch,"Bolso",Leather,0,0,0,.244f,.23f,.127f);
+            Oval(pouch,"Solapa",new Color32(189,93,42,255),0,.055f,-.031f,.232f,.134f,.11f);
+            Oval(pouch,"Hebilla",Gold,0,.012f,-.09f,.053f,.054f,.013f);
+            Oval(pouch,"Frasco",jewel,.097f,.082f,-.063f,.104f,.121f,.086f);
+            Oval(pouch,"Tapón",Gold,.097f,.146f,-.065f,.071f,.045f,.061f);
+            for(int j=0;j<7;j++)
+            {
+                float phi=(j-3)*.338f;
+                Shape(_cape,Crystal,"Bordado",Gold,Mathf.Sin(phi)*.325f,-.336f,-.318f-.132f*Mathf.Cos(phi),.026f,.045f,.026f);
+            }
             if (fox)
             {
                 _tail = Joint(_body, "Cola del zorro", .125f, -.033f, -.215f);
@@ -154,7 +167,7 @@ namespace CapyMergeDefense.Core
                     .localRotation = Quaternion.Euler(0, s * 39, 0);
                 Oval(_head, "Sonrisa", Ink, s * .032f, -.145f, .405f, .074f, .018f, .014f)
                     .localRotation = Quaternion.Euler(0, 0, s * 13);
-                _ears[i] = Joint(_head, "Oreja", s * .255f, .125f, .132f);
+                _ears[i] = Joint(_head, "Oreja", s * .328f, .118f, .055f);
                 if (fox)
                 {
                     Shape(_ears[i], Point, "Punta", fur, 0, 0, 0, .223f, .344f, .183f);
@@ -162,7 +175,7 @@ namespace CapyMergeDefense.Core
                 }
                 else
                 {
-                    Oval(_ears[i], "Oreja redonda", fur, 0, .046f, 0, .152f, .187f, .097f);
+                    Oval(_ears[i], "Oreja redonda", fur, 0, .046f, 0, .20f, .214f, .122f);
                     Oval(_ears[i], "Interior", Leather, 0, .049f, .034f, .096f, .121f, .047f);
                 }
                 _hips[i] = Joint(parent, "Pierna", s * .135f, .298f, 0);
@@ -184,6 +197,13 @@ namespace CapyMergeDefense.Core
             Oval(_hat, "Galón", Gold, 0, .074f, 0, .663f, .04f, .663f);
             Shape(_hat, Crystal, "Insignia", Gold, 0, .122f, .323f, .159f, .192f, .076f);
             Shape(_hat, Crystal, "Gema", jewel, 0, .126f, .352f, .105f, .134f, .049f);
+            for(int k=0;k<8;k++)
+            {
+                float a=k*.7854f;
+                Shape(_hat,Crystal,"Luz del viajero",k%2==0 ? Gold : Light,Mathf.Sin(a)*.316f,.112f,Mathf.Cos(a)*.316f,.039f,.057f,.042f);
+            }
+            Shape(_hat,Crystal,"Pluma",jewel,.256f,.239f,-.187f,.074f,.333f,.034f).localRotation=Quaternion.Euler(0,0,-32);
+            Shape(_hat,Crystal,"Pluma corta",Gold,.299f,.187f,-.184f,.061f,.216f,.041f).localRotation=Quaternion.Euler(0,0,-55);
             _charm = Joint(_hat, "Colgante", -.316f, .422f, -.162f);
             Oval(_charm, "Cordón", Gold, 0, -.067f, 0, .014f, .158f, .014f);
             Shape(_charm, Crystal, "Amuleto", Gold, 0, -.173f, 0, .094f, .166f, .094f);
