@@ -18,6 +18,16 @@ La primera comprobación es el [plano real de la arena](CASTILLOS.svg). La meta 
 
 El primer lote se acepta con una vuelta de cámara, diez segundos cruzando, un salto, una recogida y un lanzamiento vistos en tiempo real. Incluye un plano cercano del rostro y la misma prueba con controles táctiles. Cada clip debe conservar la identidad del capibara y la continuidad al cambiar de acción.
 
+## Imágenes de partida para comparar el primer lote
+
+Fotogramas registrados en Unity a 1280 × 720 con el mago de Escarcha. Estas vistas muestran el punto de partida para los diseños. El terreno, los árboles y los cofres usan todavía representaciones simplificadas. Guarda la misma distancia de cámara en las capturas de comparación. La prueba automatizada usa la semilla 0.
+
+| Vista del jugador | Gesto y silueta | Puente y botín |
+| --- | --- | --- |
+| ![El mago ante la terraza](Castillos-Atalaya.jpg) | ![Giro de Escarcha](Castillos-Escarcha.jpg) | ![Río con cofre](Castillos-Rio.jpg) |
+
+En la primera revisión corrige la repetición de las copas y la pérdida de relieve lejano. Sustituye las formas de prueba del botín por objetos reconocibles desde el movimiento. Para la figura de Escarcha, comprueba a tamaño de pantalla la relación entre hocico, ojos y orejas y marca los pliegues de la capa donde se doblan los hombros. Añade al recorrido una captura con luz de ocaso.
+
 ## Lenguaje visual
 
 Toma [el bazar](../unity_project/Assets/_Project/Resources/Flight/Bazaar.png) y [el puerto](../unity_project/Assets/_Project/Resources/Flight/Port.png) como referencia local de luz y materiales. La fantasía es recorrer un reino suspendido entre nubes. Usa piedra marfil con juntas pintadas, cúpulas turquesa, latón envejecido, maderas cálidas, toldos de lona naranja, banderines cosidos y jardines que trepan por los arcos. Reserva el detalle fino para puntos de interés. En los caminos, baja el contraste del suelo para distinguir a los animales y el botín de un vistazo.
