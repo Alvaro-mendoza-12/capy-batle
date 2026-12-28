@@ -8,6 +8,25 @@ using UnityEngine;
 
 namespace CapyMergeDefense.EditorTools
 {
+#if UNITY_ANDROID
+    // Unity's mainTemplate.gradle configures unityLibrary. The application
+    // module performs the final JNI merge, including transitive AARs.
+    public sealed class AlisiosLauncher : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder => 100;
+
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            string launcher = Path.GetFullPath(Path.Combine(path, "..", "launcher", "build.gradle"));
+            const string rule = "android { packaging { jniLibs.pickFirsts.add('**/libc++_shared.so') } }";
+            if (!File.Exists(launcher))
+                throw new BuildFailedException("No se encontró el módulo launcher para Android.");
+            if (!File.ReadAllText(launcher).Contains(rule))
+                File.AppendAllText(launcher, Environment.NewLine + rule + Environment.NewLine);
+        }
+    }
+#endif
+
     // Stage outside Assets to avoid Unity re-importing GLB, GDScript or WAV files.
     public sealed class AlisiosBuild : BuildPlayerProcessor, IPostprocessBuildWithReport
     {

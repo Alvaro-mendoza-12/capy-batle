@@ -38,7 +38,9 @@ android {
         abortOnError false
     }
 
-    packagingOptions { jniLibs.pickFirsts += ['**/libc++_shared.so'] }
+    // Use the newer C++ runtime shipped by Godot's AAR (r28) for both engines.
+    // This excludes only unityLibrary's own copy (Unity 6000.3, NDK r27c).
+    packaging { jniLibs.excludes.add('**/libc++_shared.so') }
 
     androidResources {
         noCompress = **BUILTIN_NOCOMPRESS** + unityStreamingAssets.tokenize(', ')

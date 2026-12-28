@@ -95,6 +95,9 @@ namespace CapyMergeDefense.EditorTools
         {
             using var apk = ZipFile.OpenRead(output);
             string prefix = output.EndsWith(".aab",StringComparison.OrdinalIgnoreCase) ? "base/" : "";
+            string shared = prefix + "lib/arm64-v8a/libc++_shared.so";
+            if (apk.Entries.Count(e => e.FullName == shared && e.Length > 0) != 1)
+                throw new BuildFailedException("El paquete ARM64 debe incluir una sola biblioteca C++ compartida.");
             foreach (var path in new[] { "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libil2cpp.so",
                          "lib/arm64-v8a/libgodot_android.so", "assets/Alisios.zip", "assets/Godot.txt", "assets/Godot-terceros.txt" })
             {
