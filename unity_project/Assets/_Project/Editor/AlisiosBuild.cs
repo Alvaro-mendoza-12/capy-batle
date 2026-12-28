@@ -67,7 +67,7 @@ namespace CapyMergeDefense.EditorTools
                 string name=f.Substring(source.Length+1).Replace('\\','/');
                 if(name.StartsWith(".") || name.Contains("/.") || name.EndsWith(".uid") ||
                    name.EndsWith(".import") || name.EndsWith(".tmp")) continue;
-                var entry=zip.CreateEntry(name,CompressionLevel.Optimal);
+                var entry=zip.CreateEntry(name,System.IO.Compression.CompressionLevel.Optimal);
                 using var output=entry.Open();
                 using var input=File.OpenRead(f);
                 input.CopyTo(output);
