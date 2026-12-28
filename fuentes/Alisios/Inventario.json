@@ -1,0 +1,234 @@
+[
+  {
+    "archivo": "fuentes/Alisios/Variantes/horizontes/salida/Alisios_Villas.blend",
+    "bytes": 53475966,
+    "sha256": "2695b6f203f30d5b8e61e7162046c3929ef29b5bb4d0672d96ee0dae00ac1e01",
+    "objetos": 2477,
+    "acciones": 281,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/master/Alisios.blend",
+    "bytes": 67737564,
+    "sha256": "e30427f8e663cf7505c66ffa4a040006470c72603bf66cd944fb8e717e7fe243",
+    "objetos": 1336,
+    "acciones": 319,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/paseA/Alisios.blend",
+    "bytes": 67776609,
+    "sha256": "944aa275ead4e05f989c0a949535ee2e9b400fc5243f2bbaaaf966c31e39e647",
+    "objetos": 1336,
+    "acciones": 319,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/prepack.blend",
+    "bytes": 12103929,
+    "sha256": "787c7efa02e7b0eede574792c89251284bfd783652bb92649e965c8e64a09ae0",
+    "objetos": 2152,
+    "acciones": 1848,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/reproduce/Tempestad.blend",
+    "bytes": 12105580,
+    "sha256": "7f82b5974b45ca658febdd84d58df2096c03809ccf1aaf67b9c54a91c0e37d43",
+    "objetos": 2152,
+    "acciones": 1848,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/v0/Aurora.blend",
+    "bytes": 37222377,
+    "sha256": "eea030db5dcd0d445e393f7ab2d61c2d1ee5e34f8031e95cf8d977d4c3e35c97",
+    "objetos": 4137,
+    "acciones": 1902,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/v0/ensayo.blend",
+    "bytes": 37137481,
+    "sha256": "462bfbaa98cf67438d4de61fd3958e958da0c6fbcbd3de3b3ffdc2e6c5db9989",
+    "objetos": 4137,
+    "acciones": 1902,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Variantes/work/v1/Aurora.blend",
+    "bytes": 37133774,
+    "sha256": "aec4698f9986801b52281f8bb480d0c92f1c73f98b229f5e37a1f54473e20333",
+    "objetos": 4137,
+    "acciones": 1902,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Cenit.blend",
+    "bytes": 334901916,
+    "sha256": "46f9d2f220221cf7615ed5e04aace8d7cc8b2d072918fb110da421b6743addf5",
+    "objetos": 899,
+    "acciones": 532,
+    "escenas": 7
+  },
+  {
+    "archivo": "fuentes/Alisios/Titanes.blend",
+    "bytes": 270330041,
+    "sha256": "4eeade7991e6324bcf1abba503af56321ccdba23f9b8b13f529a73e3fb82903f",
+    "objetos": 899,
+    "acciones": 532,
+    "escenas": 7
+  },
+  {
+    "archivo": "fuentes/Alisios/Lila_Corona.blend",
+    "bytes": 33957807,
+    "sha256": "dbf7b321f009875ba6006e5481293015f55c46191cf52bbb8b38719be64860cc",
+    "objetos": 126,
+    "acciones": 76,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Nova_Estudio.blend",
+    "bytes": 260229746,
+    "sha256": "1ea94d481461e604e09a1fcc2d2dee52998a2684bc9abccdb8b9f5183d1dded5",
+    "objetos": 1748,
+    "acciones": 988,
+    "escenas": 9
+  },
+  {
+    "archivo": "fuentes/Alisios/Prisma_Estudio.blend",
+    "bytes": 209960767,
+    "sha256": "ecdf416f390ce8929f456f25fbc801a06c5b64156a9967b812af757d78122f5f",
+    "objetos": 1748,
+    "acciones": 981,
+    "escenas": 9
+  },
+  {
+    "archivo": "fuentes/Alisios/Aurora_Estudio.blend",
+    "bytes": 178773438,
+    "sha256": "e5cf932efb46fb317b68469a1e656310eb3a81914de5a06b6009cf3452273156",
+    "objetos": 1587,
+    "acciones": 803,
+    "escenas": 9
+  },
+  {
+    "archivo": "fuentes/Alisios/Pulso_Estudio.blend",
+    "bytes": 167640379,
+    "sha256": "8be7eaf35af70d6de32f16b83f2c21d6b2a093e8df2af46f8b2ac210ef540bfd",
+    "objetos": 1205,
+    "acciones": 788,
+    "escenas": 8
+  },
+  {
+    "archivo": "fuentes/Alisios/Impulso.blend",
+    "bytes": 159944212,
+    "sha256": "09bed7e2e22bc2a805a4283262a3820036c91f0cb6dde14a1c6a3e2ea33bd0bb",
+    "objetos": 474,
+    "acciones": 427,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Doble.blend",
+    "bytes": 159297951,
+    "sha256": "80e37c4aeecffa3100b476495eb6b8d1a486ed758cba34fcb1bbf55b19acdcd0",
+    "objetos": 474,
+    "acciones": 427,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Rafaga.blend",
+    "bytes": 107095116,
+    "sha256": "8c717760a2632cf9f4299f5e4456c9addadbcbda41884e801c4455f00ed4810e",
+    "objetos": 376,
+    "acciones": 189,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Marea.blend",
+    "bytes": 105002452,
+    "sha256": "1957cb2ca556b6c3558efd0029f218b1352a43c0d6f694d9878a5751a87eeeda",
+    "objetos": 362,
+    "acciones": 189,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Tormenta.blend",
+    "bytes": 84259197,
+    "sha256": "01d7f957f4c1e2446008ee377bdb2816f84be6c177c834afc27102f3aa53f389",
+    "objetos": 713,
+    "acciones": 131,
+    "escenas": 5
+  },
+  {
+    "archivo": "fuentes/Alisios/Vanguardia.blend",
+    "bytes": 73851636,
+    "sha256": "4b1bb4d304023a4ba01ac90fffd2efe5c53dad8046a023692ac713f68fe76b51",
+    "objetos": 313,
+    "acciones": 70,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Cuadrilla.blend",
+    "bytes": 3247422,
+    "sha256": "c01c553cbc62ef05bea966fe534a5e0f969566b25a93b8cf2ef97caf23cfc612",
+    "objetos": 187,
+    "acciones": 28,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Horizontes.blend",
+    "bytes": 53500709,
+    "sha256": "2f3adac495460d2cbae6962f9227ca978e02cf6a447e45d058af52b33f7e0434",
+    "objetos": 2477,
+    "acciones": 281,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Alisios_Villas.blend",
+    "bytes": 50025617,
+    "sha256": "1d47c22df210b4da910c9181eeae7d26e10e7ef783061bb2c2f50f29f20faded",
+    "objetos": 2131,
+    "acciones": 280,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Guardiana.blend",
+    "bytes": 1364043,
+    "sha256": "dcbfd1ec37bac53dcbc957cc8b3411f910fffce858d5cd7257647fdff01db2f9",
+    "objetos": 257,
+    "acciones": 37,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Alisios.blend",
+    "bytes": 67726495,
+    "sha256": "66a8ab1c9a16fdb543bd689865038430cd27d71a4d33d5785f163f9991e39c14",
+    "objetos": 1336,
+    "acciones": 319,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Aurora.blend",
+    "bytes": 37137520,
+    "sha256": "eb9ca56f3f2a8e338a4ebde1962ca2e8647b76066f17ea31d0659d65a53f1186",
+    "objetos": 4137,
+    "acciones": 1902,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/Tempestad.blend",
+    "bytes": 12080861,
+    "sha256": "3aa0cd07f04c41cd6ece60d3904ced44f25a970f1bade52cc56cb01886b9f57f",
+    "objetos": 2152,
+    "acciones": 1848,
+    "escenas": 1
+  },
+  {
+    "archivo": "fuentes/Alisios/AlaAzul.blend",
+    "bytes": 5955131,
+    "sha256": "9f1de70a29fc621797e8de3e665d5ef3d3f2c45a4755f6777b3b2ff45c111f06",
+    "objetos": 604,
+    "acciones": 347,
+    "escenas": 1
+  }
+]

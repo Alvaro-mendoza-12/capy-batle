@@ -1,0 +1,170 @@
+[
+  {
+    "file": "Alisios_Villas.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Alisios · Horizontes"
+    ],
+    "objects": 2477,
+    "meshes": 448,
+    "armatures": 0,
+    "actions": 281,
+    "libs": 0,
+    "images": 1,
+    "packed": 1,
+    "rel": "horizontes/salida/Alisios_Villas.blend",
+    "sha256": "2695b6f203f30d5b8e61e7162046c3929ef29b5bb4d0672d96ee0dae00ac1e01",
+    "bytes": 53475966
+  },
+  {
+    "file": "Alisios.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Isla de los Alisios"
+    ],
+    "objects": 1336,
+    "meshes": 699,
+    "armatures": 0,
+    "actions": 319,
+    "libs": 0,
+    "images": 1,
+    "packed": 1,
+    "rel": "work/master/Alisios.blend",
+    "sha256": "e30427f8e663cf7505c66ffa4a040006470c72603bf66cd944fb8e717e7fe243",
+    "bytes": 67737564
+  },
+  {
+    "file": "Alisios.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Isla de los Alisios"
+    ],
+    "objects": 1336,
+    "meshes": 699,
+    "armatures": 0,
+    "actions": 319,
+    "libs": 0,
+    "images": 1,
+    "packed": 1,
+    "rel": "work/paseA/Alisios.blend",
+    "sha256": "944aa275ead4e05f989c0a949535ee2e9b400fc5243f2bbaaaf966c31e39e647",
+    "bytes": 67776609
+  },
+  {
+    "file": "prepack.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Ala Azul  |  El Paso de los Astros"
+    ],
+    "objects": 2152,
+    "meshes": 2071,
+    "armatures": 0,
+    "actions": 1848,
+    "libs": 0,
+    "images": 0,
+    "packed": 0,
+    "rel": "work/prepack.blend",
+    "sha256": "787c7efa02e7b0eede574792c89251284bfd783652bb92649e965c8e64a09ae0",
+    "bytes": 12103929
+  },
+  {
+    "file": "Tempestad.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Ala Azul  |  El Paso de los Astros"
+    ],
+    "objects": 2152,
+    "meshes": 2071,
+    "armatures": 0,
+    "actions": 1848,
+    "libs": 0,
+    "images": 0,
+    "packed": 0,
+    "rel": "work/reproduce/Tempestad.blend",
+    "sha256": "7f82b5974b45ca658febdd84d58df2096c03809ccf1aaf67b9c54a91c0e37d43",
+    "bytes": 12105580
+  },
+  {
+    "file": "Aurora.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Ala Azul  |  Valle de la Aurora"
+    ],
+    "objects": 4137,
+    "meshes": 2138,
+    "armatures": 0,
+    "actions": 1902,
+    "libs": 0,
+    "images": 2,
+    "packed": 2,
+    "rel": "work/v0/Aurora.blend",
+    "sha256": "eea030db5dcd0d445e393f7ab2d61c2d1ee5e34f8031e95cf8d977d4c3e35c97",
+    "bytes": 37222377
+  },
+  {
+    "file": "ensayo.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Ala Azul  |  Valle de la Aurora"
+    ],
+    "objects": 4137,
+    "meshes": 2138,
+    "armatures": 0,
+    "actions": 1902,
+    "libs": 0,
+    "images": 2,
+    "packed": 2,
+    "rel": "work/v0/ensayo.blend",
+    "sha256": "462bfbaa98cf67438d4de61fd3958e958da0c6fbcbd3de3b3ffdc2e6c5db9989",
+    "bytes": 37137481
+  },
+  {
+    "file": "Aurora.blend",
+    "version": [
+      4,
+      3,
+      34
+    ],
+    "scenes": [
+      "Ala Azul  |  Valle de la Aurora"
+    ],
+    "objects": 4137,
+    "meshes": 2138,
+    "armatures": 0,
+    "actions": 1902,
+    "libs": 0,
+    "images": 2,
+    "packed": 2,
+    "rel": "work/v1/Aurora.blend",
+    "sha256": "aec4698f9986801b52281f8bb480d0c92f1c73f98b229f5e37a1f54473e20333",
+    "bytes": 37133774
+  }
+]
