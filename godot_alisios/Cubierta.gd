@@ -87,7 +87,7 @@ func vuelo():
   caja(414,203,452,307,Tinta,24,"fff3be5d")
   txt(640,277,"Vuelo en pausa",32,Nube,.5,true)
   btn(460,313,360,66,"Continuar","pausa",Sol)
-  btn(460,393,360,66,"Volver al puerto","salir")
+  btn(460,393,360,66,"Volver a cubierta" if l.desde_cubierta else "Volver al puerto","salir")
   return
  caja(31,27,224,273,"071a2bea",16)
  draw_texture_rect(l.s.ui.carta,Rect2(41,37,204,204),false)

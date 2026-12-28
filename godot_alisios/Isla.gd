@@ -40,6 +40,8 @@ func vec(p: Array) -> Vector3:
 # Partida.gd usa sus propios rayos, mapa de alturas y colisiones.
 # En exploración independiente se mantiene la física de CharacterBody3D.
 var partida=false
+var detalle_movil=preload("res://RelieveMovil.gd").new()
+var movil=OS.has_feature("android") or "--movil" in OS.get_cmdline_user_args()
 var relieve=[]
 var lagos=[]
 func _ready():
@@ -71,6 +73,10 @@ func _ready():
    fuentes[nombre] = n.mesh
    n.visible = false
    continue
+  if partida and movil and not nombre.begins_with("Relieve") and not nombre.begins_with("Agua"):
+   if n.visibility_range_end==0.:
+    n.visibility_range_end=660.
+    n.visibility_range_end_margin=35.
   if nombre.begins_with("Relieve"):relieve.append(n)
   if nombre.begins_with("Agua"):lagos.append(n)
   if not partida and (nombre.begins_with("Relieve") or nombre.begins_with("Puente")):
@@ -118,6 +124,9 @@ func _ready():
   parte.visibility_range_end_margin=32
   add_child(parte)
  if partida:
+  if movil:
+   detalle_movil.dividir(relieve,50)
+   detalle_movil.dividir(lagos,25)
   entorno()
   print("Casas de partida ",objetos.size()," · sectores ",sectores.size()," · molinos ",aspas.size())
   cargado=true

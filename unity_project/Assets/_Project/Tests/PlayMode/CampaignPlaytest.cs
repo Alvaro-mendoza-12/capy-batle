@@ -2265,18 +2265,66 @@ namespace CapyMergeDefense.Tests.PlayMode
         [Test]
         public void DeckOpensAlisiosAndShowsAllSevenEquippedModels()
         {
-            var launches = new List<bool>();
-            _game.AlisiosPreview = launches.Add;
-            Press("Iniciar partida");
-            Press("Galería de Alisios");
-            CollectionAssert.AreEqual(new[] { false, true }, launches);
-            var deck = _root.GetComponentInChildren<AlisiosDeck>(true);
-            Assert.IsNotNull(deck);
-            for (int i = 0; i < 7; ++i)
+            const string heroKey="CAPY_ALISIOS_ACTIVE_HERO", modeKey="CAPY_ALISIOS_CREW_MODE";
+            int hero=PlayerPrefs.GetInt(heroKey,-1), mode=PlayerPrefs.GetInt(modeKey,-1);
+            try
             {
-                deck.Equip(i);
-                Assert.AreEqual(i, deck.Hero);
-                Assert.IsInstanceOf<RenderTexture>(deck.GetComponent<RawImage>().texture);
+                PlayerPrefs.DeleteKey(heroKey);
+                PlayerPrefs.DeleteKey(modeKey);
+                var launches=new List<(int,int,bool)>();
+                _game.AlisiosPreview=(id,m,practice)=>launches.Add((id,m,practice));
+                _game.ApplyResponsiveLayoutForTest(new Vector2Int(1536,864),new Rect(0,0,1536,864));
+                var gallery=SceneButton("Galería de Alisios").transform;
+                Assert.NotNull(gallery.parent.parent);
+                Assert.AreEqual("Cubierta panorámica",gallery.parent.parent.name);
+                Press("Galería de Alisios");
+                var preview=_root.GetComponentsInChildren<AlisiosDeck>(true).Single(d=>d.name=="Inspección 3D");
+                for (int i=0;i<7;i++)
+                {
+                    Assert.AreEqual(i,preview.Hero);
+                    Assert.IsInstanceOf<RenderTexture>(preview.GetComponent<RawImage>().texture);
+                    Press("Siguiente en galería");
+                }
+                for (int i=0;i<3;i++) Press("Siguiente en galería");
+                Press("Armas de cubierta");
+                var names=new HashSet<string>();
+                for (int i=0;i<15;i++)
+                {
+                    Assert.AreEqual(i,preview.Weapon);
+                    Assert.IsTrue(names.Add(preview.WeaponTitle));
+                    Assert.IsNotEmpty(preview.WeaponDetails);
+                    Assert.IsFalse(SceneButton("Equipar en cubierta").interactable);
+                    Press("Acercar modelo");
+                    Press("Siguiente en galería");
+                }
+                Press("Personajes de cubierta");
+                Assert.AreEqual(3,preview.Hero);
+                Press("Modo de Alisios");
+                Press("Equipar en cubierta");
+                Assert.AreEqual(3,_game.EquippedCrew);
+                var deck=_root.GetComponentsInChildren<AlisiosDeck>(true).Single(d=>d.name=="Capitán");
+                Assert.IsTrue(deck.isActiveAndEnabled);
+                Assert.AreEqual(3,deck.Hero);
+                Assert.IsFalse(preview.isActiveAndEnabled);
+                Press("Galería de Alisios");
+                Press("Anterior en galería");
+                Press("Cerrar galería 3D");
+                Assert.AreEqual(3,_game.EquippedCrew);
+                Assert.IsEmpty(launches);
+                Press("Iniciar partida");
+                CollectionAssert.AreEqual(new[]{(3,1,false)},launches);
+                _game.ApplyResponsiveLayoutForTest(new Vector2Int(1080,1920),new Rect(0,0,1080,1920));
+                Assert.AreEqual("Campamento de las termas",gallery.parent.name);
+                Press("Galería de Alisios");
+                Press("Practicar con Ala Azul");
+                CollectionAssert.AreEqual(new[]{(3,1,false),(3,1,true)},launches);
+            }
+            finally
+            {
+                if (hero<0) PlayerPrefs.DeleteKey(heroKey); else PlayerPrefs.SetInt(heroKey,hero);
+                if (mode<0) PlayerPrefs.DeleteKey(modeKey); else PlayerPrefs.SetInt(modeKey,mode);
+                PlayerPrefs.Save();
+                _game.ResetResponsiveLayoutForTest();
             }
         }
 

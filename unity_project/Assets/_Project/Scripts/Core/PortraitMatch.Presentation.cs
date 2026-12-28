@@ -203,6 +203,7 @@ namespace CapyMergeDefense.Core
                 ResizePortraitBand(band);
             foreach (var (element, art) in _portraitCovers)
                 ResizePortraitCover(element, art);
+            FitWideDeck();
         }
 
         private void StretchPortraitBand(RectTransform element, float topReserved, float bottomReserved,

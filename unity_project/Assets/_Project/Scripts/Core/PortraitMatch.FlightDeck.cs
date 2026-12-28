@@ -14,6 +14,8 @@ namespace CapyMergeDefense.Core
         private const string CrewPreference="CAPY_ALISIOS_ACTIVE_HERO";
         private AlisiosDeck _deckModel;
         private Text _deckName;
+        private RawImage _captainArt;
+        private static readonly int[] PilotSequence = { 0,0,1,2,2,3,4,5,5,0,1,2,2,4,5,0 };
 
         private static FlightWeather Weather(Transform parent, FlightWeather.Sky type)
         {
@@ -42,6 +44,8 @@ namespace CapyMergeDefense.Core
             Weather(_juncoScenery,FlightWeather.Sky.Deck);
             _mill = FlightIcon(_juncoScenery,9,new Vector2(-234,78),111);
             GroundShadow(_home,415).rectTransform.anchoredPosition = new Vector2(66,-437);
+            _captainArt=AddArt(Rect("Aviador de Junco",_home,new Vector2(103,-80),Vector2.one*975),FlightArt("Pilot"),Color.white);
+            _captainArt.uvRect=new Rect(0,.5f,1f/3f,.5f);
             _pilot = AddArt(Rect("Capitán",_home,new Vector2(66,-55),Vector2.one*920),null,Color.white);
             _deckModel=_pilot.gameObject.AddComponent<AlisiosDeck>();
             _deckName=Label("Tripulante",_home,"",new Vector2(64,-494),new Vector2(468,56),39,Cream,true);
@@ -131,7 +135,12 @@ namespace CapyMergeDefense.Core
         private void RefreshDeckHero()
         {
             if(_deckModel==null) return;
-            _deckModel.Equip(PlayerPrefs.GetInt(CrewPreference,0));
+            bool chosen=PlayerPrefs.HasKey(CrewPreference);
+            _captainArt.gameObject.SetActive(!chosen);
+            _pilot.gameObject.SetActive(chosen);
+            _deckName.gameObject.SetActive(chosen);
+            if (!chosen) return;
+            _deckModel.Equip(EquippedCrew);
             _deckName.text=AlisiosDeck.Heroes[_deckModel.Hero];
         }
 
@@ -147,6 +156,8 @@ namespace CapyMergeDefense.Core
             RewardCel(_deckChest,0,_deckRewardReady ? Mathf.Clamp((int)(cycle*6),0,3) : (cycle<.3f ? 1 : 0));
             if (_refugeDestination!=0) return;
 
+            int pose=PilotSequence[(int)(time*6)%PilotSequence.Length];
+            _captainArt.uvRect=new Rect((pose%3)/3f+.001f,(1-pose/3)*.5f+.001f,1f/3f-.002f,.498f);
             RewardCel(_flightBird,3,(int)(time*10));
             float arc = Mathf.Sin(time*1.7f);
             _flightBird.rectTransform.anchoredPosition = new Vector2(-340+37*Mathf.Cos(time*1.7f),-179+arc*47+8*Mathf.Sin(time*15.7f));

@@ -2,8 +2,8 @@ extends Node3D
 # El personaje sólo conserva las celdas cercanas. Las posiciones son estables al volver.
 const ANCHO=8
 const INTERVALO=[2,3,4]
-const MUESTRAS=[65,119,178]
-const RADIOS=[12.,19.,27.]
+const MUESTRAS=[28,119,178]
+const RADIOS=[9.,19.,27.]
 var mascara:PackedByteArray
 var casas={}
 var mallas=[]

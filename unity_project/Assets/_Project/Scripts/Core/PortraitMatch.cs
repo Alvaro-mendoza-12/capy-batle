@@ -439,6 +439,7 @@ namespace CapyMergeDefense.Core
             CreateGuestAccess();
             InitializeNovvinAuth();
             BindVoyageLayout();
+            BuildWideDeck();
 
             if (EventSystem.current == null)
             {
@@ -627,6 +628,13 @@ namespace CapyMergeDefense.Core
         {
             if (_stage == null) return;
             FitSafeArea();
+            FitWideDeck();
+            if (InspectingCrew)
+            {
+                FitCrewGallery();
+                if (Input.GetKeyDown(KeyCode.Escape)) CloseCrewGallery();
+                return;
+            }
             if (_alisiosCover!=null && _alisiosCover.gameObject.activeSelf)
             {
                 if(!_alisiosBusy && Input.GetKeyDown(KeyCode.Escape)) _alisiosCover.gameObject.SetActive(false);

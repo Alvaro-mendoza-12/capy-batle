@@ -111,7 +111,7 @@ namespace CapyMergeDefense.Core
         private void EnterRefugeFromIntro()
         {
             RefreshLobbyIdentityChip();
-            if (!Application.isBatchMode && !StartFirstPlayTutorial() && _profile.journey.openCabin)
+            if (!Application.isBatchMode && _profile.journey.openCabin)
                 BeginLodgeVisit();
         }
     }

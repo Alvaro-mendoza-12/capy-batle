@@ -98,7 +98,9 @@ namespace CapyMergeDefense.Core
             DeckShortcut(arcade, "Jardín", 10);
             arcade.resizeTextMaxSize = 31;
             MakeButton("Ver niveles desde inicio", _home, new Vector2(29, -684), new Vector2(273, 126), Saffron,
-                OpenCampaignMap, out _homeLevel);
+                () => {
+                    if (Application.isBatchMode || !StartFirstPlayTutorial()) OpenCampaignMap();
+                }, out _homeLevel);
             _homeLevel.font = _flightFont;
             _homeLevel.fontSize = _homeLevel.resizeTextMaxSize = 39;
             _homeLevel.rectTransform.anchoredPosition = new Vector2(0,-14);

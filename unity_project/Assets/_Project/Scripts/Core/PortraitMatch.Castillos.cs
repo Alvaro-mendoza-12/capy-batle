@@ -39,7 +39,7 @@ namespace CapyMergeDefense.Core
             title.font=_flightFont;
             title.fontSize=title.resizeTextMaxSize=42;
             title.rectTransform.anchoredPosition=new Vector2(0,16);
-            Label("Modalidad",start.transform,"ALISIOS  /  50–60",new Vector2(0,-29),new Vector2(283,36),21,Cream,true);
+            Label("Modalidad",start.transform,"BATTLE ROYALE",new Vector2(0,-29),new Vector2(283,36),21,Cream,true);
 
             CreateAlisiosLink();
             _cupPicker=FullHubPage("Copa de las nubes");

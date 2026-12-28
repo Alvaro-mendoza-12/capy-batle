@@ -79,7 +79,7 @@ static func pantalla(s,a):
    nombres.append(c.liga.nombre(c,id));bajas+=c.jugadores[id].bajas
   ui.txt(640,y+78,"    ".join(nombres),25 if n>1 else 34,ui.blanco)
   ui.txt(640,y+104,ui.tiempo(floorf(c.fin))+"   /   "+str(bajas)+" bajas",17,ui.agua)
-  ui.btn(762,622,265,54,"Volver a la selección","inicio",ui.oro)
+  ui.btn(762,622,265,54,"Volver a cubierta" if s.desde_cubierta else "Volver a la selección","inicio",ui.oro)
   ui.btn(253,622,265,54,"Repetir ronda" if c.manual<0 else "Revancha","repetir",ui.agua)
  elif a.caido:
   ui.placa(346,570,588,101,"221626e6");ui.txt(640,607,"DERRIBADO    /    %d s"%ceili(a.vence-c.reloj),25,"ffab86")

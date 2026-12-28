@@ -1,5 +1,7 @@
 extends Control
 const Sello=preload("res://Insignias.gd")
+var desde_cubierta=false
+var movil=OS.has_feature("android") or "--movil" in OS.get_cmdline_user_args()
 var concentrando=false
 const CAT=preload("res://Catalogo.gd")
 var armeria=false
@@ -95,7 +97,7 @@ func fabrica(n):
   tam.append((1.23 if i==1 and n==2 else 1.));al.append(1. if i==8 else .86)
  return [sitios,tam,al]
 func resetear():
- escala=1.;opacidad=.86;cam=1.;sonido=true;precision=.65;calidad=2;limite=60;medidor=false;piel=0
+ escala=1.;opacidad=.86;cam=1.;sonido=true;precision=.65;calidad=0 if movil else 2;limite=30 if movil else 60;medidor=false;piel=0
  perfiles=[fabrica(0),fabrica(1),fabrica(2)];perfil=0;aplicar_diseno(perfiles[0])
 func cabe(k,v,r):
  var margen=r+6
@@ -184,7 +186,7 @@ func guardar(ruta=cfg):
 func cargar(ruta=cfg):
  var f=ConfigFile.new()
  if f.load(ruta)!=OK:
-  if ruta==cfg and OS.has_feature("android"):calidad=0;limite=30
+  if ruta==cfg and movil:calidad=0;limite=30
   return
  for k in ["puntos","escala","opacidad","cam","sonido","precision","calidad","limite","medidor","piel"]:set(k,f.get_value("hud",k,get(k)))
  if puntos.size() not in [14,16]:resetear();return
@@ -521,7 +523,7 @@ func ajustes():
     var txt0=[["Ligero","Equilibrado","Alto"],["30","45","60"]][i][j]
     btn(505+j*168,y-20,160,50,txt0,("cal" if i==0 else "fps")+str(j),oro if j==[calidad,[30,45,60].find(limite)][i] else blanco)
   btn(263,407,302,49,"Medidor    "+("Activo" if medidor else "Oculto"),"medidor",agua)
-  txt(612,437,"Escala del mundo   "+["70 %","85 %","100 %"][calidad],19,agua,0.)
+  txt(612,437,"Escala del mundo   "+["62 %" if movil else "70 %","85 %","100 %"][calidad],19,agua,0.)
   txt(266,484,["Menos hierba y destellos rivales. Tu habilidad conserva su detalle.","Más vegetación y efectos en los combates cercanos.","Praderas densas y mayor distancia de detalle."][calidad],17,agua,0.)
   txt(266,510,"El límite es un objetivo. El rendimiento depende del dispositivo.",17,blanco,0.)
  else:
@@ -534,7 +536,7 @@ func ajustes():
    ficha(x+11,290,216,modelo,j)
    btn(x,401,238,50,["Original","Glaciar","Coral"][j],"skin"+str(j),oro if piel==j else blanco)
   txt(265,503,"Elige un acabado para tus 15 armas. El daño se mantiene.",18,blanco,0.)
- btn(262,539,356,49,"Restablecer","reset");btn(633,539,369,49,"Nueva partida","inicio",oro)
+ btn(262,539,356,49,"Restablecer","reset");btn(633,539,369,49,"Volver a cubierta" if desde_cubierta else "Nueva partida","inicio",oro)
  txt(640,625,"Preferencias guardadas en este dispositivo",16,"aecde0")
 func tiempo(v):
  var t=ceili(v)

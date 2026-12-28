@@ -28,7 +28,7 @@ namespace CapyMergeDefense.Core
         internal void Equip(int hero)
         {
             hero=Mathf.Clamp(hero,0,Heroes.Length-1);
-            if(hero==Hero) return;
+            if(hero==Hero && Weapon<0) return;
             var data=Resources.Load<TextAsset>("Flight/Deck"+Heroes[hero]);
             if(data==null) throw new InvalidDataException("Falta pieza de cubierta "+Heroes[hero]);
             using var reader=new BinaryReader(new MemoryStream(data.bytes,false));
@@ -54,27 +54,8 @@ namespace CapyMergeDefense.Core
                 _frames[i].S=V(reader);
             }
             Resources.UnloadAsset(data);
-            if(_studio==null)
-            {
-                _studio=new GameObject("Estudio de Alisios");
-                _studio.transform.position=new Vector3(0,4000,0);
-                _material=new Material(Resources.Load<Shader>("Flight/DeckSkin"));
-                var cameraRoot=new GameObject("Retrato 3D");
-                cameraRoot.transform.SetParent(_studio.transform,false);
-                _lens=cameraRoot.AddComponent<Camera>();
-                _lens.cullingMask=1<<StudioLayer;
-                _lens.clearFlags=CameraClearFlags.SolidColor;
-                _lens.backgroundColor=Color.clear;
-                _lens.orthographic=true;_lens.nearClipPlane=.2f;_lens.farClipPlane=14f;
-                _lens.depth=-60;_lens.allowHDR=false;
-                _lens.transform.localRotation=Quaternion.Euler(0,180,0);
-                int size=Application.isMobilePlatform ? 576 : 800;
-                _target=new RenderTexture(size,size,24,RenderTextureFormat.ARGB32);
-                _target.Create();_lens.targetTexture=_target;
-                var display=GetComponent<RawImage>();display.texture=_target;
-                display.uvRect=new Rect(0,0,1,1);display.raycastTarget=true;
-            }
-            if(_body!=null) { _body.gameObject.SetActive(false);Destroy(_body.gameObject);Destroy(_mesh); }
+            BeginModel();
+            Weapon=-1;
             _body=new GameObject(Heroes[hero]).transform;_body.gameObject.layer=StudioLayer;
             _body.SetParent(_studio.transform,false);
             var skin=_body.gameObject.AddComponent<SkinnedMeshRenderer>();
@@ -104,8 +85,106 @@ namespace CapyMergeDefense.Core
             _studio.SetActive(isActiveAndEnabled);
         }
 
-        public void OnDrag(PointerEventData data) => _yaw+=data.delta.x*360f/Mathf.Max(1,Screen.width);
-        private void Update() { if(Hero>=0) Animate(Time.unscaledDeltaTime); }
+        internal int Weapon { get; private set; } = -1;
+        internal string WeaponTitle { get; private set; }
+        internal string WeaponDetails { get; private set; }
+        private float _pitch;
+        private byte[] _arsenal;
+        private void BeginModel()
+        {
+            if(_studio==null)
+            {
+                _studio=new GameObject("Estudio de Alisios");
+                _studio.transform.position=new Vector3(0,4000,0);
+                _material=new Material(Resources.Load<Shader>("Flight/DeckSkin"));
+                var cameraRoot=new GameObject("Retrato 3D");
+                cameraRoot.transform.SetParent(_studio.transform,false);
+                _lens=cameraRoot.AddComponent<Camera>();
+                _lens.cullingMask=1<<StudioLayer;
+                _lens.clearFlags=CameraClearFlags.SolidColor;
+                _lens.backgroundColor=Color.clear;
+                _lens.orthographic=true;_lens.nearClipPlane=.2f;_lens.farClipPlane=14f;
+                _lens.depth=-60;_lens.allowHDR=false;
+                _lens.transform.localRotation=Quaternion.Euler(0,180,0);
+                int size=Application.isMobilePlatform ? 576 : 800;
+                _target=new RenderTexture(size,size,24,RenderTextureFormat.ARGB32);
+                _target.Create();_lens.targetTexture=_target;
+                var display=GetComponent<RawImage>();display.texture=_target;
+                display.uvRect=new Rect(0,0,1,1);display.raycastTarget=true;
+            }
+            if(_body!=null) { _body.gameObject.SetActive(false);Destroy(_body.gameObject);Destroy(_mesh); }
+            _pitch=0;
+            _yaw=-12;
+            _frames=null;
+            _joints=null;
+        }
+
+        internal void InspectWeapon(int slot)
+        {
+            if (slot<0 || slot>=15) throw new System.ArgumentOutOfRangeException(nameof(slot));
+            if (Weapon==slot) return;
+            if (_arsenal==null)
+            {
+                var data=Resources.Load<TextAsset>("Flight/Arsenal");
+                if (data==null) throw new InvalidDataException("Falta el arsenal de cubierta");
+                _arsenal=data.bytes;
+                Resources.UnloadAsset(data);
+            }
+            using var r=new BinaryReader(new MemoryStream(_arsenal,false));
+            if (r.ReadUInt32()!=0x314D5241) throw new InvalidDataException("Formato de arsenal");
+            int offset=0;
+            for (int i=0;i<15;i++)
+            {
+                int at=r.ReadInt32();
+                string title=r.ReadString(), info=r.ReadString();
+                if (slot!=i) continue;
+                offset=at;
+                WeaponTitle=title; WeaponDetails=info;
+            }
+            r.BaseStream.Position+=offset;
+            int count=r.ReadInt32(), length=r.ReadInt32();
+            var vertices=new Vector3[count]; var normals=new Vector3[count];
+            var colors=new Color32[count]; var indices=new int[length];
+            for (int i=0;i<count;i++)
+            {
+                vertices[i]=V(r); normals[i]=V(r);
+                colors[i]=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),r.ReadByte());
+            }
+            for (int i=0;i<length;i++) indices[i]=r.ReadUInt16();
+            BeginModel();
+            _body=new GameObject(WeaponTitle).transform;
+            _body.gameObject.layer=StudioLayer;
+            _body.SetParent(_studio.transform,false);
+            _mesh=new Mesh{name=WeaponTitle,vertices=vertices,normals=normals,colors32=colors,triangles=indices};
+            _mesh.RecalculateBounds();
+            _body.gameObject.AddComponent<MeshFilter>().sharedMesh=_mesh;
+            var display=_body.gameObject.AddComponent<MeshRenderer>();
+            display.sharedMaterial=_material;
+            display.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            display.receiveShadows=false;
+            _lens.aspect=1;
+            _lens.transform.localPosition=new Vector3(0,0,7);
+            _lens.orthographicSize=Mathf.Max(.1f,_mesh.bounds.extents.magnitude*1.04f);
+            _yaw=79f;_pitch=-8f;
+            Hero=-1;Weapon=slot;
+            _body.localRotation=Quaternion.Euler(_pitch,_yaw,0);
+            _studio.SetActive(isActiveAndEnabled);
+        }
+
+        internal void SetZoom(bool large)
+        {
+            if(_body!=null) _body.localScale=Vector3.one*(large ? 1.32f : 1f);
+        }
+        public void OnDrag(PointerEventData data)
+        {
+            _yaw+=data.delta.x*490f/Mathf.Max(1,Screen.width);
+            if (Weapon>=0) _pitch=Mathf.Clamp(_pitch-data.delta.y*240f/Mathf.Max(1,Screen.height),-85f,85f);
+        }
+        private void Update()
+        {
+            if (Weapon>=0) _body.localRotation=Quaternion.Euler(_pitch,_yaw,0);
+            else if(Hero>=0) Animate(Time.unscaledDeltaTime);
+        }
         private void Animate(float step)
         {
             _time=Mathf.Repeat(_time+step,12f);
@@ -129,8 +208,18 @@ namespace CapyMergeDefense.Core
         private static Pose Mix(Pose a,Pose b,float t) => new Pose {
             P=Vector3.LerpUnclamped(a.P,b.P,t), Q=Quaternion.LerpUnclamped(a.Q,b.Q,t),
             S=Vector3.LerpUnclamped(a.S,b.S,t) };
-        private void OnEnable() { if(_studio!=null) _studio.SetActive(true); }
-        private void OnDisable() { if(_studio!=null) _studio.SetActive(false); }
+        private void OnEnable()
+        {
+            if (_target!=null && !_target.IsCreated()) _target.Create();
+            if (_lens!=null) _lens.targetTexture=_target;
+            if (_studio!=null) _studio.SetActive(true);
+        }
+        private void OnDisable()
+        {
+            if (_studio!=null) _studio.SetActive(false);
+            if (_lens!=null) _lens.targetTexture=null;
+            if (_target!=null && _target.IsCreated()) _target.Release();
+        }
         private void OnDestroy()
         {
             if(_lens!=null) _lens.targetTexture=null;

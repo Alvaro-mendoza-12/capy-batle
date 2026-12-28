@@ -179,7 +179,7 @@ namespace CapyMergeDefense.Core
                 _navIcons[i].rectTransform.sizeDelta = Vector2.one * (active ? 110 : 78);
                 _hubIndicators[i].enabled = active;
             }
-            _hubNav.gameObject.SetActive(true);
+            _hubNav.gameObject.SetActive(_wideDeck==null || !_wideDeck.gameObject.activeSelf || page!=HubPage.Home);
             _hubNav.SetAsLastSibling();
         }
 

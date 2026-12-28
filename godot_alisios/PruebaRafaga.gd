@@ -45,15 +45,17 @@ func _initialize():
    n+=1;break
   assert(n==1)
  print("Recogida verificada para todos los tipos")
- p.inicio=false
+ p.inicio=false;p.espectador=false
  for z in [0.7,1.,1.2]:
-  p.escala=z
+  p.cambiar_escala(z-p.escala)
+  assert(is_equal_approx(p.escala,z))
   for k in p.puntos.size():
    var pt=Vector2(p.puntos[k][0],p.puntos[k][1])
-   assert(p.tocar(pt)==k)
+   var accion=p.tocar(pt)
+   assert(accion is int and accion==k)
    for i in k:
     var otra=Vector2(p.puntos[i][0],p.puntos[i][1])
-    assert(pt.distance_to(otra)>=(p.hit[i]+p.hit[k])*z+5)
+    assert(pt.distance_to(otra)>=p.radio_de(i)+p.radio_de(k)+5)
  p.piel=2;p.limite=45;p.precision=.73;p.calidad=1;p.medidor=true
  p.guardar("user://controlRafaga.cfg");p.resetear();p.cargar("user://controlRafaga.cfg")
  assert(p.piel==2 and p.limite==45 and p.calidad==1 and p.medidor and absf(p.precision-.73)<.001)

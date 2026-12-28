@@ -41,6 +41,8 @@ var hasta=0.
 var entorno
 var niebla
 var luz
+var desde_cubierta=false
+var practica_ave=false
 
 func _ready():
  var cfg=ConfigFile.new()
@@ -48,11 +50,19 @@ func _ready():
   tripulante=clampi(int(cfg.get_value("lobby","actor",0)),0,6)
   modo=clampi(int(cfg.get_value("lobby","modo",0)),0,2)
  for arg in OS.get_cmdline_user_args():
+  if arg in ["--partida","--practica-ave"]:
+   desde_cubierta=true
+   practica_ave=arg=="--practica-ave"
+  if arg.begins_with("--heroe=") and arg.trim_prefix("--heroe=").is_valid_int():
+   tripulante=clampi(int(arg.trim_prefix("--heroe=")),0,6)
+  if arg.begins_with("--modo=") and arg.trim_prefix("--modo=").is_valid_int():
+   modo=clampi(int(arg.trim_prefix("--modo=")),0,2)
   if arg=="--armas":armas=true
   if arg.begins_with("--salida="):destino=arg.trim_prefix("--salida=")
   if arg.begins_with("--sesion="):sesion=arg.trim_prefix("--sesion=")
  sincronizar()
  s=preload("res://Royale.tscn").instantiate()
+ s.desde_cubierta=desde_cubierta
  add_child(s)
  entorno=s.nivel.find_children("*","WorldEnvironment",true,false)[0].environment
  niebla=entorno.fog_density
@@ -65,12 +75,19 @@ func _ready():
  ui=preload("res://Cubierta.gd").new()
  ui.puerto=self;add_child(ui)
  s.regreso_puerto.connect(regresar)
- regresar()
+ if desde_cubierta:
+  candidato=tripulante
+  armas=false
+  if practica_ave:desafio()
+  else:iniciar()
+ else:regresar()
 func sincronizar():
+ if desde_cubierta:return
  if destino.is_empty() or sesion.is_empty():return
  var f=FileAccess.open(destino+".hero",FileAccess.WRITE)
  if f!=null:f.store_string(str(tripulante));f.close()
 func guardar():
+ if desde_cubierta:return
  sincronizar()
  var cfg=ConfigFile.new()
  cfg.set_value("lobby","actor",tripulante);cfg.set_value("lobby","modo",modo)
@@ -85,6 +102,10 @@ func desconectar():
  for f in s.focos:f.hide()
  for b in s.actores:b.n.hide()
 func regresar():
+ if desde_cubierta:
+  if estado==RONDA:resultado()
+  get_tree().quit()
+  return
  manos();pausa=false
  if estado!=PUERTO:armas=false
  if estado==RONDA:
@@ -191,6 +212,8 @@ func actualizar_vuelo(dt):
  var ang=v.pitch*(.65 if globo else 1.)
  s.ojo.position=foco+(Vector3.UP*sin(ang)-f*cos(ang))*sep
  s.ojo.position.y=maxf(s.ojo.position.y,s.c.suelo(Vector2(s.ojo.position.x,s.ojo.position.z))+1.3)
+ if s.ui.movil and s.ui.calidad==0:s.ojo.far=lerpf(440.,4700.,smoothstep(10.,520.,v.altura))
+ s.nivel.detalle_movil.actualizar(s.ojo.global_position,s.ui.calidad)
  s.ojo.look_at(foco);s.ojo.fov=53. if globo else 76.-12.*v.volumen
  entorno.fog_density=lerpf(niebla,.00047,smoothstep(10.,580.,v.altura))
 func aterrizar():

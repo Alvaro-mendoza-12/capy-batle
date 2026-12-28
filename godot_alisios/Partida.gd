@@ -98,24 +98,36 @@ func iniciar_terreno(compartido=null):
   agregar(pos,w,float(o.angulo_rad),null,ventanas.etiqueta(o,pos,w),float(o.suelo)+alt if o.modelo.begins_with("Casa_") else INF)
  for key in mapa.bosque:
   for p in mapa.bosque[key]:
-   var radio_arbol=p[3]*(.302 if int(key.substr(5))<8 else .52)
-   agregar(Vector2(p[0],-p[1]),Vector2.ONE*radio_arbol,0)
+   # La base de Silva8..10 tiene siete caras, radio 0.957 y altura 1.203.
+   # No dejar pasar por el interior de las rocas ni bloquear las esquinas del tronco.
+   var arbol=int(key.substr(5))<8
+   var escala=p[3]
+   var radio=escala*(.42 if arbol else .957)
+   agregar(Vector2(p[0],-p[1]),Vector2.ONE*radio,0,null,"",INF if arbol else p[2]+1.203*escala,true,0. if arbol else escala)
  for k in casas:
   var cel=Vector2i((k[0]/10.).floor())
   if not cofres.has(cel):cofres[cel]=[]
   cofres[cel].append(k)
  suministros.generar(self)
-func agregar(p,w,g,rompible=null,hueco="",techo=INF):
- var e=Vector2.ONE*(w.length()+.55)
+func agregar(p,w,g,rompible=null,hueco="",techo=INF,circular=false,roca=0.):
+ var e=Vector2.ONE*(w.length()+1.2)
+ var caja=[p,w,g,rompible,hueco,techo,circular,roca]
  var a=Vector2i(((p-e)/10.).floor());var b=Vector2i(((p+e)/10.).floor())
  for x in range(a.x,b.x+1):
   for y in range(a.y,b.y+1):
    var k=Vector2i(x,y)
    if not obst.has(k):obst[k]=[]
-   obst[k].append([p,w,g,rompible,hueco,techo])
+   obst[k].append(caja)
 func bloqueado(p,r=.287,ignorar=false,paso="",y_camara=-999.,camara=false):
  for box in obst.get(Vector2i((p/10.).floor()),[]):
   if box.size()>3 and box[3]!=null and (ignorar or box[3].vida<=0.):continue
+  if box.size()>6 and box[6]:
+   var radio=box[1].x+r
+   if p.distance_squared_to(box[0])>=radio*radio:continue
+   if box[7]>0.:
+    if toca_roca(box,p,r,y_camara):return true
+    continue
+   return true
   var d=(p-box[0]).rotated(box[2]).abs()-box[1]
   if maxf(d.x,d.y)<r:
    if camara and box.size()>5 and box[4]=="" and y_camara>box[5]+.09:continue
@@ -124,6 +136,17 @@ func bloqueado(p,r=.287,ignorar=false,paso="",y_camara=-999.,camara=false):
     if y_camara>-900. and ventanas.hueco(p,y_camara,box[4]):continue
    return true
  return false
+# Silueta a la altura de los pies, la mira o la cámara. Repite la rotación
+# usada en Isla.gd, y pliega el ángulo hacia la normal de la cara más próxima.
+func toca_roca(box,p,r,y):
+ var escala=box[7]
+ var z=((suelo(p) if y<=-900. else y)-box[5])/escala+1.203
+ if z>1.203+r/escala:return false
+ var radio=lerpf(.957,.713,fraccion_altura(-.34,.641,z)) if z<=.641 else .713*(1.-fraccion_altura(.641,1.203,z))
+ var d=p-box[0]
+ var angulo=fposmod(d.angle()+2.*escala,TAU/7.)-PI/7.
+ return d.length()*cos(angulo)<radio*escala*cos(PI/7.)+r
+func fraccion_altura(a,b,t):return clampf((t-a)/(b-a),0.,1.)
 func plano(p,datos,n,sep):
  var q=(p/sep+Vector2.ONE*((n-1)*.5)).clamp(Vector2.ZERO,Vector2.ONE*(n-1.001))
  var k=floori(q.x)+n*floori(q.y);var u=q.x-floorf(q.x);var w=q.y-floorf(q.y)
@@ -134,9 +157,10 @@ func suelo(p):
  return maxf(plano(q,hts,801,5.),plano(q,agua,401,10.))
 func vera(a,b,ignorar=false):
  var dist=a.distance_to(b)
+ var ya=suelo(a);var yb=suelo(b)
  for k in range(1,ceili(dist/.42)):
   var w=k*.42/dist;var p=a.lerp(b,w)
-  if bloqueado(p,.025,ignorar) or suelo(p)>lerpf(suelo(a),suelo(b),w)+1.01:return false
+  if bloqueado(p,.025,ignorar) or suelo(p)>lerpf(ya,yb,w)+1.01:return false
  return true
 var tejados=[]
 var cerco=false
@@ -908,9 +932,12 @@ func paso(orden=[]):
      if not bloqueado(a.p-cor):a.p-=cor
      if not bloqueado(b.p+cor):b.p+=cor
   estado(a)
-func tablero():
+func tablero(foco=-1):
  var hs=[]
  for a in jugadores:
+  if foco>=0 and a.id!=foco:
+   hs.append({id=a.id,vivo=a.vivo,grupo=a.grupo,x=a.p.x,y=a.p.y})
+   continue
   var s=a.msg if a.hasta>reloj else ""
   var prog=0.
   if a.acto in ["abrir","curar","recargar","venda"]:

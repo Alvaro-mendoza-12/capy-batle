@@ -10,7 +10,7 @@ using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 
 namespace CapyMergeDefense.Core
 {
-    // The lobby and combat use exactly the same Godot scene, camera and rigs.
+    // Unity owns the deck and loadout. Only the simulation runs in Godot.
     public sealed partial class PortraitMatch
     {
         private bool _alisiosBusy, _alisiosPaused;
@@ -19,15 +19,13 @@ namespace CapyMergeDefense.Core
         private bool _alisiosAudio;
         private RectTransform _alisiosCover;
         private Text _alisiosStatus;
-        internal Action<bool> AlisiosPreview;
+        internal Action<int,int,bool> AlisiosPreview;
 
         private void CreateAlisiosLink()
         {
-            var gallery=MakeButton("Galería de Alisios",_home,new Vector2(399,430),
-                new Vector2(194,117),DeepTeal,()=>OpenAlisios(true),out var label);
-            Glaze((Image)gallery.targetGraphic,Finish.Glass);
-            label.text="GALERÍA\n3D";
-            label.fontSize=label.resizeTextMaxSize=33;
+            MakeButton("Galería de Alisios",_home,new Vector2(-412,-24),
+                new Vector2(175,108),DeepTeal,OpenCrewGallery,out var label);
+            DeckShortcut(label,"Galería",12);
             _alisiosCover=FullHubPage("Embarque de Alisios");
             Surface(Rect("Mar",_alisiosCover,Vector2.zero,new Vector2(2200,2800)),FlightInk).raycastTarget=true;
             var art=AddArt(Rect("Puerto",_alisiosCover,new Vector2(0,421),new Vector2(1080,1080)),FlightArt("Bazaar"),Color.white);
@@ -43,10 +41,10 @@ namespace CapyMergeDefense.Core
             _alisiosCover.gameObject.SetActive(false);
         }
 
-        private void OpenAlisios(bool gallery)
+        private void OpenAlisios(bool practice)
         {
             if(_playing || _alisiosBusy) return;
-            if(AlisiosPreview!=null) { AlisiosPreview(gallery); return; }
+            if(AlisiosPreview!=null) { AlisiosPreview(EquippedCrew,SelectedMode,practice); return; }
             _alisiosId=Guid.NewGuid().ToString("N");
             _alisiosLog=Path.Combine(Application.persistentDataPath,"alisios-"+_alisiosId+".jsonl");
             _alisiosAudio=AudioListener.pause;
@@ -56,10 +54,10 @@ namespace CapyMergeDefense.Core
             _alisiosStatus.text="Preparando la isla y la tripulación…";
             _alisiosCover.gameObject.SetActive(true);
             _alisiosCover.SetAsLastSibling();
-            StartCoroutine(LaunchIsland(gallery));
+            StartCoroutine(LaunchIsland(EquippedCrew,SelectedMode,practice));
         }
 
-        private IEnumerator LaunchIsland(bool gallery)
+        private IEnumerator LaunchIsland(int hero,int mode,bool practice)
         {
             yield return null;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -91,7 +89,7 @@ namespace CapyMergeDefense.Core
                 using var host=player.GetStatic<AndroidJavaObject>("currentActivity");
                 using var bridge=new AndroidJavaClass("com.novvin.capybattle.CapyAlisiosActivity");
                 AudioListener.pause=true;
-                bridge.CallStatic("launch",host,pack,_alisiosId,_alisiosLog,gallery);
+                bridge.CallStatic("launch",host,pack,_alisiosId,_alisiosLog,hero,mode,practice);
             }
             catch(Exception ex) { IslandError(ex.Message); yield break; }
             float deadline=Time.realtimeSinceStartup+18f;
@@ -112,12 +110,12 @@ namespace CapyMergeDefense.Core
 #endif
                 var info=new ProcessStartInfo {
                     FileName=exe, UseShellExecute=false,
-                    Arguments=options+" -- --sesion="+_alisiosId+" "+Arg("--salida="+_alisiosLog)+(gallery?" --armas":"")
+                    Arguments=options+" -- --sesion="+_alisiosId+" "+Arg("--salida="+_alisiosLog)+" --heroe="+hero+" --modo="+mode+(practice?" --practica-ave":" --partida")
                 };
                 _alisiosDesktop=Process.Start(info);
                 if(_alisiosDesktop==null) throw new IOException("No se pudo abrir el motor.");
                 AudioListener.pause=true;
-                _alisiosStatus.text="Partida abierta. Vuelve desde el puerto de Alisios.";
+                _alisiosStatus.text="Partida abierta. Vuelve a cubierta al acabar.";
             }
             catch(Exception ex) { IslandError(ex.Message); yield break; }
             while(!_alisiosDesktop.HasExited) yield return null;
@@ -128,18 +126,6 @@ namespace CapyMergeDefense.Core
             AudioListener.pause=_alisiosAudio;
             _alisiosBusy=false;
             _alisiosCover.gameObject.SetActive(false);
-            try
-            {
-                var path=_alisiosLog+".hero";
-                if(File.Exists(path) && new FileInfo(path).Length<8 &&
-                   int.TryParse(File.ReadAllText(path),out int hero) && hero>=0 && hero<AlisiosDeck.Heroes.Length)
-                {
-                    PlayerPrefs.SetInt(CrewPreference,hero);
-                    PlayerPrefs.Save();
-                    File.Delete(path);
-                }
-            }
-            catch(IOException ex) { Debug.LogWarning(ex.Message); }
             ShowHome();
             try { ImportIslandResults(); }
             catch(Exception ex) { Debug.LogWarning("Alisios — "+ex.Message); }
@@ -152,7 +138,9 @@ namespace CapyMergeDefense.Core
             _alisiosBusy=false;
             AudioListener.pause=_alisiosAudio;
             if(_deckModel!=null) _deckModel.enabled=_hubPage==HubPage.Home;
-            _alisiosStatus.text="No se pudo abrir Alisios. Comprueba la instalación de Godot 4.8 y el paquete de la isla.";
+            _alisiosStatus.text=Application.isMobilePlatform
+                ? "No se pudo abrir la partida. Vuelve a cubierta y comprueba el espacio libre del dispositivo."
+                : "No se pudo abrir Alisios. Comprueba Godot 4.8 y el paquete de la isla.";
             Debug.LogError("Alisios — "+message);
         }
 

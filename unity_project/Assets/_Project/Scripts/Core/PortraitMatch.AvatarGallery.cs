@@ -53,7 +53,7 @@ namespace CapyMergeDefense.Core
             _avatarAction = MakeButton("Usar avatar de CAPY-BATTLE", panel, new Vector2(-200, -616), new Vector2(442, 104),
                 Moss, EquipAvatar, out _avatarActionLabel);
             MakeButton("Exposición de Alisios",panel,new Vector2(230,-616),new Vector2(384,104),
-                DeepTeal,()=>OpenAlisios(true),out var showroom);
+                DeepTeal,OpenCrewGallery,out var showroom);
             showroom.text="Armas y héroes 3D";
         }
 
