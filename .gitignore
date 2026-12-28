@@ -38,3 +38,9 @@ playtest/*_BurstDebugInformation_DoNotShip/
 .DS_Store
 Thumbs.db
 builds/
+
+# Cachés de importación de Alisios
+godot_alisios/.godot/
+godot_alisios/*.import
+godot_alisios/**/*.import
+tools/alisios/**/__pycache__/

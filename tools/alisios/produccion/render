@@ -1,0 +1,2 @@
+blender -b --factory-startup -t 8 --python-exit-code 1 -P Personajes.py >"${P:-p}.log" 2>&1 || { tail -19 "${P:-p}.log"; exit 1; }
+grep -E 'huesos|^Time:' "${P:-p}.log"|tail -12

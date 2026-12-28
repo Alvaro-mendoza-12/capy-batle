@@ -1,0 +1,4 @@
+set -eu
+mkdir -p assets/juego
+(cd isla;timeout 180 godot --headless --script TomaJuego.gd -- "$PWD/../assets/juego") >pruebas/juego 2>&1
+tail -8 pruebas/juego

@@ -1,0 +1,291 @@
+extends Node3D
+const Arte=preload("res://Aerostato.gd")
+const Descenso=preload("res://Descenso.gd")
+const Tripulacion=preload("res://Combate.gd")
+const Armas=preload("res://Catalogo.gd")
+const CONFIG="user://capy-puerto.cfg"
+enum {PUERTO, VUELO, RONDA}
+var estado=PUERTO
+var s
+var ui
+var tripulante=0
+var candidato=0
+var modelo=0
+var armas=false
+var modo=0
+var tiempo=0.
+var giro=.19
+var tilt=.0
+var auto_giro=true
+var radio=1.
+var animacion=""
+var anim_t=0.
+var avion
+var paracaidas
+var base
+var peana=Node3D.new()
+var arma=MeshInstance3D.new()
+var sala=Vector3(329.,87.,1090.)
+var viaje
+var pausa=false
+var tocar_giro=-99
+var tocar_mando=-99
+var mando=Vector2.ZERO
+var objetivo=""
+var destino=""
+var sesion=""
+var evento_guardado=false
+var anterior_fin=-1.
+var cartel=""
+var hasta=0.
+var entorno
+var niebla
+var luz
+
+func _ready():
+ var cfg=ConfigFile.new()
+ if cfg.load(CONFIG)==OK:
+  tripulante=clampi(int(cfg.get_value("lobby","actor",0)),0,6)
+  modo=clampi(int(cfg.get_value("lobby","modo",0)),0,2)
+ for arg in OS.get_cmdline_user_args():
+  if arg=="--armas":armas=true
+  if arg.begins_with("--salida="):destino=arg.trim_prefix("--salida=")
+  if arg.begins_with("--sesion="):sesion=arg.trim_prefix("--sesion=")
+ sincronizar()
+ s=preload("res://Royale.tscn").instantiate()
+ add_child(s)
+ entorno=s.nivel.find_children("*","WorldEnvironment",true,false)[0].environment
+ niebla=entorno.fog_density
+ base=Arte.terraza();add_child(base);base.position=sala
+ avion=Arte.globo();add_child(avion)
+ paracaidas=Arte.vela();add_child(paracaidas)
+ add_child(peana);peana.add_child(arma)
+ luz=OmniLight3D.new();luz.light_color=Color("ffe6ba");luz.omni_range=5.
+ luz.light_energy=2.05;luz.position=sala+Vector3(1.32,1.94,2.1);add_child(luz)
+ ui=preload("res://Cubierta.gd").new()
+ ui.puerto=self;add_child(ui)
+ s.regreso_puerto.connect(regresar)
+ regresar()
+func sincronizar():
+ if destino.is_empty() or sesion.is_empty():return
+ var f=FileAccess.open(destino+".hero",FileAccess.WRITE)
+ if f!=null:f.store_string(str(tripulante));f.close()
+func guardar():
+ sincronizar()
+ var cfg=ConfigFile.new()
+ cfg.set_value("lobby","actor",tripulante);cfg.set_value("lobby","modo",modo)
+ if cfg.save(CONFIG)!=OK:aviso("No se pudo guardar la selección")
+func aviso(texto):
+ cartel=texto;hasta=tiempo+2.
+func manos():
+ tocar_mando=-99; tocar_giro=-99;mando=Vector2.ZERO;objetivo=""
+func desconectar():
+ s.set_physics_process(false);s.set_process_input(false);s.ui.hide()
+ s.optica.hide();s.pared.hide();s.trazos.hide();s.pradera.visible=false
+ for f in s.focos:f.hide()
+ for b in s.actores:b.n.hide()
+func regresar():
+ manos();pausa=false
+ if estado!=PUERTO:armas=false
+ if estado==RONDA:
+  resultado()
+  s.iniciar(-1,true)
+ estado=PUERTO;candidato=tripulante
+ desconectar();base.show();luz.show();paracaidas.hide();avion.show()
+ entorno.fog_density=niebla;s.imagen();ui.show()
+ presentar()
+func presentar():
+ for b in s.actores:b.n.hide()
+ peana.visible=armas
+ radio=1.;giro=-.18;tilt=.0;animacion="";anim_t=0.;auto_giro=true
+ if armas:
+  s.equipar(candidato,modelo)
+  var ref=s.actores[candidato].pieza
+  arma.mesh=ref.mesh
+  var caja=arma.mesh.get_aabb()
+  arma.position=-caja.get_center()
+  peana.scale=Vector3.ONE*2.21/maxf(.25,caja.size[caja.size.max_axis_index()])
+  for i in arma.mesh.get_surface_count():arma.set_surface_override_material(i,ref.get_surface_override_material(i))
+ else:
+  var b=s.actores[candidato]
+  b.n.show();b.pieza.hide();b.n.position=sala+Vector3.UP*.035
+  b.pl.stop();b.clip=-1
+ actualizar_sala(.001)
+func posar(id,nombre,dt):
+ var b=s.actores[id]
+ if animacion!=nombre:
+  animacion=nombre;anim_t=0.;b.pl.play(nombre,.12)
+ anim_t+=dt
+ b.pl.seek(fposmod(anim_t,b.pl.current_animation_length),true)
+ b.br.alimentar(Vector3.ZERO,.8,dt)
+ if nombre!="Especial":
+  for h in ["Equipo.I","Equipo.D"]:b.sk.set_bone_pose_scale(b.sk.find_bone(h),Vector3.ONE*.0003)
+func actualizar_sala(dt):
+ avion.position=sala+Vector3(14.+sin(tiempo*.2),-1.8+sin(tiempo*.72)*.67,-32.)
+ avion.rotation.y=.08*tiempo
+ var f=giro+((tiempo*.38 if armas else .29*sin(tiempo*.75)) if auto_giro else 0.)
+ if armas:
+  peana.rotation=Vector3(tilt-.12,PI*.5+f,.14)
+  peana.position=sala+Vector3.UP*(1.12+.048*sin(tiempo*2.))
+ else:
+  s.actores[candidato].n.rotation=Vector3(0,f,0)
+  posar(candidato,"Gesto" if fmod(tiempo,12.)>10.1 else "Reposo",dt)
+ var foco=sala+Vector3(-.67,1.05,0.)
+ s.ojo.position=foco+Vector3(0.,.29+(0. if armas else tilt*2.),3.78*radio)
+ s.ojo.look_at(foco);s.ojo.fov=38.
+func elegir(cambio):
+ if armas:modelo=posmod(modelo+cambio,15)
+ else:candidato=posmod(candidato+cambio,7)
+ presentar()
+func equipar():
+ tripulante=candidato;guardar()
+ aviso(Tripulacion.NOMBRES[tripulante]+" en tu equipo")
+func iniciar():
+ if not armas:tripulante=candidato
+ guardar();manos()
+ s.jugador=tripulante
+ s.iniciar(tripulante,false,false,false,-1,[50,60,60][modo],[1,2,4][modo])
+ evento_guardado=false;anterior_fin=-1.
+ desconectar();base.hide();luz.hide();peana.hide()
+ estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
+ s.ojo.far=4700.;entorno.fog_density=.00047
+ var b=s.actores[tripulante];b.n.show();b.pieza.hide();b.pl.stop();animacion=""
+ actualizar_vuelo(.001)
+func actualizar_vuelo(dt):
+ var v=viaje
+ var pad=mando+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+ pad+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+ v.avanzar(s.c,dt,pad)
+ if v.fase==v.SUELO:
+  aterrizar();return
+ var a=Vector3(v.p.x,v.z,v.p.y)
+ var globo=v.fase==v.GLOBO
+ var b=s.actores[tripulante]
+ if globo:avion.position=a+Vector3.UP*.25*sin(tiempo*1.7)
+ else:avion.position+=Vector3(v.trayectoria.x,0,v.trayectoria.y)*dt*168.
+ avion.visible=globo or v.aire<4.
+ avion.rotation.z=sin(tiempo*1.59)*.035
+ b.n.position=avion.position+Vector3.UP*.09 if globo else a
+ b.n.rotation=Vector3(-.23*(1.-v.volumen) if not globo else 0.,v.yaw,0.)
+ posar(tripulante,"Reposo" if globo else "Planear",dt)
+ paracaidas.visible=v.volumen>.01
+ if paracaidas.visible:
+  paracaidas.position=a;paracaidas.rotation=Vector3(.085*sin(tiempo*2.),v.yaw,.08*sin(tiempo*2.76))
+  var w=smoothstep(0.,1.,v.volumen)
+  paracaidas.scale=Vector3(maxf(.01,w),.38+.62*w,maxf(.01,w))
+ var f=Vector3(sin(v.yaw),0.,cos(v.yaw))
+ var foco=a+Vector3.UP*(5.4 if globo else 1.22)
+ var sep=(21. if globo else 6.9+v.volumen*4.05)*v.zoom
+ var ang=v.pitch*(.65 if globo else 1.)
+ s.ojo.position=foco+(Vector3.UP*sin(ang)-f*cos(ang))*sep
+ s.ojo.position.y=maxf(s.ojo.position.y,s.c.suelo(Vector2(s.ojo.position.x,s.ojo.position.z))+1.3)
+ s.ojo.look_at(foco);s.ojo.fov=53. if globo else 76.-12.*v.volumen
+ entorno.fog_density=lerpf(niebla,.00047,smoothstep(10.,580.,v.altura))
+func aterrizar():
+ var c=s.c;var h=c.jugadores[tripulante]
+ var ang=viaje.yaw
+ var p=viaje.p
+ # Acompañantes de escuadra aterrizan en el mismo claro y conservan su identidad y grupo.
+ for j in c.liga.miembros[h.grupo]:
+  var b=c.jugadores[j];var q=p if j==h.id else viaje.seguro(c,p+Vector2.from_angle(j*2.4)*4.)
+  b.p=q;b.out=q;b.ini=q;b.dest=q;b.dir=Vector2(sin(ang),cos(ang))
+  b.home=q;b.via=q;b.uso=q;b.nombre=""
+  b.paso=5
+  b.offset=0.;b.apex=0.;b.vd=.04;b.vt=0.;b.flight=true;b.air=0.
+  s.pos_anterior[j]=Vector3(q.x,c.suelo(q),q.y)
+ s.actores[tripulante].n.rotation=Vector3(0,ang,0)
+ s.inicializar_cam();s.ang=ang;s.alto=.14;s.acum=0.
+ s.ojo.fov=53.;s.imagen();entorno.fog_density=niebla
+ entrar_ronda()
+ s.mostrar(.016)
+func entrar_ronda():
+ manos();estado=RONDA;ui.hide()
+ avion.hide();paracaidas.hide();base.hide();luz.hide();peana.hide()
+ s.pared.show();s.trazos.show();s.pradera.visible=true
+ s.ui.show();s.set_process_input(true);s.set_physics_process(true)
+func resultado():
+ if evento_guardado or destino=="" or sesion=="" or s.c.manual<0 or s.c.practica or s.c.fin<0.:return
+ var c=s.c;var h=c.jugadores[c.manual]
+ var puesto=1
+ if h.id not in c.liga.ganadores:
+  puesto=2
+  for b in c.jugadores:
+   if not b.vivo and b.muerte>h.muerte and b.id not in c.liga.ganadores:puesto+=1
+ var data={"id":sesion,"total":c.liga.total,"puesto":puesto,"segundos":int(c.fin),"bajas":h.bajas,"ronda":Time.get_ticks_usec()}
+ var f=FileAccess.open(destino,FileAccess.READ_WRITE if FileAccess.file_exists(destino) else FileAccess.WRITE)
+ if f!=null:
+  f.seek_end();f.store_line(JSON.stringify(data));f.close();evento_guardado=true
+func _process(delta):
+ var dt=minf(.08,delta)
+ tiempo+=dt
+ if estado==RONDA:
+  if s.c.fin>=0.:
+   if anterior_fin!=s.c.fin:anterior_fin=s.c.fin;evento_guardado=false
+   resultado()
+  elif evento_guardado:evento_guardado=false
+  return
+ if estado==PUERTO:actualizar_sala(dt)
+ elif not pausa:actualizar_vuelo(dt)
+ ui.queue_redraw()
+func comando(k):
+ match k:
+  "volver":sincronizar();get_tree().quit()
+  "anterior":elegir(-1)
+  "siguiente":elegir(1)
+  "armas","heroes":armas=k=="armas";presentar()
+  "equipar":equipar()
+  "jugar":iniciar()
+  "modo":modo=(modo+1)%3;guardar()
+  "mas":
+   s.jugador=tripulante;s.iniciar(-1,true);entrar_ronda()
+  "salto":viaje.saltar()
+  "pausa":pausa=not pausa;manos()
+  "salir":regresar()
+  "zoom":
+   if estado==VUELO:viaje.zoom=1.72 if viaje.zoom<1.4 else 1.
+   else:radio=.76 if radio>.9 else 1.
+  "girar":auto_giro=not auto_giro
+func dedo(id,pos,down,cancelado=false):
+ if down:
+  var k=ui.boton_en(pos)
+  if k!="":objetivo=k;tocar_giro=id;return
+  if estado==VUELO and pos.x<350 and pos.y>370:tocar_mando=id;arrastre(id,pos,Vector2.ZERO)
+  elif tocar_giro==-99:tocar_giro=id;objetivo=""
+ elif id==tocar_mando:tocar_mando=-99;mando=Vector2.ZERO
+ elif id==tocar_giro:
+  tocar_giro=-99;var k=objetivo;objetivo=""
+  if not cancelado and k!="" and k==ui.boton_en(pos):comando(k)
+func arrastre(id,p,d):
+ if id==tocar_mando:mando=((p-Vector2(151,551))/78.).limit_length()
+ elif id==tocar_giro and objetivo=="":
+  if estado==PUERTO:
+   giro+=d.x*.012;tilt=clampf(tilt+d.y*.006,-.65,.65);auto_giro=false
+  elif not pausa:
+   viaje.yaw-=d.x*.006;viaje.pitch=clampf(viaje.pitch+d.y*.004,.05,1.34)
+func atras():
+ if estado==RONDA:s.tecla(KEY_ESCAPE)
+ elif estado==VUELO:comando("pausa")
+ elif armas:comando("heroes")
+ else:comando("volver")
+func _notification(n):
+ if n==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui):atras()
+ if n==NOTIFICATION_APPLICATION_FOCUS_OUT and estado==VUELO:pausa=true;manos()
+func _input(e):
+ if estado==RONDA:return
+ if e is InputEventKey and e.pressed and not e.echo:
+  if e.keycode==KEY_ESCAPE:atras()
+  elif e.keycode==KEY_SPACE and estado==VUELO and not pausa:comando("salto")
+  elif e.keycode==KEY_Z:comando("zoom")
+  elif estado==PUERTO:
+   if e.keycode==KEY_ENTER:comando("jugar")
+   if e.keycode in [KEY_LEFT,KEY_RIGHT]:elegir(1 if e.keycode==KEY_RIGHT else -1)
+   if e.keycode==KEY_TAB:comando("heroes" if armas else "armas")
+ if e is InputEventScreenTouch:dedo(e.index,e.position,e.pressed,e.canceled)
+ if e is InputEventScreenDrag:arrastre(e.index,e.position,e.relative)
+ if e is InputEventMouseButton and e.device!=-1:
+  if e.button_index==MOUSE_BUTTON_LEFT:dedo(-3,e.position,e.pressed)
+  if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+   var z=.1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -.1
+   if estado==PUERTO:radio=clampf(radio+z,.65,1.45)
+   else:viaje.zoom=clampf(viaje.zoom+z,.8,2.)
+ if e is InputEventMouseMotion and e.device!=-1:arrastre(-3,e.position,e.relative)

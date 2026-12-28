@@ -1,0 +1,9 @@
+set -eu
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 LP_NUM_THREADS=5
+export W=${W:-1920}
+if [ -n "${FILM:-}" ] && [[ "$FILM" = film/parte*.mp4 ]]; then
+ exec 7>"${FILM}.lock"
+ flock 7
+ if [ "${REHACER:-0}" = 0 ] && [ -f "$FILM" ] && [ "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames,width -of csv=p=0 "$FILM")" = "$W,$((OUT-IN))" ];then exit 0;fi
+fi
+python3 Rodaje.py

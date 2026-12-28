@@ -1,0 +1,79 @@
+from pathlib import Path
+from base64 import b64encode
+import json
+data=json.loads(Path("pruebas/trayectos.json").read_text())
+fondo=b64encode(Path("isla/Carta.bin").read_bytes()).decode()
+salida=Path("salida/Cerco_Isla.html")
+html=r'''<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alisios · Repeticiones</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f2f8ff;background:radial-gradient(at 12% 2%,#18384b,transparent 45%),#071624;font:15px system-ui,Arial,sans-serif;min-height:100vh}
+main{width:min(1190px,97%);margin:auto;padding:18px 10px 24px}header,.row,.group,nav,.mode,.transport{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:17px;flex-wrap:wrap}h1{font-size:23px;margin:0;letter-spacing:.11em}small{font-size:12px;color:#a1bed5;letter-spacing:.02em}.sig{display:flex;align-items:center;gap:12px}.sig svg{width:45px;height:45px}button,select{font:600 14px system-ui;color:inherit;border:1px solid #355267;background:#11293b;padding:10px 13px;border-radius:9px;cursor:pointer;touch-action:manipulation}button:hover,select:hover{border-color:#8ceadf}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffd878}button[aria-pressed=true],#play{background:#74efdf;color:#092438;border-color:transparent}.wrap{display:grid;grid-template-columns:minmax(0,1fr) 309px;gap:16px}.left{min-width:0}.stage{position:relative;border-radius:16px;overflow:hidden;background:#153C52;aspect-ratio:1.31;isolation:isolate;box-shadow:0 6px 40px #0002}canvas{width:100%;height:100%;display:block;touch-action:manipulation}.glass{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;align-items:start}.glass span,.glass button,#feed{background:#041624e8;border:1px solid #b8e8ff34;padding:9px 12px;border-radius:9px;font-size:13px;font-weight:650}.glass button{pointer-events:auto;color:#92fae3}#feed{position:absolute;bottom:12px;left:12px;right:12px;text-align:center;pointer-events:none}#feed b{color:#ffe397}.reloj{font:650 14px ui-monospace,monospace;white-space:nowrap}.reloj span{color:#8daebf}#play{min-width:98px}.transport{padding-top:10px}nav{padding-top:11px;gap:5px;flex-wrap:wrap}nav button{padding:7px 6px;flex:1;font-size:12px;white-space:nowrap}.marcas{position:relative;margin-top:9px}input{width:100%;accent-color:#69ebd7;height:22px;margin:0;cursor:pointer}aside{display:flex;flex-direction:column;gap:6px}aside h2{font-size:15px;margin:0 0 4px}#vivos{font-size:13px;color:#73f3de}.hero{width:100%;display:grid;gap:2px 10px;text-align:left;grid-template-columns:35px 1fr auto;padding:9px 11px;align-items:center;background:#102839;border:1px solid transparent;border-radius:11px}.hero.dim{opacity:.56}.hero.on{border-color:var(--c);background:#17374a}.avatar{grid-row:1/4;color:var(--c);display:grid;place-items:center;border-radius:50%;border:1.7px solid;aspect-ratio:1;font-size:16px}.hero small{grid-column:2/4;font-weight:450}.hp{grid-column:2/4;height:4px;background:#375366;border-radius:4px;overflow:hidden}.hp i{display:block;height:100%;background:var(--c)}.kills{font-size:12px;color:#fece80}#log{background:#0a2334;padding:12px 14px;border-radius:11px;min-height:114px}#log div{margin:6px 0;color:#c2d6e6;font-size:13px}#log b{color:#79e0df;font:600 12px monospace;margin-right:9px}footer{margin-top:14px;font-size:12px;line-height:1.55;color:#9cb9cf}#scale{font-size:12px;color:#adccde;cursor:pointer}.group{gap:5px}.transport button{padding:9px 12px}.transport select{padding:9px}
+@media(max-width:840px){.wrap{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}.row,#log{grid-column:1/3}.hero{grid-template-columns:25px 1fr auto;padding:7px;gap:3px 6px}.hero small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.avatar{font-size:13px}.hero b{font-size:13px}main{width:100%;padding:10px}.stage{aspect-ratio:1.15}.row{margin-top:5px}.sig svg{width:34px;height:34px}.mode{flex-grow:1}.mode button{flex:1;padding:8px 5px}header{margin:2px 0 9px}nav button{flex-basis:28%}.reloj{font-size:12px}#play{min-width:77px}.transport button{padding:9px}.transport{gap:3px}.transport select{padding:8px 3px}.glass span,.glass button,#feed{font-size:12px;padding:7px 9px}.glass{top:7px;left:7px;right:7px}#feed{bottom:7px;left:7px;right:7px}.kills{font-size:11px}}
+@media(max-height:500px) and (min-aspect-ratio:15/10){main{padding:5px 10px}.wrap{grid-template-columns:1fr 203px;gap:9px}aside{display:flex;gap:2px}header{margin-bottom:5px}.hero{padding:3px 6px;grid-template-columns:22px 1fr auto;gap:1px 5px}.hero .avatar{font-size:11px}.stage{aspect-ratio:auto;height:calc(100vh - 148px);min-height:210px}#log,.hero small,footer,.sig small{display:none}.mode{flex-grow:0}.mode button{white-space:nowrap}nav button{flex-basis:14%;font-size:11px}.marcas,.transport,nav{margin-top:3px;padding:0}.sig svg{height:28px}h1{font-size:18px}}
+</style></head><body><main>
+<header><div class="sig"><svg viewBox="0 0 48 48" fill="none" stroke="#7af2df" stroke-width="2.2"><circle cx="24" cy="24" r="19"/><path d="m10 27 17-18 9 10-18 20Z" fill="#152f43"/><path d="m27 9-3 15 12-5Z" fill="#ffe397" stroke="#ffe397"/><path d="M24 0v6m0 36v6M0 24h6m36 0h6"/></svg><div><h1>ALISIOS</h1><small>Repetición táctica · 7 combatientes</small></div></div>
+<div class="mode"><button id="isla">Isla completa</button><button id="cerco">Puerto Brisa</button></div></header>
+<div class="wrap"><section class="left">
+<div class="stage"><canvas id="lienzo" aria-label="Mapa con las posiciones de los siete combatientes y el círculo de zona"></canvas><div class="glass"><span id="zona"></span><button id="zoom">Seguir zona</button></div><div id="feed" aria-live="polite"></div></div>
+<div class="marcas"><input type="range" id="linea" min="0" step=".01" value="0" aria-label="Momento de la partida"></div>
+<div class="transport"><div class="group"><button id="play">Pausa</button><button id="atras" aria-label="Retroceder 5 segundos">−5 s</button></div><div class="reloj"><b id="ahora">00:00</b> <span id="total"></span></div><select id="speed" aria-label="Velocidad"><option value=".5">0,5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></div>
+<nav id="hitos" aria-label="Saltar a cada eliminación"></nav></section>
+<aside id="lateral"><div class="row"><h2>Combatientes</h2><b id="vivos"></b></div><div id="log"></div></aside></div>
+<footer>Selecciona un nombre para seguirlo. Toca una baja para ver los segundos anteriores al impacto. Las líneas discontinuas indican el objetivo de cada rival. Las posiciones se interpolan entre muestras de dos partidas locales de Godot.</footer></main>
+<script>
+const D=DATOS_PARTIDA, el=id=>document.getElementById(id),cv=el('lienzo'),ctx=cv.getContext('2d'),mapa=new Image(),C=['#4af7f6','#ffa458','#82b9ff','#fb97eb','#baff71','#ff7887','#ffda62'],N=D.nombres;
+const verbos={vuelo:'Planeando',duelo:'En combate',salto:'Saltando',abrir:'Recogiendo',ventana:'Saltando ventana',disparo:'Disparando',especial:'Habilidad',curar:'Botiquín',recargar:'Recargando',fuego:'Quemadura',esquiva:'Esquivando',arma:'Cuerpo a cuerpo',casa:'En casa',cargando:'Cargando poder',cobertura:'A cubierto',rastreo:'Siguiendo pista',aterrizar:'Aterrizando',venda:'Venda',cambio:'Cambio de arma',libre:'Puños',fuera:'Eliminado'};
+const tiempo=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+let modo=0,t=0,duracion=0,ritmo=16,curso=true,seleccion=-1,ampliar=false,ultimo=0,partida,lista,bajas,posiciones=[],registro='';
+const fichas=N.map((n,i)=>{let b=document.createElement('button');b.className='hero';b.style.setProperty('--c',C[i]);b.innerHTML='<span class="avatar">'+n[0]+'</span><b>'+n+'</b><span class="kills"></span><small></small><div class="hp"><i></i></div>';b.onclick=()=>seguir(i);el('lateral').insertBefore(b,el('log'));return b});
+function seguir(i){seleccion=seleccion===i?-1:i;ampliar=seleccion!==-1;ver()}
+function mover(s){t=Math.max(0,Math.min(duracion,s));if(t>=duracion)curso=false;ver()}
+function alternar(){if(t>=duracion){t=0;curso=true}else curso=!curso;ver()}
+function cambiar(m){modo=m;partida=D.mapas[m];lista=partida.fotogramas;duracion=lista[lista.length-1][0]/24;t=0;seleccion=-1;ampliar=false;ritmo=m?1:16;curso=true;el('speed').value=String(ritmo);el('total').textContent='/ '+tiempo(duracion);el('linea').max=duracion;el('isla').setAttribute('aria-pressed',!m);el('cerco').setAttribute('aria-pressed',!!m);el('hitos').replaceChildren();bajas=partida.eventos.filter(e=>e[2]==='baja');bajas.forEach((e,i)=>{let b=document.createElement('button');b.textContent=(i===5?'Final':'Baja '+(i+1))+' · '+tiempo(e[0]/24);b.onclick=()=>{curso=true;ritmo=1;seleccion=e[1];ampliar=true;el('speed').value='1';mover(e[0]/24-(m?3:6))};el('hitos').appendChild(b)});ver()}
+function evento(e){let [f,i,tipo,b]=e;const desc={baja:'eliminó a '+N[b],botin:'abrió un cofre',victoria:'ganó la partida',contrarrestar:'bloqueó un poder',especial:'usó '+D.poderes[i],viaje:'salió volando',salud:'recuperó vida',campo:'levantó una barrera',cobertura:'buscó cobertura',rastreo:'siguió la pista',recargar:'recargó',bloqueo:'golpeó una barrera',entrada_ventana:'entró por la ventana',salida_ventana:'salió por la ventana'};return N[i]+' '+desc[tipo]}
+function circulo(x,y,r,relleno,linea='',g=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(relleno){ctx.fillStyle=relleno;ctx.fill()}if(linea){ctx.strokeStyle=linea;ctx.lineWidth=g;ctx.stroke()}}
+function ver(){
+ if(!lista)return;
+ const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight,px=Math.round(w*dpr),py=Math.round(h*dpr);if(w<2||h<2)return;
+ if(cv.width!==px||cv.height!==py){cv.width=px;cv.height=py}ctx.setTransform(dpr,0,0,dpr,0,0);
+ const tick=t*24,ind=Math.min(lista.length-2,Math.floor(tick/(modo?3:12))),F=lista[ind],G=lista[ind+1],u=Math.min(1,(tick-F[0])/(G[0]-F[0])),v=u>=1-1e-6?G:F,interp=(x,y)=>(x+(y-x)*u)/10;
+ const cx=interp(F[1],G[1]),cy=interp(F[2],G[2]),radio=interp(F[3],G[3]),muertos=bajas.filter(e=>e[0]<=tick+1e-6).map(e=>e[3]);
+ const actores=N.map((_,i)=>[interp(F[6+i][0],G[6+i][0]),interp(F[6+i][1],G[6+i][1]),...v[6+i].slice(2)]);
+ let x0=modo?375:0,y0=modo?1039:0,lado=modo?159:3930;
+ if(ampliar){if(seleccion>=0){x0=actores[seleccion][0];y0=actores[seleccion][1];lado=modo?57:Math.min(840,Math.max(95,radio*.73))}else{x0=cx;y0=cy;lado=Math.max(modo?52:102,radio*2.24)}}
+ const sc=Math.min(w,h)/lado,X=x=>(x-x0)*sc+w/2,Y=y=>(y-y0)*sc+h/2;
+ ctx.fillStyle='#1b485c';ctx.fillRect(0,0,w,h);
+ if(!modo&&mapa.naturalWidth){ctx.drawImage(mapa,X(-2000),Y(-2000),4000*sc,4000*sc);ctx.fillStyle='#07243a33';ctx.fillRect(0,0,w,h)}
+ if(modo){ctx.fillStyle='#164450';ctx.fillRect(0,0,w,h);for(let i=-150;i<=150;i+=10){ctx.fillStyle='#afefff13';ctx.fillRect(X(375+i),0,1,h);ctx.fillRect(0,Y(1039+i),w,1)}
+ for(const [x,y,a,b,ang] of D.casas){ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(ang);ctx.fillStyle='#082a3c';ctx.fillRect(-a*sc+2,-b*sc+4,2*a*sc,2*b*sc);ctx.fillStyle='#396477';ctx.fillRect(-a*sc,-b*sc,2*a*sc,2*b*sc);ctx.strokeStyle='#6893a0';ctx.lineWidth=1;ctx.strokeRect(-a*sc,-b*sc,2*a*sc,2*b*sc);ctx.fillStyle='#85b9bd';ctx.fillRect(-a*sc,0,2*a*sc,1);ctx.fillStyle='#194250';for(let k of [-1,1])ctx.fillRect(-sc,k*b*sc-2,2*sc,4);ctx.restore()}}
+ ctx.beginPath();ctx.rect(0,0,w,h);ctx.arc(X(cx),Y(cy),Math.max(0,radio*sc),0,Math.PI*2,true);ctx.fillStyle='#2c126d75';ctx.fill('evenodd');circulo(X(cx),Y(cy),radio*sc,'','#c8fff4',1.8);
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.font='bold 12px system-ui';if(!modo&&w>500&&!ampliar)for(const [x,y,n] of D.villas){ctx.strokeStyle='#092035';ctx.fillStyle='#fdfbdf';ctx.lineWidth=4;ctx.strokeText(n,X(x),Y(y)-20);ctx.fillText(n,X(x),Y(y)-20)}
+ posiciones=[];
+ actores.forEach(([x,y,hp,esc,kill,arma,accion,objetivo],i)=>{
+  const b=fichas[i],caido=muertos.includes(i);b.className='hero'+(caido?' dim':'')+(seleccion===i?' on':'');b.setAttribute('aria-pressed',seleccion===i);
+  kill=bajas.filter(e=>e[0]<=tick+1e-6&&e[1]===i).length;b.querySelector('.kills').textContent=kill+' '+(kill===1?'baja':'bajas');b.querySelector('small').textContent=caido?'Eliminado':(t>=duracion?'Victoria':(verbos[accion]||'En ruta'))+' · '+hp+' PV';b.querySelector('i').style.width=(caido?0:hp)+'%';
+  const xx=X(x),yy=Y(y),r=w<500?10:12;posiciones.push([xx,yy]);
+  if(caido){ctx.strokeStyle=C[i];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(xx-4,yy-4);ctx.lineTo(xx+4,yy+4);ctx.moveTo(xx-4,yy+4);ctx.lineTo(xx+4,yy-4);ctx.stroke();return}
+  const first=Math.max(0,ind-(modo?37:75));ctx.beginPath();for(let a=first;a<=ind;a++){const f=lista[a][6+i];ctx.lineTo(X(f[0]/10),Y(f[1]/10))}ctx.lineTo(xx,yy);ctx.strokeStyle=C[i];ctx.lineWidth=seleccion===i?4:2;ctx.stroke();
+  if(objetivo>=0&&!muertos.includes(objetivo)){ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(X(actores[objetivo][0]),Y(actores[objetivo][1]));ctx.stroke();ctx.setLineDash([])}
+  if(accion==='cargando'||accion==='especial')circulo(xx,yy,r+6+3*Math.sin(t*4),C[i]+'30',C[i],2);
+  if(seleccion===i)circulo(xx,yy,r+4,'','#fff',2);circulo(xx,yy,r,C[i],'#061827',2);
+  ctx.fillStyle='#092338';ctx.font='bold 13px system-ui';ctx.fillText(N[i][0],xx,yy)
+ });
+ const ultimos=partida.eventos.filter(e=>e[0]<=tick+1e-6).slice(-3).reverse(),final=t>=duracion;
+ const logs=ultimos.map(e=>'<div><b>'+tiempo(e[0]/24)+'</b>'+evento(e)+'</div>').join('');
+ if(logs!==registro||!logs){registro=logs;el('log').innerHTML='<small>ÚLTIMOS EVENTOS</small>'+(logs||'<div>Descenso de los siete</div>')}
+ const baj=bajas.filter(e=>e[0]<=tick&&e[0]>tick-(modo?2:4)*24).pop();
+ el('feed').innerHTML=final?'<b>Victoria de '+N[partida.ganador]+'</b> · '+actores[partida.ganador][4]+' bajas':baj?evento(baj):seleccion>=0?'<b>'+N[seleccion]+'</b> · '+(muertos.includes(seleccion)?'Eliminado':(D.armas[actores[seleccion][5]]||'Puños')+' · '+actores[seleccion][3]+' de escudo'):modo?'Puerto Brisa · Combate urbano':'Isla Alisios · 4 km × 4 km';
+ el('ahora').textContent=tiempo(t);el('linea').value=t;el('vivos').textContent=(7-muertos.length)+(muertos.length===6?' en pie':' con vida');el('zona').textContent='Zona '+v[4]+' · '+(v[5]?'Cierre':'Espera')+' · '+Math.round(radio)+' m';el('play').textContent=final?'Repetir':curso?'Pausa':'Seguir';el('zoom').textContent=ampliar?'Vista general':'Seguir zona';
+}
+function bucle(ahora){if(curso&&ultimo&&ahora-ultimo>=28){mover(t+Math.min(.2,(ahora-ultimo)/1000)*ritmo);ultimo=ahora}else if(!ultimo||!curso)ultimo=ahora;requestAnimationFrame(bucle)}
+el('isla').onclick=()=>cambiar(0);el('cerco').onclick=()=>cambiar(1);el('zoom').onclick=()=>{seleccion=-1;ampliar=!ampliar;ver()};el('atras').onclick=()=>mover(t-5);el('play').onclick=alternar;el('speed').onchange=e=>ritmo=+e.target.value;el('linea').oninput=e=>{curso=false;mover(+e.target.value)};
+cv.onclick=e=>{const b=cv.getBoundingClientRect();let m=24,id=-1;posiciones.forEach(([x,y],i)=>{let d=Math.hypot(e.clientX-b.left-x,e.clientY-b.top-y);if(d<m){m=d;id=i}});if(id>=0)seguir(id)};
+window.addEventListener('resize',ver);window.addEventListener('keydown',e=>{if(/INPUT|BUTTON|SELECT/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();alternar()}if(e.key==='ArrowRight')mover(t+5);if(e.key==='ArrowLeft')mover(t-5)});
+mapa.onload=ver;mapa.src='data:image/png;base64,IMAGEN_MAPA';cambiar(0);requestAnimationFrame(bucle)
+</script></body></html>'''
+salida.write_text(html.replace('DATOS_PARTIDA',json.dumps(data,ensure_ascii=False,separators=(',',':'))).replace('IMAGEN_MAPA',fondo))
+print(salida,salida.stat().st_size)
