@@ -89,7 +89,12 @@ namespace CapyMergeDefense.Core
             _mesh=new Mesh{name=Heroes[hero],vertices=vertices,normals=normals,colors32=colors,
                 triangles=indices,bindposes=bind,boneWeights=weights};
             _mesh.RecalculateBounds();
-            _lens.orthographicSize=Mathf.Max(1.5f,_mesh.bounds.size.y*.62f);
+            // A square viewport must also fit the tail during a full turn and the greeting.
+            _lens.aspect=1f;
+            float radiusSquared=0f;
+            foreach(var v in vertices)
+                radiusSquared=Mathf.Max(radiusSquared,v.x*v.x+v.z*v.z);
+            _lens.orthographicSize=Mathf.Max(Mathf.Sqrt(radiusSquared),_mesh.bounds.size.y*.62f);
             _lens.transform.localPosition=new Vector3(0,_mesh.bounds.center.y,7f);
             skin.bones=_joints;skin.rootBone=_body;skin.sharedMesh=_mesh;skin.sharedMaterial=_material;
             skin.localBounds=new Bounds(Vector3.up*1.5f,Vector3.one*8);
