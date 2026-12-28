@@ -25,6 +25,11 @@
     </queries>
 
     <application>
+        <activity android:name="com.novvin.capybattle.CapyAlisiosActivity"
+            android:process=":alisios" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenLayout|screenSize|smallestScreenSize|density|uiMode" />
         <activity
             android:name="com.unity3d.player.UnityPlayerActivity"
             android:theme="@style/UnityThemeSelector"

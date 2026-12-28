@@ -153,6 +153,7 @@ namespace CapyMergeDefense.Core
         {
             if (_playing) return;
             _hubPage = page;
+            if(_deckModel!=null) _deckModel.enabled=page==HubPage.Home;
             _routesPanel.gameObject.SetActive(page == HubPage.Battles);
             _campPanel.gameObject.SetActive(page == HubPage.Team);
             _festivalPanel.gameObject.SetActive(page == HubPage.Events);

@@ -1,0 +1,138 @@
+using System.IO;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+
+namespace CapyMergeDefense.Core
+{
+    // Only the selected hero is resident. 1:1 skin vertices and two 24 fps pose tracks.
+    internal sealed class AlisiosDeck : MonoBehaviour, IDragHandler
+    {
+        internal static readonly string[] Heroes={"Bruna","Rolo","Numa","Lila","Kiro","Yuna","Taro"};
+        private struct Pose { public Vector3 P,S; public Quaternion Q; }
+        private const int StudioLayer=29;
+        private GameObject _studio;
+        private Transform _body;
+        private RenderTexture _target;
+        private Material _material;
+        private Mesh _mesh;
+        private Camera _lens;
+        private Transform[] _joints;
+        private Pose[] _frames;
+        private int _idle,_wave;
+        private float _yaw=-12f,_time;
+        internal int Hero { get; private set; } = -1;
+
+        private static Vector3 V(BinaryReader r) => new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+
+        internal void Equip(int hero)
+        {
+            hero=Mathf.Clamp(hero,0,Heroes.Length-1);
+            if(hero==Hero) return;
+            var data=Resources.Load<TextAsset>("Flight/Deck"+Heroes[hero]);
+            if(data==null) throw new InvalidDataException("Falta pieza de cubierta "+Heroes[hero]);
+            using var reader=new BinaryReader(new MemoryStream(data.bytes,false));
+            if(reader.ReadUInt32()!=0x31494C41) throw new InvalidDataException("Formato de tripulante incorrecto");
+            int nv=reader.ReadInt32(),ni=reader.ReadInt32(),nj=reader.ReadInt32();
+            _idle=reader.ReadInt32();_wave=reader.ReadInt32();
+            var vertices=new Vector3[nv];var normals=new Vector3[nv];var colors=new Color32[nv];
+            var weights=new BoneWeight[nv];var indices=new int[ni];
+            for(int i=0;i<nv;i++)
+            {
+                vertices[i]=V(reader);normals[i]=V(reader);
+                colors[i]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
+                int a=reader.ReadByte(),b=reader.ReadByte();
+                float w=reader.ReadUInt16()/65535f;
+                weights[i]=new BoneWeight{boneIndex0=a,boneIndex1=b,weight0=1-w,weight1=w};
+            }
+            for(int i=0;i<ni;i++) indices[i]=reader.ReadUInt16();
+            _frames=new Pose[nj*(_idle+_wave)];
+            for(int i=0;i<_frames.Length;i++)
+            {
+                _frames[i].P=V(reader);
+                _frames[i].Q=new Quaternion(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                _frames[i].S=V(reader);
+            }
+            Resources.UnloadAsset(data);
+            if(_studio==null)
+            {
+                _studio=new GameObject("Estudio de Alisios");
+                _studio.transform.position=new Vector3(0,4000,0);
+                _material=new Material(Resources.Load<Shader>("Flight/DeckSkin"));
+                var cameraRoot=new GameObject("Retrato 3D");
+                cameraRoot.transform.SetParent(_studio.transform,false);
+                _lens=cameraRoot.AddComponent<Camera>();
+                _lens.cullingMask=1<<StudioLayer;
+                _lens.clearFlags=CameraClearFlags.SolidColor;
+                _lens.backgroundColor=Color.clear;
+                _lens.orthographic=true;_lens.nearClipPlane=.2f;_lens.farClipPlane=14f;
+                _lens.depth=-60;_lens.allowHDR=false;
+                _lens.transform.localRotation=Quaternion.Euler(0,180,0);
+                int size=Application.isMobilePlatform ? 576 : 800;
+                _target=new RenderTexture(size,size,24,RenderTextureFormat.ARGB32);
+                _target.Create();_lens.targetTexture=_target;
+                var display=GetComponent<RawImage>();display.texture=_target;
+                display.uvRect=new Rect(0,0,1,1);display.raycastTarget=true;
+            }
+            if(_body!=null) { _body.gameObject.SetActive(false);Destroy(_body.gameObject);Destroy(_mesh); }
+            _body=new GameObject(Heroes[hero]).transform;_body.gameObject.layer=StudioLayer;
+            _body.SetParent(_studio.transform,false);
+            var skin=_body.gameObject.AddComponent<SkinnedMeshRenderer>();
+            _joints=new Transform[nj];
+            var bind=new Matrix4x4[nj];
+            for(int i=0;i<nj;i++)
+            {
+                bind[i]=Matrix4x4.identity;
+                _joints[i]=new GameObject("Joint "+i).transform;
+                _joints[i].SetParent(_body,false);
+            }
+            _mesh=new Mesh{name=Heroes[hero],vertices=vertices,normals=normals,colors32=colors,
+                triangles=indices,bindposes=bind,boneWeights=weights};
+            _mesh.RecalculateBounds();
+            _lens.orthographicSize=Mathf.Max(1.5f,_mesh.bounds.size.y*.62f);
+            _lens.transform.localPosition=new Vector3(0,_mesh.bounds.center.y,7f);
+            skin.bones=_joints;skin.rootBone=_body;skin.sharedMesh=_mesh;skin.sharedMaterial=_material;
+            skin.localBounds=new Bounds(Vector3.up*1.5f,Vector3.one*8);
+            skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            skin.receiveShadows=false;
+            _time=0;Hero=hero;Animate(0);
+            _studio.SetActive(isActiveAndEnabled);
+        }
+
+        public void OnDrag(PointerEventData data) => _yaw+=data.delta.x*360f/Mathf.Max(1,Screen.width);
+        private void Update() { if(Hero>=0) Animate(Time.unscaledDeltaTime); }
+        private void Animate(float step)
+        {
+            _time=Mathf.Repeat(_time+step,12f);
+            _body.localRotation=Quaternion.Euler(0,_yaw+Mathf.Sin(_time*Mathf.PI/6f)*9,0);
+            float frame=Mathf.Repeat(_time*24f,_idle-1);
+            float wave=Mathf.Clamp(_time*24,0,_wave-1.001f)+_idle;
+            float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(Mathf.Min(_time,(_wave-1)/24f-_time)*5));
+            for(int j=0;j<_joints.Length;j++)
+            {
+                var p=Sample(j,frame);
+                if(weight>0) p=Mix(p,Sample(j,wave),weight);
+                _joints[j].localPosition=p.P;_joints[j].localRotation=p.Q;_joints[j].localScale=p.S;
+            }
+        }
+
+        private Pose Sample(int j,float f)
+        {
+            int pos=(int)f*_joints.Length+j;
+            return Mix(_frames[pos],_frames[pos+_joints.Length],f-(int)f);
+        }
+        private static Pose Mix(Pose a,Pose b,float t) => new Pose {
+            P=Vector3.LerpUnclamped(a.P,b.P,t), Q=Quaternion.LerpUnclamped(a.Q,b.Q,t),
+            S=Vector3.LerpUnclamped(a.S,b.S,t) };
+        private void OnEnable() { if(_studio!=null) _studio.SetActive(true); }
+        private void OnDisable() { if(_studio!=null) _studio.SetActive(false); }
+        private void OnDestroy()
+        {
+            if(_lens!=null) _lens.targetTexture=null;
+            if(_target!=null) { _target.Release();Destroy(_target); }
+            if(_studio!=null) Destroy(_studio);
+            if(_mesh!=null) Destroy(_mesh);
+            if(_material!=null) Destroy(_material);
+        }
+    }
+}

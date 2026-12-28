@@ -2262,12 +2262,43 @@ namespace CapyMergeDefense.Tests.PlayMode
         private Button SceneButton(string name) =>
             _root.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
 
+        [Test]
+        public void DeckOpensAlisiosAndShowsAllSevenEquippedModels()
+        {
+            var launches = new List<bool>();
+            _game.AlisiosPreview = launches.Add;
+            Press("Iniciar partida");
+            Press("Galería de Alisios");
+            CollectionAssert.AreEqual(new[] { false, true }, launches);
+            var deck = _root.GetComponentInChildren<AlisiosDeck>(true);
+            Assert.IsNotNull(deck);
+            for (int i = 0; i < 7; ++i)
+            {
+                deck.Equip(i);
+                Assert.AreEqual(i, deck.Hero);
+                Assert.IsInstanceOf<RenderTexture>(deck.GetComponent<RawImage>().texture);
+            }
+        }
+
+        [Test]
+        public void OnlyCurrentAndConsistentAlisiosResultsAreAccepted()
+        {
+            var score = new PortraitMatch.IslandScore { id="session", ronda=2, total=60, puesto=1, segundos=36, bajas=4 };
+            Assert.IsTrue(score.Valid("session"));
+            Assert.IsFalse(score.Valid("old"));
+            score.puesto=61;
+            Assert.IsFalse(score.Valid("session"));
+            score.puesto=1;
+            score.bajas=-1;
+            Assert.IsFalse(score.Valid("session"));
+        }
+
         [TestCase("Brasa",0)]
         [TestCase("Escarcha",1)]
         [TestCase("Céfiro",2)]
         public void LocalCupPausesAndReturnsToDeck(string role,int index)
         {
-            Press("Iniciar partida");
+            _game.OpenRoyale(); // Regression coverage for saved legacy matches.
             Press("Jugar con "+role);
             var cup=_game.CurrentCup;
             Assert.AreEqual(16,cup.Remaining);

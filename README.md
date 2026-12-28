@@ -1,6 +1,12 @@
 # Capy Battle · Alas del Cielo
 
-Proyecto de desarrollo de Unity para Windows y móvil. El cliente parte de la beta 15 que conserva santuario, colección y defensa por oleadas. **Castillos del Cielo** añade una arena local en tercera persona con 15 bots. La partida se calcula en el dispositivo y se puede iniciar como invitado.
+El cliente de Unity conserva la campaña, el santuario y la colección. **Iniciar partida** abre el puerto de **Alisios · Eclipse** en Godot 4.8. La isla, las animaciones de combate y los efectos se ejecutan con el motor original. La partida local admite un jugador y bots hasta completar 50 o 60 participantes.
+
+## Probar Alisios
+
+- Para jugar directamente, abre [project.godot](godot_alisios/project.godot) en Godot 4.8 y pulsa F5.
+- En **Galería 3D**, alterna entre siete personajes y quince armas. Arrastra para girar, usa **Zoom** y elige **Equipar**. Pulsa **Volver** para verlo en la cubierta de Unity o **Jugar** para subir al globo.
+- Elige individual, dúos o escuadra. Salta con Espacio y vuelve a pulsar para abrir el paracaídas. Dirige el descenso con WASD o la palanca táctil. Consulta [controles, poderes y pruebas](docs/ECLIPSE.md).
 
 ![Modos, campaña, eventos, logros y ruta de los guardianes en Unity](docs/Festival.jpg)
 
@@ -26,8 +32,6 @@ En **Perfil → Avatares → Capi de Junco** puedes probar cada retrato antes de
 
 Las misiones sin completar incluyen un acceso a la actividad correspondiente. Al cumplir el objetivo, el mismo espacio permite recoger el premio. **Cofre** distingue el oro acumulado durante tu ausencia del regalo diario. La **Boutique** permite probar cosméticos y el **Mercado** reúne los paquetes y canjes. Las compras con dinero requieren la plataforma de facturación correspondiente.
 
-En Windows conserva el ejecutable, sus bibliotecas y la carpeta de datos juntos. Elige **Iniciar partida** para acceder al prototipo de Castillos, separado de la campaña. La nueva versión de ese modo se integrará más adelante.
-
 ## Botín y entrenamiento
 
 **Mapa de campaña** muestra la recompensa de la victoria según la etapa, la semana, la maestría y el contrato de Tempestad. En una semana sin bonificación, con maestría inicial y sin Tempestad, la primera victoria de 1-01 da 226 de oro. Son 46 de las tres oleadas y 180 del estreno. Al repetirla se reciben 46 de oro, o 17 al pasar al ritmo de práctica. El oro por oleada deja de crecer después de la oleada 30.
@@ -49,22 +53,12 @@ Los personajes pendientes muestran su etapa mínima. Los capibaras básicos se u
 
 1. Abre `unity_project` con Unity 6000.3.29f1. Deja que se importen las texturas y los shaders.
 2. Abre [ThermalGrove](unity_project/Assets/_Project/Scenes/ThermalGrove.unity) y pulsa Play con una vista vertical 9:16.
-3. Entra como invitado. Para probar la arena local elige **Iniciar partida** y selecciona Brasa, Escarcha o Céfiro. La partida cambia a **horizontal**. En el editor elige una vista 16:9 al entrar en la arena. Windows cambia las dimensiones si la ventana era vertical y las recupera al salir. En pantalla táctil aparecen dos palancas. El selector **Modos** conserva los desafíos anteriores.
+3. Instala Godot 4.8 como `godot` en el PATH o define `CAPY_GODOT` con la ruta completa de su ejecutable antes de abrir Unity. Entra como invitado y elige **Iniciar partida** o **Galería 3D**.
+4. En el editor y en Windows, el juego abre Godot como proceso independiente. En Android se usa una actividad privada de la misma aplicación en horizontal. Unity recupera el personaje y los resultados locales al regresar. Las dos aplicaciones deben poder acceder a la carpeta de datos de la partida.
 
-| Acción en Castillos | Windows | Pantalla táctil |
-| --- | --- | --- |
-| Desplazamiento relativo a la cámara | WASD | Palanca izquierda |
-| Girar la vista | Flechas o arrastre con el botón derecho | Arrastrar sobre el mundo |
-| Lanzar magia hacia delante | Clic izquierdo | Palanca derecha desplazada |
-| Buscar un rival visible y lanzar magia | Mantener F | Mantener el centro de la palanca derecha |
-| Saltar | Espacio | Saltar |
-| Talento de clase | E | Botón de talento |
-| Saludar | G | Saludar |
-| Pausa y regreso | Escape | Pausa |
+El procesador de compilación crea `Alisios.zip` en `Library/Alisios` y lo incorpora a StreamingAssets junto a los avisos de licencia. Para distribuir en Windows x64 instala las plantillas de exportación de Godot 4.8 o apunta `CAPY_GODOT_WINDOWS` a `windows_release_x86_64.exe`. Android resuelve el motor desde Gradle. Verifica en Unity las pruebas PlayMode y en un teléfono el giro de pantalla, el regreso a cubierta, el audio y el uso de memoria antes de publicar una compilación.
 
-Gana el último en pie. El minimapa tiene el norte arriba. La tormenta cierra la zona en un máximo de dos minutos y medio. El agua ralentiza a los jugadores. Los puentes y las plumas permiten cruzarla deprisa. Pasa sobre los objetos para recogerlos. Los focos Cometa, Prisma y Eco sustituyen la magia básica. Es posible esquivar proyectiles al saltar.
-
-Los niveles de ronda, el escudo y el foco vuelven a su estado inicial al comenzar. El historial conserva partidas, victorias y mejor puesto. Se premian hasta cuatro rondas diarias que duren al menos 25 segundos o consigan una eliminación. La progresión de la colección continúa por separado. En campaña, fusiona sobre el molino para frenar la oleada y ganar maná. Activa **Tempestad** en el mapa si quieres aceptar más enemigos y vida a cambio de un 30 % de oro adicional al ganar.
+**Fuentes de arte.** Los 29 archivos de Blender de [Alisios](fuentes/Alisios) se gestionan con Git LFS. Instala Git LFS y ejecuta `git lfs pull` para editarlos. Para jugar basta con los modelos incluidos en el proyecto. El conversor `tools/alisios/deck.py` genera las mallas de cubierta de Unity con las animaciones de reposo y saludo. Se conserva el código de Castillos del Cielo para las pruebas del prototipo anterior.
 
 ## Desarrollo y trabajo compartido
 
@@ -72,7 +66,7 @@ Para probar la integración HTTP con Unity, ejecuta `node backend/novvin-capy-se
 
 - [Estado, verificación y referencias](docs/ALAS_DEL_CIELO.md)
 - [Plan visual de Oscar](docs/ARTE_Y_ANIMACION.md)
-- [Simulación local](unity_project/Assets/_Project/Scripts/Core/SkyRoyale.cs) y [pruebas de simulación](unity_project/Assets/_Project/Tests/EditMode/SkyRoyaleTests.cs)
-- [Cámara y representación](unity_project/Assets/_Project/Scripts/Core/SkyWorld.cs), [interfaz](unity_project/Assets/_Project/Scripts/Core/PortraitMatch.Castillos.cs), [arquitectura](unity_project/Assets/_Project/Scripts/Core/SkyArchitecture.cs) y [personajes](unity_project/Assets/_Project/Scripts/Core/SkyMageModel.cs)
+- Prototipo anterior — [Simulación local](unity_project/Assets/_Project/Scripts/Core/SkyRoyale.cs) y [pruebas de simulación](unity_project/Assets/_Project/Tests/EditMode/SkyRoyaleTests.cs)
+- Prototipo anterior — [Cámara y representación](unity_project/Assets/_Project/Scripts/Core/SkyWorld.cs), [interfaz](unity_project/Assets/_Project/Scripts/Core/PortraitMatch.Castillos.cs), [arquitectura](unity_project/Assets/_Project/Scripts/Core/SkyArchitecture.cs) y [personajes](unity_project/Assets/_Project/Scripts/Core/SkyMageModel.cs)
 
 La rama `main` es la base de integración. La rama [Oscar](https://github.com/Alvaro-mendoza-12/capy-batle/tree/Oscar) incluye la tarea de dirección de arte y animación en su archivo `AGENTS.md`. Mantén las fuentes, sus licencias y los archivos `.meta` juntos. Los ejecutables, los vídeos de control, las cachés del editor y los secretos de firma quedan fuera del repositorio.

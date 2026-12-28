@@ -104,6 +104,7 @@ namespace CapyMergeDefense.Core
             _battle.gameObject.SetActive(false);
             _home.gameObject.SetActive(true);
             ApplyRefugeDestination();
+            RefreshDeckHero();
             _homeNotice.text = "";
             _homeBrandAge = 0;
             _homeBrand.alpha = 1;

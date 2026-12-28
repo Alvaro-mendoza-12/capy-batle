@@ -33,14 +33,15 @@ namespace CapyMergeDefense.Core
 
         private void CreateRoyaleEntry()
         {
-            var start=MakeButton("Iniciar partida",_home,new Vector2(342,-684),new Vector2(310,126),Clay,OpenRoyale,out var title);
+            var start=MakeButton("Iniciar partida",_home,new Vector2(342,-684),new Vector2(310,126),Clay,()=>OpenAlisios(false),out var title);
             PinPortraitEdge((RectTransform)start.transform,false);
             title.text="INICIAR PARTIDA";
             title.font=_flightFont;
             title.fontSize=title.resizeTextMaxSize=42;
             title.rectTransform.anchoredPosition=new Vector2(0,16);
-            Label("Modalidad",start.transform,"CASTILLOS  /  15 BOTS",new Vector2(0,-29),new Vector2(283,36),21,Cream,true);
+            Label("Modalidad",start.transform,"ALISIOS  /  50–60",new Vector2(0,-29),new Vector2(283,36),21,Cream,true);
 
+            CreateAlisiosLink();
             _cupPicker=FullHubPage("Copa de las nubes");
             var banner=AddArt(Rect("Puerto aéreo",_cupPicker,new Vector2(0,490),new Vector2(1080,940)),FlightArt("Bazaar"),Color.white);
             banner.uvRect=new Rect(0,.48f,1,.5f);
@@ -74,7 +75,7 @@ namespace CapyMergeDefense.Core
             art.uvRect=new Rect(.25f*(frame%4)+.002f,.25f*(3-row)+.002f,.246f,.246f);
         }
 
-        private void OpenRoyale()
+        internal void OpenRoyale()
         {
             if(_playing) return;
             var p=_profile.journey;

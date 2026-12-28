@@ -702,7 +702,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                         Press(root,"Pausa");
                         Press(root,"Volver al refugio");
                         Press(root,"Cerrar resultado");
-                        Press(root,"Iniciar partida");
+                        game.OpenRoyale(); // Replay the historical capture on its original map.
                     }
                     if(f==411)
                     {

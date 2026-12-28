@@ -11,7 +11,9 @@ namespace CapyMergeDefense.Core
         private RawImage _deckChest, _flightBird, _pilot, _mill, _vial, _islandMill;
         private FlightWeather _flightWeather;
         private Texture2D _rewardCels;
-        private static readonly int[] PilotSequence = { 0,0,1,2,2,3,4,5,5,0,1,2,2,4,5,0 };
+        private const string CrewPreference="CAPY_ALISIOS_ACTIVE_HERO";
+        private AlisiosDeck _deckModel;
+        private Text _deckName;
 
         private static FlightWeather Weather(Transform parent, FlightWeather.Sky type)
         {
@@ -39,10 +41,12 @@ namespace CapyMergeDefense.Core
         {
             Weather(_juncoScenery,FlightWeather.Sky.Deck);
             _mill = FlightIcon(_juncoScenery,9,new Vector2(-234,78),111);
-            _pilot = AddArt(Rect("Capitán",_juncoScenery,new Vector2(103,-80),Vector2.one*975),FlightArt("Pilot"),Color.white);
-            _pilot.uvRect = new Rect(0,.5f,1f/3f,.5f);
-            GroundShadow(_juncoScenery,415).rectTransform.anchoredPosition = new Vector2(61,-480);
-            _pilot.transform.SetAsLastSibling();
+            GroundShadow(_home,415).rectTransform.anchoredPosition = new Vector2(66,-437);
+            _pilot = AddArt(Rect("Capitán",_home,new Vector2(66,-55),Vector2.one*920),null,Color.white);
+            _deckModel=_pilot.gameObject.AddComponent<AlisiosDeck>();
+            _deckName=Label("Tripulante",_home,"",new Vector2(64,-494),new Vector2(468,56),39,Cream,true);
+            AddLabelOutline(_deckName,FlightInk,3);
+            _deckName.raycastTarget=false;
             _flightBird = FlightIcon(_juncoScenery,0,new Vector2(-333,-187),166);
             RewardCel(_flightBird,3,0);
         }
@@ -124,6 +128,13 @@ namespace CapyMergeDefense.Core
             AddLabelOutline(_homeNotice, FlightInk, 3);
         }
 
+        private void RefreshDeckHero()
+        {
+            if(_deckModel==null) return;
+            _deckModel.Equip(PlayerPrefs.GetInt(CrewPreference,0));
+            _deckName.text=AlisiosDeck.Heroes[_deckModel.Hero];
+        }
+
         private void AnimateAirMail(float time)
         {
             if (_playing && !_matchPaused)
@@ -135,8 +146,7 @@ namespace CapyMergeDefense.Core
             float cycle = time % 4f;
             RewardCel(_deckChest,0,_deckRewardReady ? Mathf.Clamp((int)(cycle*6),0,3) : (cycle<.3f ? 1 : 0));
             if (_refugeDestination!=0) return;
-            int pose = PilotSequence[(int)(time*6)%PilotSequence.Length];
-            _pilot.uvRect = new Rect((pose%3)/3f+.001f,(1-pose/3)*.5f+.001f,1f/3f-.002f,.498f);
+
             RewardCel(_flightBird,3,(int)(time*10));
             float arc = Mathf.Sin(time*1.7f);
             _flightBird.rectTransform.anchoredPosition = new Vector2(-340+37*Mathf.Cos(time*1.7f),-179+arc*47+8*Mathf.Sin(time*15.7f));

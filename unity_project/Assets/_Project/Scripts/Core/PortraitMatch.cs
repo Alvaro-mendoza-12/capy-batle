@@ -164,6 +164,8 @@ namespace CapyMergeDefense.Core
 
         private void OnDestroy()
         {
+            if (_alisiosBusy) AudioListener.pause=_alisiosAudio;
+            _alisiosDesktop?.Dispose();
             if (_bannerFade != null) Destroy(_bannerFade);
             if (_grid != null)
             {
@@ -195,6 +197,7 @@ namespace CapyMergeDefense.Core
         private void OnApplicationPause(bool paused)
         {
             if (_profile == null || paused == _paused) return;
+            if (paused && _alisiosBusy) _alisiosPaused=true;
             _paused = paused;
             if (paused)
             {
@@ -624,6 +627,11 @@ namespace CapyMergeDefense.Core
         {
             if (_stage == null) return;
             FitSafeArea();
+            if (_alisiosCover!=null && _alisiosCover.gameObject.activeSelf)
+            {
+                if(!_alisiosBusy && Input.GetKeyDown(KeyCode.Escape)) _alisiosCover.gameObject.SetActive(false);
+                return;
+            }
             if (RoyaleVisible) { TickRoyale(); return; }
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
             if (_playing && !_matchPaused)

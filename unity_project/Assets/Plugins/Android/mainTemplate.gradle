@@ -8,6 +8,7 @@ dependencies {
     implementation 'com.android.billingclient:billing:8.3.0'
     implementation 'com.google.android.play:integrity:1.4.0'
     implementation 'androidx.annotation:annotation:1.8.2'
+    implementation 'org.godotengine:godot:4.8.0.stable'
 **DEPS**}
 
 android {
@@ -36,6 +37,8 @@ android {
     lint {
         abortOnError false
     }
+
+    packagingOptions { jniLibs.pickFirsts += ['**/libc++_shared.so'] }
 
     androidResources {
         noCompress = **BUILTIN_NOCOMPRESS** + unityStreamingAssets.tokenize(', ')
