@@ -1,6 +1,10 @@
 # Alisios · Eclipse
 
-## Empezar
+## Entrar desde la cubierta
+
+El APK de Capy Battle abre la cubierta de Unity. Elige un personaje en **Galería** y pulsa **Equipar y volver a cubierta**. Selecciona **Iniciar partida** para subir directamente al globo. Consulta la [guía de validación](CUBIERTA.md).
+
+## Puerto de pruebas independiente
 
 Abre `godot_alisios/project.godot` con Godot 4.8 y pulsa F5. Si usas el paquete independiente, descomprímelo primero e importa el archivo `project.godot` de la raíz.
 

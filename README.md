@@ -1,12 +1,19 @@
 # Capy Battle · Alas del Cielo
 
-El cliente de Unity conserva la campaña, el santuario y la colección. **Iniciar partida** abre el puerto de **Alisios · Eclipse** en Godot 4.8. La isla, las animaciones de combate y los efectos se ejecutan con el motor original. La partida local admite un jugador y bots hasta completar 50 o 60 participantes.
+La entrada al juego es **Cubierta**, en el proyecto Unity de Capy Battle. Conserva la campaña, la colección y los servicios de perfil. La isla de Alisios usa el motor Godot 4.8 y sus modelos originales. Las partidas son locales con un jugador y bots hasta completar 50 o 60 participantes.
 
-## Probar Alisios
+## Probar en Android
 
-- Para jugar directamente, abre [project.godot](godot_alisios/project.godot) en Godot 4.8 y pulsa F5.
-- En **Galería 3D**, alterna entre siete personajes y quince armas. Arrastra para girar, usa **Zoom** y elige **Equipar**. Pulsa **Volver** para verlo en la cubierta de Unity o **Jugar** para subir al globo.
-- Elige individual, dúos o escuadra. Salta con Espacio y vuelve a pulsar para abrir el paracaídas. Dirige el descenso con WASD o la palanca táctil. Consulta [controles, poderes y pruebas](docs/ECLIPSE.md).
+1. En Windows, instala Unity 6000.3.29f1 con Android Build Support, SDK, NDK y OpenJDK. Abre el editor una vez para activar tu licencia y cierra el proyecto.
+2. Ejecuta **Probar-Android.cmd** desde la raíz. El programa verifica los dos motores ARM64 y el paquete de la isla dentro del APK. Si hay un único dispositivo autorizado por ADB, intenta instalar la versión de prueba y abrirla. También puedes copiar el APK de `unity_project/Builds/Android` a tu teléfono. El archivo de registro de la compilación se guarda en la misma carpeta.
+3. Entra como invitado. En la cubierta horizontal, toca **Galería**, gira un modelo y pulsa **Equipar y volver a cubierta**. Puedes inspeccionar las quince armas y ver sus estadísticas. Las armas se recogen durante la partida.
+4. Elige el modo en la galería. **Iniciar partida** lleva al globo con tu selección. Salta y vuelve a pulsar para abrir el paracaídas. Dirige el descenso con la palanca táctil. En los ajustes de la isla puedes volver a cubierta. La práctica con Ala Azul está disponible en la galería.
+
+La primera visita mantiene el aviador de Junco en la cubierta. Si entras a la partida antes de elegir, juegas con Bruna. La elección explícita se guarda en el dispositivo. Los demás destinos y los menús de campaña conservan la vista vertical.
+
+Si instalaste Unity en otra ruta, define `CAPY_UNITY` con la ruta completa de Unity.exe. La prueba local usa la firma de depuración de tu PC. Si una instalación previa de `com.novvin.capybattle` tiene otra firma, Android puede rechazar la actualización. El programa no desinstala aplicaciones ni borra partidas.
+
+Consulta [controles, poderes y pruebas](docs/ECLIPSE.md) y [validación de cubierta e isla](docs/CUBIERTA.md).
 
 ![Modos, campaña, eventos, logros y ruta de los guardianes en Unity](docs/Festival.jpg)
 
@@ -52,9 +59,11 @@ Los personajes pendientes muestran su etapa mínima. Los capibaras básicos se u
 ## Jugar desde Unity
 
 1. Abre `unity_project` con Unity 6000.3.29f1. Deja que se importen las texturas y los shaders.
-2. Abre [ThermalGrove](unity_project/Assets/_Project/Scenes/ThermalGrove.unity) y pulsa Play con una vista vertical 9:16.
-3. Instala Godot 4.8 como `godot` en el PATH o define `CAPY_GODOT` con la ruta completa de su ejecutable antes de abrir Unity. Entra como invitado y elige **Iniciar partida** o **Galería 3D**.
-4. En el editor y en Windows, el juego abre Godot como proceso independiente. En Android se usa una actividad privada de la misma aplicación en horizontal. Unity recupera el personaje y los resultados locales al regresar. Las dos aplicaciones deben poder acceder a la carpeta de datos de la partida.
+2. Abre [ThermalGrove](unity_project/Assets/_Project/Scenes/ThermalGrove.unity) y pulsa Play con una vista horizontal 16:9. La galería se ejecuta dentro de Unity.
+3. Para iniciar la partida desde el editor instala Godot 4.8 como `godot` en el PATH o define `CAPY_GODOT` con la ruta del ejecutable antes de abrir Unity.
+4. El editor y el cliente de Windows abren la isla en un proceso independiente. En Android se usa una actividad privada de la misma aplicación. Unity envía el personaje y el modo, y recoge los resultados locales al volver.
+
+Abrir [project.godot](godot_alisios/project.godot) directamente con F5 inicia el puerto de pruebas de Godot. Para comprobar Cubierta hay que usar la escena de Unity o el APK generado desde este proyecto.
 
 El procesador de compilación crea `Alisios.zip` en `Library/Alisios` y lo incorpora a StreamingAssets junto a los avisos de licencia. Para distribuir en Windows x64 instala las plantillas de exportación de Godot 4.8 o apunta `CAPY_GODOT_WINDOWS` a `windows_release_x86_64.exe`. Android resuelve el motor desde Gradle. Verifica en Unity las pruebas PlayMode y en un teléfono el giro de pantalla, el regreso a cubierta, el audio y el uso de memoria antes de publicar una compilación.
 

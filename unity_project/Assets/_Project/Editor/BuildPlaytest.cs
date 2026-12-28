@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -70,6 +71,27 @@ namespace CapyMergeDefense.EditorTools
             UnityEngine.Debug.Log($"[CapyBuild] {report.summary.result} · {report.summary.totalSize} bytes · {output}");
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException($"Build failed with {report.summary.totalErrors} errors.");
+            if (target == BuildTarget.Android && output.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+                ValidateIslandApk(output);
+        }
+
+        private static void ValidateIslandApk(string output)
+        {
+            using var apk = ZipFile.OpenRead(output);
+            foreach (string file in new[] { "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libgodot_android.so", "assets/Alisios.zip" })
+            {
+                var entry = apk.GetEntry(file);
+                if (entry == null || entry.Length == 0)
+                    throw new BuildFailedException("Falta en el APK " + file);
+            }
+            // Compare in chunks, without holding a second copy of the island in memory.
+            string zip = Path.Combine(Application.dataPath, "..", "Library", "Alisios", "Alisios.zip");
+            using var local = File.OpenRead(zip);
+            using var embedded = apk.GetEntry("assets/Alisios.zip").Open();
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            if (!sha.ComputeHash(local).SequenceEqual(sha.ComputeHash(embedded)))
+                throw new BuildFailedException("El mapa del APK difiere del mapa empaquetado.");
+            Debug.Log("Verificados Unity, Godot ARM64 y el contenido de Alisios.zip.");
         }
 
         private static void ConfigureAndroidSigning(bool playRelease)
