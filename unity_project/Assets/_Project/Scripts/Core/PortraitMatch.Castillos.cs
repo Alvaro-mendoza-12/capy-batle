@@ -42,6 +42,12 @@ namespace CapyMergeDefense.Core
             Label("Modalidad",start.transform,"BATTLE ROYALE",new Vector2(0,-29),new Vector2(283,36),21,Cream,true);
 
             CreateAlisiosLink();
+        }
+
+        // Build the legacy picker only when running its compatibility tests.
+        // The live deck launches Alisios directly and never creates this UI.
+        private void CreateLegacyCupPicker()
+        {
             _cupPicker=FullHubPage("Copa de las nubes");
             var banner=AddArt(Rect("Puerto aéreo",_cupPicker,new Vector2(0,490),new Vector2(1080,940)),FlightArt("Bazaar"),Color.white);
             banner.uvRect=new Rect(0,.48f,1,.5f);
@@ -78,6 +84,7 @@ namespace CapyMergeDefense.Core
         internal void OpenRoyale()
         {
             if(_playing) return;
+            if (_cupPicker==null) CreateLegacyCupPicker();
             var p=_profile.journey;
             _cupRecord.text=$"Victorias  {p.cupWins}     /     Partidas  {p.cupGames}     /     Mejor puesto  {(p.cupRecord==0?"—":"#"+p.cupRecord)}";
             _hubNav.gameObject.SetActive(false);

@@ -161,12 +161,16 @@ func superponer_arma(b,h,dt):
  sk.set_bone_pose_rotation(cfg.pecho,(actual*base.inverse()*cambio*base).normalized())
 var pradera=preload("res://Pradera.gd").new()
 var dinamica=true
+var rendimiento=preload("res://RendimientoMovil.gd").new()
+var turno_pose=0
+var poses_actualizadas=0
 func imagen():
  if DisplayServer.get_name()!="headless":
   DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
   Engine.max_fps=ui.limite
  var vp=get_viewport()
- vp.scaling_3d_scale=[.62 if ui.movil else .7,.85,1.][ui.calidad]
+ rendimiento.reset()
+ vp.scaling_3d_scale=[rendimiento.ESCALAS[0] if ui.movil else .7,.85,1.][ui.calidad]
  vp.msaa_3d=Viewport.MSAA_2X if ui.calidad==2 else Viewport.MSAA_DISABLED
  pradera.configurar(ui.calidad)
  nivel.sol.shadow_enabled=ui.calidad>0
@@ -1032,9 +1036,12 @@ func simular():
 func mostrar(dt):
  var podio=Fin.celebrando(self)
  var origen=c.jugadores[piloto].p
+ var ahorrar=ui.movil and ui.calidad==0 and not podio and c.fin<0. and not toma_nova
+ turno_pose+=1;poses_actualizadas=0
  for h in c.jugadores:
   var b=actores[h.id]
-  var en_plano=h.id in c.liga.ganadores if podio else ((h.vivo or c.reloj-h.muerte<=2.39 or h.id==piloto) and h.p.distance_squared_to(origen)<22500.)
+  var distancia2=h.p.distance_squared_to(origen)
+  var en_plano=h.id in c.liga.ganadores if podio else ((h.vivo or c.reloj-h.muerte<=2.39 or h.id==piloto) and distancia2<22500.)
   if not en_plano:
    if b.n.visible:b.n.hide()
    if b.has("sk") and b.br.active:b.br.active=false
@@ -1043,15 +1050,27 @@ func mostrar(dt):
    b.n.queue_free()
    b=copia(h.id);actores[h.id]=b
    equipar(h.id,h.arma)
-  b.br.active=true
-  b.n.show()
-  if podio:Fin.finalista(self,b,h);continue
+  var reaparece=not b.n.visible
+  if reaparece:b.n.show()
+  if podio:
+   if not b.br.active:b.br.active=true
+   Fin.finalista(self,b,h);continue
   var vel=(h.p-Vector2(pos_anterior[h.id].x,pos_anterior[h.id].z))/DT
   b.prev=h.p
   var pos=Vector3(h.p.x,c.altura(h),h.p.y)
   b.n.position=pos_anterior[h.id].lerp(pos,clampf(acum/DT,0.,1.))
   var giro=atan2(h.dir.x,h.dir.y)
   b.n.rotation.y=giro if b.clip<0 else lerp_angle(b.n.rotation.y,giro,1.-exp(-dt*24.))
+  # Mantener desplazamiento y orientación cada cuadro. Repartir solo las poses
+  # distantes, sin saltar un cambio de arma, animación o perspectiva.
+  if ahorrar and not reaparece and distancia2>32.*32. and h.vivo and not h.caido and h.acto=="" and b.clip==h.clip and b.equipo==h.arma and h.clip in [0,1,2,8,9,16,25,61,62]:
+   var salto=3 if distancia2>75.*75. else 2
+   if ojo.is_position_behind(pos):salto=5
+   if (turno_pose+h.id)%salto!=0:
+    if b.br.active:b.br.active=false
+    continue
+  poses_actualizadas+=1
+  if not b.br.active:b.br.active=true
   b.br.alimentar(Vector3(vel.x,(pos.y-pos_anterior[h.id].y)/DT,vel.y).limit_length(11.).rotated(Vector3.UP,-b.n.rotation.y),1.25,dt)
   b.apoyo.restaurar(b.sk)
   if b.clip!=h.clip:
@@ -1183,6 +1202,7 @@ func _physics_process(dt):
 func _process(dt):
  if not inicial or not is_physics_processing() or modal():return
  if c.fin>=0. and Fin.tiempo(self)>7.:return
+ rendimiento.ajustar(get_viewport(),ui)
  mostrar(minf(dt,.1))
 
 func marcas_botin(a,mini=Vector2(98.5,99.5)):

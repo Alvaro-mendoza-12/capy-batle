@@ -71,27 +71,45 @@ namespace CapyMergeDefense.EditorTools
             UnityEngine.Debug.Log($"[CapyBuild] {report.summary.result} · {report.summary.totalSize} bytes · {output}");
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException($"Build failed with {report.summary.totalErrors} errors.");
-            if (target == BuildTarget.Android && output.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
-                ValidateIslandApk(output);
         }
 
-        private static void ValidateIslandApk(string output)
+        internal static void ValidateFullGame(string entry)
+        {
+            const string project = "Assets/_Project/";
+            if (entry != project + "Scenes/ThermalGrove.unity" ||
+                !AssetDatabase.GetDependencies(entry,true).Contains(project + "Scripts/Core/PortraitMatch.cs"))
+                throw new BuildFailedException("La primera escena debe incluir la campaña y la cubierta de Unity.");
+            string assets = Path.Combine(Application.dataPath,"_Project","Resources");
+            foreach (var file in new[] { "CapyData/units_catalog.json", "CapyData/balance_curves.json",
+                         "CapyData/shop_and_gacha.json", "Flight/PortWide.png", "Flight/Arsenal.bytes",
+                         "Flight/Pilot.png", "Flight/DeckSkin.shader" }.Concat(
+                         new[] { "Bruna","Rolo","Numa","Lila","Kiro","Yuna","Taro" }.Select(n=>"Flight/Deck"+n+".bytes")))
+            {
+                var asset = new FileInfo(Path.Combine(assets,file));
+                if (!asset.Exists || asset.Length==0)
+                    throw new BuildFailedException("Falta el recurso de Capy Battle " + file);
+            }
+        }
+
+        internal static void ValidateFullAndroidBuild(string output)
         {
             using var apk = ZipFile.OpenRead(output);
-            foreach (string file in new[] { "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libgodot_android.so", "assets/Alisios.zip" })
+            string prefix = output.EndsWith(".aab",StringComparison.OrdinalIgnoreCase) ? "base/" : "";
+            foreach (var path in new[] { "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libil2cpp.so",
+                         "lib/arm64-v8a/libgodot_android.so", "assets/Alisios.zip", "assets/Godot.txt", "assets/Godot-terceros.txt" })
             {
-                var entry = apk.GetEntry(file);
+                var entry = apk.GetEntry(prefix+path);
                 if (entry == null || entry.Length == 0)
-                    throw new BuildFailedException("Falta en el APK " + file);
+                    throw new BuildFailedException("Falta en la beta " + prefix+path);
             }
             // Compare in chunks, without holding a second copy of the island in memory.
             string zip = Path.Combine(Application.dataPath, "..", "Library", "Alisios", "Alisios.zip");
             using var local = File.OpenRead(zip);
-            using var embedded = apk.GetEntry("assets/Alisios.zip").Open();
+            using var embedded = apk.GetEntry(prefix+"assets/Alisios.zip").Open();
             using var sha = System.Security.Cryptography.SHA256.Create();
             if (!sha.ComputeHash(local).SequenceEqual(sha.ComputeHash(embedded)))
                 throw new BuildFailedException("El mapa del APK difiere del mapa empaquetado.");
-            Debug.Log("Verificados Unity, Godot ARM64 y el contenido de Alisios.zip.");
+            Debug.Log("Verificados la entrada de campaña, Unity, IL2CPP, Godot ARM64 y la integridad de Alisios.zip.");
         }
 
         private static void ConfigureAndroidSigning(bool playRelease)

@@ -41,5 +41,37 @@ func verificar():
   s.mostrar(1./30.)
   assert(s.actores[b.id].has("sk"))
   assert(c.tablero(3).heroes[3]==c.tablero().heroes[3])
+  if modo==2:
+   s.set_physics_process(false)
+   for rival in c.jugadores:
+    if rival.id==3:continue
+    rival.p=a.p+Vector2.from_angle(TAU*rival.id/60.)*85.
+    rival.clip=1;rival.acto="";rival.flight=false
+   s.mostrar(.033)
+   var vivos=c.jugadores.size()
+   var tick=c.tick
+   for k in 6:
+    b.p+=Vector2(.1,0)
+    s.pos_anterior[b.id]=Vector3(b.p.x,c.altura(b),b.p.y)
+    s.mostrar(.033)
+    assert(s.poses_actualizadas>0 and s.poses_actualizadas<45)
+    assert(s.actores[b.id].n.position.is_equal_approx(s.pos_anterior[b.id]))
+   assert(c.tick==tick and c.jugadores.size()==vivos)
+   b.clip=10;s.mostrar(.033)
+   assert(s.actores[b.id].clip==10)
+   s.ui.calidad=2;s.mostrar(.033)
+   assert(s.poses_actualizadas==60)
+   s.ui.calidad=0
+   var r=s.rendimiento
+   r.reset()
+   for k in 40:r.ventana(.1,30)
+   assert(r.nivel==1)
+   for k in 40:r.ventana(.1,30)
+   assert(r.nivel==2)
+   for k in 500:r.ventana(1./30.,30)
+   assert(r.nivel==0)
+   for k in 120:r.ventana(1.,30)
+   assert(r.nivel==0)
+   print("OK · 60 jugadores, sincronización de poses, cambios de calidad y recuperación del detalle")
   print("OK · Lila, vuelo, vela, aterrizaje y HUD · ",c.liga.total," por ",c.liga.tam," · sin esqueleto lejano ",remotos)
  s.opcion("inicio")

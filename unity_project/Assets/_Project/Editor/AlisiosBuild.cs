@@ -3,17 +3,23 @@ using System.IO;
 using System.IO.Compression;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace CapyMergeDefense.EditorTools
 {
     // Stage outside Assets to avoid Unity re-importing GLB, GDScript or WAV files.
-    public sealed class AlisiosBuild : BuildPlayerProcessor
+    public sealed class AlisiosBuild : BuildPlayerProcessor, IPostprocessBuildWithReport
     {
         public override void PrepareForBuild(BuildPlayerContext context)
         {
             var target=context.BuildPlayerOptions.target;
             if(target!=BuildTarget.Android && target!=BuildTarget.StandaloneWindows64) return;
+            if(target==BuildTarget.Android)
+            {
+                string[] scenes=context.BuildPlayerOptions.scenes;
+                BuildPlaytest.ValidateFullGame(scenes!=null && scenes.Length>0 ? scenes[0] : null);
+            }
             string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../.."));
             string source=Path.Combine(root,"godot_alisios");
             string folder=Path.Combine(root,"unity_project","Library","Alisios");
@@ -37,9 +43,20 @@ namespace CapyMergeDefense.EditorTools
             }
         }
 
+        // Runs for builds initiated by Unity Build Automation as well as local builds.
+        public void OnPostprocessBuild(BuildReport report)
+        {
+            if(report.summary.platform!=BuildTarget.Android) return;
+            string output=report.summary.outputPath;
+            if(!output.EndsWith(".apk",StringComparison.OrdinalIgnoreCase) &&
+               !output.EndsWith(".aab",StringComparison.OrdinalIgnoreCase)) return;
+            BuildPlaytest.ValidateFullAndroidBuild(output);
+        }
+
         public static void Pack(string source,string path)
         {
-            foreach(string f in new[]{"project.godot","Puerto.tscn","Villas.bin","Cota.bin","Nivel.bin","Carta.bin","Royale.tscn"})
+            foreach(string f in new[]{"project.godot","Puerto.tscn","Puerto.gd","Villas.bin","Villas.json","Cota.bin",
+                "Nivel.bin","Carta.bin","Royale.tscn","Royale.gd","Horizonte.gd","RendimientoMovil.gd","AlaAzul.bin","AlaAzul.gd"})
                 if(!File.Exists(Path.Combine(source,f))) throw new BuildFailedException("Falta Alisios/"+f);
             if(Directory.GetFiles(Path.Combine(source,"modelos"),"*.glb").Length!=7)
                 throw new BuildFailedException("Se requieren los siete modelos de Alisios.");

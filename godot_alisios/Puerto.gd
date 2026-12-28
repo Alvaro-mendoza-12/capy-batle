@@ -260,7 +260,9 @@ func _process(delta):
   elif evento_guardado:evento_guardado=false
   return
  if estado==PUERTO:actualizar_sala(dt)
- elif not pausa:actualizar_vuelo(dt)
+ elif not pausa:
+  s.rendimiento.ajustar(get_viewport(),s.ui)
+  actualizar_vuelo(dt)
  ui.queue_redraw()
 func comando(k):
  match k:

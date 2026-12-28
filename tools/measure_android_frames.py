@@ -1,4 +1,4 @@
-"""Sample presented Unity frames on a connected device with SurfaceFlinger."""
+"""Measure the foreground Capy Battle activity, including Alisios, using SurfaceFlinger."""
 import argparse
 import csv
 import json
@@ -62,10 +62,11 @@ def device_port(serial, override=None, adb=None):
 def require_game_foreground(shell, package):
     if "mWakefulness=Awake" not in shell("dumpsys", "power"):
         raise SystemExit("The device screen is asleep.")
-    component = r"\s" + re.escape(package) + r"/"
+    component = r"\s" + re.escape(package) + r"/([\w.$]+)"
     focus = shell("dumpsys", "window", "displays")
-    if re.search(r"mCurrentFocus=[^\n]*" + component, focus):
-        return
+    current = re.search(r"mCurrentFocus=[^\n]*" + component, focus)
+    if current:
+        return current.group(1)
     if re.search(r"mCurrentFocus=Window\{", focus):
         raise SystemExit("Another window has focus on the device.")
     # Some Android versions only expose the resumed activity. Require the
@@ -75,18 +76,23 @@ def require_game_foreground(shell, package):
     activity = re.search(r"(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*" + component, visible)
     if not activity or re.search(r"^\s*showing=true\b", policy, re.MULTILINE):
         raise SystemExit("The requested game is not in the foreground.")
+    return activity.group(1)
 
 
-def unity_layer_name(listing, package):
-    pattern = re.compile(r"(?:[0-9a-fA-F]+ )?SurfaceView\[" + re.escape(package) + r"/[\w.]+\]\(BLAST\)#\d+")
+def unity_layer_name(listing, package, activity=None):
+    pattern = re.compile(r"(?:[0-9a-fA-F]+ )?SurfaceView\[" + re.escape(package) + r"/([\w.$]+)\]\(BLAST\)#\d+")
+    def canonical(component):
+        return package + component if component.startswith(".") else component
+    found = []
     for line in listing.splitlines():
         name = line.strip()
         # Android 16 wraps the actual layer name and its surface ID in debug metadata.
         if name.startswith("RequestedLayerState{") and name.endswith("}"):
             name = name[len("RequestedLayerState{"):-1].split(" parentId=", 1)[0]
-        if pattern.fullmatch(name):
-            return name
-    return None
+        match = pattern.fullmatch(name)
+        if match and (not activity or canonical(match.group(1)) == canonical(activity)):
+            found.append(name)
+    return found[0] if len(found)==1 else None
 
 
 def main():
@@ -109,10 +115,10 @@ def main():
             encoding="utf-8", errors="replace", timeout=20,
         )
 
-    require_game_foreground(shell, args.package)
-    layer = unity_layer_name(shell("dumpsys", "SurfaceFlinger", "--list"), args.package)
+    activity = require_game_foreground(shell, args.package)
+    layer = unity_layer_name(shell("dumpsys", "SurfaceFlinger", "--list"), args.package, activity)
     if not layer:
-        raise SystemExit("Android did not expose a Unity presentation layer.")
+        raise SystemExit("No unique visible game surface. Retry after the transition.")
 
     def present_times():
         reply = shell(f"dumpsys SurfaceFlinger --latency '{layer}'")
@@ -125,7 +131,9 @@ def main():
     while time.monotonic() - begin < args.seconds:
         time.sleep(.7)
         stamps.update(t for t in present_times() if t > cutoff)
-    require_game_foreground(shell, args.package)
+    if require_game_foreground(shell, args.package) != activity or layer != unity_layer_name(
+            shell("dumpsys", "SurfaceFlinger", "--list"), args.package, activity):
+        raise SystemExit("The active game surface changed. Measure the deck and Alisios separately.")
     ordered = sorted(stamps)
     if len(ordered) < 3:
         raise SystemExit("No usable presentation history.")
@@ -136,9 +144,11 @@ def main():
         found = re.search(expr, value)
         return found.group(1) if found else None
 
-    mem = shell("dumpsys", "meminfo", args.package)
+    process = args.package + (":alisios" if activity.endswith(".CapyAlisiosActivity") else "")
+    mem = shell("dumpsys", "meminfo", process)
     battery = shell("dumpsys", "battery")
     summary = {
+        "activity": activity, "process": process, "surface": layer,
         "adb_port": int(port), "package": args.package, "model": shell("getprop", "ro.product.model").strip(),
         "api": shell("getprop", "ro.build.version.sdk").strip(), "intervals": len(ms),
         "measured_seconds": round(sum(ms) / 1000, 2),

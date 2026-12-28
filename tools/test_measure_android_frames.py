@@ -7,6 +7,21 @@ import measure_android_frames as frames
 
 
 class AndroidFrameSamplingTests(unittest.TestCase):
+    def test_island_activity_is_not_measured_using_the_paused_lobby(self):
+        package = "com.novvin.capybattle"
+        unity = f"SurfaceView[{package}/com.unity3d.player.UnityPlayerActivity](BLAST)#104"
+        godot = f"SurfaceView[{package}/.CapyAlisiosActivity](BLAST)#118"
+        both = unity + "\n" + godot
+        focus = lambda *args: "mWakefulness=Awake" if args[1]=="power" else (
+            "mCurrentFocus=Window{432 u0 "+package+"/.CapyAlisiosActivity}")
+        active = frames.require_game_foreground(focus, package)
+        self.assertEqual(active, ".CapyAlisiosActivity")
+        self.assertEqual(godot, frames.unity_layer_name(both,package,active))
+        self.assertEqual(godot, frames.unity_layer_name(both,package,package+active))
+        self.assertEqual(unity, frames.unity_layer_name(both,package,"com.unity3d.player.UnityPlayerActivity"))
+        self.assertIsNone(frames.unity_layer_name(both,package))
+        self.assertIsNone(frames.unity_layer_name(unity,package,active))
+
     def test_existing_studio_server_owns_device(self):
         def run(command, **_):
             if command[0] == "powershell.exe":

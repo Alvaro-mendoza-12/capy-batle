@@ -2306,6 +2306,21 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Assert.IsTrue(deck.isActiveAndEnabled);
                 Assert.AreEqual(3,deck.Hero);
                 Assert.IsFalse(preview.isActiveAndEnabled);
+                Assert.IsNull(_game.CurrentCup);
+                Assert.IsFalse(_root.GetComponentsInChildren<Transform>(true).Any(t=>t.name=="Copa de las nubes"));
+                int chapter = _economy.currentChapter;
+                Press("Ver niveles desde inicio");
+                if (SceneButton("Saltar guía").gameObject.activeInHierarchy)
+                {
+                    Press("Saltar guía");
+                    Press("Ver niveles desde inicio");
+                }
+                Assert.IsTrue(SceneButton("Cerrar mapa").gameObject.activeInHierarchy);
+                Press("Cerrar mapa");
+                Assert.AreEqual(chapter,_economy.currentChapter);
+                Assert.AreEqual(3,_game.EquippedCrew);
+                Assert.AreEqual(1,_game.SelectedMode);
+                Assert.IsTrue(deck.isActiveAndEnabled);
                 Press("Galería de Alisios");
                 Press("Anterior en galería");
                 Press("Cerrar galería 3D");
