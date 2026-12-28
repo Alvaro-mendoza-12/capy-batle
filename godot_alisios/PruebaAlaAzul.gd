@@ -12,7 +12,7 @@ func prueba():
  assert(s.guardiana.grupos.size()==36 and s.guardiana.pistas.size()==10404)
  var g=c.ave;var a=c.jugadores[4]
  assert(c.practica and g.ensayo and s.piloto==4)
- var salud=[100.];var poses=0;var plumas=false
+ var salud=[100.];var poses=0;var plumas=false;var despeje=false
  for k in 555:
   s.simular()
   if k%3==0:
@@ -21,13 +21,17 @@ func prueba():
     poses+=1
     for parte in s.guardiana.grupos:
      assert(parte.global_transform.is_finite())
+     if not parte.visible:despeje=true
+    for i in range(18,36):
+     var pluma=s.guardiana.grupos[i]
+     assert(not pluma.visible or not s.guardiana.ante_camara(s.ojo,pluma.global_position,2.15))
    if g.estado==g.ATAQUE and g.turno>34 and g.turno<52:
     var u=s.guardiana.grupos[-1].global_position
     if Vector2(u.x,u.z).distance_to(g.marca)<6.:plumas=true
   if a.hp!=salud[-1]:salud.append(a.hp)
   assert(a.hp>=20 and a.vivo and not a.caido and c.fin<0)
  print("Secuencia de vida ",salud," · poses ",poses," · corona ",plumas)
- assert(salud==[100.,72.,44.,20.] and poses>75 and plumas)
+ assert(salud==[100.,72.,44.,20.] and poses>75 and plumas and despeje)
  assert(g.hp==g.VIDA and g.estado==g.DORMIDA and g.retiradas==1)
  s.opcion("inicio")
  assert(l.estado==l.PUERTO and not s.guardiana.visible)

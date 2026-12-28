@@ -47,6 +47,12 @@ func muestra(i,t,base,cantidad):
 func reiniciar():
  hide();fotograma=-10;previo=-1;retorno=0.;inicio_retorno.clear()
 
+func ante_camara(ojo,q,radio):
+ var v=q-ojo.global_position
+ var eje=-ojo.global_basis.z
+ var d=v.dot(eje)
+ return d<4.3 and d>-2.8 and (v-eje*d).length_squared()<radio*radio
+
 func dibujar(s,dt):
  var c=s.c;var g=c.ave;var a=c.jugadores[s.piloto]
  if g.estado==g.DORMIDA or s.ui.inicio or c.fin>=0 or grupos.is_empty() or g.p.distance_squared_to(a.p)>360.*360.:
@@ -93,13 +99,15 @@ func dibujar(s,dt):
    m=m.interpolate_with(ataque,fuerza)
   if retorno>0.:m=m.interpolate_with(inicio_retorno[i],retorno)
   grupos[i].transform=m
+  # Cuando la cámara está dentro del círculo conserva la silueta del jugador.
+  grupos[i].visible=i<grupos.size()-18 or not ante_camara(s.ojo,to_global(m.origin),2.15)
  material.albedo_color=Color("82ffe2") if cura else Color.WHITE
  if g.luz>0.:material.albedo_color=Color(1.6,1.6,2.)
  if a.p.distance_squared_to(g.p)<140.*140.:
-  estelas(s.fx,g,t,punto,u)
+  estelas(s.fx,g,t,punto,s.ojo)
 
 var meta=Vector3.ZERO
-func estelas(f,g,t,q,u):
+func estelas(f,g,t,q,ojo):
  var hielo=Color("78eaff");var blanco=Color("e6fcff");var azul=Color("3982ef")
  var curando=g.estado==g.RETIRADA
  if curando:
@@ -132,6 +140,7 @@ func estelas(f,g,t,q,u):
   for k in 18:
    var eje=f.radial(TAU*k/18.)
    var v=q+eje*(2.68+.45*cos(17.*k))
+   if ante_camara(ojo,v+Vector3.UP,1.6):continue
    var h=z*(.63+1.51*absf(sin(k*3.63)))
    f.joya(v+Vector3.UP*h*.45,.24*z,h,azul if k%2 else hielo)
    f.linea(v,v+Vector3.UP*h*1.44,.032*z,blanco)
@@ -139,6 +148,7 @@ func estelas(f,g,t,q,u):
  if absf(w)<.21:
   for j in 4:
    var o=q+f.radial(j*PI/2.)*2.1
+   if ante_camara(ojo,o+Vector3.UP,1.4):continue
    for i in 7:
     var e=o+Vector3.UP*1.7+f.radial(sin(t*52.+i+j)*6.)*.71
     f.linea(o,e,.092,Color(azul,.72));f.linea(o,e,.044,blanco);o=e
