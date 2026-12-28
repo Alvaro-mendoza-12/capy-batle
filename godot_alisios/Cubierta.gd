@@ -70,6 +70,7 @@ func lobby():
   txt(51,578,"Elige tu personaje y salta a la isla.",17,Humo)
  btn(46,626,192,57,"Más modos","mas")
  btn(249,626,145,57,"Volver" if l.sesion!="" else "Salir","volver")
+ btn(461,34,269,52,"Desafiar a Ala Azul","ave","8feafa",18)
  btn(983,35,131,49,"Giro "+("sí" if l.auto_giro else "no"),"girar","",16)
  btn(1126,35,115,49,"Zoom","zoom","",16)
  flecha(507,351,true);flecha(1184,351,false)

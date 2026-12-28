@@ -151,6 +151,18 @@ func iniciar():
  s.ojo.far=4700.;entorno.fog_density=.00047
  var b=s.actores[tripulante];b.n.show();b.pieza.hide();b.pl.stop();animacion=""
  actualizar_vuelo(.001)
+func desafio():
+ if not armas:tripulante=candidato
+ guardar();s.jugador=tripulante
+ s.iniciar(tripulante,false,true,false,0)
+ var a=s.c.jugadores[tripulante]
+ a.p=Vector2(505,975);a.dir=Vector2.RIGHT;a.hp=100.;a.esc=0.
+ a.enCasa=false;a.flight=false
+ s.pos_anterior[tripulante]=Vector3(a.p.x,s.c.altura(a),a.p.y)
+ s.c.elegir_practica(a,0);s.equipar(tripulante,a.arma)
+ s.c.ave.probar(s.c,a);s.inicializar_cam();s.alto=-.18
+ evento_guardado=false
+ entrar_ronda();s.mostrar(.016)
 func actualizar_vuelo(dt):
  var v=viaje
  var pad=mando+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -235,6 +247,7 @@ func comando(k):
   "armas","heroes":armas=k=="armas";presentar()
   "equipar":equipar()
   "jugar":iniciar()
+  "ave":desafio()
   "modo":modo=(modo+1)%3;guardar()
   "mas":
    s.jugador=tripulante;s.iniciar(-1,true);entrar_ronda()

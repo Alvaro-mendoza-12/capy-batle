@@ -8,6 +8,7 @@ const NOMBRES=["Reposo","Caminar","Correr","Gesto","Agacharse","Guardia","Ataque
 const DT=1./24.
 const comandos=["","disparo","especial","esquiva","recargar","arma","salto","curar","","abrir"]
 var c=Motor.new()
+var guardiana=preload("res://AlaAzul.gd").new()
 var fx=Efectos.new()
 var optica=ColorRect.new()
 var cristal=ShaderMaterial.new()
@@ -219,7 +220,7 @@ func _ready():
  add_child(pradera);pradera.preparar(c,nivel)
  nivel.set_physics_process(false);nivel.set_process_unhandled_input(false)
  nivel.clima.emitting=false
- add_child(pista)
+ add_child(pista);pista.add_child(guardiana)
  pista.add_child(ojo);ojo.make_current();ojo.fov=53.;ojo.near=.09;ojo.far=1350.
  mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
  mat.vertex_color_use_as_albedo=true;mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -518,6 +519,7 @@ func copia(i):
  pl.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  return {n=raiz,sk=sk,br=br,pl=pl,pieza=pieza,apoyo=apoyo,luces=[],pulso=0.,postura=ref.postura.duplicate(false),clip=-1,id=i,prev=Vector3.ZERO,equipo=-1,original=ref.original,vinculo=ref.vinculo}
 func iniciar(k,portada=false,ensayo=false,urbano=false,fija=-1,n=7,m=1):
+ guardiana.reiniciar()
  fiesta.activa=false
  while actores.size()>n:actores.pop_back().n.queue_free()
  while actores.size()<n:actores.append(copia(actores.size()))
@@ -836,6 +838,10 @@ func sucesos():
   if tipo=="victoria" and id!=c.campeon:continue
   if tipo=="rescate":name_s="tesoro"
   if tipo=="derribo":name_s="pesado"
+  if tipo=="avistamiento_ave":name_s="vuelta"
+  if tipo=="escarcha_ave":name_s="p2"
+  if tipo=="retirada_ave":name_s="aire"
+  if tipo=="herida_ave":name_s="metal"
   if tipo=="cargador":continue
   var src=sonido(name_s,-5.-minf(25.,d*.75))
   if tipo=="especial" and src!=null and h.cast and h.intensidad>=18:src.seek(.75)
@@ -971,6 +977,7 @@ func rotular():
    ui.rect(504,475,272*a.auxilio/3.,4,ui.agua)
   elif c.liga.cerca(c,a)!=null:ui.btn(533,435,214,57,"Reanimar   E","ayudar",ui.agua)
  if ui.mapa or not modal():marcas_botin(a)
+ guardiana.hud(self,a)
  if not modal() and a.hielo>0.:ui.txt(640,221,"CONGELADO    %.1f s"%a.hielo,21,"b9fdff")
  ui.queue_redraw()
 func simular():
@@ -1133,6 +1140,7 @@ func mostrar(dt):
  if Fin.celebrando(self):
   fx.v.clear();fx.c.clear();var q=Fin.ESCENARIO;fx.victoria(Vector3(q.x,c.suelo(q),q.y),c.liga.tam,Fin.tiempo(self))
  else:fx.crear_br(c,piloto)
+ guardiana.dibujar(self,dt)
  pintar(trazos.mesh,fx);iluminar();destello_nova(a);rotular()
 func _physics_process(dt):
  if not inicial or modal():return

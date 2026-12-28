@@ -142,6 +142,8 @@ var tejados=[]
 var cerco=false
 var ia=preload("res://Tactica.gd").new()
 var liga=preload("res://Liga.gd").new()
+const Guardiana=preload("res://Guardiana.gd")
+var ave=Guardiana.new()
 var zonas=[]
 func empezar(j=-1,modo=0,ensayo=false,urbano=false,n=7,m=1):
  zonas.clear()
@@ -176,6 +178,7 @@ func empezar(j=-1,modo=0,ensayo=false,urbano=false,n=7,m=1):
  else:
   for villa in mapa.towns:fortificar(Vector2(villa.x,-villa.y),9)
  ia.preparar(self)
+ ave=Guardiana.new();ave.iniciar(self)
 func zona():
  if cerco:ia.zona(self);return
  var l=0
@@ -414,6 +417,7 @@ func puntero(a,cam,ray,ads=false,error=0.):
   if y<descenso or y>2.85 or absf((b.p-ua).cross(fo))>radio:continue
   if not linea_tiro(a,b.p,cam.y+factor*l):continue
   res={id=b.id,altura=cam.y+factor*l,cabeza=y>1.79,dir=(b.p-a.p).normalized(),dist=dist}
+ if a.arma>=0:ave.apuntar(self,a,cam,normal,res)
  return res
 func entrenar(a,contrario=-1):
  if not practica:return false
@@ -480,7 +484,9 @@ func disparo(a):
    campo.vida-=DMG[w];fx(a,"bloqueo",pos,.32);registrar(a,"bloqueo",campo.id,DMG[w])
   else:choca=false
   alto_impacto=null
- if quien>=0:
+ if quien==Guardiana.ID_AVE:
+  ave.herir(self,a,DMG[w]);pos=ave.p
+ elif quien>=0:
   var victima=jugadores[quien];pos=victima.p
   golpe(a,victima,roundf(DMG[w]*(clampf(1.28-r*.049,.36,1.1) if w==1 else 1.)),"balas",2.,es_cabeza)
  elif not choca:
@@ -889,6 +895,7 @@ func paso(orden=[]):
    ruta(a,DT)
    if cerco or a.paso<5 or a.enCasa or not ventanas.proximas(a.p).is_empty():interior_de(a)
  Pulso.avanzar(self)
+ ave.paso(self)
  if liga.total>7:liga.agrupar(self)
  for a in jugadores:
   if a.vivo and not a.flight and fin<0:

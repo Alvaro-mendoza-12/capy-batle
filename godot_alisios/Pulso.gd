@@ -40,6 +40,8 @@ static func impactar(c,e):
  if c.fin>=0.:return
  var f=e.pasos/float(MAXIMO)
  c.registrar(a,"onda",-1,superficie(e.pasos))
+ if c.ave.p.distance_to(objetivo)<=r and c.ave.y-c.suelo(objetivo)<r+3. and c.linea_tiro(a,c.ave.p,c.ave.y):
+  c.ave.herir(c,a,BASE[k]*(1.+1.42*f))
  c.zonas.append({id=a.id,tipo=k,exentos={},helados={},origen=objetivo,inicio=c.tick,fin=c.tick+(164 if k==2 else 126),r=r,f=f})
  if k==2 and a.vivo:a.esc=minf(50.,a.esc+28.+12.*f)
  if e.pasos>=MAXIMO:
