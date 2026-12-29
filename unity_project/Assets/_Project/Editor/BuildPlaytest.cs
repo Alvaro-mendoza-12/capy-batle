@@ -37,7 +37,7 @@ namespace CapyMergeDefense.EditorTools
                 PlayerSettings.Android.optimizedFramePacing = true;
                 PlayerSettings.Android.targetArchitectures = emulator
                     ? AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64
-                    : AndroidArchitecture.ARM64;
+                    : bundle ? AndroidArchitecture.ARM64 : AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
             }
             else if (target != BuildTarget.StandaloneWindows64)
                 throw new ArgumentException("Select Android or StandaloneWindows64 as the build target.");
@@ -45,9 +45,13 @@ namespace CapyMergeDefense.EditorTools
             AssignAppIcon();
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
             if (scenes.Length == 0) throw new InvalidOperationException("The project has no enabled scene.");
+            bool testApk = target == BuildTarget.Android && !EditorUserBuildSettings.buildAppBundle;
+            string originalId = testApk ? PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) : null;
             BuildReport report;
             try
             {
+                if (testApk)
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.novvin.capybattle.beta");
                 if (target == BuildTarget.Android) ConfigureAndroidSigning(playRelease);
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -59,6 +63,7 @@ namespace CapyMergeDefense.EditorTools
             }
             finally
             {
+                if (testApk) PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, originalId);
                 if (playRelease)
                 {
                     PlayerSettings.Android.keystorePass = string.Empty;
@@ -95,11 +100,22 @@ namespace CapyMergeDefense.EditorTools
         {
             using var apk = ZipFile.OpenRead(output);
             string prefix = output.EndsWith(".aab",StringComparison.OrdinalIgnoreCase) ? "base/" : "";
-            string shared = prefix + "lib/arm64-v8a/libc++_shared.so";
-            if (apk.Entries.Count(e => e.FullName == shared && e.Length > 0) != 1)
-                throw new BuildFailedException("El paquete ARM64 debe incluir una sola biblioteca C++ compartida.");
-            foreach (var path in new[] { "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libil2cpp.so",
-                         "lib/arm64-v8a/libgodot_android.so", "assets/Alisios.zip", "assets/Godot.txt", "assets/Godot-terceros.txt" })
+            // Both engines run in the ABI selected by Android at installation.
+            // A partially packaged ABI can install but crash on entry to the island.
+            var arch = PlayerSettings.Android.targetArchitectures;
+            var abis = new System.Collections.Generic.List<string> { "arm64-v8a" };
+            if ((arch & AndroidArchitecture.ARMv7) != 0) abis.Add("armeabi-v7a");
+            if ((arch & AndroidArchitecture.X86_64) != 0) abis.Add("x86_64");
+            if (prefix == "" && abis.Count == 1)
+                throw new BuildFailedException("El APK de prueba necesita también ARMv7 o la arquitectura del emulador.");
+            foreach (var abi in abis)
+            foreach (var library in new[] { "libc++_shared.so", "libunity.so", "libil2cpp.so", "libmain.so", "libgodot_android.so" })
+            {
+                string path = prefix + "lib/" + abi + "/" + library;
+                if (apk.Entries.Count(e => e.FullName == path) != 1 || apk.GetEntry(path).Length == 0)
+                    throw new BuildFailedException("Se requiere una única copia válida de " + path);
+            }
+            foreach (var path in new[] { "assets/Alisios.zip", "assets/Godot.txt", "assets/Godot-terceros.txt" })
             {
                 var entry = apk.GetEntry(prefix+path);
                 if (entry == null || entry.Length == 0)
@@ -112,7 +128,7 @@ namespace CapyMergeDefense.EditorTools
             using var sha = System.Security.Cryptography.SHA256.Create();
             if (!sha.ComputeHash(local).SequenceEqual(sha.ComputeHash(embedded)))
                 throw new BuildFailedException("El mapa del APK difiere del mapa empaquetado.");
-            Debug.Log("Verificados la entrada de campaña, Unity, IL2CPP, Godot ARM64 y la integridad de Alisios.zip.");
+            Debug.Log("Verificados campaña, Unity, IL2CPP, Godot y Alisios.zip para " + string.Join(", ", abis));
         }
 
         private static void ConfigureAndroidSigning(bool playRelease)
