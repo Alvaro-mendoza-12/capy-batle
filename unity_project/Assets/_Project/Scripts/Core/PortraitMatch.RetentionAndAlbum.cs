@@ -176,6 +176,7 @@ namespace CapyMergeDefense.Core
         {
             if (_offlineAmount == null) return;
             _deckRewardReady = DailyChestAvailable || _offlineClaimable > 0;
+            if (_dailyDot != null) _dailyDot.SetActive(_deckRewardReady);
             _offlineAmount.text = _offlineClaimable > 0 ? $"+{_offlineClaimable:N0} oro" :
                 DailyChestAvailable ? "Regalo listo" : "Recogido";
             _offlineAmount.color = _deckRewardReady ? FlightSun : HubAccent;

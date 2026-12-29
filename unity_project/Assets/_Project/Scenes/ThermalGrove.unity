@@ -338,8 +338,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0386fd03bd024fd98e4d09d979d96e80, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CapyMergeDefense.Runtime::CapyMergeDefense.Core.GameBootstrap
-  targetWidth: 1080
-  targetHeight: 1920
+  targetWidth: 1920
+  targetHeight: 1080
   targetFrameRate: 60
 --- !u!4 &1252434260
 Transform:

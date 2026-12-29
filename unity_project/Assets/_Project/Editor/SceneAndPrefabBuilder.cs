@@ -33,9 +33,13 @@ namespace CapyMergeDefense.EditorTools
             match.AddComponent<PortraitMatch>();
 
             PlayerSettings.productName = "Capy Merge Defense";
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            PlayerSettings.defaultScreenWidth = 540;
-            PlayerSettings.defaultScreenHeight = 960;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.defaultScreenWidth = 960;
+            PlayerSettings.defaultScreenHeight = 540;
             var android = UnityEditor.Build.NamedBuildTarget.Android;
             string androidId = PlayerSettings.GetApplicationIdentifier(android);
             if (string.IsNullOrEmpty(androidId) || androidId.StartsWith("com.DefaultCompany") || androidId == "com.Company.ProductName")

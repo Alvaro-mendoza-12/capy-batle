@@ -25,7 +25,7 @@ namespace CapyMergeDefense.Core
         {
             MakeButton("Galería de Alisios",_home,new Vector2(-412,-24),
                 new Vector2(175,108),DeepTeal,OpenCrewGallery,out var label);
-            DeckShortcut(label,"Galería",12);
+            DeckShortcut(label,"Galería",2);
             _alisiosCover=FullHubPage("Embarque de Alisios");
             Surface(Rect("Mar",_alisiosCover,Vector2.zero,new Vector2(2200,2800)),FlightInk).raycastTarget=true;
             var art=AddArt(Rect("Puerto",_alisiosCover,new Vector2(0,421),new Vector2(1080,1080)),FlightArt("Bazaar"),Color.white);

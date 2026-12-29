@@ -86,7 +86,7 @@ namespace CapyMergeDefense.EditorTools
                 throw new BuildFailedException("La primera escena debe incluir la campaña y la cubierta de Unity.");
             string assets = Path.Combine(Application.dataPath,"_Project","Resources");
             foreach (var file in new[] { "CapyData/units_catalog.json", "CapyData/balance_curves.json",
-                         "CapyData/shop_and_gacha.json", "Flight/PortWide.png", "Flight/Arsenal.bytes",
+                         "CapyData/shop_and_gacha.json", "Flight/PortWide.png", "Flight/DeckBadges.png", "Flight/Arsenal.bytes",
                          "Flight/Pilot.png", "Flight/DeckSkin.shader" }.Concat(
                          new[] { "Bruna","Rolo","Numa","Lila","Kiro","Yuna","Taro" }.Select(n=>"Flight/Deck"+n+".bytes")))
             {

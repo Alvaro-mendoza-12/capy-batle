@@ -153,7 +153,8 @@ namespace CapyMergeDefense.Core
             }
             if (!_home.gameObject.activeInHierarchy || _hubPage != HubPage.Home) return;
             float cycle = time % 4f;
-            RewardCel(_deckChest,0,_deckRewardReady ? Mathf.Clamp((int)(cycle*6),0,3) : (cycle<.3f ? 1 : 0));
+            if (_wideDeck == null || !_wideDeck.gameObject.activeSelf)
+                RewardCel(_deckChest,0,_deckRewardReady ? Mathf.Clamp((int)(cycle*6),0,3) : (cycle<.3f ? 1 : 0));
             if (_refugeDestination!=0) return;
 
             int pose=PilotSequence[(int)(time*6)%PilotSequence.Length];

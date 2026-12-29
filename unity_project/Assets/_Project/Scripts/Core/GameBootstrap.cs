@@ -4,9 +4,9 @@ namespace CapyMergeDefense.Core
 {
     public class GameBootstrap : MonoBehaviour
     {
-        [Header("Target Portrait Resolution")]
-        public int targetWidth = 1080;
-        public int targetHeight = 1920;
+        [Header("Target Landscape Resolution")]
+        public int targetWidth = 1920;
+        public int targetHeight = 1080;
         public int targetFrameRate = 60;
 
         private void Awake()
@@ -15,7 +15,13 @@ namespace CapyMergeDefense.Core
             Application.targetFrameRate = targetFrameRate;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             if (Application.isMobilePlatform)
-                Screen.orientation = ScreenOrientation.Portrait;
+            {
+                Screen.autorotateToLandscapeLeft = true;
+                Screen.autorotateToLandscapeRight = true;
+                Screen.autorotateToPortrait = false;
+                Screen.autorotateToPortraitUpsideDown = false;
+                Screen.orientation = ScreenOrientation.AutoRotation;
+            }
         }
     }
 }

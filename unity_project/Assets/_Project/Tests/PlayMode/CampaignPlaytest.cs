@@ -2263,6 +2263,54 @@ namespace CapyMergeDefense.Tests.PlayMode
             _root.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
 
         [Test]
+        public void DeckKeepsAllControlsOnScreenAcrossInsetsAndRepeatedLayouts()
+        {
+            var expected = new (string name, float x, float y, float anchor)[] {
+                ("Identidad del jugador",174,54,0), ("Oro disponible",609,59,.5f),
+                ("Gemas disponible",786,59,.5f), ("Cubierta · Equipo",1286,60,1),
+                ("Cubierta · Perfil",1374,60,1), ("Ajustes",1461,60,1),
+                ("Misiones desde inicio",168,301,0), ("Elegir paisaje",168,390,0),
+                ("Cubierta · Jardín",168,479,0), ("Galería de Alisios",168,568,0),
+                ("Cubierta · Eventos",1373,293,1), ("Cubierta · Mercado",1373,381,1),
+                ("Cubierta · Modos",1373,470,1), ("Cubierta · Cabaña",1287,562,1),
+                ("Cubierta · Boutique",1374,562,1), ("Cubierta · Saludar",1460,562,1),
+                ("Cubierta · Reto diario",80,779,0), ("Cofre",198,779,0),
+                ("Ver niveles desde inicio",1082,778,1), ("Iniciar partida",1353,778,1)
+            };
+            var deck = _root.GetComponentsInChildren<RectTransform>(true).Single(t=>t.name=="Cubierta panorámica");
+            foreach (var (width,height,left,right) in new[] {
+                (1536,864,0,0), (1536,686,0,0), (1600,720,64,0), (1600,720,0,64),
+                (2400,1080,80,30), (1024,768,0,0), (1536,864,0,0) })
+            {
+                var safe = new Rect(left,0,width-left-right,height);
+                for (int pass=0; pass<2; pass++)
+                    _game.ApplyResponsiveLayoutForTest(new Vector2Int(width,height),safe);
+                Assert.IsTrue(deck.gameObject.activeInHierarchy);
+                float span = safe.width / Mathf.Min(safe.width/1536f,safe.height/864f);
+                Assert.That(deck.rect.width, Is.EqualTo(span).Within(.1f));
+                var buttons = deck.GetComponentsInChildren<Button>().ToDictionary(b=>b.name);
+                var bounds = new List<Rect>();
+                foreach (var (name,x,y,anchor) in expected)
+                {
+                    Assert.IsTrue(buttons.ContainsKey(name),name);
+                    var b = buttons[name];
+                    Assert.IsTrue(b.interactable && b.targetGraphic.raycastTarget,name);
+                    var corners = new Vector3[4];
+                    ((RectTransform)b.transform).GetWorldCorners(corners);
+                    Vector2 min = deck.InverseTransformPoint(corners[0]);
+                    Vector2 max = deck.InverseTransformPoint(corners[2]);
+                    Assert.IsTrue(deck.rect.Contains(min) && deck.rect.Contains(max),name);
+                    var rect = new Rect(min,max-min);
+                    Assert.That(rect.center.x+span*.5f, Is.EqualTo(x+anchor*(span-1536)).Within(.2f), name);
+                    Assert.That(432-rect.center.y, Is.EqualTo(y).Within(.2f), name);
+                    Assert.IsFalse(bounds.Any(other => other.Overlaps(rect)),name);
+                    bounds.Add(rect);
+                }
+            }
+            _game.ResetResponsiveLayoutForTest();
+        }
+
+        [Test]
         public void DeckOpensAlisiosAndShowsAllSevenEquippedModels()
         {
             const string heroKey="CAPY_ALISIOS_ACTIVE_HERO", modeKey="CAPY_ALISIOS_CREW_MODE";

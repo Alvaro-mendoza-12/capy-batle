@@ -203,6 +203,7 @@ namespace CapyMergeDefense.Core
                 ResizePortraitBand(band);
             foreach (var (element, art) in _portraitCovers)
                 ResizePortraitCover(element, art);
+            _lastDeckArea = Vector2.zero; // The cutout can swap sides without changing safe size.
             FitWideDeck();
         }
 
@@ -304,6 +305,8 @@ namespace CapyMergeDefense.Core
 
         private void PositionAtPortraitEdge(RectTransform element, Vector2 designPosition, float weight)
         {
+            // A second pass for camera insets must not reapply the portrait offsets to the deck.
+            if (_wideDeck != null && element.IsChildOf(_wideDeck)) return;
             if (_lastScreenSize.y == 0 || _stage.localScale.y <= 0) return;
             float safeHeight = _lastSafeArea.height * _lastCanvasSize.y / _lastScreenSize.y / _stage.localScale.y;
             float extra = Mathf.Max(0, (safeHeight - _stage.sizeDelta.y) * .5f);

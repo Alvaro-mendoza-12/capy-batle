@@ -8,7 +8,6 @@ namespace CapyMergeDefense.Core
         private RectTransform _miniMap, _topBar, _heroBar, _jumpKey, _poseKey, _talentKey;
         private Vector2Int _windowBeforeCup;
         private FullScreenMode _modeBeforeCup;
-        private ScreenOrientation _beforeCup;
         private bool _wideRequested;
         private Vector2 _lastCupSize;
         private UnityEngine.Rect _lastCupSafe;
@@ -18,11 +17,10 @@ namespace CapyMergeDefense.Core
             _lastCupSize=Vector2.zero;
             if(_wideRequested || Application.isEditor) return;
             _wideRequested=true;
-            _beforeCup=Screen.orientation;
             _windowBeforeCup=new Vector2Int(Screen.width,Screen.height);
             _modeBeforeCup=Screen.fullScreenMode;
             if(Application.isMobilePlatform)
-                Screen.orientation=ScreenOrientation.LandscapeLeft;
+                Screen.orientation=ScreenOrientation.AutoRotation;
             else if(Screen.width<Screen.height)
             {
                 int w=Mathf.Min(1600,Mathf.RoundToInt(Display.main.systemWidth*.88f),
@@ -35,7 +33,7 @@ namespace CapyMergeDefense.Core
         {
             if(!_wideRequested) return;
             _wideRequested=false;
-            if(Application.isMobilePlatform) Screen.orientation=_beforeCup;
+            if(Application.isMobilePlatform) Screen.orientation=ScreenOrientation.AutoRotation;
             else if(_windowBeforeCup.x<_windowBeforeCup.y)
                 Screen.SetResolution(_windowBeforeCup.x,_windowBeforeCup.y,_modeBeforeCup);
         }
