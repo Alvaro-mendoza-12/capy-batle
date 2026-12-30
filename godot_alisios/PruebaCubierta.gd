@@ -10,11 +10,15 @@ func verificar():
  var c=s.c
  var args=OS.get_cmdline_user_args()
  assert(lobby.desde_cubierta and not s.ui.inicio)
- assert(c.manual==3 and s.jugador==3 and s.piloto==3 and lobby.tripulante==3)
+ var elegido=-1
+ for arg in args:
+  if arg.begins_with("--heroe="):elegido=int(arg.trim_prefix("--heroe="))
+ assert(elegido>=0 and elegido<7)
+ assert(c.manual==elegido and s.jugador==elegido and s.piloto==elegido and lobby.tripulante==elegido)
  assert(not FileAccess.file_exists(lobby.destino+".hero"))
  if "--practica-ave" in args:
   assert(lobby.estado==lobby.RONDA and c.practica and not lobby.ui.visible)
-  print("OK · Lila entra directamente al desafío con Ala Azul")
+  print("OK · Héroe ",elegido," entra directamente al desafío con Ala Azul")
  else:
   var modo=2 if "--modo=2" in args else (1 if "--modo=1" in args else 0)
   assert(lobby.estado==lobby.VUELO and lobby.viaje.fase==lobby.viaje.GLOBO)
@@ -28,23 +32,23 @@ func verificar():
    lobby.actualizar_vuelo(1./30.)
    if v.fase==v.VELA:vela=true
    if lobby.estado==lobby.RONDA:break
-  assert(vela and lobby.estado==lobby.RONDA and c.jugadores[3].p==v.p and not c.bloqueado(v.p,.69))
+  assert(vela and lobby.estado==lobby.RONDA and c.jugadores[elegido].p==v.p and not c.bloqueado(v.p,.69))
   assert(s.ui.visible and s.is_physics_processing() and not lobby.ui.visible)
   var remotos=0
   for actor in s.actores:
    if not actor.has("sk"):remotos+=1
   if s.ui.movil:assert(remotos>0)
-  var a=c.jugadores[3]
+  var a=c.jugadores[elegido]
   var b=c.jugadores.back()
   s.simular()
   b.p=a.p+Vector2.RIGHT*4.
   s.mostrar(1./30.)
   assert(s.actores[b.id].has("sk"))
-  assert(c.tablero(3).heroes[3]==c.tablero().heroes[3])
+  assert(c.tablero(elegido).heroes[elegido]==c.tablero().heroes[elegido])
   if modo==2:
    s.set_physics_process(false)
    for rival in c.jugadores:
-    if rival.id==3:continue
+    if rival.id==elegido:continue
     rival.p=a.p+Vector2.from_angle(TAU*rival.id/60.)*85.
     rival.clip=1;rival.acto="";rival.flight=false
    s.mostrar(.033)
@@ -73,5 +77,5 @@ func verificar():
    for k in 120:r.ventana(1.,30)
    assert(r.nivel==0)
    print("OK · 60 jugadores, sincronización de poses, cambios de calidad y recuperación del detalle")
-  print("OK · Lila, vuelo, vela, aterrizaje y HUD · ",c.liga.total," por ",c.liga.tam," · sin esqueleto lejano ",remotos)
+  print("OK · Héroe ",elegido,", vuelo, vela, aterrizaje y HUD · ",c.liga.total," por ",c.liga.tam," · sin esqueleto lejano ",remotos)
  s.opcion("inicio")

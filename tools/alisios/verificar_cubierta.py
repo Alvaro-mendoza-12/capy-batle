@@ -1,5 +1,6 @@
 """Validate shipped model streams and the launch contract, outside the Editor."""
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import re
 import struct
@@ -62,12 +63,22 @@ def check_assets():
     print('OK · 7 mallas con pesos y poses, 15 armas en el orden del catálogo y fondo de cubierta',flush=True)
 
 def check_pack(exe):
+    android=unity/'Plugins/Android'
+    activity=(android/'CapyAlisiosActivity.java').read_text(encoding='utf8')
+    package=re.search(r'"--main-pack",\s*"([^"]+)"',activity)[1]
+    assert package=='res://Alisios.zip'
+    ns='{http://schemas.android.com/apk/res/android}'
+    match=next(x for x in ET.parse(android/'AndroidManifest.xml').iter('activity')
+               if x.get(ns+'name').endswith('.CapyAlisiosActivity'))
+    assert match.get(ns+'process')==':alisios' and match.get(ns+'exported')=='false'
+    assert match.get(ns+'screenOrientation')=='sensorLandscape'
     with tempfile.TemporaryDirectory() as tmp:
         target=Path(tmp)/'Alisios.zip'
         pack(target)
         cases=[
             ('PruebaDescenso',),('PruebaRelieve','--movil'),
-            *(('PruebaCubierta','--movil','--partida','--heroe=3','--modo='+str(n)) for n in range(3)),
+            *(('PruebaCubierta','--movil','--partida','--heroe='+str(h),'--modo=0') for h in range(7)),
+            *(('PruebaCubierta','--movil','--partida','--heroe=3','--modo='+str(n)) for n in (1,2)),
             ('PruebaCubierta','--movil','--practica-ave','--heroe=3'),
             ('PruebaPuerto',),('PruebaAlaAzul',),('ProbarEscuadra',),
             ('PruebaRafaga',),('ProbarHUD',),('ProbarEscena',),
@@ -76,7 +87,7 @@ def check_pack(exe):
         for i,(name,*args) in enumerate(cases):
             data=Path(tmp)/str(i)
             data.mkdir()
-            cmd=[exe,'--headless','--main-pack',str(target),'-s','res://'+name+'.gd','--',*args]
+            cmd=[exe,'--headless','--main-pack',package,'-s','res://'+name+'.gd','--',*args]
             try:
                 result=subprocess.run(cmd,cwd=tmp,env=dict(os.environ,XDG_DATA_HOME=str(data),APPDATA=str(data)),
                     capture_output=True,encoding='utf8',errors='replace',timeout=180)

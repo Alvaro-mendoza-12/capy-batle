@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 using Process = System.Diagnostics.Process;
 using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
@@ -61,35 +60,13 @@ namespace CapyMergeDefense.Core
         {
             yield return null;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            string pack=Path.Combine(Application.temporaryCachePath,"alisios-"+Application.buildGUID+".zip");
-            if(!File.Exists(pack))
-            {
-                string staging=pack+".part";
-                using(var request=new UnityWebRequest(Application.streamingAssetsPath+"/Alisios.zip","GET"))
-                {
-                    request.downloadHandler=new DownloadHandlerFile(staging){removeFileOnAbort=true};
-                    yield return request.SendWebRequest();
-                    if(request.result!=UnityWebRequest.Result.Success)
-                    {
-                        IslandError(request.error);
-                        yield break;
-                    }
-                }
-                try
-                {
-                    File.Move(staging,pack);
-                    foreach(var old in Directory.GetFiles(Application.temporaryCachePath,"alisios-*.zip"))
-                        if(old!=pack) File.Delete(old);
-                }
-                catch(Exception ex) { IslandError(ex.Message); yield break; }
-            }
             try
             {
                 using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var host=player.GetStatic<AndroidJavaObject>("currentActivity");
                 using var bridge=new AndroidJavaClass("com.novvin.capybattle.CapyAlisiosActivity");
                 AudioListener.pause=true;
-                bridge.CallStatic("launch",host,pack,_alisiosId,_alisiosLog,hero,mode,practice);
+                bridge.CallStatic("launch",host,_alisiosId,_alisiosLog,hero,mode,practice);
             }
             catch(Exception ex) { IslandError(ex.Message); yield break; }
             float deadline=Time.realtimeSinceStartup+18f;

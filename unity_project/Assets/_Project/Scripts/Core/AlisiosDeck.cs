@@ -46,15 +46,17 @@ namespace CapyMergeDefense.Core
                 weights[i]=new BoneWeight{boneIndex0=a,boneIndex1=b,weight0=1-w,weight1=w};
             }
             for(int i=0;i<ni;i++) indices[i]=reader.ReadUInt16();
-            _frames=new Pose[nj*(_idle+_wave)];
-            for(int i=0;i<_frames.Length;i++)
+            var frames=new Pose[nj*(_idle+_wave)];
+            for(int i=0;i<frames.Length;i++)
             {
-                _frames[i].P=V(reader);
-                _frames[i].Q=new Quaternion(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-                _frames[i].S=V(reader);
+                frames[i].P=V(reader);
+                frames[i].Q=new Quaternion(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                frames[i].S=V(reader);
             }
             Resources.UnloadAsset(data);
             BeginModel();
+            // BeginModel releases the previous model, including its poses.
+            _frames=frames;
             Weapon=-1;
             _body=new GameObject(Heroes[hero]).transform;_body.gameObject.layer=StudioLayer;
             _body.SetParent(_studio.transform,false);
@@ -177,6 +179,7 @@ namespace CapyMergeDefense.Core
         }
         public void OnDrag(PointerEventData data)
         {
+            data.eligibleForClick=false;
             _yaw+=data.delta.x*490f/Mathf.Max(1,Screen.width);
             if (Weapon>=0) _pitch=Mathf.Clamp(_pitch-data.delta.y*240f/Mathf.Max(1,Screen.height),-85f,85f);
         }

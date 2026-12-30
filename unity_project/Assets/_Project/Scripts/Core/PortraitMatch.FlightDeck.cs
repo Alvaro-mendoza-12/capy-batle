@@ -48,6 +48,15 @@ namespace CapyMergeDefense.Core
             _captainArt.uvRect=new Rect(0,.5f,1f/3f,.5f);
             _pilot = AddArt(Rect("Capitán",_home,new Vector2(66,-55),Vector2.one*920),null,Color.white);
             _deckModel=_pilot.gameObject.AddComponent<AlisiosDeck>();
+            // Reuse the existing image bounds and leave the deck layout untouched.
+            foreach (var art in new[] { _captainArt, _pilot })
+            {
+                art.raycastTarget=true;
+                var select=art.gameObject.AddComponent<Button>();
+                select.transition=Selectable.Transition.None;
+                select.targetGraphic=art;
+                select.onClick.AddListener(OpenCrewGallery);
+            }
             _deckName=Label("Tripulante",_home,"",new Vector2(64,-494),new Vector2(468,56),39,Cream,true);
             AddLabelOutline(_deckName,FlightInk,3);
             _deckName.raycastTarget=false;

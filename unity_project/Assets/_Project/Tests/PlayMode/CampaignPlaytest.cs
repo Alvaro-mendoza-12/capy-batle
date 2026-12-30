@@ -2325,6 +2325,19 @@ namespace CapyMergeDefense.Tests.PlayMode
                 var gallery=SceneButton("Galería de Alisios").transform;
                 Assert.NotNull(gallery.parent.parent);
                 Assert.AreEqual("Cubierta panorámica",gallery.parent.parent.name);
+                var deck=_root.GetComponentsInChildren<AlisiosDeck>(true).Single(d=>d.name=="Capitán");
+                Press("Aviador de Junco");
+                for (int i=0;i<AlisiosDeck.Heroes.Length;i++)
+                {
+                    string expected=AlisiosDeck.Heroes[i];
+                    Press("Elegir a "+expected);
+                    Assert.AreEqual(i,PlayerPrefs.GetInt(heroKey,-1));
+                    Assert.IsTrue(deck.isActiveAndEnabled);
+                    Assert.AreEqual(i,deck.Hero);
+                    Assert.AreEqual(expected,_root.GetComponentsInChildren<Text>().Single(t=>t.name=="Tripulante").text);
+                    Press("Capitán");
+                }
+                Press("Elegir a Bruna");
                 Press("Galería de Alisios");
                 var preview=_root.GetComponentsInChildren<AlisiosDeck>(true).Single(d=>d.name=="Inspección 3D");
                 for (int i=0;i<7;i++)
@@ -2335,6 +2348,7 @@ namespace CapyMergeDefense.Tests.PlayMode
                 }
                 for (int i=0;i<3;i++) Press("Siguiente en galería");
                 Press("Armas de cubierta");
+                Assert.IsFalse(SceneButton("Elegir a Bruna").gameObject.activeInHierarchy);
                 var names=new HashSet<string>();
                 for (int i=0;i<15;i++)
                 {
@@ -2350,7 +2364,6 @@ namespace CapyMergeDefense.Tests.PlayMode
                 Press("Modo de Alisios");
                 Press("Equipar en cubierta");
                 Assert.AreEqual(3,_game.EquippedCrew);
-                var deck=_root.GetComponentsInChildren<AlisiosDeck>(true).Single(d=>d.name=="Capitán");
                 Assert.IsTrue(deck.isActiveAndEnabled);
                 Assert.AreEqual(3,deck.Hero);
                 Assert.IsFalse(preview.isActiveAndEnabled);

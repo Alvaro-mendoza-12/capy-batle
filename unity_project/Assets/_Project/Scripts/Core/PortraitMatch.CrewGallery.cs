@@ -14,7 +14,7 @@ namespace CapyMergeDefense.Core
         private static readonly string[] CrewModes = { "Individual · 50", "Dúos · 60", "Escuadra · 60" };
         internal int EquippedCrew => Mathf.Clamp(PlayerPrefs.GetInt(CrewPreference,0),0,AlisiosDeck.Heroes.Length-1);
         internal int SelectedMode => Mathf.Clamp(PlayerPrefs.GetInt(CrewMode,0),0,CrewModes.Length-1);
-        private RectTransform _crewPage, _crewPanel;
+        private RectTransform _crewPage, _crewPanel, _crewChoices;
         private AlisiosDeck _inspection;
         private Text _crewTitle, _crewDetails, _crewAction, _crewCount, _crewScale, _crewModeText;
         private Button _crewEquip, _crewHeroes, _crewArms;
@@ -48,6 +48,7 @@ namespace CapyMergeDefense.Core
             _crewPage.sizeDelta=safe.size+Vector2.one*800;
             _crewPanel.localScale=Vector3.one*(wide ? Mathf.Min(safe.width/1920,safe.height/1080) :
                 Mathf.Min(safe.width/1020f,safe.height/1590f));
+            _crewChoices.gameObject.SetActive(wide && !_showArms);
             if (wide==_galleryWide) return;
             _galleryWide=wide;
             _crewPanel.sizeDelta=wide ? new Vector2(1920,1080) : new Vector2(1000,1560);
@@ -106,6 +107,17 @@ namespace CapyMergeDefense.Core
             _crewArms=MakeButton("Armas de cubierta",p,new Vector2(232,575),new Vector2(446,104),
                 DeepTeal,()=>{ _showArms=true; RefreshInspection(); },out var arms);
             arms.text="Armas";
+            _crewChoices=Rect("Elegir tripulante",p,new Vector2(-480,179),new Vector2(908,84));
+            for (int i=0;i<AlisiosDeck.Heroes.Length;i++)
+            {
+                int hero=i;
+                string name=AlisiosDeck.Heroes[hero];
+                MakeButton("Elegir a "+name,_crewChoices,new Vector2((i-3)*131,0),new Vector2(122,84),
+                    DeepTeal,()=>{ _candidate=hero; EquipCrew(); },out var choice);
+                choice.text=name;
+                choice.fontSize=choice.resizeTextMaxSize=30;
+                choice.rectTransform.sizeDelta=new Vector2(114,68);
+            }
             var view=AddArt(Rect("Inspección 3D",p,new Vector2(0,96),Vector2.one*793),null,Color.white);
             _inspection=view.gameObject.AddComponent<AlisiosDeck>();
             MakeButton("Anterior en galería",p,new Vector2(-418,74),new Vector2(128,160),DeepTeal,()=>StepCrew(-1),out var prev);
@@ -146,6 +158,7 @@ namespace CapyMergeDefense.Core
         private void RefreshInspection()
         {
             _crewModeText.text=CrewModes[SelectedMode];
+            _crewChoices.gameObject.SetActive(_galleryWide && !_showArms);
             _crewHeroes.interactable=_showArms;
             _crewArms.interactable=!_showArms;
             if (_showArms)
@@ -162,7 +175,7 @@ namespace CapyMergeDefense.Core
                 _crewTitle.text=AlisiosDeck.Heroes[_candidate];
                 _crewDetails.text=CrewPowers[_candidate];
                 _crewCount.text=$"{_candidate+1:00} / 07";
-                _crewAction.text=PlayerPrefs.HasKey(CrewPreference) && EquippedCrew==_candidate ? "Equipado · Volver a cubierta" : "Equipar y volver a cubierta";
+                _crewAction.text="Elegir a "+AlisiosDeck.Heroes[_candidate]+" y volver";
             }
             _crewEquip.interactable=!_showArms;
             _zoomCrew=false; _inspection.SetZoom(false); _crewScale.text="Acercar";
