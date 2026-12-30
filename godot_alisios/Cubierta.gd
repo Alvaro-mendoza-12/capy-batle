@@ -1,4 +1,5 @@
 extends Control
+const Pantalla=preload("res://Pantalla.gd")
 const Insignia=preload("res://Insignias.gd")
 const Tinta="071a2b"
 const Nube="f9f6e7"
@@ -10,6 +11,7 @@ var botones=[]
 var normal=ThemeDB.fallback_font
 var titulo=FontVariation.new()
 func _ready():
+ Pantalla.instalar(self)
  size=Vector2(1280,720);mouse_filter=MOUSE_FILTER_IGNORE
  titulo.base_font=normal;titulo.variation_embolden=.85
 func boton_en(p):
@@ -85,9 +87,24 @@ func vuelo():
  if l.pausa:
   draw_rect(Rect2(0,0,1280,720),Color("041124ad"))
   caja(414,203,452,307,Tinta,24,"fff3be5d")
-  txt(640,277,"Vuelo en pausa",32,Nube,.5,true)
+  txt(640,277,"En pausa",32,Nube,.5,true)
   btn(460,313,360,66,"Continuar","pausa",Sol)
   btn(460,393,360,66,"Volver a cubierta" if l.desde_cubierta else "Volver al puerto","salir")
+  return
+ if l.estado==l.ESPERA:
+  caja(415,22,450,91,"071a2be9",17)
+  txt(640,58,"ISLA DE ESPERA",24,Sol,.5,true)
+  txt(640,91,"El globo sale en %d s"%ceili(l.isla_espera.restante),19,Nube,.5)
+  caja(39,28,243,71,"071a2be9")
+  txt(58,57,l.Tripulacion.NOMBRES[l.tripulante],21,Nube,0,true)
+  txt(58,81,["Individual","Dúos","Escuadra"][l.modo]+"  ·  "+str(l.s.c.liga.total)+" con bots",16,Brisa)
+  btn(1091,32,151,54,"Pausa","pausa")
+  btn(976,584,251,69,"Embarcar ahora","embarcar",Sol,21)
+  btn(1038,486,189,64,"Saltar","salto")
+  cir(151,551,91,"081a2a9f");cir(151,551,78,"c6fffccf",2.)
+  cir(151+l.mando.x*78,551+l.mando.y*78,30,"fff4c3ef")
+  caja(417,634,446,46,"081a2adf",23)
+  txt(640,665,"Usa la palanca y arrastra para mirar",18,Nube,.5)
   return
  caja(31,27,224,273,"071a2bea",16)
  draw_texture_rect(l.s.ui.carta,Rect2(41,37,204,204),false)
@@ -109,8 +126,8 @@ func vuelo():
   cir(151,551,97,"081a2a9f");cir(151,551,78,"c6fffccf",2.)
   cir(151+l.mando.x*78,551+l.mando.y*78,30,"fff4c3ef")
  caja(415,636,450,46,"081a2adf",23)
- txt(640,666,"Arrastra para mirar  ·  Espacio para saltar" if v.fase==v.GLOBO else "Palanca o WASD  ·  Arrastra para mirar",18,Nube,.5)
+ txt(640,666,"Arrastra para mirar y toca Saltar" if v.fase==v.GLOBO else "Usa la palanca y arrastra para mirar",18,Nube,.5)
 func _draw():
  botones.clear()
  if puerto.estado==puerto.PUERTO:lobby()
- elif puerto.estado==puerto.VUELO:vuelo()
+ elif puerto.estado in [puerto.VUELO,puerto.ESPERA]:vuelo()

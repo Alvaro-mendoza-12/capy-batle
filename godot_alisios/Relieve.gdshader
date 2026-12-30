@@ -9,12 +9,12 @@ void fragment(){
  vec2 p=sitio.xz;
  float d=length(CAMERA_POSITION_WORLD-sitio);
  vec3 col=COLOR.rgb;
- float mancha=nube(p*.48)+.46*nube(p*1.76)-.73;
+ float mancha=detalle<.5 ? 0. : nube(p*.48)+.46*nube(p*1.76)-.73;
  float grano=(detalle>.5&&d<46.)?(nube(p*11.)-.5)*.149:0.;
  float hierba=smoothstep(.01,.14,col.g-col.r);
  float nieve=smoothstep(.49,.83,col.b);
  col*=1.+mancha*.23+grano;
- col*=mix(vec3(1.),mix(vec3(.60,.94,.93),vec3(1.14,1.19,.74),nube(p*.17)),hierba);
+ col*=mix(vec3(1.),mix(vec3(.60,.94,.93),vec3(1.14,1.19,.74),detalle<.5 ? .5 : nube(p*.17)),hierba);
  col=mix(col,vec3(.64,.81,1.)*(.88+.19*mancha),.28*nieve);
  ALBEDO=col;ROUGHNESS=.93;
 }

@@ -21,7 +21,34 @@ func verificar():
   print("OK · Héroe ",elegido," entra directamente al desafío con Ala Azul")
  else:
   var modo=2 if "--modo=2" in args else (1 if "--modo=1" in args else 0)
+  assert(lobby.estado==lobby.ESPERA and not s.is_physics_processing())
+  if s.ui.movil:
+   assert(s.nivel.detalle_movil.construcciones.size()>380)
+   for comp in lobby.isla_espera.extras:
+    assert(comp.cuerpo.mesh!=comp.completo)
+    assert(comp.cuerpo.mesh.surface_get_array_len(0)<comp.completo.surface_get_array_len(0))
+   var principal=s.actores[elegido]
+   assert(principal.cuerpo.mesh==principal.completo and principal.completo.get_surface_count()<=5)
+   assert(principal.pl.get_animation_list().size()==63)
+  var origen=lobby.isla_espera.posicion
+  var tick_inicial=c.tick
+  lobby.dedo(4,Vector2(151,481),true)
+  lobby.comando("salto")
+  for i in 6:lobby._process(.04)
+  assert(lobby.isla_espera.posicion!=origen and lobby.isla_espera.salto>0.)
+  lobby.dedo(4,Vector2.ZERO,false)
+  lobby.comando("pausa")
+  var tiempo=lobby.isla_espera.restante
+  lobby._process(.05)
+  assert(lobby.isla_espera.restante==tiempo)
+  lobby.comando("pausa")
+  if elegido%2==0:lobby.comando("embarcar")
+  else:
+   for i in 180:
+    if lobby.estado!=lobby.ESPERA:break
+    lobby._process(.04)
   assert(lobby.estado==lobby.VUELO and lobby.viaje.fase==lobby.viaje.GLOBO)
+  assert(lobby.isla_espera==null and c.tick==tick_inicial and lobby.mando.is_zero_approx())
   assert(not s.is_physics_processing() and lobby.ui.visible and not s.ui.visible)
   assert(c.liga.total==[50,60,60][modo] and c.liga.tam==[1,2,4][modo])
   var v=lobby.viaje
@@ -67,6 +94,9 @@ func verificar():
    assert(s.poses_actualizadas==60)
    s.ui.calidad=0
    var r=s.rendimiento
+   r.reset()
+   for k in 4:r.ventana(.25,30)
+   assert(r.nivel==2)
    r.reset()
    for k in 40:r.ventana(.1,30)
    assert(r.nivel==1)

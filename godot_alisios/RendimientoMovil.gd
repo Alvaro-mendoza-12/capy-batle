@@ -1,7 +1,7 @@
 extends RefCounted
 
 # El mundo se dibuja en 3D. El HUD y los controles siguen a resolución nativa.
-const ESCALAS=[.62,.55,.49]
+const ESCALAS=[.58,.48,.39]
 var nivel=0
 var tiempo=0.
 var cuadros=0
@@ -19,14 +19,15 @@ func ventana(segundos,limite):
   tiempo=0.;cuadros=0;lentas=0;buenas=0
   return false
  tiempo+=segundos;cuadros+=1
- if tiempo<1.5:return false
+ if tiempo<(.7 if nivel<2 and cuadros/tiempo<9. else 1.5):return false
  var fps=cuadros/tiempo
  tiempo=0.;cuadros=0
  var meta=mini(30,limite)
  lentas=lentas+1 if fps<meta*.80 else 0
  buenas=buenas+1 if fps>=meta*.965 else 0
  var nuevo=nivel
- if lentas>=2:nuevo=mini(nivel+1,ESCALAS.size()-1)
+ if fps<9.:nuevo=ESCALAS.size()-1
+ elif lentas>=2:nuevo=mini(nivel+1,ESCALAS.size()-1)
  elif buenas>=5:nuevo=maxi(0,nivel-1)
  if nuevo==nivel:return false
  nivel=nuevo;lentas=0;buenas=0

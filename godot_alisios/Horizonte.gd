@@ -1,4 +1,5 @@
 extends Control
+const Pantalla=preload("res://Pantalla.gd")
 const Sello=preload("res://Insignias.gd")
 var desde_cubierta=false
 var movil=OS.has_feature("android") or "--movil" in OS.get_cmdline_user_args()
@@ -51,16 +52,25 @@ var tip=""
 func _init():
  resetear()
 func _ready():
+ Pantalla.instalar(self)
  size=Vector2(1280,720);mouse_filter=Control.MOUSE_FILTER_IGNORE
  var im=Image.new()
  im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://Carta.bin"));carta=ImageTexture.create_from_image(im)
- for j in 45:
-  var img=Image.new()
-  var ruta="res://fichas/%02d.png"%j
-  if FileAccess.file_exists(ruta) and img.load_png_from_buffer(FileAccess.get_file_as_bytes(ruta))==OK:
-   img.generate_mipmaps();fichas.append(ImageTexture.create_from_image(img))
-  else:fichas.append(load(ruta))
+ fichas.resize(45)
  cargar()
+func miniatura(id):
+ if fichas[id]==null:
+  var img=Image.new()
+  var ruta="res://fichas/%02d.png"%id
+  var ok
+  if movil or not FileAccess.file_exists(ruta):
+   ok=img.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://movil/%02d.bin"%id))
+  else:
+   ok=img.load_png_from_buffer(FileAccess.get_file_as_bytes(ruta))
+  if ok!=OK:return null
+  img.generate_mipmaps()
+  fichas[id]=ImageTexture.create_from_image(img)
+ return fichas[id]
 # Tres diseños por dispositivo. Todos los tamaños y posiciones están en 1280 x 720.
 var tamanos=[]
 var tintas=[]
@@ -77,7 +87,12 @@ var accion_ed=""
 var plegado=false
 var aviso_ed=""
 func puesto(i):
- return Vector2(puntos[i][0],puntos[i][1])
+ var p=Vector2(puntos[i][0],puntos[i][1])
+ if not editar and not inicio and not ajuste and not mapa and not bolsa:
+  var extra=Pantalla.margen(self)
+  if p.x<330.:p.x-=extra
+  elif p.x>825.:p.x+=extra
+ return p
 func radio_de(i):
  return float(hit[i])*float(tamanos[i])
 func tomar_diseno():
@@ -327,7 +342,7 @@ func tocar(p):
  if ajuste or inicio or mapa or bolsa or armeria or (espectador and not editar):return "nada"
  for i in puntos.size():
   if i in [4,5,12] and not editar and datos.has("heroes") and datos.heroes[piloto].get("actual",0)<0:continue
-  if p.distance_to(Vector2(puntos[i][0],puntos[i][1]))<=radio_de(i)+3:return i
+  if p.distance_to(puesto(i))<=radio_de(i)+3:return i
  return -1
 func puno(x,y,f,c):
  # Cuatro nudillos y el pulgar cruzado forman el icono de mano cerrada.
@@ -523,7 +538,7 @@ func ajustes():
     var txt0=[["Ligero","Equilibrado","Alto"],["30","45","60"]][i][j]
     btn(505+j*168,y-20,160,50,txt0,("cal" if i==0 else "fps")+str(j),oro if j==[calidad,[30,45,60].find(limite)][i] else blanco)
   btn(263,407,302,49,"Medidor    "+("Activo" if medidor else "Oculto"),"medidor",agua)
-  txt(612,437,"Escala del mundo   "+["62 %" if movil else "70 %","85 %","100 %"][calidad],19,agua,0.)
+  txt(612,437,"Escala del mundo   "+["Adaptativa" if movil else "70 %","85 %","100 %"][calidad],19,agua,0.)
   txt(266,484,["Menos hierba y destellos rivales. Tu habilidad conserva su detalle.","Más vegetación y efectos en los combates cercanos.","Praderas densas y mayor distancia de detalle."][calidad],17,agua,0.)
   txt(266,510,"El límite es un objetivo. El rendimiento depende del dispositivo.",17,blanco,0.)
  else:
@@ -555,8 +570,12 @@ func componer(d,j,es=true,rotulo=""):
  txt(209,65,("CÁMARA" if es else "PRÁCTICA" if d.get("practica",false) else "JUGADOR")+"   "+tiempo(floorf(d.get("seg",0))),14,tone,0.)
  if medidor and fps>=0 and es:
   placa(195,80,91,27);txt(240,100,str(fps)+" FPS",15,agua)
+ var margen=Pantalla.margen(self)
+ if margen>0.:correr_panel(0,0,-margen)
+ var derecha=cmd.size()
  placa(954,17,232,55);rect(1068,28,2,33,"6988a6")
  txt(1010,52,str(int(d.vivos))+("  VIVO" if d.vivos==1 else "  VIVOS"),20,blanco);txt(1127,52,str(int(h.bajas))+("  BAJA" if h.bajas==1 else "  BAJAS"),19,oro)
+ if margen>0.:correr_panel(derecha,partes.size(),margen)
  var iz=d.get("cierra",false);var color="ff8467" if h.fuera else (oro if iz else agua)
  placa(460,17,360,59)
  if d.get("practica",false):txt(640,54,"CAMPO DE PRUEBAS",21,oro)
@@ -603,12 +622,12 @@ func componer(d,j,es=true,rotulo=""):
     placa(397,646+23*jj,389,9,"3a556b",4)
     placa(397,646+23*jj,[215,316][jj],9,[agua,"66f3a9"][jj],4)
    if plegado:txt(640,139,"Toca un control para editarlo",18,blanco)
-  elif es:btn(1195,17,78,55,"Ajustes","ajuste",agua)
+  elif es:btn(1195+margen,17,78,55,"Ajustes","ajuste",agua)
   else:selector(h)
   for k in (0 if es and not editar else puntos.size()):
    if k in [4,5,12] and not editar and h.get("actual",0)<0:continue
    if k==9 and not h.cerca and not editar:continue
-   var p=puntos[k];var r=radio_de(k)
+   var p=puesto(k);var r=radio_de(k)
    var antes=cmd.size()
    icon(k,p[0],p[1],r)
    if k==11:
@@ -654,10 +673,13 @@ func componer(d,j,es=true,rotulo=""):
   for idx in 3:btn(238+215*idx,596,205,57,["Individual   50","Dúos   60","Escuadra   60"][idx],"liga"+str(idx),oro)
   btn(883,596,152,57,"Mirar" if observar else "Participar","observar",agua)
  return cmd
+var estilos={}
 func _draw():
  for a in cmd:
   match int(a[0]):
-   0:draw_rect(Rect2(a[1],a[2],a[3],a[4]),Color(a[5]))
+   0:
+    var fondo=a[1]==0 and a[2]==0 and a[3]==1280 and a[4]==720
+    draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale) if fondo else Rect2(a[1],a[2],a[3],a[4]),Color(a[5]))
    1:
     var s=str(a[3]);var z=int(a[4]);var p=Vector2(a[1]-fuente.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,z).x*a[6],a[2])
     draw_string_outline(fuente,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,z,4,Color("0a1526",.86*Color(a[5]).a))
@@ -666,11 +688,15 @@ func _draw():
    3:draw_line(Vector2(a[1],a[2]),Vector2(a[3],a[4]),Color(a[5]),a[6],true)
    4:draw_texture_rect(carta,Rect2(a[1],a[2],a[3],a[3]),false)
 
-   6:draw_texture_rect(fichas[int(a[4])],Rect2(a[1],a[2],a[3],a[3]/2.4),false)
+   6:draw_texture_rect(miniatura(int(a[4])),Rect2(a[1],a[2],a[3],a[3]/2.4),false)
    5:
-    var borde=StyleBoxFlat.new()
-    borde.set_corner_radius_all(int(a[6]));borde.bg_color=Color(a[5])
-    draw_style_box(borde,Rect2(a[1],a[2],a[3],a[4]))
+    var clave=Vector2i(Color(a[5]).to_rgba32(),int(a[6]))
+    if not estilos.has(clave):
+     if estilos.size()>=160:estilos.clear()
+     var borde=StyleBoxFlat.new()
+     borde.set_corner_radius_all(int(a[6]));borde.bg_color=Color(a[5])
+     estilos[clave]=borde
+    draw_style_box(estilos[clave],Rect2(a[1],a[2],a[3],a[4]))
 
 
 func reticula(h):

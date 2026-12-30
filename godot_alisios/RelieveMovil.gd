@@ -90,7 +90,31 @@ func dividir(lista,lado):
     lejanos+=baja.size()/3
   fuente.free()
 
-func actualizar(ojo,calidad):
+# Todas las versiones de una casa comparten origen, tamaño y colisiones.
+# Recalcular por desplazamiento, nunca por giro de la cámara.
+var construcciones=[]
+var referencia=Vector3.INF
+var calidad_objetos=-1
+var detalle_objetos=-1
+func registrar(n):
+ var m=n.mesh
+ if m.has_meta("media"):
+  var caja=n.global_transform*m.get_aabb()
+  construcciones.append([n,caja,m,m.get_meta("media"),m.get_meta("lejana")])
+  n.mesh=m.get_meta("lejana")
+func actualizar(ojo,calidad,presion=0):
+ if calidad_objetos!=calidad or detalle_objetos!=presion or (calidad<2 and ojo.distance_squared_to(referencia)>64.):
+  referencia=ojo;calidad_objetos=calidad;detalle_objetos=presion
+  var pleno=23.-presion*4. if calidad==0 else 60.
+  var medio=56.-presion*9. if calidad==0 else 135.
+  for p in construcciones:
+   var n=p[0]
+   var caja=p[1]
+   var d=ojo.distance_squared_to(ojo.clamp(caja.position,caja.end))
+   var proxima=pleno+(6. if n.mesh==p[2] else 0.)
+   var intermedia=medio+(8. if n.mesh==p[3] else 0.)
+   var mesh=p[2] if calidad==2 or d<proxima*proxima else (p[3] if d<intermedia*intermedia else p[4])
+   if n.mesh!=mesh:n.mesh=mesh
  if tramos.is_empty():return
  if calidad==ajuste and (calidad==2 or ojo.distance_squared_to(anterior)<24.*24.):return
  ajuste=calidad
@@ -99,7 +123,7 @@ func actualizar(ojo,calidad):
   var nodo=t[0]
   var caja=t[1]
   var q=ojo.clamp(caja.position,caja.end)
-  var radio=150. if calidad==0 else 305.
+  var radio=95. if calidad==0 else 305.
   if nodo.mesh==t[2]:radio+=35.
   var destino=t[2] if calidad==2 or ojo.distance_squared_to(q)<radio*radio else t[3]
   if destino!=nodo.mesh:nodo.mesh=destino

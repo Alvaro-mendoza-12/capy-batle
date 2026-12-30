@@ -4,7 +4,8 @@ const Descenso=preload("res://Descenso.gd")
 const Tripulacion=preload("res://Combate.gd")
 const Armas=preload("res://Catalogo.gd")
 const CONFIG="user://capy-puerto.cfg"
-enum {PUERTO, VUELO, RONDA}
+enum {PUERTO, VUELO, RONDA, ESPERA}
+var isla_espera
 var estado=PUERTO
 var s
 var ui
@@ -81,6 +82,11 @@ func _ready():
   if practica_ave:desafio()
   else:iniciar()
  else:regresar()
+ if OS.has_feature("android") and Engine.has_singleton("AndroidRuntime"):
+  RenderingServer.frame_post_draw.connect(revelar_partida,CONNECT_ONE_SHOT)
+func revelar_partida():
+ var actividad=Engine.get_singleton("AndroidRuntime").getActivity()
+ if actividad!=null:actividad.capyReady()
 func sincronizar():
  if desde_cubierta:return
  if destino.is_empty() or sesion.is_empty():return
@@ -168,9 +174,23 @@ func iniciar():
  s.iniciar(tripulante,false,false,false,-1,[50,60,60][modo],[1,2,4][modo])
  evento_guardado=false;anterior_fin=-1.
  desconectar();base.hide();luz.hide();peana.hide()
+ var b=s.actores[tripulante];b.n.show();b.pieza.hide();b.pl.stop();animacion=""
+ if desde_cubierta:
+  estado=ESPERA
+  isla_espera=preload("res://IslaEspera.gd").new()
+  isla_espera.position=Vector3(0,1600,0)
+  add_child(isla_espera)
+  isla_espera.preparar(self)
+  isla_espera.mover(self,0.)
+ else:embarcar()
+func embarcar():
+ manos();pausa=false
+ if isla_espera!=null:
+  for extra in isla_espera.extras:
+   extra.n.hide();extra.pl.stop();extra.clip=-1
+  isla_espera.hide();isla_espera.queue_free();isla_espera=null
  estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
  s.ojo.far=4700.;entorno.fog_density=.00047
- var b=s.actores[tripulante];b.n.show();b.pieza.hide();b.pl.stop();animacion=""
  actualizar_vuelo(.001)
 func desafio():
  if not armas:tripulante=candidato
@@ -212,7 +232,7 @@ func actualizar_vuelo(dt):
  var ang=v.pitch*(.65 if globo else 1.)
  s.ojo.position=foco+(Vector3.UP*sin(ang)-f*cos(ang))*sep
  s.ojo.position.y=maxf(s.ojo.position.y,s.c.suelo(Vector2(s.ojo.position.x,s.ojo.position.z))+1.3)
- if s.ui.movil and s.ui.calidad==0:s.ojo.far=lerpf(440.,4700.,smoothstep(10.,520.,v.altura))
+ if s.ui.movil and s.ui.calidad==0:s.ojo.far=lerpf(295.,4700.,smoothstep(10.,520.,v.altura))
  s.nivel.detalle_movil.actualizar(s.ojo.global_position,s.ui.calidad)
  s.ojo.look_at(foco);s.ojo.fov=53. if globo else 76.-12.*v.volumen
  entorno.fog_density=lerpf(niebla,.00047,smoothstep(10.,580.,v.altura))
@@ -262,7 +282,10 @@ func _process(delta):
  if estado==PUERTO:actualizar_sala(dt)
  elif not pausa:
   s.rendimiento.ajustar(get_viewport(),s.ui)
-  actualizar_vuelo(dt)
+  if estado==ESPERA:
+   isla_espera.mover(self,dt)
+   if isla_espera.restante<=0.:embarcar()
+  else:actualizar_vuelo(dt)
  ui.queue_redraw()
 func comando(k):
  match k:
@@ -276,7 +299,12 @@ func comando(k):
   "modo":modo=(modo+1)%3;guardar()
   "mas":
    s.jugador=tripulante;s.iniciar(-1,true);entrar_ronda()
-  "salto":viaje.saltar()
+  "salto":
+   if estado==ESPERA:
+    if isla_espera.salto<=0.:isla_espera.salto=.66
+   elif estado==VUELO:viaje.saltar()
+  "embarcar":
+   if estado==ESPERA:embarcar()
   "pausa":pausa=not pausa;manos()
   "salir":regresar()
   "zoom":
@@ -287,7 +315,7 @@ func dedo(id,pos,down,cancelado=false):
  if down:
   var k=ui.boton_en(pos)
   if k!="":objetivo=k;tocar_giro=id;return
-  if estado==VUELO and pos.x<350 and pos.y>370:tocar_mando=id;arrastre(id,pos,Vector2.ZERO)
+  if estado in [VUELO,ESPERA] and pos.x<350 and pos.y>370:tocar_mando=id;arrastre(id,pos,Vector2.ZERO)
   elif tocar_giro==-99:tocar_giro=id;objetivo=""
  elif id==tocar_mando:tocar_mando=-99;mando=Vector2.ZERO
  elif id==tocar_giro:
@@ -298,21 +326,24 @@ func arrastre(id,p,d):
  elif id==tocar_giro and objetivo=="":
   if estado==PUERTO:
    giro+=d.x*.012;tilt=clampf(tilt+d.y*.006,-.65,.65);auto_giro=false
+  elif estado==ESPERA and not pausa:
+   isla_espera.yaw-=d.x*.006;isla_espera.pitch=clampf(isla_espera.pitch+d.y*.004,.0,.78)
   elif not pausa:
    viaje.yaw-=d.x*.006;viaje.pitch=clampf(viaje.pitch+d.y*.004,.05,1.34)
 func atras():
  if estado==RONDA:s.tecla(KEY_ESCAPE)
- elif estado==VUELO:comando("pausa")
+ elif estado in [ESPERA,VUELO]:comando("pausa")
  elif armas:comando("heroes")
  else:comando("volver")
 func _notification(n):
  if n==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui):atras()
- if n==NOTIFICATION_APPLICATION_FOCUS_OUT and estado==VUELO:pausa=true;manos()
+ if n==NOTIFICATION_APPLICATION_FOCUS_OUT and estado in [ESPERA,VUELO]:pausa=true;manos()
 func _input(e):
  if estado==RONDA:return
+ e=ui.make_input_local(e)
  if e is InputEventKey and e.pressed and not e.echo:
   if e.keycode==KEY_ESCAPE:atras()
-  elif e.keycode==KEY_SPACE and estado==VUELO and not pausa:comando("salto")
+  elif e.keycode==KEY_SPACE and estado in [ESPERA,VUELO] and not pausa:comando("salto")
   elif e.keycode==KEY_Z:comando("zoom")
   elif estado==PUERTO:
    if e.keycode==KEY_ENTER:comando("jugar")
@@ -325,5 +356,5 @@ func _input(e):
   if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
    var z=.1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -.1
    if estado==PUERTO:radio=clampf(radio+z,.65,1.45)
-   else:viaje.zoom=clampf(viaje.zoom+z,.8,2.)
+   elif estado==VUELO:viaje.zoom=clampf(viaje.zoom+z,.8,2.)
  if e is InputEventMouseMotion and e.device!=-1:arrastre(-3,e.position,e.relative)

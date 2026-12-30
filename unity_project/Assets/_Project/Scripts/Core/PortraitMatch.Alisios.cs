@@ -50,15 +50,16 @@ namespace CapyMergeDefense.Core
             _alisiosBusy=true;
             if(_deckModel!=null) _deckModel.enabled=false;
             _alisiosPaused=false;
-            _alisiosStatus.text="Preparando la isla y la tripulación…";
+#if !UNITY_ANDROID || UNITY_EDITOR
+            _alisiosStatus.text=practice ? "Preparando práctica" : "Emparejando  00:00";
             _alisiosCover.gameObject.SetActive(true);
             _alisiosCover.SetAsLastSibling();
+#endif
             StartCoroutine(LaunchIsland(EquippedCrew,SelectedMode,practice));
         }
 
         private IEnumerator LaunchIsland(int hero,int mode,bool practice)
         {
-            yield return null;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -74,6 +75,7 @@ namespace CapyMergeDefense.Core
             if(!_alisiosPaused) { IslandError("Android no confirmó la apertura de la isla."); yield break; }
             while(_paused || !Application.isFocused) yield return null;
 #else
+            yield return null;
             try
             {
 #if UNITY_EDITOR
@@ -115,6 +117,8 @@ namespace CapyMergeDefense.Core
             _alisiosBusy=false;
             AudioListener.pause=_alisiosAudio;
             if(_deckModel!=null) _deckModel.enabled=_hubPage==HubPage.Home;
+            _alisiosCover.gameObject.SetActive(true);
+            _alisiosCover.SetAsLastSibling();
             _alisiosStatus.text=Application.isMobilePlatform
                 ? "No se pudo abrir la partida. Vuelve a cubierta y comprueba el espacio libre del dispositivo."
                 : "No se pudo abrir Alisios. Comprueba Godot 4.8 y el paquete de la isla.";

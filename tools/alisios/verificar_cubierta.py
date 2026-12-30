@@ -67,6 +67,9 @@ def check_pack(exe):
     activity=(android/'CapyAlisiosActivity.java').read_text(encoding='utf8')
     package=re.search(r'"--main-pack",\s*"([^"]+)"',activity)[1]
     assert package=='res://Alisios.zip'
+    assert all(x in activity for x in ['"--edge_to_edge"', '"--disable_godot_splash"', '"--fullscreen"', 'clock.start()', 'capyReady()'])
+    project=(root/'godot_alisios/project.godot').read_text()
+    assert 'window/stretch/aspect="expand"' in project and 'boot_splash/show_image=false' in project
     ns='{http://schemas.android.com/apk/res/android}'
     match=next(x for x in ET.parse(android/'AndroidManifest.xml').iter('activity')
                if x.get(ns+'name').endswith('.CapyAlisiosActivity'))
@@ -74,9 +77,9 @@ def check_pack(exe):
     assert match.get(ns+'screenOrientation')=='sensorLandscape'
     with tempfile.TemporaryDirectory() as tmp:
         target=Path(tmp)/'Alisios.zip'
-        pack(target)
+        pack(target,mobile=True)
         cases=[
-            ('PruebaDescenso',),('PruebaRelieve','--movil'),
+            ('PruebaPantalla', '--movil'), ('PruebaDescenso',),('PruebaRelieve','--movil'),
             *(('PruebaCubierta','--movil','--partida','--heroe='+str(h),'--modo=0') for h in range(7)),
             *(('PruebaCubierta','--movil','--partida','--heroe=3','--modo='+str(n)) for n in (1,2)),
             ('PruebaCubierta','--movil','--practica-ave','--heroe=3'),

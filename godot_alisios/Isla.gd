@@ -49,14 +49,18 @@ func _ready():
  prueba = "--validar" in OS.get_cmdline_user_args()
  datos = JSON.parse_string(FileAccess.get_file_as_string("res://Villas.json"))
  villas = datos.towns
- var state := GLTFState.new()
- var documento := GLTFDocument.new()
- var error := documento.append_from_buffer(FileAccess.get_file_as_bytes("res://Villas.bin"),"",state)
- if error != OK:
-  push_error("No se pudo cargar la geometría")
-  get_tree().quit(2)
-  return
- var mapa := documento.generate_scene(state)
+ var mapa:Node
+ if (partida and movil) or not FileAccess.file_exists("res://Villas.bin"):
+  mapa=load("res://movil/Villas.scn").instantiate()
+ else:
+  var state := GLTFState.new()
+  var documento := GLTFDocument.new()
+  var error := documento.append_from_buffer(FileAccess.get_file_as_bytes("res://Villas.bin"),"",state)
+  if error != OK:
+   push_error("No se pudo cargar la geometría")
+   get_tree().quit(2)
+   return
+  mapa=documento.generate_scene(state)
  add_child(mapa)
  var terreno := StaticBody3D.new()
  add_child(terreno)
@@ -74,6 +78,7 @@ func _ready():
    n.visible = false
    continue
   if partida and movil and not nombre.begins_with("Relieve") and not nombre.begins_with("Agua"):
+   detalle_movil.registrar(n)
    if n.visibility_range_end==0.:
     n.visibility_range_end=660.
     n.visibility_range_end_margin=35.
@@ -120,6 +125,7 @@ func _ready():
   lotes.instance_count=grupo[1].size()
   for i in grupo[1].size():lotes.set_instance_transform(i,grupo[1][i])
   parte.multimesh=lotes
+  if partida and movil:parte.set_meta("bosque",lotes.mesh)
   parte.visibility_range_end=610
   parte.visibility_range_end_margin=32
   add_child(parte)
@@ -205,7 +211,12 @@ func entorno():
  world.environment=env
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
- if partida:
+ if partida and movil:
+  var cielo=ProceduralSkyMaterial.new()
+  cielo.sky_top_color=Color("378ef9");cielo.sky_horizon_color=Color("c0e7fa")
+  cielo.sky_curve=.28
+  env.sky.sky_material=cielo
+ elif partida:
   var firmamento=ShaderMaterial.new()
   firmamento.shader=load("res://Alisios.gdshader")
   env.sky.sky_material=firmamento

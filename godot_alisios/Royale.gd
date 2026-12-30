@@ -170,15 +170,21 @@ func imagen():
   Engine.max_fps=ui.limite
  var vp=get_viewport()
  rendimiento.reset()
+ if ui.movil:
+  Engine.physics_ticks_per_second=30
+  Engine.max_physics_steps_per_frame=4
  vp.scaling_3d_scale=[rendimiento.ESCALAS[0] if ui.movil else .7,.85,1.][ui.calidad]
  vp.msaa_3d=Viewport.MSAA_2X if ui.calidad==2 else Viewport.MSAA_DISABLED
  pradera.configurar(ui.calidad)
  nivel.sol.shadow_enabled=ui.calidad>0
  nivel.sol.directional_shadow_max_distance=[48.,84.,140.][ui.calidad]
- ojo.far=[440. if ui.movil else 780.,1090.,1350.][ui.calidad]
+ ojo.far=[295. if ui.movil else 780.,1090.,1350.][ui.calidad]
  for grupo in nivel.find_children("*","MultiMeshInstance3D",true,false):
-  grupo.visibility_range_end=[175. if ui.movil else 280.,430.,610.][ui.calidad]
+  grupo.visibility_range_end=[144. if ui.movil else 280.,430.,610.][ui.calidad]
   grupo.visibility_range_end_margin=[16.,24.,32.][ui.calidad]
+  if grupo.has_meta("bosque"):
+   var original=grupo.get_meta("bosque")
+   grupo.multimesh.mesh=original.get_meta("media",original) if ui.calidad==0 else original
 func acabado(b):
  if not b.has("sk"):return
  var pieza=b.pieza
@@ -465,11 +471,16 @@ func camara_nova(a):
  ojo.fov=(45. if pre else 49.)+minf(16.,(meta-inicio).length()*3.7)
  actores[id].n.visible=true
 func actor(id):
- var doc=GLTFDocument.new();var estado=GLTFState.new()
+ var precalculado="res://movil/"+Motor.N[id]+".scn"
  var ruta="res://modelos/"+Motor.N[id]+".glb"
- var ok=doc.append_from_buffer(FileAccess.get_file_as_bytes(ruta),"",estado)
- assert(ok==OK)
- var body=doc.generate_scene(estado,24)
+ var body
+ if ui.movil or not FileAccess.file_exists(ruta):
+  body=load(precalculado).instantiate()
+ else:
+  var doc=GLTFDocument.new();var estado=GLTFState.new()
+  var ok=doc.append_from_buffer(FileAccess.get_file_as_bytes(ruta),"",estado)
+  assert(ok==OK)
+  body=doc.generate_scene(estado,24)
  body.scale=Vector3.ONE*Motor.Arsenal.ESCALA[id]
  pista.add_child(body)
  var sk=body.find_children("*","Skeleton3D",true,false)[0]
@@ -477,7 +488,9 @@ func actor(id):
  var br=Brisa.new();sk.add_child(br);br.preparar(sk)
  pl.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  var pieza=null
+ var cuerpo=null
  for mesh in body.find_children("*","MeshInstance3D",true,false):
+  if mesh.mesh.has_meta("rival"):cuerpo=mesh
   if "42  " in mesh.name or "49  " in mesh.name:
    for w in 15:
     if not mesh.name.ends_with("  "+Motor.NOM[w]):continue
@@ -487,7 +500,7 @@ func actor(id):
     break
  assert(pieza!=null and pieza.skin!=null)
  var apoyo=preload("res://Apoyo.gd").new();apoyo.preparar(sk)
- return {apoyo=apoyo,luces=[],pulso=0.,postura=guardar_postura(pl,sk),n=body,pl=pl,sk=sk,br=br,clip=-1,id=id,prev=Vector2.ZERO,pieza=pieza,original=pieza.mesh,vinculo=pieza.skin,equipo=id}
+ return {cuerpo=cuerpo,completo=cuerpo.mesh if cuerpo else null,apoyo=apoyo,luces=[],pulso=0.,postura=guardar_postura(pl,sk),n=body,pl=pl,sk=sk,br=br,clip=-1,id=id,prev=Vector2.ZERO,pieza=pieza,original=pieza.mesh,vinculo=pieza.skin,equipo=id}
 func equipar(destino,modelo):
  var propio=actores[destino]
  if not propio.has("sk"):return
@@ -533,7 +546,8 @@ func copia(i):
  var br=Brisa.new();sk.add_child(br);br.preparar(sk)
  var apoyo=preload("res://Apoyo.gd").new();apoyo.preparar(sk)
  pl.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
- return {n=raiz,sk=sk,br=br,pl=pl,pieza=pieza,apoyo=apoyo,luces=[],pulso=0.,postura=ref.postura.duplicate(false),clip=-1,id=i,prev=Vector3.ZERO,equipo=-1,original=ref.original,vinculo=ref.vinculo}
+ var cuerpo=raiz.get_node(ref.n.get_path_to(ref.cuerpo)) if ref.cuerpo else null
+ return {cuerpo=cuerpo,completo=ref.completo,n=raiz,sk=sk,br=br,pl=pl,pieza=pieza,apoyo=apoyo,luces=[],pulso=0.,postura=ref.postura.duplicate(false),clip=-1,id=i,prev=Vector3.ZERO,equipo=-1,original=ref.original,vinculo=ref.vinculo}
 func iniciar(k,portada=false,ensayo=false,urbano=false,fija=-1,n=7,m=1):
  guardiana.reiniciar()
  fiesta.activa=false
@@ -561,7 +575,7 @@ func iniciar(k,portada=false,ensayo=false,urbano=false,fija=-1,n=7,m=1):
   b.prev=h.p;b.clip=-1;b.pl.stop();b.br.anterior=Vector3.ZERO
   b.br.retraso=Vector3.ZERO;b.br.impulso=Vector3.ZERO
   b.apoyo.reset()
- inicializar_cam();inicial=true;mostrar(DT)
+ inicializar_cam();inicial=true;reloj_hud=1.;mostrar(DT)
 func activar(q):
  if es or ui.inicio or c.fin>=0.:return
  if q in ["gesto","giro","curar","venda","especial","arma"]:ads=false;sprint=false
@@ -779,11 +793,12 @@ func arrastrar(id,p,d):
  if not manos.has(id):return
  var n=manos[id]
  if n==0:
-  var centro=ui.puntos[0]
+  var centro=ui.puesto(0)
   stick=((p-Vector2(centro[0],centro[1]))/ui.radio_de(0)).limit_length()
  elif n in [-1,1,2]:girar(d)
 func _input(e):
  if not inicial:return
+ e=ui.make_input_local(e)
  if e is InputEventKey and not e.echo:
   if e.keycode==KEY_Q:
    if e.pressed:empezar_pulso(-4)
@@ -967,12 +982,12 @@ func rotular():
     ui.btn(22,228,165,46,"Planear   G" if a.ala<=0 else "Alas   %.1f s"%a.ala,"volar",ui.oro)
    if a.arma<0 and a.p.distance_to(a.uso)<40 and not c.saqueados.has(a.nombre):
     var b=Vector3(a.uso.x,c.suelo(a.uso)+1.19,a.uso.y)
-    var pt=ojo.unproject_position(b)
+    var pt=ui.get_global_transform().affine_inverse()*ojo.unproject_position(b)
     if ojo.is_position_behind(b):pt=Vector2(1045 if pt.x<640 else 207,300)
     pt=pt.clamp(Vector2(194,138),Vector2(1045,494))
     ui.cir(pt.x,pt.y,10,ui.oro,3);ui.cir(pt.x,pt.y,3,ui.blanco)
    if stick.length()>.07:
-    var mid=ui.puntos[0];ui.cir(mid[0]+stick.x*42,mid[1]+stick.y*42,19,"97fcffb8")
+    var mid=ui.puesto(0);ui.cir(mid[0]+stick.x*42,mid[1]+stick.y*42,19,"97fcffb8")
    if en_mira>=0:
     ui.cir(640,360,3.25,"ff9464")
     ui.txt(640,413,str(roundi(a.p.distance_to(c.jugadores[en_mira].p)))+" m",15,ui.oro)
@@ -980,7 +995,7 @@ func rotular():
     if not b.vivo or b.id==piloto or b.flight or b.p.distance_to(a.p)>34 or not c.vera(a.p,b.p):continue
     var punto=Vector3(b.p.x,c.altura(b)+2.34,b.p.y)
     if ojo.is_position_behind(punto):continue
-    var p=ojo.unproject_position(punto)
+    var p=ui.get_global_transform().affine_inverse()*ojo.unproject_position(punto)
     if p.y<115 or p.x<154 or p.x>1120 or p.y>564:continue
     ui.txt(p.x,p.y,c.liga.nombre(c,b.id),17);ui.rect(p.x-38,p.y+6,76,6);ui.rect(p.x-38,p.y+6,b.hp*.76,6,"ff815e")
  if not modal() and not es and c.liga.tam>1:
@@ -1033,9 +1048,15 @@ func simular():
     q+=.1*fposmod(rival.id-piloto,7.)
     if q>valor:valor=q;mejor=rival.id
    if mejor>=0:piloto=mejor;inicializar_cam()
+var reloj_hud=0.
+func ajustar_actor(b,lejano):
+ if not b.cuerpo:return
+ var modelo=b.completo.get_meta("rival") if lejano else b.completo
+ if b.cuerpo.mesh!=modelo:b.cuerpo.mesh=modelo
 func mostrar(dt):
  var podio=Fin.celebrando(self)
  var origen=c.jugadores[piloto].p
+ var umbral_pose=32.-6.*rendimiento.nivel
  var ahorrar=ui.movil and ui.calidad==0 and not podio and c.fin<0. and not toma_nova
  turno_pose+=1;poses_actualizadas=0
  for h in c.jugadores:
@@ -1050,6 +1071,7 @@ func mostrar(dt):
    b.n.queue_free()
    b=copia(h.id);actores[h.id]=b
    equipar(h.id,h.arma)
+  ajustar_actor(b,ahorrar and h.id!=piloto and distancia2>16.*16.)
   var reaparece=not b.n.visible
   if reaparece:b.n.show()
   if podio:
@@ -1063,9 +1085,9 @@ func mostrar(dt):
   b.n.rotation.y=giro if b.clip<0 else lerp_angle(b.n.rotation.y,giro,1.-exp(-dt*24.))
   # Mantener desplazamiento y orientación cada cuadro. Repartir solo las poses
   # distantes, sin saltar un cambio de arma, animación o perspectiva.
-  if ahorrar and not reaparece and distancia2>32.*32. and h.vivo and not h.caido and h.acto=="" and b.clip==h.clip and b.equipo==h.arma and h.clip in [0,1,2,8,9,16,25,61,62]:
-   var salto=3 if distancia2>75.*75. else 2
-   if ojo.is_position_behind(pos):salto=5
+  if ahorrar and not reaparece and distancia2>umbral_pose*umbral_pose and h.vivo and not h.caido and h.acto=="" and b.clip==h.clip and b.equipo==h.arma and h.clip in [0,1,2,8,9,16,25,61,62]:
+   var salto=(3 if distancia2>75.*75. else 2)+rendimiento.nivel
+   if ojo.is_position_behind(pos):salto=6
    if (turno_pose+h.id)%salto!=0:
     if b.br.active:b.br.active=false
     continue
@@ -1161,7 +1183,7 @@ func mostrar(dt):
  ojo.look_at(zona)
  if toma_nova:camara_nova(a)
  if not ui.inicio:Fin.camara(self,a)
- nivel.detalle_movil.actualizar(ojo.global_position,ui.calidad)
+ nivel.detalle_movil.actualizar(ojo.global_position,ui.calidad,rendimiento.nivel)
  en_mira=-1
  if not es and not toma_nova and a.arma>=0 and not ui.inicio:
   var destino=c.puntero(a,ojo.global_position,-ojo.global_basis.z,ads)
@@ -1187,7 +1209,10 @@ func mostrar(dt):
   fx.v.clear();fx.c.clear();var q=Fin.ESCENARIO;fx.victoria(Vector3(q.x,c.suelo(q),q.y),c.liga.tam,Fin.tiempo(self))
  else:fx.crear_br(c,piloto)
  guardiana.dibujar(self,dt)
- pintar(trazos.mesh,fx);iluminar();destello_nova(a);rotular()
+ pintar(trazos.mesh,fx);iluminar();destello_nova(a)
+ reloj_hud+=dt
+ if not ahorrar or turno_pose==1 or reloj_hud>=.06 or a.acto!="" or en_mira>=0:
+  rotular();reloj_hud=0.
 func _physics_process(dt):
  if not inicial or modal():return
  if c.fin>=0. and Fin.tiempo(self)>7.:return
@@ -1207,7 +1232,7 @@ func _process(dt):
 
 func marcas_botin(a,mini=Vector2(98.5,99.5)):
  var grande=ui.mapa
- var centro=Vector2(640,358) if grande else mini
+ var centro=Vector2(640,358) if grande else mini-Vector2(ui.Pantalla.margen(ui),0)
  var w=628. if grande else 151.
  var foco=Vector2(ui.datos.mx,ui.datos.my) if c.cerco else Vector2.ZERO
  var escala=w/(160. if c.cerco else 4000.)

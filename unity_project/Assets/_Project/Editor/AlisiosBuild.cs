@@ -44,7 +44,7 @@ namespace CapyMergeDefense.EditorTools
             string folder=Path.Combine(root,"unity_project","Library","Alisios");
             Directory.CreateDirectory(folder);
             string zip=Path.Combine(folder,"Alisios.zip");
-            Pack(source,zip);
+            Pack(source,zip,target==BuildTarget.Android);
             context.AddAdditionalPathToStreamingAssets(zip,"Alisios.zip");
             foreach(string file in new[]{"Godot.txt","Godot-terceros.txt"})
                 context.AddAdditionalPathToStreamingAssets(Path.Combine(root,"docs","licencias",file),file);
@@ -72,13 +72,23 @@ namespace CapyMergeDefense.EditorTools
             BuildPlaytest.ValidateFullAndroidBuild(output);
         }
 
-        public static void Pack(string source,string path)
+        public static void Pack(string source,string path,bool mobile=false)
         {
             foreach(string f in new[]{"project.godot","Puerto.tscn","Puerto.gd","Villas.bin","Villas.json","Cota.bin",
                 "Nivel.bin","Carta.bin","Royale.tscn","Royale.gd","Horizonte.gd","RendimientoMovil.gd","AlaAzul.bin","AlaAzul.gd"})
                 if(!File.Exists(Path.Combine(source,f))) throw new BuildFailedException("Falta Alisios/"+f);
             if(Directory.GetFiles(Path.Combine(source,"modelos"),"*.glb").Length!=7)
                 throw new BuildFailedException("Se requieren los siete modelos de Alisios.");
+            if(mobile)
+            {
+                string folder=Path.Combine(source,"movil");
+                foreach(string hero in new[]{"Bruna","Rolo","Numa","Lila","Kiro","Yuna","Taro","Villas"})
+                    if(!File.Exists(Path.Combine(folder,hero+".scn")))
+                        throw new BuildFailedException("Falta la escena móvil de "+hero);
+                for(int i=0;i<45;i++)
+                    if(!File.Exists(Path.Combine(folder,i.ToString("00")+".bin")))
+                        throw new BuildFailedException("Falta la ficha móvil "+i);
+            }
             using var file=File.Create(path);
             using var zip=new ZipArchive(file,ZipArchiveMode.Create);
             foreach(string f in Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories))
@@ -86,7 +96,11 @@ namespace CapyMergeDefense.EditorTools
                 string name=f.Substring(source.Length+1).Replace('\\','/');
                 if(name.StartsWith(".") || name.Contains("/.") || name.EndsWith(".uid") ||
                    name.EndsWith(".import") || name.EndsWith(".tmp")) continue;
-                var entry=zip.CreateEntry(name,System.IO.Compression.CompressionLevel.Optimal);
+                if(mobile && (name=="Villas.bin" || name.StartsWith("modelos/") || name.StartsWith("fichas/"))) continue;
+                if(!mobile && name.StartsWith("movil/")) continue;
+                // Godot scenes and WebP thumbnails are already compressed. Keep random access cheap.
+                var entry=zip.CreateEntry(name,name.StartsWith("movil/") ?
+                    System.IO.Compression.CompressionLevel.NoCompression : System.IO.Compression.CompressionLevel.Optimal);
                 using var output=entry.Open();
                 using var input=File.OpenRead(f);
                 input.CopyTo(output);

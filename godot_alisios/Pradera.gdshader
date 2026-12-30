@@ -16,7 +16,8 @@ void vertex(){
  delta.xz=h*altura*factor_escala*(soplo+k*normalize(v+vec2(.0001))*.61);
  delta.y=-h*k*.40*factor_escala;
  VERTEX*=factor_escala;
- VERTEX+=inverse(mat3(MODEL_MATRIX))*delta;
+ // Las matas solo llevan rotación y escala uniforme.
+ VERTEX+=transpose(mat3(MODEL_MATRIX))*delta/max(.001,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
 }
 void fragment(){
  ALBEDO=COLOR.rgb*mix(.65,1.08,altura);
