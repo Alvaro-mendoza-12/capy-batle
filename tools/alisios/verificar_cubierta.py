@@ -81,12 +81,14 @@ def check_pack(exe):
     link=(scripts/'PortraitMatch.Alisios.cs').read_text(encoding='utf8')
     for method in ('launch','cancelSearch','stopped','clearSearch'):
         assert '"'+method+'"' in link and ' '+method+'(' in activity
+    assert (root/'godot_alisios/Acabados.bin').stat().st_size==256*256*3
     for name,side in [('Detalle',256),('Exposicion',2048)]:
         assert (root/'godot_alisios'/(name+'.bin')).stat().st_size==side*side
     with tempfile.TemporaryDirectory() as tmp:
         target=Path(tmp)/'Alisios.zip'
         pack(target,mobile=True)
         cases=[
+            ('PruebaViaje','--movil','--heroe=3','--partida','--modo=0'),('ProbarTiro',),('ProbarVentanas',),
             ('PruebaPantalla', '--movil'), ('PruebaDescenso',),('PruebaRelieve','--movil'),
             *(('PruebaCubierta','--movil','--partida','--heroe='+str(h),'--modo=0') for h in range(7)),
             *(('PruebaCubierta','--movil','--partida','--heroe=3','--modo='+str(n)) for n in (1,2)),

@@ -82,10 +82,12 @@ func perder(c,a,b,tag):
 func eliminar(c,b,autor,tag):
  if not b.vivo:return
  b.previo=b.caido;limpiar(b);b.caido=false;b.postura=0;caidos.erase(b.id)
+ b.autor=autor;b.causa="Tormenta"
  b.hp=0.;b.vivo=false;b.muerte=c.reloj;b.clip=14;b.f=0.;c.activos-=1
  if autor>=0:
   var a=c.jugadores[autor]
   var causa="Puños" if tag=="libre" else c.NOM[a.arma] if tag=="balas" and a.arma>=0 else c.Arsenal.BASE[a.tipo] if tag=="filo" else c.PODER[a.tipo] if tag in ["poder","fuego"] else "Derribo"
+  b.causa=causa
   a.bajas+=1;c.nota=nombre(c,autor)+" eliminó a "+nombre(c,b.id)+"  ·  "+causa;c.registrar(a,"baja",b.id)
  else:c.nota=nombre(c,b.id)+" cayó en la tormenta";c.registrar(b,"zona")
  c.feed.push_front([c.reloj+4.2,c.nota])

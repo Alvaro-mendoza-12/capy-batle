@@ -21,6 +21,7 @@ var tab=0
 var calidad=2
 var limite=60
 var medidor=false
+var botin_auto=true
 var piel=0
 var precision=.65
 var correr=false
@@ -112,7 +113,7 @@ func fabrica(n):
   tam.append((1.23 if i==1 and n==2 else 1.));al.append(1. if i==8 else .86)
  return [sitios,tam,al]
 func resetear():
- escala=1.;opacidad=.86;cam=1.;sonido=true;precision=.65;calidad=0 if movil else 2;limite=30 if movil else 60;medidor=false;piel=0
+ escala=1.;opacidad=.86;cam=1.;sonido=true;precision=.65;calidad=0 if movil else 2;limite=30 if movil else 60;medidor=false;botin_auto=true;piel=0
  perfiles=[fabrica(0),fabrica(1),fabrica(2)];perfil=0;aplicar_diseno(perfiles[0])
 func cabe(k,v,r):
  var margen=r+6
@@ -196,14 +197,14 @@ func importar_hud(ruta=portada_cfg):
 func guardar(ruta=cfg):
  perfiles[perfil]=tomar_diseno()
  var f=ConfigFile.new()
- for k in ["puntos","escala","opacidad","cam","sonido","precision","calidad","limite","medidor","piel","perfiles","perfil"]:f.set_value("hud",k,get(k))
+ for k in ["puntos","escala","opacidad","cam","sonido","precision","calidad","limite","medidor","botin_auto","piel","perfiles","perfil"]:f.set_value("hud",k,get(k))
  return f.save(ruta)
 func cargar(ruta=cfg):
  var f=ConfigFile.new()
  if f.load(ruta)!=OK:
   if ruta==cfg and movil:calidad=0;limite=30
   return
- for k in ["puntos","escala","opacidad","cam","sonido","precision","calidad","limite","medidor","piel"]:set(k,f.get_value("hud",k,get(k)))
+ for k in ["puntos","escala","opacidad","cam","sonido","precision","calidad","limite","medidor","botin_auto","piel"]:set(k,f.get_value("hud",k,get(k)))
  if puntos.size() not in [14,16]:resetear();return
  var anteriores_cfg=f.get_value("hud","perfiles",[])
  if anteriores_cfg is Array and anteriores_cfg.size()==3:
@@ -408,7 +409,7 @@ func icon(i,x,y,r):
  if i==10 or i==12:color=oro if (correr if i==10 else mira) else agua
  var activo=i>=14 and datos.has("heroes") and datos.heroes[piloto].get("postura",0)==i-13
  if i>=14:color=oro if activo else blanco
- var a=Color("865623" if activo else "061429",.88).to_html()
+ var a=Color("865623" if activo else "061429",.58 if movil and not editar and not activo else .88).to_html()
  cir(x,y,r+2,"05142938");cir(x,y,r,a);cir(x,y,r-2,Color(color).to_html(),2.)
  var f=r/36.
  if i==10:
@@ -550,7 +551,8 @@ func ajustes():
    if modelo<0:modelo=piloto
    ficha(x+11,290,216,modelo,j)
    btn(x,401,238,50,["Original","Glaciar","Coral"][j],"skin"+str(j),oro if piel==j else blanco)
-  txt(265,503,"Elige un acabado para tus 15 armas. El daño se mantiene.",18,blanco,0.)
+  btn(261,466,300,49,"Recogida auto.   "+("Sí" if botin_auto else "No"),"botin_auto",oro if botin_auto else blanco)
+  txt(580,498,"Primera arma y suministros cercanos",17,agua,0.)
  btn(262,539,356,49,"Restablecer","reset");btn(633,539,369,49,"Volver a cubierta" if desde_cubierta else "Nueva partida","inicio",oro)
  txt(640,625,"Preferencias guardadas en este dispositivo",16,"aecde0")
 func tiempo(v):
@@ -645,7 +647,7 @@ func componer(d,j,es=true,rotulo=""):
   if editar:panel_ed()
   elif not es:
    reticula(h)
-   if h.get("campo",0)>0:btn(195,80,154,41,"Barrera   ·   Y","campo",agua)
+   if h.get("campo",0)>0:btn(195,80,154,41,"Barrera" if movil else "Barrera   ·   Y","campo",agua)
    if medidor and fps>=0:placa(355,83,91,31);txt(400,104,str(fps)+" FPS",15,agua)
  if ajuste or mapa or bolsa or inicio or armeria:partes.clear();cmd.clear()
  if armeria:vitrina(h)
@@ -675,20 +677,33 @@ func componer(d,j,es=true,rotulo=""):
  return cmd
 var estilos={}
 func _draw():
- for a in cmd:
+ pintar_comandos(self,cmd)
+func controles_previos(lienzo,ids,espera):
+ var guardado=cmd;var auto=correr
+ cmd=[]
+ correr=espera!=null and espera.carrera
+ for id in ids:
+  var p=puesto(id);var r=radio_de(id);var antes=cmd.size()
+  icon(id,p.x,p.y,r)
+  if id>=14 and espera!=null and espera.postura==id-13:cir(p.x,p.y,r,oro,3.)
+  degradar(antes,tintas[id])
+ pintar_comandos(lienzo,cmd)
+ cmd=guardado;correr=auto
+func pintar_comandos(lienzo,ordenes):
+ for a in ordenes:
   match int(a[0]):
    0:
     var fondo=a[1]==0 and a[2]==0 and a[3]==1280 and a[4]==720
-    draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale) if fondo else Rect2(a[1],a[2],a[3],a[4]),Color(a[5]))
+    lienzo.draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale) if fondo else Rect2(a[1],a[2],a[3],a[4]),Color(a[5]))
    1:
     var s=str(a[3]);var z=int(a[4]);var p=Vector2(a[1]-fuente.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,z).x*a[6],a[2])
-    draw_string_outline(fuente,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,z,4,Color("0a1526",.86*Color(a[5]).a))
-    draw_string(fuente,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,z,Color(a[5]))
-   2:draw_circle(Vector2(a[1],a[2]),a[3],Color(a[4]),a[5]<0,a[5],true)
-   3:draw_line(Vector2(a[1],a[2]),Vector2(a[3],a[4]),Color(a[5]),a[6],true)
-   4:draw_texture_rect(carta,Rect2(a[1],a[2],a[3],a[3]),false)
+    lienzo.draw_string_outline(fuente,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,z,4,Color("0a1526",.86*Color(a[5]).a))
+    lienzo.draw_string(fuente,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,z,Color(a[5]))
+   2:lienzo.draw_circle(Vector2(a[1],a[2]),a[3],Color(a[4]),a[5]<0,a[5],true)
+   3:lienzo.draw_line(Vector2(a[1],a[2]),Vector2(a[3],a[4]),Color(a[5]),a[6],true)
+   4:lienzo.draw_texture_rect(carta,Rect2(a[1],a[2],a[3],a[3]),false)
 
-   6:draw_texture_rect(miniatura(int(a[4])),Rect2(a[1],a[2],a[3],a[3]/2.4),false)
+   6:lienzo.draw_texture_rect(miniatura(int(a[4])),Rect2(a[1],a[2],a[3],a[3]/2.4),false)
    5:
     var clave=Vector2i(Color(a[5]).to_rgba32(),int(a[6]))
     if not estilos.has(clave):
@@ -696,9 +711,20 @@ func _draw():
      var borde=StyleBoxFlat.new()
      borde.set_corner_radius_all(int(a[6]));borde.bg_color=Color(a[5])
      estilos[clave]=borde
-    draw_style_box(estilos[clave],Rect2(a[1],a[2],a[3],a[4]))
+    lienzo.draw_style_box(estilos[clave],Rect2(a[1],a[2],a[3],a[4]))
 
 
+func direccion_danio(dir,edad):
+ var color=Color("ff5744",1.-smoothstep(.32,.90,edad)).to_html()
+ var borde=Color("501523",.65*(1.-smoothstep(.32,.90,edad))).to_html()
+ var centro=Vector2(640,360)
+ var r=89.+5.*exp(-edad*12.)
+ for k in range(-5,5):
+  var p=centro+dir.rotated(k*.072)*r
+  var q=centro+dir.rotated((k+1)*.072)*r
+  var ancho=9.-absf(k+.5)*1.45
+  li(p.x,p.y,q.x,q.y,borde,ancho+3.)
+  li(p.x,p.y,q.x,q.y,color,ancho)
 func reticula(h):
  var id=h.actual
  var amplia=id in [1,6,11,13,14]

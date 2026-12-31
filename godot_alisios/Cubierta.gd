@@ -16,7 +16,7 @@ func _ready():
  titulo.base_font=normal;titulo.variation_embolden=.85
 func boton_en(p):
  for b in botones:
-  if b[0].has_point(p):return b[1]
+  if b[0].has_point(p) and (b.size()==2 or p.distance_to(b[0].get_center())<=b[2]):return b[1]
  return ""
 func caja(x,y,w,h,c,r=12,borde="",g=1):
  var m=StyleBoxFlat.new();m.bg_color=Color(c);m.set_corner_radius_all(r)
@@ -82,54 +82,112 @@ func lobby():
  btn(882,614,357,72,"JUGAR   ·   "+trip.NOMBRES[l.tripulante if a else k],"jugar",Sol,23)
  if l.tiempo<l.hasta:
   caja(603,94,410,48,Tinta);txt(808,126,l.cartel,20,Brisa,.5,true)
+const CARTA=Rect2(326,44,628,628)
+const ACCIONES={6:"salto",8:"pausa",10:"correr",13:"gesto",14:"agachar",15:"tumbar"}
+func mapa(rect,grande):
+ var l=puerto;var v=l.viaje;var espera=l.estado==l.ESPERA
+ var pos=l.isla_espera.posicion if espera else v.p
+ var rumbo=l.isla_espera.yaw if espera else v.yaw
+ var escala=rect.size.x/4000.
+ var centro=rect.get_center()
+ var q=centro+pos*escala
+ var dir=Vector2(sin(rumbo),cos(rumbo))
+ caja(rect.position.x-4,rect.position.y-4,rect.size.x+8,rect.size.y+8,Tinta,7,"f5cf8588",2)
+ draw_texture_rect(l.s.ui.carta,rect,false)
+ if not espera:
+  var a=centro+v.origen*escala
+  var b=centro-v.origen*escala
+  draw_line(a,b,Color(Tinta,.7),5)
+  draw_dashed_line(a,b,Color(Sol),2.5,9)
+  var u=v.trayectoria
+  for signo in [-1.,1.]:draw_line(b,b-u*11.+u.orthogonal()*signo*6.,Color(Sol),3.)
+  if grande:
+   for sitio in l.s.c.lugares:
+    var punto=centro+Vector2(sitio[0],sitio[1])*escala
+    var nombre=str(sitio[2])
+    var w=normal.get_string_size(nombre,0,-1,14).x
+    punto.x=clampf(punto.x,rect.position.x+w*.5+3.,rect.end.x-w*.5-3.)
+    draw_string_outline(normal,punto-Vector2(w*.5,0),nombre,0,-1,14,4,Color(Tinta))
+    txt(punto.x,punto.y,nombre,14,Nube,.5)
+ if l.marca_vuelo!=Vector2.INF:
+  var m=centro+l.marca_vuelo*escala
+  draw_dashed_line(q,m,Color(Brisa),2.,5.)
+  cir(m.x,m.y,9,Tinta);cir(m.x,m.y,7,Brisa,3.);cir(m.x,m.y,2,Nube)
+ cir(q.x,q.y,8,Tinta);cir(q.x,q.y,5,Nube)
+ draw_colored_polygon(PackedVector2Array([q+dir*17.,q+dir*5.+dir.orthogonal()*5.,q+dir*5.-dir.orthogonal()*5.]),Color(Brisa))
+ botones.append([rect,"marcar" if grande else "mapa"])
+func carta():
+ var l=puerto
+ draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale),Color("041222b0"))
+ mapa(CARTA,true)
+ caja(974,44,279,300,"071a2bef")
+ txt(999,89,"ALISIOS",30,Sol,0,true)
+ txt(999,119,"Toca tierra para marcar",17,Nube)
+ txt(999,145,"un destino de aterrizaje.",17,Nube)
+ var espera=l.estado==l.ESPERA
+ if l.tiempo<l.aviso_marca:txt(999,189,"Elige tierra más adentro",17,"ffad88")
+ elif l.marca_vuelo!=Vector2.INF:
+  var p=l.isla_espera.posicion if espera else l.viaje.p
+  txt(999,189,"Destino   %d m"%roundi(p.distance_to(l.marca_vuelo)),20,Brisa,0,true)
+ if l.marca_vuelo!=Vector2.INF:btn(994,204,237,51,"Quitar marca","borrar_marca","",17)
+ btn(994,269,237,54,"Cerrar mapa","mapa",Sol)
+ if espera or l.viaje.fase==l.viaje.GLOBO:
+  var segundos=l.isla_espera.restante if espera else l.viaje.DURACION-l.viaje.tiempo
+  caja(44,44,248,58,"071a2bea")
+  txt(168,81,("Embarque" if espera else "Salto")+" en %d s"%ceili(segundos),20,Sol,.5,true)
 func vuelo():
- var l=puerto;var v=l.viaje
+ var l=puerto;var v=l.viaje;var hud=l.s.ui
  if l.pausa:
-  draw_rect(Rect2(0,0,1280,720),Color("041124ad"))
+  draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale),Color("041124ad"))
   caja(414,203,452,307,Tinta,24,"fff3be5d")
   txt(640,277,"En pausa",32,Nube,.5,true)
   btn(460,313,360,66,"Continuar","pausa",Sol)
   btn(460,393,360,66,"Volver a cubierta" if l.desde_cubierta else "Volver al puerto","salir")
   return
- if l.estado==l.ESPERA:
-  caja(458,19,364,58,"071a2bd9",24,"e9c4799b")
-  cir(490,48,18,"cfedd43a",3.)
-  draw_arc(Vector2(490,48),18,-PI*.5,TAU*l.isla_espera.restante/l.isla_espera.DURACION-PI*.5,34,Color(Sol),3.,true)
-  txt(490,55,str(ceili(l.isla_espera.restante)),20,Sol,.5,true)
-  txt(658,55,"Puerto Brisa   ·   Embarque",20,Nube,.5,true)
-  caja(39,28,243,71,"071a2be9")
-  txt(58,57,l.Tripulacion.NOMBRES[l.tripulante],21,Nube,0,true)
-  txt(58,81,["Individual","Dúos","Escuadra"][l.modo]+"  ·  "+str(l.s.c.liga.total)+" con bots",16,Brisa)
-  btn(1091,32,151,54,"Pausa","pausa")
-  btn(976,584,251,69,"Embarcar ahora","embarcar",Sol,21)
-  btn(1038,486,189,64,"Saltar","salto")
-  cir(151,551,91,"081a2a9f");cir(151,551,78,"c6fffccf",2.)
-  cir(151+l.mando.x*78,551+l.mando.y*78,30,"fff4c3ef")
-  if l.isla_espera.reloj<2.7 and l.mando.is_zero_approx():
-   caja(417,634,446,46,"081a2abf",23)
-   txt(640,665,"Usa la palanca y arrastra para mirar",18,Nube,.5)
+ if l.mapa_abierto:carta();return
+ var margen=Pantalla.margen(self)
+ var espera=l.estado==l.ESPERA
+ var globo=not espera and v.fase==v.GLOBO
+ var controles=[0,6,8,10,13,14,15] if espera else ([8] if globo else [0,8])
+ hud.controles_previos(self,controles,l.isla_espera)
+ for i in controles:
+  var p=hud.puesto(i)
+  if i==0:
+   if l.mando.length()>.07:cir(p.x+l.mando.x*42,p.y+l.mando.y*42,19,"97fcffb8")
+   continue
+  var r=hud.radio_de(i)+3.
+  botones.append([Rect2(p-Vector2.ONE*r,Vector2.ONE*r*2.),ACCIONES[i],r])
+ mapa(Rect2(23-margen,24,151,151),false)
+ caja(18-margen,180,162,31,"071a2bde",6)
+ txt(99-margen,201,"PUERTO BRISA" if espera else "MAPA   /   4 km",15,Nube,.5)
+ if espera:
+  var t=l.isla_espera.restante
+  caja(484,20,312,55,"071a2be9",26,"f0d39570")
+  cir(516,48,19,"cfedd43a",3.)
+  draw_arc(Vector2(516,48),19,-PI*.5,TAU*t/l.isla_espera.DURACION-PI*.5,34,Color(Sol),3.,true)
+  txt(516,55,str(ceili(t)),19,Sol,.5,true)
+  txt(657,54,"Embarque en el puerto",18,Nube,.5,true)
+  caja(194-margen,19,191,57,"071a2bd4",8)
+  txt(208-margen,43,l.Tripulacion.NOMBRES[l.tripulante],20,Nube,0,true)
+  txt(208-margen,65,["Individual","Dúos","Escuadra"][l.modo]+"  ·  "+str(l.s.c.liga.total)+" con bots",14,Brisa)
+  btn(1020+margen,92,227,62,"Embarcar ahora","embarcar",Sol,19)
   return
- caja(31,27,224,273,"071a2bea",16)
- draw_texture_rect(l.s.ui.carta,Rect2(41,37,204,204),false)
- var p=Vector2(143,139)+v.p*.051
- var a=Vector2(143,139)+v.origen*.051
- var b=Vector2(143,139)-v.origen*.051
- draw_dashed_line(a,b,Color("fff5ad"),2,7)
- cir(p.x,p.y,7,Tinta);cir(p.x,p.y,4,Sol)
- draw_line(p,p+Vector2(sin(v.yaw),cos(v.yaw))*15,Color(Sol),3,true)
- txt(143,275,v.cerca,15,Nube,.5,true)
- caja(420,31,440,78,"071a2be9",14)
- txt(640,64,["GLOBO  AEROSTÁTICO","CAÍDA  LIBRE","PARACAÍDAS","TIERRA"][v.fase],21,Sol,.5,true)
- txt(640,91,("Salto en %d s"%ceili(v.DURACION-v.tiempo) if v.fase==v.GLOBO else ("Buscando terreno firme" if v.fijada else "Guía el descenso"))+"    /    %d m"%roundi(v.altura),17,Nube,.5)
- btn(1091,32,151,54,"Pausa","pausa")
- btn(1091,98,151,54,"Acercar" if v.zoom>1.4 else "Ampliar","zoom")
- if v.fase==v.GLOBO:btn(957,575,270,86,"SALTAR","salto",Sol,26)
- elif v.fase==v.LIBRE:btn(932,575,295,86,"Abrir paracaídas","salto",Sol,23)
- if v.fase!=v.GLOBO:
-  cir(151,551,97,"081a2a9f");cir(151,551,78,"c6fffccf",2.)
-  cir(151+l.mando.x*78,551+l.mando.y*78,30,"fff4c3ef")
- caja(415,636,450,46,"081a2adf",23)
- txt(640,666,"Arrastra para mirar y toca Saltar" if v.fase==v.GLOBO else "Usa la palanca y arrastra para mirar",18,Nube,.5)
+ caja(460,19,360,70,"071a2bdf")
+ txt(640,48,["GLOBO AEROSTÁTICO","CAÍDA LIBRE","PARACAÍDAS","TIERRA"][v.fase],20,Sol,.5,true)
+ txt(640,74,("Salto en %d s"%ceili(v.DURACION-v.tiempo) if globo else ("Buscando terreno firme" if v.fijada else "Altura"))+"   /   %d m"%roundi(v.altura),17,Nube,.5)
+ btn(1034+margen,22,144,48,"Acercar" if v.zoom>1.4 else "Alejar","zoom","",16)
+ if globo or v.fase==v.LIBRE:
+  var x=950+margen if hud.puesto(0).x<640. or globo else 38.-margen
+  btn(x,564,290,80,"SALTAR" if globo else "Abrir paracaídas","salto",Sol,24)
+ caja(464,644,352,46,"071a2bd9",23)
+ if l.marca_vuelo==Vector2.INF:txt(640,674,v.cerca,17,Nube,.5,true)
+ else:
+  var delta=l.marca_vuelo-v.p
+  var ang=delta.angle()-Vector2(sin(v.yaw),cos(v.yaw)).angle()
+  var dir=Vector2.UP.rotated(ang)
+  var punta=Vector2(530,667)
+  for lado in [-1.,1.]:draw_line(punta+dir*12.,punta-dir*9.+dir.orthogonal()*lado*8.,Color(Brisa),3.)
+  txt(665,674,"Destino    %d m"%roundi(delta.length()),19,Brisa,.5,true)
 func _draw():
  botones.clear()
  if puerto.estado==puerto.PUERTO:lobby()

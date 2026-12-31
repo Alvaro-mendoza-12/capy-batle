@@ -88,7 +88,10 @@ static func pantalla(s,a):
   var p=ui.puesto(0);ui.cir(p.x,p.y,59,"ffffff88",2.);ui.cir(p.x,p.y,25,"ffffff88")
  else:
   ui.rect(0,0,1280,49,"030b17db");ui.rect(0,600,1280,120,"061329f0")
-  ui.txt(640,649,"ELIMINADO",32,"ffbd92")
-  ui.txt(640,682,"Tu equipo sigue en juego" if c.fin<0 and c.liga.tam>1 and c.liga.miembros[a.grupo].any(func(i):return c.jugadores[i].vivo) else "Fin de tu combate",18,ui.blanco)
+  var texto="La tormenta te alcanzó"
+  if a.autor>=0: texto=c.liga.nombre(c,a.autor)+"   /   "+a.get("causa","Combate")
+  ui.txt(640,33,"TUS BAJAS   "+str(a.bajas)+"      ·      "+ui.tiempo(floorf(a.muerte)),19,ui.oro)
+  ui.txt(640,644,"ELIMINADO",30,"ffbd92")
+  ui.txt(640,680,texto,19,ui.blanco)
   ui.rect(440,703,400*(1.-clampf((c.reloj-a.muerte)/c.liga.CAMARA,0.,1.)),3,ui.agua)
  ui.queue_redraw()

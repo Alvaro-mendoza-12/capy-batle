@@ -150,10 +150,10 @@ func bloqueado(p,r=.287,ignorar=false,paso="",y_camara=-999.,camara=false):
    return true
   var d=(p-box[0]).rotated(box[2]).abs()-box[1]
   if maxf(d.x,d.y)<r:
-   if camara and box.size()>5 and box[4]=="" and y_camara>box[5]+.09:continue
+   if camara and box.size()>5 and y_camara>box[5]+r:continue
    if box.size()>4 and box[4]!="":
     if paso==box[4]:continue
-    if y_camara>-900. and ventanas.hueco(p,y_camara,box[4]):continue
+    if y_camara>-900. and ventanas.hueco(p,y_camara,box[4],r if camara else 0.):continue
    return true
  return false
 # Silueta a la altura de los pies, la mira o la cámara. Repite la rotación
@@ -175,7 +175,13 @@ func brazo_camara(foco,direccion,largo):
  for k in range(1,ceili(largo/.16)+1):
   var t=minf(k*.16,largo)
   if not libre_camara(foco+direccion*t):
-   return maxf(.035,anterior-.035)
+   # Refinar el último tramo reduce saltos al girar junto a una pared.
+   var limite=t
+   for j in 4:
+    var medio=(anterior+limite)*.5
+    if libre_camara(foco+direccion*medio):anterior=medio
+    else:limite=medio
+   return maxf(.01,anterior-.025)
   anterior=t
  return largo
 func plano(p,datos,n,sep):
@@ -288,6 +294,9 @@ func golpe(a,b,q,tag,empuje=0.,cabeza=false):
  b.esc-=absorbe;b.hp=maxf(0.,b.hp-q+absorbe);b.rx=.203
  if tag!="zona":
   var real=prev-b.hp+absorbe;a.danio+=real;b.ultimo=reloj
+  if real>0. and tag!="fuego":
+   b.origen_impacto=a.p
+   b.t_impacto=reloj
   registrar(a,"impacto_"+tag,b.id,real)
   a.acierto=tick;a.marcador=real
   if tag!="balas":a.critico=false
@@ -436,11 +445,16 @@ func linea_tiro(a,fin,altura_final):
  # a través del alféizar desde una postura tendida.
  var inicio=a.p
  var alto=altura(a)+[1.035,.78,.44][a.postura]
- var n=maxi(1,ceili(inicio.distance_to(fin)/.255))
+ var largo=inicio.distance_to(fin)
+ var n=maxi(1,ceili(largo/(.09 if largo<9. else .20)))
  for k in range(1,n):
   var t=k/float(n);var punto=inicio.lerp(fin,t)
   var y=lerpf(alto,altura_final,t)
   if bloqueado(punto,.021,false,"",y) or suelo(punto)>y:return false
+  for borde in altos.get(Vector2i((punto/10.).floor()),[]):
+   if y<borde[3] or y>borde[4]:continue
+   var d=(punto-borde[0]).rotated(borde[2]).abs()-borde[1]
+   if maxf(d.x,d.y)<.021:return false
  return true
 func puntero(a,cam,ray,ads=false,error=0.):
  var normal=ray.normalized().rotated(Vector3.UP,error)

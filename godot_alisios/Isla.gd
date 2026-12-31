@@ -46,6 +46,7 @@ var relieve=[]
 var lagos=[]
 var veta:ImageTexture
 var exposicion:ImageTexture
+var acabados:ImageTexture
 func campo(archivo,lado):
  var bytes=FileAccess.get_file_as_bytes("res://"+archivo+".bin")
  assert(bytes.size()==lado*lado)
@@ -57,6 +58,7 @@ func volumen(arbol=false,roca=false):
  mat.shader=preload("res://Volumen.gdshader")
  mat.set_shader_parameter("veta",veta)
  mat.set_shader_parameter("exposicion",exposicion)
+ mat.set_shader_parameter("acabados",acabados)
  mat.set_shader_parameter("bosque",1. if arbol else 0.)
  mat.set_shader_parameter("piedra",1. if roca else 0.)
  return mat
@@ -82,6 +84,10 @@ func _ready():
  add_child(terreno)
  var fuentes := {}
  if partida:
+  var datos_acabados=FileAccess.get_file_as_bytes("res://Acabados.bin")
+  var acabado=Image.create_from_data(256,256,false,Image.FORMAT_RGB8,datos_acabados)
+  acabado.generate_mipmaps()
+  acabados=ImageTexture.create_from_image(acabado)
   veta=campo("Detalle",256)
   exposicion=campo("Exposicion",2048)
  var fachadas=volumen() if partida else null
@@ -137,7 +143,7 @@ func _ready():
    var sc := float(pt[3])
    var zona := Vector2i(floor(lugar.x/140),floor(lugar.z/140))
    var indice := str(zona)+str(tipo)
-   if not sectores.has(indice):sectores[indice]=[tipo,[]]
+   if not sectores.has(indice):sectores[indice]=[tipo,[],zona]
    var orient := Basis(Vector3.UP,sc*2)*Basis(Vector3.RIGHT,-PI/2)
    sectores[indice][1].append(Transform3D(orient.scaled(Vector3.ONE*sc),lugar))
    if partida:continue
@@ -159,8 +165,12 @@ func _ready():
   parte.visibility_range_end=610
   parte.visibility_range_end_margin=32
   add_child(parte)
+  if partida and movil:detalle_movil.bosque(grupo[2],parte)
  if partida:
   if movil:
+   var vista=load("res://movil/Tejados.scn").instantiate()
+   add_child(vista)
+   detalle_movil.aereo(vista,fachadas)
    detalle_movil.dividir(relieve,50)
    detalle_movil.dividir(lagos,25)
   entorno()

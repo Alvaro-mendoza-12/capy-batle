@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, unshaded;
 uniform sampler2D veta : filter_linear_mipmap, repeat_enable;
 uniform sampler2D exposicion : filter_linear_mipmap, repeat_disable;
+uniform sampler2D acabados : filter_linear_mipmap, repeat_enable;
 uniform float bosque=0.0;
 uniform float piedra=0.0;
 varying vec3 sitio;
@@ -38,6 +39,18 @@ void fragment(){
   c=mix(c,c*vec3(.86,1.08,.97)+vec3(.036,.058,.026),verde);
   c*=.74+.38*smoothstep(1.,10.,h);
  }else{
+  // Una sola lectura reúne juntas de piedra, veta de madera y tejas.
+  // Proyectar en el plano dominante para no estirar las fachadas verticales.
+  vec3 cara_abs=abs(n);
+  vec2 plano=cara_abs.y>max(cara_abs.x,cara_abs.z)?sitio.xz:
+     (cara_abs.z>cara_abs.x?sitio.xy:sitio.zy);
+  vec3 patron=texture(acabados,plano*.25).rgb;
+  float madera=smoothstep(.018,.155,c.r-c.b)*(1.-smoothstep(.33,.74,c.r));
+  float tejado=smoothstep(.24,.55,cara_abs.y)*(1.-smoothstep(.91,.98,cara_abs.y));
+  float relieve=mix(mix(patron.r,patron.g,madera),patron.b,tejado);
+  vec3 a_camara=CAMERA_POSITION_WORLD-sitio;
+  float cerca=1.-smoothstep(320.,2100.,dot(a_camara,a_camara));
+  c*=1.+(relieve-.50)*cerca*.82;
   float luz_suelo=texture(exposicion,sitio.xz*.00025+.5).r;
   float piso=smoothstep(.7,.95,n.y)*(1.-smoothstep(.06,.28,abs(h)));
   c*=mix(vec3(1.),mix(vec3(.49,.61,.78),vec3(1.),smoothstep(.26,.57,luz_suelo)),piso);

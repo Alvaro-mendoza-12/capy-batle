@@ -72,7 +72,7 @@ namespace CapyMergeDefense.Core
                 using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var host=player.GetStatic<AndroidJavaObject>("currentActivity");
                 AudioListener.pause=true;
-                bridge.CallStatic("launch",host,_alisiosId,_alisiosLog,hero,mode,practice);
+                bridge.CallStatic("launch",host,_alisiosId,_alisiosLog,hero,mode,practice,true);
             }
             catch(Exception ex) { IslandError(ex.Message); yield break; }
             float deadline=Time.realtimeSinceStartup+18f;

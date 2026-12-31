@@ -50,7 +50,7 @@ namespace CapyMergeDefense.EditorTools
                 string[] scenes=context.BuildPlayerOptions.scenes;
                 BuildPlaytest.ValidateFullGame(scenes!=null && scenes.Length>0 ? scenes[0] : null);
                 // Respect higher version codes supplied by release automation.
-                const int androidVersionCode = 50;
+                const int androidVersionCode = 51;
                 if (PlayerSettings.Android.bundleVersionCode < androidVersionCode)
                 {
                     PlayerSettings.Android.bundleVersionCode = androidVersionCode;
@@ -100,14 +100,14 @@ namespace CapyMergeDefense.EditorTools
         public static void Pack(string source,string path,bool mobile=false)
         {
             foreach(string f in new[]{"project.godot","Puerto.tscn","Puerto.gd","Villas.bin","Villas.json","Cota.bin",
-                "Nivel.bin","Carta.bin","Royale.tscn","Royale.gd","Horizonte.gd","RendimientoMovil.gd","AlaAzul.bin","AlaAzul.gd"})
+                "Nivel.bin","Acabados.bin","Carta.bin","Royale.tscn","Royale.gd","Horizonte.gd","RendimientoMovil.gd","AlaAzul.bin","AlaAzul.gd"})
                 if(!File.Exists(Path.Combine(source,f))) throw new BuildFailedException("Falta Alisios/"+f);
             if(Directory.GetFiles(Path.Combine(source,"modelos"),"*.glb").Length!=7)
                 throw new BuildFailedException("Se requieren los siete modelos de Alisios.");
             if(mobile)
             {
                 string folder=Path.Combine(source,"movil");
-                foreach(string hero in new[]{"Bruna","Rolo","Numa","Lila","Kiro","Yuna","Taro","Villas"})
+                foreach(string hero in new[]{"Bruna","Rolo","Numa","Lila","Kiro","Yuna","Taro","Villas","Tejados"})
                     if(!File.Exists(Path.Combine(folder,hero+".scn")))
                         throw new BuildFailedException("Falta la escena móvil de "+hero);
                 for(int i=0;i<45;i++)

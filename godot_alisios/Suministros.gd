@@ -104,3 +104,18 @@ func tomar(m,a,o):
   6:a.casco=n;a.dur_casco=n*28.
   7:a.chaleco=n;a.dur_chaleco=n*40.
  m.saqueados[o[1]]=a.id;m.cartel(a,"+   "+o[6]);m.registrar(a,"suelo",k,o[3]);m.fx(a,"loot",a.p,.57)
+
+# Sólo botín generado en el suelo. Cofres, cajas de otros combatientes y
+# objetos que el usuario tiró siguen requiriendo un toque deliberado.
+func recoger_al_pasar(m,a):
+ if a.flight or a.caido or not a.vivo or a.acto!="" or a.canal>0 or a.salvando>=0 or a.mirando or m.fin>=0.:return
+ var proximo=null
+ var mejor=1.45*1.45
+ for o in vecinos(a.p,1.45):
+  var distancia=o[0].distance_squared_to(a.p)
+  if distancia>=mejor or m.saqueados.has(o[1]) or not admite(a,o[4],o[3]):continue
+  # Nunca cambiar de arma ni reemplazar una ranura ocupada en automático.
+  if o[4]==0 and (a.slots[0][0]>=0 or a.slots[1][0]>=0):continue
+  if not m.vera(a.p,o[0]):continue
+  mejor=distancia;proximo=o
+ if proximo!=null:tomar(m,a,proximo)

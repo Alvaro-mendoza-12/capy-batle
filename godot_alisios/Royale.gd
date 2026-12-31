@@ -621,6 +621,7 @@ func opcion(q):
   match q:
    "practica":iniciar(jugador,false,true)
    "medidor":ui.medidor=not ui.medidor
+   "botin_auto":ui.botin_auto=not ui.botin_auto
    "venda":ui.bolsa=false;activar("venda")
    "campo":activar("campo")
    "reto":c.reto(c.jugadores[piloto])
@@ -940,6 +941,7 @@ func rotular():
     else:texto="E   /   Cambiar "+Motor.NOM[a.arma]+" por "+nombre
   elif a.arma<0 and a.p.distance_to(a.uso)<30:texto="COFRE    /    "+str(roundi(a.p.distance_to(a.uso)))+" m"
   elif a.enCasa:texto="SAL PARA PLANEAR"
+ if ui.movil:texto=texto.trim_prefix("E   /   ")
  ui.correr=sprint or a.sprint;ui.mira=ads and not es;ui.retro=retroceso;ui.fps=Engine.get_frames_per_second()
  ui.componer(c.tablero(piloto),piloto,es,texto)
  if salto_libre and not modal() and c.fin<0.:
@@ -949,13 +951,15 @@ func rotular():
  if ui.bolsa:arrastre.mostrar(ui,c,a)
  if ui.mapa and not es and not c.cerco:
   ui.txt(994,273,"Toca el destino",19,ui.agua,0.)
-  ui.txt(994,304,"G    /    Planear",18,ui.blanco,0.)
+  ui.txt(994,304,"Planear hacia la marca" if ui.movil else "G    /    Planear",18,ui.blanco,0.)
   if a.marca!=c.NADA:
    var x=640+a.marca.x*628./4000.;var y=358+a.marca.y*628./4000.
    ui.cir(x,y,12,ui.oro,3);ui.cir(x,y,4,ui.oro)
    ui.btn(988,342,192,48,"Borrar destino","borrar",ui.oro)
  if not modal():
   if es:
+   if c.manual>=0 and not c.jugadores[c.manual].vivo:
+    ui.btn(22,334,188,50,"Volver a cubierta" if desde_cubierta else "Volver al puerto","inicio",ui.oro)
    ui.btn(22,226,154,43,"Siguiente","siguiente",ui.agua)
    ui.btn(22,278,154,43,"Automática" if anclado else "Fijar cámara","fijar",ui.oro)
    var estado="En ruta"
@@ -978,10 +982,10 @@ func rotular():
     ui.btn(343,170,108,36,"Ventana","ventana",ui.agua)
     if a.canal==0 and a.cd<=0. and not c.duelo and not salto_libre and a.acto=="" and not a.enCasa:
      ui.placa(457,170,272,36,"05142cdc")
-     ui.txt(593,194,"Mantén el poder o Q  ·  10 s",16,ui.blanco)
+     ui.txt(593,194,"Mantén el poder  ·  10 s" if ui.movil else "Mantén el poder o Q  ·  10 s",16,ui.blanco)
     for i in 5:ui.btn(192+i*107,126,102,38,["Animal","Armería","Giro 360","Reiniciar","Diana" if c.blanco_practica<0 else "Retirar"][i],["siguiente_id","cambiar","giro","restaurar","diana"][i],ui.oro if i==0 else ui.agua)
    if not a.flight and not a.enCasa and not c.cerco:
-    ui.btn(22,228,165,46,"Planear   G" if a.ala<=0 else "Alas   %.1f s"%a.ala,"volar",ui.oro)
+    ui.btn(22-ui.Pantalla.margen(ui),228,165,46,("Planear" if ui.movil else "Planear   G") if a.ala<=0 else "Alas   %.1f s"%a.ala,"volar",ui.oro)
    if a.arma<0 and a.p.distance_to(a.uso)<40 and not c.saqueados.has(a.nombre):
     var b=Vector3(a.uso.x,c.suelo(a.uso)+1.19,a.uso.y)
     var pt=ui.get_global_transform().affine_inverse()*ojo.unproject_position(b)
@@ -990,6 +994,20 @@ func rotular():
     ui.cir(pt.x,pt.y,10,ui.oro,3);ui.cir(pt.x,pt.y,3,ui.blanco)
    if stick.length()>.07:
     var mid=ui.puesto(0);ui.cir(mid[0]+stick.x*42,mid[1]+stick.y*42,19,"97fcffb8")
+   if a.marca!=c.NADA and not c.cerco:
+    var m=Vector2(98.5-ui.Pantalla.margen(ui),99.5)+a.marca*151./4000.
+    ui.cir(m.x,m.y,6,ui.oro,2.5)
+    var dist=a.p.distance_to(a.marca)
+    var rumbo=Vector2(sin(ang),cos(ang))
+    var angulo=wrapf((a.marca-a.p).angle()-rumbo.angle(),-PI,PI)
+    var guia=640.+clampf(angulo*180.,-185.,185.)
+    ui.placa(guia-48,126,96,29,"081829d5")
+    ui.txt(guia,147,("‹ " if angulo<-.9 else "")+str(roundi(dist))+" m"+(" ›" if angulo>.9 else ""),16,ui.oro)
+   var edad_impacto=c.reloj-a.get("t_impacto",-100.)
+   if edad_impacto<.9:
+    var fuente=a.origen_impacto-a.p
+    var vector=Vector2.UP.rotated(fuente.angle()-Vector2(sin(ang),cos(ang)).angle())
+    ui.direccion_danio(vector,edad_impacto)
    if en_mira>=0:
     ui.cir(640,360,3.25,"ff9464")
     ui.txt(640,413,str(roundi(a.p.distance_to(c.jugadores[en_mira].p)))+" m",15,ui.oro)
@@ -1011,7 +1029,7 @@ func rotular():
   if a.salvando>=0:
    ui.placa(490,431,300,57);ui.txt(640,461,"Reanimando   %.1f s"%(3.-a.auxilio),19,ui.agua)
    ui.rect(504,475,272*a.auxilio/3.,4,ui.agua)
-  elif c.liga.cerca(c,a)!=null:ui.btn(533,435,214,57,"Reanimar   E","ayudar",ui.agua)
+  elif c.liga.cerca(c,a)!=null:ui.btn(533,435,214,57,"Reanimar" if ui.movil else "Reanimar   E","ayudar",ui.agua)
  if ui.mapa or not modal():marcas_botin(a)
  guardiana.hud(self,a)
  if not modal() and a.hielo>0.:ui.txt(640,221,"CONGELADO    %.1f s"%a.hielo,21,"b9fdff")
@@ -1020,6 +1038,8 @@ func simular():
  for a in c.jugadores:pos_anterior[a.id]=Vector3(a.p.x,c.altura(a),a.p.y)
  var anterior=c.jugadores[jugador].canal if jugador>=0 else 0
  c.paso([] if c.manual<0 else leer())
+ if c.manual>=0 and not es and ui.botin_auto and not c.practica and c.tick%5==0:
+  c.suministros.recoger_al_pasar(c,c.jugadores[c.manual])
  if not es and c.manual>=0:
   var num=c.jugadores[jugador].canal
   if not c.jugadores[jugador].vivo or c.jugadores[jugador].caido or c.fin>=0:
@@ -1038,7 +1058,10 @@ func simular():
   es=true
   for i in c.liga.miembros[c.jugadores[piloto].grupo]:
    if c.jugadores[i].vivo:piloto=i;inicializar_cam();return
-  vuelta()
+  var adversario=c.jugadores[piloto].autor
+  if piloto==c.manual and adversario>=0 and c.jugadores[adversario].vivo:
+   piloto=adversario;inicializar_cam();siguiente=c.reloj+7.
+  else:vuelta()
  elif es and not anclado and c.reloj>siguiente:
   var actual=c.jugadores[piloto]
   if actual.canal>0 or actual.cruce!=null or actual.acto=="especial":siguiente=c.reloj+.7
@@ -1190,6 +1213,17 @@ func mostrar(dt):
  ojo.look_at(zona)
  if toma_nova:camara_nova(a)
  if not ui.inicio:Fin.camara(self,a)
+ if not toma_nova and not podio and not c.libre_camara(ojo.position,.16):
+  # Postura, aterrizaje y cámara de eliminación también respetan el volumen.
+  var ancla=body.position+Vector3.UP*(EJE-bajar)
+  for subir in [0.,.24,.48,.72]:
+   var origen_libre=ancla+Vector3.UP*subir
+   if not c.libre_camara(origen_libre):continue
+   var eje_corto=-ojo.global_basis.z
+   var retro=c.brazo_camara(origen_libre,-eje_corto,1.5)
+   ojo.position=origen_libre-eje_corto*retro if retro>.04 else origen_libre
+   body.visible=retro>.94
+   break
  nivel.detalle_movil.actualizar(ojo.global_position,ui.calidad,rendimiento.nivel)
  en_mira=-1
  if not es and not toma_nova and a.arma>=0 and not ui.inicio:

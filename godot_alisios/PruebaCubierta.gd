@@ -35,7 +35,7 @@ func verificar():
   assert(lobby.isla_espera.extras.size()==5)
   var vecino=lobby.isla_espera.extras[1].n.position
   var tick_inicial=c.tick
-  lobby.dedo(4,Vector2(151,481),true)
+  lobby.dedo(4,s.ui.puesto(0)+Vector2.UP*48,true)
   lobby.comando("salto")
   for i in 6:lobby._process(.04)
   assert(lobby.isla_espera.posicion!=origen and lobby.isla_espera.salto>0.)
@@ -49,7 +49,7 @@ func verificar():
   lobby.comando("pausa")
   if elegido%2==0:lobby.comando("embarcar")
   else:
-   for i in 180:
+   for i in ceili(lobby.isla_espera.DURACION/.04)+2:
     if lobby.estado!=lobby.ESPERA:break
     lobby._process(.04)
   assert(lobby.estado==lobby.VUELO and lobby.viaje.fase==lobby.viaje.GLOBO)

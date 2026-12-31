@@ -33,6 +33,10 @@ var tocar_giro=-99
 var tocar_mando=-99
 var mando=Vector2.ZERO
 var objetivo=""
+var botones_dedos={}
+var mapa_abierto=false
+var marca_vuelo=Vector2.INF
+var aviso_marca=0.
 var destino=""
 var sesion=""
 var evento_guardado=false
@@ -102,6 +106,7 @@ func aviso(texto):
  cartel=texto;hasta=tiempo+2.
 func manos():
  tocar_mando=-99; tocar_giro=-99;mando=Vector2.ZERO;objetivo=""
+ botones_dedos.clear()
 func desconectar():
  s.set_physics_process(false);s.set_process_input(false);s.ui.hide()
  s.sombras.hide();s.optica.hide();s.pared.hide();s.trazos.hide();s.pradera.visible=false
@@ -169,7 +174,7 @@ func equipar():
  aviso(Tripulacion.NOMBRES[tripulante]+" en tu equipo")
 func iniciar():
  if not armas:tripulante=candidato
- guardar();manos()
+ guardar();manos();mapa_abierto=false;marca_vuelo=Vector2.INF;aviso_marca=0.
  s.jugador=tripulante
  s.iniciar(tripulante,false,false,false,-1,[50,60,60][modo],[1,2,4][modo])
  evento_guardado=false;anterior_fin=-1.
@@ -191,7 +196,7 @@ func embarcar():
   s.pradera.hide();luz.hide();s.sombras.hide()
   avion.rotation=Vector3.ZERO
   isla_espera.hide();isla_espera.queue_free();isla_espera=null
- estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
+ mapa_abierto=false;estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
  s.ojo.far=4700.;entorno.fog_density=.00047
  actualizar_vuelo(.001)
 func desafio():
@@ -237,11 +242,13 @@ func actualizar_vuelo(dt):
  s.ojo.position=foco+eje*sep
  s.ojo.position.y=maxf(s.ojo.position.y,s.c.suelo(Vector2(s.ojo.position.x,s.ojo.position.z))+1.3)
  if s.ui.movil and s.ui.calidad==0:s.ojo.far=lerpf(295.,4700.,smoothstep(10.,520.,v.altura))
- s.nivel.detalle_movil.actualizar(s.ojo.global_position,s.ui.calidad)
+ s.nivel.detalle_movil.actualizar(s.ojo.global_position,s.ui.calidad,s.rendimiento.nivel)
  s.ojo.look_at(foco);s.ojo.fov=53. if globo else 76.-12.*v.volumen
  entorno.fog_density=lerpf(niebla,.00047,smoothstep(10.,580.,v.altura))
 func aterrizar():
  var c=s.c;var h=c.jugadores[tripulante]
+ mapa_abierto=false
+ if marca_vuelo!=Vector2.INF:h.marca=marca_vuelo
  var ang=viaje.yaw
  var p=viaje.p
  # Acompañantes de escuadra aterrizan en el mismo claro y conservan su identidad y grupo.
@@ -305,37 +312,61 @@ func comando(k):
    s.jugador=tripulante;s.iniciar(-1,true);entrar_ronda()
   "salto":
    if estado==ESPERA:
-    if isla_espera.salto<=0.:isla_espera.salto=.66
+    isla_espera.accion(k)
    elif estado==VUELO:viaje.saltar()
+  "agachar","tumbar","gesto","correr":
+   if estado==ESPERA:isla_espera.accion(k)
+  "mapa":
+   if estado in [ESPERA,VUELO] and not pausa:
+    mapa_abierto=not mapa_abierto;manos()
+  "borrar_marca":marca_vuelo=Vector2.INF
   "embarcar":
    if estado==ESPERA:embarcar()
-  "pausa":pausa=not pausa;manos()
+  "pausa":pausa=not pausa;mapa_abierto=false;manos()
   "salir":regresar()
   "zoom":
    if estado==VUELO:viaje.zoom=1.72 if viaje.zoom<1.4 else 1.
    else:radio=.76 if radio>.9 else 1.
   "girar":auto_giro=not auto_giro
+# Cada dedo conserva su función. El salto no cancela una mirada en curso.
+func marcar(pos):
+ var punto=(pos-ui.CARTA.get_center())*4000./ui.CARTA.size.x
+ if punto.length()>1570. or s.c.suelo(punto)<1.2:
+  aviso_marca=tiempo+1.6
+  return
+ aviso_marca=0.;marca_vuelo=punto
+ comando("mapa")
 func dedo(id,pos,down,cancelado=false):
  if down:
   var k=ui.boton_en(pos)
-  if k!="":objetivo=k;tocar_giro=id;return
-  if estado in [VUELO,ESPERA] and pos.x<350 and pos.y>370:tocar_mando=id;arrastre(id,pos,Vector2.ZERO)
-  elif tocar_giro==-99:tocar_giro=id;objetivo=""
+  if k!="":
+   botones_dedos[id]=k;objetivo=k
+   return
+  if pausa or mapa_abierto:return
+  if estado in [VUELO,ESPERA] and tocar_mando==-99 and (estado==ESPERA or viaje.fase!=viaje.GLOBO) and pos.distance_to(s.ui.puesto(0))<=s.ui.radio_de(0)*1.38:
+   tocar_mando=id;arrastre(id,pos,Vector2.ZERO)
+  elif tocar_giro==-99:tocar_giro=id
  elif id==tocar_mando:tocar_mando=-99;mando=Vector2.ZERO
- elif id==tocar_giro:
-  tocar_giro=-99;var k=objetivo;objetivo=""
-  if not cancelado and k!="" and k==ui.boton_en(pos):comando(k)
+ elif id==tocar_giro:tocar_giro=-99
+ elif botones_dedos.has(id):
+  var k=botones_dedos[id];botones_dedos.erase(id);objetivo=""
+  if not cancelado and k==ui.boton_en(pos):
+   if k=="marcar" and mapa_abierto:marcar(pos)
+   else:comando(k)
 func arrastre(id,p,d):
- if id==tocar_mando:mando=((p-Vector2(151,551))/78.).limit_length()
- elif id==tocar_giro and objetivo=="":
+ if pausa or mapa_abierto:return
+ if id==tocar_mando:mando=((p-s.ui.puesto(0))/s.ui.radio_de(0)).limit_length()
+ elif id==tocar_giro:
   if estado==PUERTO:
    giro+=d.x*.012;tilt=clampf(tilt+d.y*.006,-.65,.65);auto_giro=false
-  elif estado==ESPERA and not pausa:
-   isla_espera.yaw-=d.x*.006;isla_espera.pitch=clampf(isla_espera.pitch+d.y*.004,.0,.78)
-  elif not pausa:
-   viaje.yaw-=d.x*.006;viaje.pitch=clampf(viaje.pitch+d.y*.004,.05,1.34)
+  elif estado==ESPERA:
+   isla_espera.yaw-=d.x*.005*s.ui.cam
+   isla_espera.pitch=clampf(isla_espera.pitch+d.y*.004*s.ui.cam,-.48,1.04)
+  elif estado==VUELO:
+   viaje.yaw-=d.x*.005*s.ui.cam;viaje.pitch=clampf(viaje.pitch+d.y*.004*s.ui.cam,.05,1.34)
 func atras():
  if estado==RONDA:s.tecla(KEY_ESCAPE)
+ elif mapa_abierto:comando("mapa")
  elif estado in [ESPERA,VUELO]:comando("pausa")
  elif armas:comando("heroes")
  else:comando("volver")
@@ -347,6 +378,7 @@ func _input(e):
  e=ui.make_input_local(e)
  if e is InputEventKey and e.pressed and not e.echo:
   if e.keycode==KEY_ESCAPE:atras()
+  elif e.keycode==KEY_M:comando("mapa")
   elif e.keycode==KEY_SPACE and estado in [ESPERA,VUELO] and not pausa:comando("salto")
   elif e.keycode==KEY_Z:comando("zoom")
   elif estado==PUERTO:

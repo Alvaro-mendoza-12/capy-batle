@@ -93,6 +93,59 @@ func dividir(lista,lado):
 # Todas las versiones de una casa comparten origen, tamaño y colisiones.
 # Recalcular por desplazamiento, nunca por giro de la cámara.
 var construcciones=[]
+var barrios=[]
+var sectores={}
+var vecinos={}
+var cobertura=0
+var celda=Vector2i(-1000,-1000)
+var celdas={}
+var activos=[]
+var cambios=0
+
+# Cada celda puede contener varias especies. Desactivar grupos completos
+# apartados evita enviar miles de MultiMesh al renderizador en móviles.
+func bosque(zona,nodo):
+ if not sectores.has(zona):sectores[zona]=[]
+ sectores[zona].append(nodo)
+ nodo.hide()
+
+func activar_bosque(ojo,calidad):
+ var centro=Vector2i(floori(ojo.x/140.),floori(ojo.z/140.))
+ var radio=[2,4,6][calidad]
+ if centro==celda and cobertura==radio:return
+ celda=centro;cobertura=radio
+ var nuevos={}
+ for x in range(centro.x-radio,centro.x+radio+1):
+  for y in range(centro.y-radio,centro.y+radio+1):
+   var k=Vector2i(x,y)
+   if not sectores.has(k):continue
+   nuevos[k]=true
+   if not vecinos.has(k):
+    for n in sectores[k]:n.show()
+ for k in vecinos:
+  if not nuevos.has(k):
+   for n in sectores[k]:n.hide()
+ vecinos=nuevos
+
+func aereo(escena,material):
+ var por_nombre={}
+ for entrada in construcciones:por_nombre[str(entrada[0].name)]=entrada[0]
+ for barrio in escena.get_children():
+  var casas=[]
+  for nombre in barrio.get_meta("casas"):casas.append(por_nombre[nombre])
+  barrio.material_override=material
+  barrio.hide()
+  barrios.append([barrio,barrio.mesh.get_aabb(),casas])
+
+func actualizar_barrios(ojo):
+ for grupo in barrios:
+  var limites=grupo[1]
+  var d=ojo.distance_squared_to(ojo.clamp(limites.position,limites.end))
+  var lejos=d>(230.*230. if grupo[0].visible else 265.*265.)
+  if lejos==grupo[0].visible:continue
+  grupo[0].visible=lejos
+  for casa in grupo[2]:casa.visible=not lejos
+
 var referencia=Vector3.INF
 var calidad_objetos=-1
 var detalle_objetos=-1
@@ -101,13 +154,36 @@ func registrar(n):
  if m.has_meta("media"):
   var caja=n.global_transform*m.get_aabb()
   construcciones.append([n,caja,m,m.get_meta("media"),m.get_meta("lejana")])
+  var centro=caja.get_center()
+  var k=Vector2i(floori(centro.x/128.),floori(centro.z/128.))
+  if not celdas.has(k):celdas[k]=[]
+  celdas[k].append(construcciones.back())
   n.mesh=m.get_meta("lejana")
 func actualizar(ojo,calidad,presion=0):
  if calidad_objetos!=calidad or detalle_objetos!=presion or (calidad<2 and ojo.distance_squared_to(referencia)>64.):
+  activar_bosque(ojo,calidad)
+  actualizar_barrios(ojo)
+  var completo=calidad==2 or calidad_objetos==2
   referencia=ojo;calidad_objetos=calidad;detalle_objetos=presion
   var pleno=23.-presion*4. if calidad==0 else 60.
   var medio=56.-presion*9. if calidad==0 else 135.
-  for p in construcciones:
+  # Reconsiderar también el conjunto anterior al alejarnos o saltar de pueblo.
+  var cerca=[]
+  if calidad<2:
+   var k=Vector2i(floori(ojo.x/128.),floori(ojo.z/128.))
+   var r=1 if calidad==0 else 2
+   for x in range(k.x-r,k.x+r+1):
+    for y in range(k.y-r,k.y+r+1):
+     var zona=Vector2i(x,y)
+     if celdas.has(zona):cerca.append(zona)
+  var pendientes=construcciones if completo else []
+  if not completo:
+   for zona in activos:
+    if not zona in cerca:pendientes.append_array(celdas[zona])
+   for zona in cerca:pendientes.append_array(celdas[zona])
+  activos=cerca
+  cambios=pendientes.size()
+  for p in pendientes:
    var n=p[0]
    var caja=p[1]
    var d=ojo.distance_squared_to(ojo.clamp(caja.position,caja.end))

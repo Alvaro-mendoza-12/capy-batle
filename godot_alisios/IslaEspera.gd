@@ -1,7 +1,21 @@
 extends Node3D
 # El calentamiento usa la misma plaza, relieve y colisiones de Puerto Brisa.
 # Las posiciones de los participantes de la ronda se mantienen intactas.
-const DURACION=7.
+const DURACION=15.
+var postura=0
+var carrera=false
+var gesto=0.
+var mirar_abajo=0.
+func accion(k):
+ if k=="salto":
+  if salto<=0.:
+   postura=0;gesto=0.;salto=.66
+  return
+ if salto>0.:return
+ carrera=(not carrera) if k=="correr" else false
+ var nueva=1 if k=="agachar" else (2 if k=="tumbar" else 0)
+ postura=0 if postura==nueva else nueva
+ gesto=2.2 if k=="gesto" else 0.
 const SALIDA=Vector2(347.,1041.)
 const RUMBO=1.81
 var restante=DURACION
@@ -43,7 +57,7 @@ func preparar(l):
  principal.n.rotation.y=yaw
  principal.br.active=true
  s.ojo.far=270. if s.ui.movil else 680.
- s.pradera.visible=true
+ s.sombras.show();s.pradera.visible=true
  l.paracaidas.hide()
  l.avion.show()
  l.entorno.fog_density=.00238
@@ -51,10 +65,12 @@ func preparar(l):
  l.luz.position=colocar(c,posicion)+Vector3(1.5,2.6,1.7)
  l.luz.light_energy=.62;l.luz.show()
 func paso(c,p,delta):
- for i in 2:
-  var q=p;q[i]+=delta[i]
-  if q.distance_squared_to(SALIDA)>34.*34. or c.bloqueado(q,.39):continue
-  if absf(c.suelo(q)-c.suelo(p))<.49:p=q
+ var pasos=maxi(1,ceili(delta.length()/.16))
+ for tramo in pasos:
+  for i in 2:
+   var q=p;q[i]+=delta[i]/pasos
+   if q.distance_squared_to(SALIDA)>34.*34. or c.bloqueado(q,.39):continue
+   if absf(c.suelo(q)-c.suelo(p))<.49:p=q
  return p
 func mover(l,dt):
  var s=l.s;var c=s.c
@@ -62,8 +78,12 @@ func mover(l,dt):
  var pad=l.mando+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  pad+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
  var f=Vector2(sin(yaw),cos(yaw))
- var marcha=(f.orthogonal()*pad.x-f*pad.y).limit_length()
- velocidad=velocidad.lerp(marcha*5.1,1.-exp(-dt*14.))
+ var marcha=(-f.orthogonal()*pad.x-f*pad.y).limit_length()
+ if pad.y>.43:carrera=false
+ if carrera and marcha.length()<.12:marcha=f
+ gesto=0. if marcha.length()>.1 else maxf(0.,gesto-dt)
+ var paso_actual=[6.55 if carrera else 4.6,2.22,1.14][postura]
+ velocidad=velocidad.lerp(marcha*paso_actual,1.-exp(-dt*16.))
  var antes=posicion
  posicion=paso(c,posicion,velocidad*dt)
  salto=maxf(0.,salto-dt)
@@ -72,7 +92,12 @@ func mover(l,dt):
  b.n.position=Vector3(posicion.x,altura+3.2*salto*(.66-salto)/(.66*.66),posicion.y)
  if marcha.length_squared()>.01:b.n.rotation.y=lerp_angle(b.n.rotation.y,atan2(marcha.x,marcha.y),1.-exp(-dt*13.))
  var rapidez=antes.distance_to(posicion)/maxf(.001,dt)
- l.posar(l.tripulante,"Salto" if salto>0. else ("Correr" if rapidez>2.55 else ("Caminar" if rapidez>.18 else "Reposo")),dt)
+ var clip="Correr" if rapidez>2.55 else ("Caminar" if rapidez>.18 else "Reposo")
+ if salto>0.:clip="Salto"
+ elif postura==1:clip="Avance bajo" if rapidez>.18 else "Agachado"
+ elif postura==2:clip="Reptar" if rapidez>.18 else "Tendido"
+ elif gesto>0.:clip="Gesto"
+ l.posar(l.tripulante,clip,dt)
  var sombras=[b.n.position]
  for i in extras.size():
   var otro=extras[i]
@@ -92,9 +117,12 @@ func mover(l,dt):
   sombras.append(otro.n.position)
  l.avion.position=Vector3(391.+.4*reloj,56.+sin(reloj*1.3)*.46,1031.-.35*reloj)
  l.avion.rotation.y=.18*reloj
- var centro=b.n.position+Vector3.UP*(1.18-(b.n.position.y-altura)*.62)
+ mirar_abajo=lerpf(mirar_abajo,[0.,.22,.61][postura],1.-exp(-dt*13.))
+ var centro=b.n.position+Vector3.UP*(1.18-mirar_abajo-(b.n.position.y-altura)*.62)
  var direccion=Vector3(-f.x*cos(pitch),sin(pitch),-f.y*cos(pitch))
- var maximo=c.brazo_camara(centro,direccion,4.4)
+ var hombro=Vector3(-f.y,0.,f.x)*.39
+ if c.libre_camara(centro+hombro) and c.libre_camara(centro+hombro*.5):centro+=hombro
+ var maximo=c.brazo_camara(centro,direccion,3.85)
  brazo=maximo if brazo<=0. or maximo<brazo else lerpf(brazo,maximo,1.-exp(-dt*9.))
  b.n.visible=brazo>.8
  s.ojo.position=centro+direccion*brazo

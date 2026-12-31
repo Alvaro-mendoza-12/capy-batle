@@ -32,10 +32,10 @@ func etiqueta(o,p,w):
  return ""
 func proximas(p):
  return celdas.get(Vector2i((p/6.).floor()),[])
-func hueco(p,y,clave):
+func hueco(p,y,clave,radio=0.):
  var v=fachadas.get(clave)
  if v==null:return false
- return y>v.z+.91 and y<v.z+2.78 and absf((p-v.p).cross(v.n))<v.semi-.16
+ return y>v.z+.91+radio and y<v.z+2.78-radio and absf((p-v.p).cross(v.n))<v.semi-maxf(.16,radio)
 # Cada trayectoria atraviesa UNA sola fachada. El resto de las colisiones permanece.
 func buscar(c,p,rumbo):
  if rumbo.length_squared()<.16:return null
