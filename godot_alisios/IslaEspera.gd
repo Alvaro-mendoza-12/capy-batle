@@ -1,75 +1,150 @@
 extends Node3D
-# Isla breve de calentamiento. No comparte reloj, daño ni botín con la ronda.
-const Arte=preload("res://Aerostato.gd")
+# El calentamiento usa la misma plaza, relieve y colisiones de Puerto Brisa.
+# Las posiciones de los participantes de la ronda se mantienen intactas.
 const DURACION=7.
+const SALIDA=Vector2(347.,1041.)
+const RUMBO=1.81
 var restante=DURACION
-var posicion=Vector2(0,3)
-var yaw=PI
-var pitch=.20
+var posicion=SALIDA
+var yaw=RUMBO
+var pitch=.095
 var salto=0.
 var extras=[]
 var reloj=0.
-func _ready():
- name="Isla del faro"
- Arte.disco(self,-1.13,190.,.24,"1daab4")
- Arte.disco(self,-.72,16.,1.2,"efc17e")
- Arte.disco(self,-.18,12.,.36,"8abb67")
- Arte.aro(self,.01,9.85,.055,"fef3a5")
- # Pasarela de embarque y balizas.
- for i in 9:
-  var tabla=BoxMesh.new();tabla.size=Vector3(3.8,.21,.89)
-  Arte.pieza(self,tabla,Vector3(0,-.068,-9.7-i*.94),"b77545" if i%2 else "c88b58")
- for signo in [-1,1]:
-  for z in [-10,-13,-17]:
-   var pie=Vector3(1.97*signo,0,z)
-   Arte.barra(self,pie-Vector3.UP,pie+Vector3.UP*1.06,.14,"694434")
-   Arte.barra(self,pie+Vector3.UP*1.06,pie+Vector3.UP*1.23,.16,Arte.ORO)
- # Faro, tejado y linterna sobre un islote en el horizonte.
- var torre=Node3D.new();add_child(torre);torre.position=Vector3(-14,0,-33)
- Arte.disco(torre,-.55,6.,1.3,"ecc28a")
- for i in 5:Arte.disco(torre,1.25+i*2.4,2.7-.24*i,2.43,Arte.CORAL if i%2 else "ffefdc")
- Arte.disco(torre,12.3,2.55,.5,Arte.MAR)
- Arte.disco(torre,13.6,1.57,2.2,"ffda73")
- Arte.disco(torre,14.86,2.18,.46,Arte.MAR)
- for i in 7:
-  var d=Vector3(cos(i*TAU/7.),0,sin(i*TAU/7.))
-  if d.z<-.7:continue
-  var base=d*12.9
-  var copa=base+Vector3.UP*(4.+i*.27)+d
-  Arte.barra(self,base-Vector3.UP*.4,copa,.29,"a3673b")
-  for j in 6:
-   var hoja=SphereMesh.new();hoja.radial_segments=6;hoja.rings=3
-   var rama=Arte.pieza(self,hoja,copa,"399354" if j%2 else "56b568")
-   rama.rotation.y=j*TAU/6.+i
-   rama.position+=rama.basis.z*1.19
-   rama.scale=Vector3(1.14,.32,3.8)
+var velocidad=Vector2.ZERO
+var brazo=0.
+var origenes=[]
+var avance=[]
+var curso=[]
+var altura=0.
+func colocar(c,p):
+ return Vector3(p.x,c.suelo(p)+.06,p.y)
 func preparar(l):
- for i in 3:
-  var b=l.s.actores[(l.tripulante+i+1)%7]
-  var offset=[Vector3(-3.9,0,-2.7),Vector3(4.5,0,-4.),Vector3(1.9,0,-6.8)][i]
-  l.s.ajustar_actor(b,l.s.ui.movil and l.s.ui.calidad==0)
-  b.n.position=position+offset;b.n.rotation.y=[1.45,-1.02,2.8][i]
-  b.n.show();b.pieza.hide();b.pl.play("Gesto" if i==0 else "Reposo")
-  b.pl.seek(.16*i,true);extras.append(b)
- l.avion.show();l.avion.position=position+Vector3(14,1,-26)
- var principal=l.s.actores[l.tripulante]
- principal.n.rotation.y=PI
+ name="Puerto Brisa"
+ banderines(l.s.c.mapa.cajas)
+ var s=l.s
+ var c=s.c
+ var frente=Vector2(sin(yaw),cos(yaw))
+ var lado=frente.orthogonal()
+ var grupo=[Vector2(-3.1,3.4),Vector2(3.15,4.2),Vector2(.55,7.2),Vector2(5.6,8.2),Vector2(1.95,11.8)]
+ for i in grupo.size():
+  var b=s.actores[(l.tripulante+i+1)%7]
+  var p=posicion+lado*grupo[i].x+frente*grupo[i].y
+  if c.bloqueado(p,.46):p=posicion+frente*(1.5+i)+lado*1.4
+  s.ajustar_actor(b,s.ui.movil and s.ui.calidad==0)
+  b.n.position=colocar(c,p)
+  b.n.show();b.pieza.hide();b.br.active=true
+  b.pl.play(["Gesto","Correr","Caminar","Gesto","Correr"][i])
+  b.pl.seek(.16*i,true)
+  origenes.append(p);avance.append(p)
+  curso.append([Vector2.ZERO,-lado,frente,Vector2.ZERO,lado][i])
+  extras.append(b)
+ var principal=s.actores[l.tripulante]
+ principal.n.rotation.y=yaw
  principal.br.active=true
- l.s.ojo.far=160.
+ s.ojo.far=270. if s.ui.movil else 680.
+ s.pradera.visible=true
+ l.paracaidas.hide()
+ l.avion.show()
+ l.entorno.fog_density=.00238
+ altura=c.suelo(posicion)+.06
+ l.luz.position=colocar(c,posicion)+Vector3(1.5,2.6,1.7)
+ l.luz.light_energy=.62;l.luz.show()
+func paso(c,p,delta):
+ for i in 2:
+  var q=p;q[i]+=delta[i]
+  if q.distance_squared_to(SALIDA)>34.*34. or c.bloqueado(q,.39):continue
+  if absf(c.suelo(q)-c.suelo(p))<.49:p=q
+ return p
 func mover(l,dt):
+ var s=l.s;var c=s.c
  reloj+=dt;restante=maxf(0.,restante-dt)
  var pad=l.mando+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  pad+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
  var f=Vector2(sin(yaw),cos(yaw))
- var marcha=(Vector2(-f.y,f.x)*pad.x-f*pad.y).limit_length()
- posicion=(posicion+marcha*dt*4.8).limit_length(9.7)
+ var marcha=(f.orthogonal()*pad.x-f*pad.y).limit_length()
+ velocidad=velocidad.lerp(marcha*5.1,1.-exp(-dt*14.))
+ var antes=posicion
+ posicion=paso(c,posicion,velocidad*dt)
  salto=maxf(0.,salto-dt)
- var b=l.s.actores[l.tripulante]
- b.n.position=position+Vector3(posicion.x,3.2*salto*(.66-salto)/(.66*.66),posicion.y)
- if marcha.length_squared()>.01:b.n.rotation.y=lerp_angle(b.n.rotation.y,atan2(marcha.x,marcha.y),minf(1.,dt*12.))
- l.posar(l.tripulante,"Salto" if salto>0. else ("Correr" if marcha.length_squared()>.01 else "Reposo"),dt)
- for otro in extras:otro.pl.advance(dt)
- l.avion.position.y=position.y+1.7+sin(reloj*1.28)*.46
- var centro=b.n.position+Vector3.UP*1.3
- l.s.ojo.position=centro-Vector3(f.x,0.,f.y)*5.7+Vector3.UP*5.7*pitch
- l.s.ojo.look_at(centro);l.s.ojo.fov=59.
+ var b=s.actores[l.tripulante]
+ altura=lerpf(altura,c.suelo(posicion)+.06,1.-exp(-dt*18.))
+ b.n.position=Vector3(posicion.x,altura+3.2*salto*(.66-salto)/(.66*.66),posicion.y)
+ if marcha.length_squared()>.01:b.n.rotation.y=lerp_angle(b.n.rotation.y,atan2(marcha.x,marcha.y),1.-exp(-dt*13.))
+ var rapidez=antes.distance_to(posicion)/maxf(.001,dt)
+ l.posar(l.tripulante,"Salto" if salto>0. else ("Correr" if rapidez>2.55 else ("Caminar" if rapidez>.18 else "Reposo")),dt)
+ var sombras=[b.n.position]
+ for i in extras.size():
+  var otro=extras[i]
+  var andar=curso[i]
+  var p=avance[i]
+  if andar!=Vector2.ZERO:
+   var destino=paso(c,p,andar*dt*(1.32 if i==2 else 3.25))
+   if (destino==p and dt>0.) or destino.distance_to(origenes[i])>3.5:
+    curso[i]=-andar
+   else:avance[i]=destino
+  else:andar=posicion-p
+  otro.n.position=colocar(c,avance[i])
+  otro.n.rotation.y=lerp_angle(otro.n.rotation.y,atan2(andar.x,andar.y),1. if dt==0. else 1.-exp(-dt*9.))
+  otro.pl.seek(fposmod(reloj+.23*i,otro.pl.current_animation_length),true)
+  otro.br.alimentar(Vector3.ZERO,.82,dt)
+  for h in ["Equipo.I","Equipo.D"]:otro.sk.set_bone_pose_scale(otro.sk.find_bone(h),Vector3.ONE*.0003)
+  sombras.append(otro.n.position)
+ l.avion.position=Vector3(391.+.4*reloj,56.+sin(reloj*1.3)*.46,1031.-.35*reloj)
+ l.avion.rotation.y=.18*reloj
+ var centro=b.n.position+Vector3.UP*(1.18-(b.n.position.y-altura)*.62)
+ var direccion=Vector3(-f.x*cos(pitch),sin(pitch),-f.y*cos(pitch))
+ var maximo=c.brazo_camara(centro,direccion,4.4)
+ brazo=maximo if brazo<=0. or maximo<brazo else lerpf(brazo,maximo,1.-exp(-dt*9.))
+ b.n.visible=brazo>.8
+ s.ojo.position=centro+direccion*brazo
+ s.ojo.look_at(centro);s.ojo.fov=54.
+ s.nivel.detalle_movil.actualizar(s.ojo.position,s.ui.calidad,s.rendimiento.nivel)
+ s.pradera.actualizar(c,{p=posicion,air=0.,enCasa=false,flight=false})
+ s.sombras.colocar(c,sombras)
+
+# Los aparejos se sujetan a los faroles existentes y se retiran al embarcar.
+# Una sola superficie para todas las cuerdas y las telas móviles.
+func banderines(cajas):
+ var st=SurfaceTool.new()
+ st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var tonos=[Color("f0583b"),Color("ffcc54"),Color("14a4b1"),Color("f7edcd")]
+ var n=0
+ for farol in cajas:
+  if farol.modelo!="Farol_0":continue
+  var base=Vector3(360.,float(farol.suelo),1030.)
+  var poste=Vector3(float(farol.x),base.y,-float(farol.y))
+  var inicio=base.lerp(poste,.224)+Vector3.UP*7.2
+  var fin=poste+Vector3.UP*3.27
+  var a=inicio
+  for k in 18:
+   var t=(k+1)/18.
+   var b=inicio.lerp(fin,t)-Vector3.UP*(t*(1.-t)*4.2)
+   var grosor=Vector3.UP*.03
+   st.set_color(Color("68462c"))
+   for v in [a,b,b+grosor,a,b+grosor,a+grosor]:st.add_vertex(v)
+   if k%2==0:
+    var centro=a.lerp(b,.5)
+    var punta=centro-Vector3.UP*(.69-.28*t)
+    var tinte=tonos[(k/2+n)%4]
+    st.set_color(tinte)
+    st.add_vertex(a.lerp(b,.09));st.add_vertex(b.lerp(a,.09))
+    st.set_color(Color(tinte,.0));st.add_vertex(punta)
+   a=b
+  n+=1
+ var tela=MeshInstance3D.new()
+ tela.mesh=st.commit()
+ tela.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var mat=ShaderMaterial.new()
+ mat.shader=Shader.new()
+ mat.shader.code="""
+shader_type spatial;
+render_mode cull_disabled, unshaded;
+void vertex(){
+ float viento=sin(VERTEX.x*1.24+VERTEX.z*.31-TIME*3.6);
+ VERTEX.xz+=(1.-COLOR.a)*vec2(.16,.24)*viento;
+}
+void fragment(){ALBEDO=COLOR.rgb*(.81+.19*COLOR.a);}
+"""
+ tela.material_override=mat
+ add_child(tela)

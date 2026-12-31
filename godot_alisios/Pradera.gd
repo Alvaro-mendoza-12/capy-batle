@@ -2,10 +2,11 @@ extends Node3D
 # El personaje sólo conserva las celdas cercanas. Las posiciones son estables al volver.
 const ANCHO=8
 const INTERVALO=[2,3,4]
-const MUESTRAS=[28,119,178]
-const RADIOS=[9.,19.,27.]
+const MUESTRAS=[44,119,178]
+const RADIOS=[11.,19.,27.]
 var mascara:PackedByteArray
 var casas={}
+var plazas={}
 var mallas=[]
 var plantas=ShaderMaterial.new()
 var parcelas={}
@@ -56,6 +57,10 @@ func preparar(c,nivel):
  plantas.shader=load("res://Pradera.gdshader")
  for j in 4:mallas.append(modelo(j))
  for pueblo in c.mapa.towns:
+  var centro=Vector2(pueblo.x,-pueblo.y)
+  var celda=Vector2i((centro/ANCHO).floor())
+  for x in range(-3,4):
+   for y in range(-3,4):plazas[celda+Vector2i(x,y)]=centro
   for h in pueblo.homes:
    var p=Vector2(h.x,-h.y)
    var low=Vector2i(((p-Vector2.ONE*11.)/ANCHO).floor());var high=Vector2i(((p+Vector2.ONE*11.)/ANCHO).floor())
@@ -67,6 +72,8 @@ func preparar(c,nivel):
  for tipo in 2:
   var mat=ShaderMaterial.new()
   mat.shader=load("res://Relieve.gdshader") if tipo==0 else load("res://Agua.gdshader")
+  mat.set_shader_parameter("veta",nivel.veta)
+  if tipo==0:mat.set_shader_parameter("exposicion",nivel.exposicion)
   for zona in (nivel.relieve if tipo==0 else nivel.lagos):zona.material_override=mat
   materiales.append(mat)
 func configurar(n):
@@ -80,6 +87,7 @@ func bioma(p):
  var i=clampi(roundi(p.x*.2+400.),0,800);var j=clampi(roundi(-p.y*.2+400.),0,800)
  return mascara[j*801+i]
 func valido(c,p,id):
+ if plazas.has(id) and p.distance_squared_to(plazas[id])<22.5*22.5:return false
  for h in casas.get(id,[]):
   var z=(p-h[0]).rotated(h[1]).abs()
   if z.x<h[2].x and z.y<h[2].y:return false

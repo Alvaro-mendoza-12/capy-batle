@@ -18,6 +18,17 @@ namespace CapyMergeDefense.EditorTools
         public void OnPostGenerateGradleAndroidProject(string path)
         {
             string launcher = Path.GetFullPath(Path.Combine(path, "..", "launcher", "build.gradle"));
+            string values = Path.Combine(path, "src", "main", "res", "values");
+            Directory.CreateDirectory(values);
+            // Keep the deck on screen while Android creates the other rendering surface.
+            File.WriteAllText(Path.Combine(values, "capy_at_sea.xml"), @"<resources>
+  <style name=""CapyAtSea"" parent=""@android:style/Theme.Material.NoActionBar.Fullscreen"">
+    <item name=""android:windowDisablePreview"">true</item>
+    <item name=""android:windowAnimationStyle"">@null</item>
+    <item name=""android:windowBackground"">@android:color/transparent</item>
+    <item name=""android:windowNoTitle"">true</item>
+  </style>
+</resources>");
             const string rule = "android { packaging { jniLibs.pickFirsts.add('**/libc++_shared.so') } }";
             if (!File.Exists(launcher))
                 throw new BuildFailedException("No se encontró el módulo launcher para Android.");
@@ -38,6 +49,14 @@ namespace CapyMergeDefense.EditorTools
             {
                 string[] scenes=context.BuildPlayerOptions.scenes;
                 BuildPlaytest.ValidateFullGame(scenes!=null && scenes.Length>0 ? scenes[0] : null);
+                // Respect higher version codes supplied by release automation.
+                const int androidVersionCode = 50;
+                if (PlayerSettings.Android.bundleVersionCode < androidVersionCode)
+                {
+                    PlayerSettings.Android.bundleVersionCode = androidVersionCode;
+                    if (PlayerSettings.bundleVersion == "2.0.0-beta.26")
+                        PlayerSettings.bundleVersion = "2.0.0-beta.27";
+                }
             }
             string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../.."));
             string source=Path.Combine(root,"godot_alisios");
@@ -46,6 +65,12 @@ namespace CapyMergeDefense.EditorTools
             string zip=Path.Combine(folder,"Alisios.zip");
             Pack(source,zip,target==BuildTarget.Android);
             context.AddAdditionalPathToStreamingAssets(zip,"Alisios.zip");
+            if(target==BuildTarget.Android)
+            {
+                var still=Path.Combine(folder,"Cubierta.png");
+                File.Copy(Path.Combine(Application.dataPath,"_Project","Resources","Flight","PortWide.png"),still,true);
+                context.AddAdditionalPathToStreamingAssets(still,"Cubierta.png");
+            }
             foreach(string file in new[]{"Godot.txt","Godot-terceros.txt"})
                 context.AddAdditionalPathToStreamingAssets(Path.Combine(root,"docs","licencias",file),file);
             if(target==BuildTarget.StandaloneWindows64)

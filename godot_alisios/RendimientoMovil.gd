@@ -1,7 +1,7 @@
 extends RefCounted
 
 # El mundo se dibuja en 3D. El HUD y los controles siguen a resolución nativa.
-const ESCALAS=[.58,.48,.39]
+const ESCALAS=[.67,.56,.47]
 var nivel=0
 var tiempo=0.
 var cuadros=0

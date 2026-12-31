@@ -104,7 +104,7 @@ func manos():
  tocar_mando=-99; tocar_giro=-99;mando=Vector2.ZERO;objetivo=""
 func desconectar():
  s.set_physics_process(false);s.set_process_input(false);s.ui.hide()
- s.optica.hide();s.pared.hide();s.trazos.hide();s.pradera.visible=false
+ s.sombras.hide();s.optica.hide();s.pared.hide();s.trazos.hide();s.pradera.visible=false
  for f in s.focos:f.hide()
  for b in s.actores:b.n.hide()
 func regresar():
@@ -178,7 +178,6 @@ func iniciar():
  if desde_cubierta:
   estado=ESPERA
   isla_espera=preload("res://IslaEspera.gd").new()
-  isla_espera.position=Vector3(0,1600,0)
   add_child(isla_espera)
   isla_espera.preparar(self)
   isla_espera.mover(self,0.)
@@ -188,6 +187,9 @@ func embarcar():
  if isla_espera!=null:
   for extra in isla_espera.extras:
    extra.n.hide();extra.pl.stop();extra.clip=-1
+  s.actores[tripulante].n.show()
+  s.pradera.hide();luz.hide();s.sombras.hide()
+  avion.rotation=Vector3.ZERO
   isla_espera.hide();isla_espera.queue_free();isla_espera=null
  estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
  s.ojo.far=4700.;entorno.fog_density=.00047
@@ -230,7 +232,9 @@ func actualizar_vuelo(dt):
  var foco=a+Vector3.UP*(5.4 if globo else 1.22)
  var sep=(21. if globo else 6.9+v.volumen*4.05)*v.zoom
  var ang=v.pitch*(.65 if globo else 1.)
- s.ojo.position=foco+(Vector3.UP*sin(ang)-f*cos(ang))*sep
+ var eje=Vector3.UP*sin(ang)-f*cos(ang)
+ if not globo and v.altura<85.:sep=s.c.brazo_camara(foco,eje,sep)
+ s.ojo.position=foco+eje*sep
  s.ojo.position.y=maxf(s.ojo.position.y,s.c.suelo(Vector2(s.ojo.position.x,s.ojo.position.z))+1.3)
  if s.ui.movil and s.ui.calidad==0:s.ojo.far=lerpf(295.,4700.,smoothstep(10.,520.,v.altura))
  s.nivel.detalle_movil.actualizar(s.ojo.global_position,s.ui.calidad)

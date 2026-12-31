@@ -1,3 +1,5 @@
 fuentes/Alisios/**/*.blend filter=lfs diff=lfs merge=lfs -text
 
 Probar-Android.cmd text eol=crlf
+
+godot_alisios/*.bin binary

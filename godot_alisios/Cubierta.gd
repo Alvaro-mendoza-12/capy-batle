@@ -92,9 +92,11 @@ func vuelo():
   btn(460,393,360,66,"Volver a cubierta" if l.desde_cubierta else "Volver al puerto","salir")
   return
  if l.estado==l.ESPERA:
-  caja(415,22,450,91,"071a2be9",17)
-  txt(640,58,"ISLA DE ESPERA",24,Sol,.5,true)
-  txt(640,91,"El globo sale en %d s"%ceili(l.isla_espera.restante),19,Nube,.5)
+  caja(458,19,364,58,"071a2bd9",24,"e9c4799b")
+  cir(490,48,18,"cfedd43a",3.)
+  draw_arc(Vector2(490,48),18,-PI*.5,TAU*l.isla_espera.restante/l.isla_espera.DURACION-PI*.5,34,Color(Sol),3.,true)
+  txt(490,55,str(ceili(l.isla_espera.restante)),20,Sol,.5,true)
+  txt(658,55,"Puerto Brisa   ·   Embarque",20,Nube,.5,true)
   caja(39,28,243,71,"071a2be9")
   txt(58,57,l.Tripulacion.NOMBRES[l.tripulante],21,Nube,0,true)
   txt(58,81,["Individual","Dúos","Escuadra"][l.modo]+"  ·  "+str(l.s.c.liga.total)+" con bots",16,Brisa)
@@ -103,8 +105,9 @@ func vuelo():
   btn(1038,486,189,64,"Saltar","salto")
   cir(151,551,91,"081a2a9f");cir(151,551,78,"c6fffccf",2.)
   cir(151+l.mando.x*78,551+l.mando.y*78,30,"fff4c3ef")
-  caja(417,634,446,46,"081a2adf",23)
-  txt(640,665,"Usa la palanca y arrastra para mirar",18,Nube,.5)
+  if l.isla_espera.reloj<2.7 and l.mando.is_zero_approx():
+   caja(417,634,446,46,"081a2abf",23)
+   txt(640,665,"Usa la palanca y arrastra para mirar",18,Nube,.5)
   return
  caja(31,27,224,273,"071a2bea",16)
  draw_texture_rect(l.s.ui.carta,Rect2(41,37,204,204),false)

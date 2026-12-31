@@ -48,7 +48,9 @@ namespace CapyMergeDefense.Core
             _alisiosLog=Path.Combine(Application.persistentDataPath,"alisios-"+_alisiosId+".jsonl");
             _alisiosAudio=AudioListener.pause;
             _alisiosBusy=true;
+#if !UNITY_ANDROID || UNITY_EDITOR
             if(_deckModel!=null) _deckModel.enabled=false;
+#endif
             _alisiosPaused=false;
 #if !UNITY_ANDROID || UNITY_EDITOR
             _alisiosStatus.text=practice ? "Preparando práctica" : "Emparejando  00:00";
@@ -61,19 +63,34 @@ namespace CapyMergeDefense.Core
         private IEnumerator LaunchIsland(int hero,int mode,bool practice)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
+            AndroidJavaClass activity;
+            try { activity=new AndroidJavaClass("com.novvin.capybattle.CapyAlisiosActivity"); }
+            catch(Exception ex) { IslandError(ex.Message); yield break; }
+            using var bridge=activity;
             try
             {
                 using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var host=player.GetStatic<AndroidJavaObject>("currentActivity");
-                using var bridge=new AndroidJavaClass("com.novvin.capybattle.CapyAlisiosActivity");
                 AudioListener.pause=true;
                 bridge.CallStatic("launch",host,_alisiosId,_alisiosLog,hero,mode,practice);
             }
             catch(Exception ex) { IslandError(ex.Message); yield break; }
             float deadline=Time.realtimeSinceStartup+18f;
-            while(!_alisiosPaused && Time.realtimeSinceStartup<deadline) yield return null;
-            if(!_alisiosPaused) { IslandError("Android no confirmó la apertura de la isla."); yield break; }
+            while(!_alisiosPaused && Time.realtimeSinceStartup<deadline)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) bridge.CallStatic("cancelSearch",_alisiosId);
+                if (bridge.CallStatic<bool>("stopped",_alisiosId)) break;
+                yield return null;
+            }
             while(_paused || !Application.isFocused) yield return null;
+            int state=bridge.CallStatic<int>("clearSearch",_alisiosId);
+            if(state==2)
+            {
+                _alisiosBusy=false;
+                AudioListener.pause=_alisiosAudio;
+                yield break;
+            }
+            if(state==3 || !_alisiosPaused) { IslandError("Android no confirmó la apertura de la isla."); yield break; }
 #else
             yield return null;
             try

@@ -1,20 +1,23 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
-uniform float detalle=1.;
+render_mode cull_disabled, unshaded;
+uniform float detalle=1.0;
+uniform sampler2D exposicion : filter_linear_mipmap, repeat_disable;
+uniform sampler2D veta : filter_linear_mipmap, repeat_enable;
 varying vec3 sitio;
-void vertex(){sitio=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
-float hash21(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
-float nube(vec2 p){vec2 i=floor(p);vec2 u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash21(i),hash21(i+vec2(1,0)),u.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1)),u.x),u.y);}
+void vertex(){sitio=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment(){
  vec2 p=sitio.xz;
- float d=length(CAMERA_POSITION_WORLD-sitio);
  vec3 col=COLOR.rgb;
- float mancha=detalle<.5 ? 0. : nube(p*.48)+.46*nube(p*1.76)-.73;
- float grano=(detalle>.5&&d<46.)?(nube(p*11.)-.5)*.149:0.;
- float hierba=smoothstep(.01,.14,col.g-col.r);
- float nieve=smoothstep(.49,.83,col.b);
- col*=1.+mancha*.23+grano;
- col*=mix(vec3(1.),mix(vec3(.60,.94,.93),vec3(1.14,1.19,.74),detalle<.5 ? .5 : nube(p*.17)),hierba);
- col=mix(col,vec3(.64,.81,1.)*(.88+.19*mancha),.28*nieve);
- ALBEDO=col;ROUGHNESS=.93;
+ float sol=texture(exposicion,p*.00025+.5).r;
+ float parches=texture(veta,p*.025).r-.5;
+ float grano=texture(veta,p*.267).r-.5;
+ float nieve=smoothstep(.39,.86,col.b)*smoothstep(.28,.64,col.g);
+ float hierba=smoothstep(.025,.14,col.g-col.r)*(1.-nieve);
+ float fuerte=clamp((sol-.19)*2.4,0.,1.);
+ vec3 dia=mix(vec3(.44,.57,.79),vec3(1.09,1.04,.91),fuerte);
+ col=mix(col,vec3(.62,.82,.98),nieve*.41);
+ col*=mix(vec3(1.),mix(vec3(.56,.92,.88),vec3(1.28,1.12,.62),.5+parches),hierba);
+ col*=dia*clamp(1.+(sol-.56)*.81+parches*.51+grano*.32,.38,1.36);
+ if(detalle>.5)col*=.91+.18*texture(veta,p*1.61).r;
+ ALBEDO=clamp(col,.009,.95);
 }

@@ -640,6 +640,7 @@ namespace CapyMergeDefense.Core
                 if(!_alisiosBusy && Input.GetKeyDown(KeyCode.Escape)) _alisiosCover.gameObject.SetActive(false);
                 return;
             }
+            if (_alisiosBusy) return;
             if (RoyaleVisible) { TickRoyale(); return; }
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
             if (_playing && !_matchPaused)

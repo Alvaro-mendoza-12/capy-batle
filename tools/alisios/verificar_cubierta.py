@@ -75,6 +75,14 @@ def check_pack(exe):
                if x.get(ns+'name').endswith('.CapyAlisiosActivity'))
     assert match.get(ns+'process')==':alisios' and match.get(ns+'exported')=='false'
     assert match.get(ns+'screenOrientation')=='sensorLandscape'
+    assert match.get(ns+'theme')=='@style/CapyAtSea'
+    assert all(x in activity for x in ('PixelCopy.request','"Cancelar"','stop(CANCELLED)',
+        'FLAG_ACTIVITY_NO_ANIMATION','getOnBackPressedDispatcher','compareAndSet(SEARCHING,OPENING)'))
+    link=(scripts/'PortraitMatch.Alisios.cs').read_text(encoding='utf8')
+    for method in ('launch','cancelSearch','stopped','clearSearch'):
+        assert '"'+method+'"' in link and ' '+method+'(' in activity
+    for name,side in [('Detalle',256),('Exposicion',2048)]:
+        assert (root/'godot_alisios'/(name+'.bin')).stat().st_size==side*side
     with tempfile.TemporaryDirectory() as tmp:
         target=Path(tmp)/'Alisios.zip'
         pack(target,mobile=True)

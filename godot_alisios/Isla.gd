@@ -44,6 +44,22 @@ var detalle_movil=preload("res://RelieveMovil.gd").new()
 var movil=OS.has_feature("android") or "--movil" in OS.get_cmdline_user_args()
 var relieve=[]
 var lagos=[]
+var veta:ImageTexture
+var exposicion:ImageTexture
+func campo(archivo,lado):
+ var bytes=FileAccess.get_file_as_bytes("res://"+archivo+".bin")
+ assert(bytes.size()==lado*lado)
+ var img=Image.create_from_data(lado,lado,false,Image.FORMAT_R8,bytes)
+ img.generate_mipmaps()
+ return ImageTexture.create_from_image(img)
+func volumen(arbol=false,roca=false):
+ var mat=ShaderMaterial.new()
+ mat.shader=preload("res://Volumen.gdshader")
+ mat.set_shader_parameter("veta",veta)
+ mat.set_shader_parameter("exposicion",exposicion)
+ mat.set_shader_parameter("bosque",1. if arbol else 0.)
+ mat.set_shader_parameter("piedra",1. if roca else 0.)
+ return mat
 func _ready():
  nivel=FileAccess.get_file_as_bytes("res://Nivel.bin").to_float32_array()
  prueba = "--validar" in OS.get_cmdline_user_args()
@@ -65,6 +81,12 @@ func _ready():
  var terreno := StaticBody3D.new()
  add_child(terreno)
  var fuentes := {}
+ if partida:
+  veta=campo("Detalle",256)
+  exposicion=campo("Exposicion",2048)
+ var fachadas=volumen() if partida else null
+ var follaje=volumen(true) if partida else null
+ var roca=volumen(true,true) if partida else null
  for n in mapa.find_children("*","MeshInstance3D",true,false):
   var nombre := str(n.name)
   if nombre.contains("Rover_"):
@@ -77,6 +99,8 @@ func _ready():
    fuentes[nombre] = n.mesh
    n.visible = false
    continue
+  if partida and not nombre.begins_with("Relieve") and not nombre.begins_with("Agua"):
+   n.material_override=fachadas
   if partida and movil and not nombre.begins_with("Relieve") and not nombre.begins_with("Agua"):
    detalle_movil.registrar(n)
    if n.visibility_range_end==0.:
@@ -99,6 +123,11 @@ func _ready():
   elif nombre.begins_with("Casa") or nombre.contains(" Casa_") or nombre.contains("Puesto_") or nombre.contains("Arbol_"):
    n.visibility_range_end = 510.0
    n.visibility_range_end_margin = 24.0
+ if partida:
+  var cantera=preload("res://Cantera.gd")
+  for k in 3:fuentes["Silva"+str(8+k)]=cantera.bloque(k)
+  fuentes["Silva6"]=cantera.pino(false)
+  fuentes["Silva7"]=cantera.pino(true)
  var sectores := {}
  var colision := {}
  for tipo in datos.bosque:
@@ -125,6 +154,7 @@ func _ready():
   lotes.instance_count=grupo[1].size()
   for i in grupo[1].size():lotes.set_instance_transform(i,grupo[1][i])
   parte.multimesh=lotes
+  if partida:parte.material_override=roca if int(grupo[0].substr(5))>=8 else follaje
   if partida and movil:parte.set_meta("bosque",lotes.mesh)
   parte.visibility_range_end=610
   parte.visibility_range_end_margin=32
@@ -212,9 +242,9 @@ func entorno():
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
  if partida and movil:
-  var cielo=ProceduralSkyMaterial.new()
-  cielo.sky_top_color=Color("378ef9");cielo.sky_horizon_color=Color("c0e7fa")
-  cielo.sky_curve=.28
+  var cielo=ShaderMaterial.new()
+  cielo.shader=preload("res://CieloMovil.gdshader")
+  cielo.set_shader_parameter("veta",veta)
   env.sky.sky_material=cielo
  elif partida:
   var firmamento=ShaderMaterial.new()
@@ -222,8 +252,10 @@ func entorno():
   env.sky.sky_material=firmamento
  else:env.sky.sky_material=ProceduralSkyMaterial.new()
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
- env.ambient_light_color=Color("cbe1ff")
- env.ambient_light_energy=.72
+ env.ambient_light_color=Color("e1eaff")
+ env.ambient_light_energy=.91
+ sol.light_color=Color("fff1d6")
+ sol.light_energy=.91
  env.fog_enabled=true
  env.fog_density=.00195
  env.fog_light_color=Color("b8dcf6")

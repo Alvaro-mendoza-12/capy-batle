@@ -53,6 +53,7 @@ var puntos
 var hts:PackedFloat32Array
 var agua:PackedFloat32Array
 var obst={}
+var altos={}
 var jugadores=[]
 var reloj=0.
 var radio=1940.
@@ -93,9 +94,20 @@ func iniciar_terreno(compartido=null):
   var alt=float(o.altura)
   if alt<.3 or o.modelo=="Arcón":continue
   var pos=Vector2(float(o.x),-float(o.y));var base=float(o.suelo)-suelo(pos)
-  if base>1.83 or base+alt<.3:continue
   var w=Vector2(float(o.semiancho),float(o.semifondo))
-  agregar(pos,w,float(o.angulo_rad),null,ventanas.etiqueta(o,pos,w),float(o.suelo)+alt if o.modelo.begins_with("Casa_") else INF)
+  if base+alt<.3:continue
+  if base>1.83:
+   # Los dinteles y cubiertas no deben tapar la puerta a ras de suelo.
+   var piso=float(o.suelo)
+   indexar(altos,pos,w,[pos,w,float(o.angulo_rad),piso,piso+alt])
+   continue
+  agregar(pos,w,float(o.angulo_rad),null,ventanas.etiqueta(o,pos,w),float(o.suelo)+alt)
+ # Torre, molino y cada menhir tienen su propia huella. El espacio entre ellos queda libre.
+ for base in mapa.bases:
+  var p=Vector2(base[0],-base[1])
+  var radio=base[2]
+  var cima=suelo(p)+(68. if radio>=6.7 else (32. if radio>3. else 24.))
+  agregar(p,Vector2.ONE*radio,0.,null,"",cima,true)
  for key in mapa.bosque:
   for p in mapa.bosque[key]:
    # La base de Silva8..10 tiene siete caras, radio 0.957 y altura 1.203.
@@ -103,25 +115,33 @@ func iniciar_terreno(compartido=null):
    var arbol=int(key.substr(5))<8
    var escala=p[3]
    var radio=escala*(.42 if arbol else .957)
-   agregar(Vector2(p[0],-p[1]),Vector2.ONE*radio,0,null,"",INF if arbol else p[2]+1.203*escala,true,0. if arbol else escala)
+   agregar(Vector2(p[0],-p[1]),Vector2.ONE*radio,0,null,"",p[2]+(14. if arbol else 1.203)*escala,true,0. if arbol else escala,0 if arbol else int(key.substr(5))-8)
  for k in casas:
   var cel=Vector2i((k[0]/10.).floor())
   if not cofres.has(cel):cofres[cel]=[]
   cofres[cel].append(k)
  suministros.generar(self)
-func agregar(p,w,g,rompible=null,hueco="",techo=INF,circular=false,roca=0.):
+func agregar(p,w,g,rompible=null,hueco="",techo=INF,circular=false,roca=0.,variante=0):
+ indexar(obst,p,w,[p,w,g,rompible,hueco,techo,circular,roca,variante])
+func indexar(indice,p,w,caja):
  var e=Vector2.ONE*(w.length()+1.2)
- var caja=[p,w,g,rompible,hueco,techo,circular,roca]
  var a=Vector2i(((p-e)/10.).floor());var b=Vector2i(((p+e)/10.).floor())
  for x in range(a.x,b.x+1):
   for y in range(a.y,b.y+1):
    var k=Vector2i(x,y)
-   if not obst.has(k):obst[k]=[]
-   obst[k].append(caja)
+   if not indice.has(k):indice[k]=[]
+   indice[k].append(caja)
 func bloqueado(p,r=.287,ignorar=false,paso="",y_camara=-999.,camara=false):
- for box in obst.get(Vector2i((p/10.).floor()),[]):
+ var celda=Vector2i((p/10.).floor())
+ if camara:
+  for borde in altos.get(celda,[]):
+   if y_camara<borde[3]-r or y_camara>borde[4]+r:continue
+   var d=(p-borde[0]).rotated(borde[2]).abs()-borde[1]
+   if maxf(d.x,d.y)<r:return true
+ for box in obst.get(celda,[]):
   if box.size()>3 and box[3]!=null and (ignorar or box[3].vida<=0.):continue
   if box.size()>6 and box[6]:
+   if y_camara>box[5]+r:continue
    var radio=box[1].x+r
    if p.distance_squared_to(box[0])>=radio*radio:continue
    if box[7]>0.:
@@ -142,11 +162,22 @@ func toca_roca(box,p,r,y):
  var escala=box[7]
  var z=((suelo(p) if y<=-900. else y)-box[5])/escala+1.203
  if z>1.203+r/escala:return false
- var radio=lerpf(.957,.713,fraccion_altura(-.34,.641,z)) if z<=.641 else .713*(1.-fraccion_altura(.641,1.203,z))
+ var radio=preload("res://Cantera.gd").radio(minf(z,1.203),box[8] if box.size()>8 else 0)
  var d=p-box[0]
  var angulo=fposmod(d.angle()+2.*escala,TAU/7.)-PI/7.
  return d.length()*cos(angulo)<radio*escala*cos(PI/7.)+r
-func fraccion_altura(a,b,t):return clampf((t-a)/(b-a),0.,1.)
+# Barre el volumen de la cámara, no sólo su centro, incluido el tramo final.
+func libre_camara(q,r=.20):
+ var p=Vector2(q.x,q.z)
+ return q.y>=suelo(p)+r and not bloqueado(p,r,false,"",q.y,true)
+func brazo_camara(foco,direccion,largo):
+ var anterior=0.
+ for k in range(1,ceili(largo/.16)+1):
+  var t=minf(k*.16,largo)
+  if not libre_camara(foco+direccion*t):
+   return maxf(.035,anterior-.035)
+  anterior=t
+ return largo
 func plano(p,datos,n,sep):
  var q=(p/sep+Vector2.ONE*((n-1)*.5)).clamp(Vector2.ZERO,Vector2.ONE*(n-1.001))
  var k=floori(q.x)+n*floori(q.y);var u=q.x-floorf(q.x);var w=q.y-floorf(q.y)
@@ -647,10 +678,14 @@ func iniciar(a,q,dir):
 func avanzar_pie(a,v,dt):
  var x=(v+a.imp)*dt;a.imp*=exp(-5.5*dt)
  var prev=a.p
- for dim in 2:
-  var pos=a.p;pos[dim]+=x[dim]
-  if pos.abs().max_axis_index()>=0 and absf(pos[dim])<=1997 and not bloqueado(pos) and suelo(pos)-suelo(a.p)<.68:
-   a.p=pos
+ # Subdividir impulsos grandes. El personaje puede deslizarse a lo largo del muro.
+ var pasos=maxi(1,ceili(maxf(absf(x.x),absf(x.y))/.27))
+ x/=pasos
+ for k in pasos:
+  for dim in 2:
+   if x[dim]==0.:continue
+   var pos=a.p;pos[dim]+=x[dim]
+   if absf(pos[dim])<=1997. and not bloqueado(pos) and suelo(pos)-suelo(a.p)<.68:a.p=pos
  a.vel=(prev-a.p).length()/dt
 func ruta(a,dt):
  if a.acto=="salto":return

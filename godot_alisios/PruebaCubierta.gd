@@ -31,11 +31,16 @@ func verificar():
    assert(principal.cuerpo.mesh==principal.completo and principal.completo.get_surface_count()<=5)
    assert(principal.pl.get_animation_list().size()==63)
   var origen=lobby.isla_espera.posicion
+  assert(not c.bloqueado(origen,.39))
+  assert(lobby.isla_espera.extras.size()==5)
+  var vecino=lobby.isla_espera.extras[1].n.position
   var tick_inicial=c.tick
   lobby.dedo(4,Vector2(151,481),true)
   lobby.comando("salto")
   for i in 6:lobby._process(.04)
   assert(lobby.isla_espera.posicion!=origen and lobby.isla_espera.salto>0.)
+  assert(c.libre_camara(s.ojo.position))
+  assert(lobby.isla_espera.extras[1].n.position.distance_to(vecino)>.05)
   lobby.dedo(4,Vector2.ZERO,false)
   lobby.comando("pausa")
   var tiempo=lobby.isla_espera.restante

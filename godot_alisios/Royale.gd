@@ -159,6 +159,7 @@ func superponer_arma(b,h,dt):
  var base=sk.get_bone_rest(cfg.pecho).basis.get_rotation_quaternion()
  var cambio=Quaternion(Vector3.RIGHT,cfg.inclinacion+.027*cos(phi*2)*cfg.mezcla)*Quaternion(Vector3.UP,.048*sin(phi)*cfg.mezcla)
  sk.set_bone_pose_rotation(cfg.pecho,(actual*base.inverse()*cambio*base).normalized())
+var sombras=preload("res://Huellas.gd").new()
 var pradera=preload("res://Pradera.gd").new()
 var dinamica=true
 var rendimiento=preload("res://RendimientoMovil.gd").new()
@@ -229,6 +230,7 @@ func _ready():
  nivel.partida=true
  add_child(nivel)
  c.iniciar_terreno(nivel.datos)
+ add_child(sombras)
  add_child(pradera);pradera.preparar(c,nivel)
  nivel.set_physics_process(false);nivel.set_process_unhandled_input(false)
  nivel.clima.emitting=false
@@ -1056,6 +1058,7 @@ func ajustar_actor(b,lejano):
 func mostrar(dt):
  var podio=Fin.celebrando(self)
  var origen=c.jugadores[piloto].p
+ var contactos=[]
  var umbral_pose=32.-6.*rendimiento.nivel
  var ahorrar=ui.movil and ui.calidad==0 and not podio and c.fin<0. and not toma_nova
  turno_pose+=1;poses_actualizadas=0
@@ -1081,6 +1084,7 @@ func mostrar(dt):
   b.prev=h.p
   var pos=Vector3(h.p.x,c.altura(h),h.p.y)
   b.n.position=pos_anterior[h.id].lerp(pos,clampf(acum/DT,0.,1.))
+  if h.vivo and distancia2<484. and not h.flight:contactos.append(b.n.position)
   var giro=atan2(h.dir.x,h.dir.y)
   b.n.rotation.y=giro if b.clip<0 else lerp_angle(b.n.rotation.y,giro,1.-exp(-dt*24.))
   # Mantener desplazamiento y orientación cada cuadro. Repartir solo las poses
@@ -1125,6 +1129,7 @@ func mostrar(dt):
    for hueso in ["Equipo.I","Equipo.D"]:
     b.sk.set_bone_pose_scale(b.sk.find_bone(hueso),Vector3.ONE*.0003)
  var a=c.jugadores[piloto];var body=actores[piloto].n
+ sombras.colocar(c,contactos)
  pradera.actualizar(c,a)
  if c.fin>=0. or ui.inicio:
   ang=body.rotation.y+PI+.38*sin(c.reloj*1.5);alto=.13
@@ -1159,26 +1164,28 @@ func mostrar(dt):
  if cruce:lateral*=1.-smoothstep(.0,.23,a.f)*(1.-smoothstep(.76,1.,a.f))
  for i in range(1,5):
   var paso=zona+lateral*.25
-  if c.bloqueado(Vector2(paso.x,paso.z),.14,false,"",paso.y,true):break
+  if not c.libre_camara(paso):break
   zona=paso
  var offset=Vector3(sin(ang)*cos(alto),-sin(alto),cos(ang)*cos(alto))
  var brazo=distancia*lerpf(3.04 if a.enCasa else (6.63 if a.flight else 3.7),2.61,zoom)
  if ui.inicio:brazo=10.
- if not a.flight:
-  for k in range(1,ceili(brazo/.15)+1):
-   var p=zona-offset*k*.15;var xz=Vector2(p.x,p.z)
-   if c.bloqueado(xz,.122,false,"",p.y,true) or p.y<c.suelo(xz)+.22:
-    brazo=maxf(.095,k*.15-.22);break
+ if not c.libre_camara(zona):
+  var eje=body.position+Vector3.UP*(EJE-bajar)
+  if c.libre_camara(eje):zona=eje
+ brazo=c.brazo_camara(zona,-offset,brazo)
  if es and not rodando and not a.flight and not ui.inicio and not cruce:
   var ajuste=director.encuadrar(c,zona,offset,brazo,3.25 if a.enCasa else 3.83)
-  offset=ajuste[0];brazo=ajuste[1]
+  offset=ajuste[0];brazo=c.brazo_camara(zona,-offset,ajuste[1])
  # La cámara se detiene antes del muro y vuelve de forma amortiguada al salir.
  if distancia_segura<=0. or brazo<distancia_segura or ui.inicio:distancia_segura=brazo
  else:distancia_segura=lerpf(distancia_segura,brazo,1.-exp(-dt*10.))
  brazo=distancia_segura
  if brazo<.94:
   body.visible=false
-  zona.y+=.34*(1.-smoothstep(.21,.94,brazo))
+  var alto_seguro=zona+Vector3.UP*.34*(1.-smoothstep(.21,.94,brazo))
+  if c.libre_camara(alto_seguro):
+   zona=alto_seguro
+   brazo=c.brazo_camara(zona,-offset,brazo)
  ojo.position=zona-offset*brazo
  ojo.look_at(zona)
  if toma_nova:camara_nova(a)

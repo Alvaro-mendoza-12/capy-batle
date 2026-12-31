@@ -43,4 +43,26 @@ func medir():
     assert(not c.toca_roca(roca,centro,.12,roca[5]+.2))
     medidas+=1
  print("OK · ",medidas," caras de rocas contrastadas a nivel de la cámara")
+ assert(c.mapa.bases.size()==63)
+ for base in c.mapa.bases:
+  var centro=Vector2(base[0],-base[1])
+  var altura=c.suelo(centro)+1.35
+  assert(c.bloqueado(centro))
+  assert(not c.libre_camara(Vector3(centro.x,altura,centro.y)))
+ # Pared fina centrada en una zona llana de Puerto Brisa, aislada de otras formas.
+ var prueba=preload("res://Partida.gd").new()
+ prueba.hts=c.hts;prueba.agua=c.agua
+ var inicio=Vector2(343.,1040.)
+ var a={p=inicio,vel=0.,imp=Vector2.ZERO}
+ prueba.agregar(Vector2(345.,1040.),Vector2(.04,4.),0.,null,"",c.suelo(inicio)+3.)
+ prueba.avanzar_pie(a,Vector2(100.,0.),.04)
+ assert(a.p.x>344. and a.p.x<344.76)
+ var foco=Vector3(inicio.x,c.suelo(inicio)+1.4,inicio.y)
+ var brazo=prueba.brazo_camara(foco,Vector3.RIGHT,4.)
+ assert(brazo>1.2 and brazo<1.8)
+ assert(prueba.libre_camara(foco+brazo*Vector3.RIGHT))
+ assert(prueba.brazo_camara(foco,Vector3.RIGHT,1.78)<1.78)
+ assert(prueba.brazo_camara(foco+Vector3.UP*3.,Vector3.RIGHT,4.)==4.)
+ assert(prueba.brazo_camara(foco,Vector3.LEFT,4.)==4.)
+ print("OK · 63 bases, pared de 8 cm, carrera, cámara a ras de pared y paso por encima")
  quit()
