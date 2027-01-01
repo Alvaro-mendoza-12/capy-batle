@@ -1,5 +1,6 @@
 extends "res://Eclipse.gd"
 const Origen=preload("res://Origen.gd")
+var presion=0
 func aro(q,r,w,tinte):
  anillo(q,r,w,tinte,0.,TAU,0.,64)
 func objetos(m,j,t):
@@ -54,9 +55,10 @@ func objetos(m,j,t):
     for tramo in 3:linea(u-lado*.12+UP*(.055-.072*tramo)+v0*.055,u+lado*.12+UP*(.055-.072*tramo)+v0*.055,.042,color)
   if id>=5:
    for z in k[3]:joya(u+UP*.33+lado*((z-(k[3]-1)*.5)*.091),.034,.053,color)
-func escudos(m):
+func escudos(m,origen=Vector2.ZERO):
  for elem in m.barreras:
   if elem.vida<=0.:continue
+  if presion>0 and elem.p.distance_squared_to(origen)>150.*150.:continue
   var cost=p(elem.n.orthogonal())
   var centro=p(elem.p,m.suelo(elem.p)+.04)
   var a=centro-cost*1.45;var b=centro+cost*1.45
@@ -77,9 +79,10 @@ func escudos(m):
 func crear_br(m,piloto=0):
  v.clear();c.clear()
  var t=m.reloj
- objetos(m,piloto,t);escudos(m)
+ objetos(m,piloto,t);escudos(m,m.jugadores[piloto].p)
  for her in m.jugadores:
   if not her.vivo or her.air<=.012:continue
+  if nivel==0 and her.p.distance_squared_to(m.jugadores[piloto].p)>81.*81.:continue
   var base=p(her.p,m.suelo(her.p)+.031)
   var fuerza=her.air/m.ALTURA_SALTO
   var r=.31-.085*fuerza
@@ -121,7 +124,11 @@ func crear_br(m,piloto=0):
      var fin0=bajo+UP*(b0+1)*1.17+radial(z+1.57)*sin(t*5+i+(b0+1)*22.)*.53
      linea(ini,fin0,.034,Color("6cebff",.65))
  for a in m.jugadores:
-  if not a.vivo or a.p.distance_squared_to(yo)>22500.:continue
+  if not a.vivo:continue
+  var d2=a.p.distance_squared_to(yo)
+  if d2>22500.:continue
+  var omitir_ondas=presion>0 and d2>(45.*45. if presion==2 else 68.*68.)
+  if omitir_ondas and not a.flight and a.imm<=0 and a.burn<=0 and a.lento<=0 and not (a.tipo==2 and a.esc>0 and t-a.ult<2.6) and m.fin<0:continue
   var o=p(a.p,m.altura(a)+.026)
   var col=Color(m.COLORES[a.tipo])
   if a.flight:
@@ -133,7 +140,7 @@ func crear_br(m,piloto=0):
      linea(base+d*i+despl,base+d*(i+1)+despl,.05-i*.005,Color(col,.9-i*.093))
    continue
   var xz=Vector2(a.p.x,-a.p.y)
-  if m.plano(xz,m.agua,401,10.)>m.plano(xz,m.hts,801,5.)+.025:
+  if not omitir_ondas and m.plano(xz,m.agua,401,10.)>m.plano(xz,m.hts,801,5.)+.025:
    for idx in 3:
     var f=fposmod(t*1.12+idx*.333,1.)
     anillo(o,.3+f*.9,.043*(1.-f),Color("ccfbff",.94*(1.-f)),idx*1.77+t*.35,5.37,0.,25)
@@ -163,6 +170,7 @@ func crear_br(m,piloto=0):
   var col=Color(c1,alfa);var luz=Color(c1.lerp(Color.WHITE,.86),alfa)
   var o2=Vector2(e[3],e[4]);var b2=Vector2(e[5],e[6])
   if minf(yo.distance_squared_to(o2),yo.distance_squared_to(b2))>12100.:continue
+  if presion>0 and tipo=="pisada" and yo.distance_squared_to(o2)>26.*26.:continue
   var o=p(o2,m.suelo(o2)+.092);var b=p(b2,m.suelo(b2)+.107)
   var d=(b-o).normalized();var cost=d.cross(UP)
   if tipo in ["impulso","pisada"]:

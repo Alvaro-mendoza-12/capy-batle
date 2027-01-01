@@ -15,6 +15,7 @@ var parcelas={}
 var en_cola=[]
 var sector=Vector2i(5000,5000)
 var calidad=-1
+var presion=0
 var vert=[]
 var color=[]
 var materiales=[]
@@ -144,11 +145,21 @@ func construir(c,id):
   for i in lotes[j].size():
    multi.set_instance_transform(i,lotes[j][i][0]);multi.set_instance_color(i,lotes[j][i][1])
   var nodo=MultiMeshInstance3D.new();nodo.multimesh=multi
+  nodo.set_meta("original",multi.mesh);nodo.set_meta("variante",j)
+  if calidad==0 and presion>0:multi.mesh=compactas[j]
   nodo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   if DisplayServer.get_name()=="headless":nodo.set_meta("fuente",lotes[j]);nodo.set_meta("tipo",j)
   nodo.visibility_range_end=(16. if region and calidad==0 else RADIOS[calidad])+6.5
   nodo.extra_cull_margin=.52;padre.add_child(nodo)
-func actualizar(c,a,completar=false):
+func actualizar(c,a,completar=false,carga=0):
+ if carga!=presion:
+  presion=carga
+  # Sustituir únicamente la malla compartida, sin volver a sembrar la parcela.
+  if calidad==0:
+   for celda in parcelas.values():
+    for nodo in celda.get_children():
+     var normal=nodo.get_meta("original")
+     nodo.multimesh.mesh=compactas[nodo.get_meta("variante")] if carga>0 else normal
  var pos=a.p
  var casilla=Vector2i((pos/ANCHO).floor())
  if casilla!=sector:
@@ -165,6 +176,6 @@ func actualizar(c,a,completar=false):
     var k=sector+Vector2i(i,j)
     if not parcelas.has(k):en_cola.append(k)
   en_cola.sort_custom(func(l,d):return l.distance_squared_to(sector)>d.distance_squared_to(sector))
- var limite=en_cola.size() if completar else (2 if calidad==0 else 1)
+ var limite=en_cola.size() if completar else (2 if calidad==0 and presion==0 else 1)
  for i in mini(limite,en_cola.size()):construir(c,en_cola.pop_back())
  plantas.set_shader_parameter("paso",Vector3(pos.x,c.altura(a),pos.y))

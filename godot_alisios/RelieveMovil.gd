@@ -160,9 +160,14 @@ func registrar(n):
   celdas[k].append(construcciones.back())
   n.mesh=m.get_meta("lejana")
 func actualizar(ojo,calidad,presion=0):
- if calidad_objetos!=calidad or detalle_objetos!=presion or (calidad<2 and ojo.distance_squared_to(referencia)>64.):
+ # El bosque y las casas agrupadas siguen a la cámara también en calidad alta.
+ # Sus mallas completas sólo se intercambian al cambiar de calidad.
+ if calidad_objetos!=calidad or detalle_objetos!=presion or ojo.distance_squared_to(referencia)>64.:
   activar_bosque(ojo,calidad)
   actualizar_barrios(ojo)
+  if calidad==2 and calidad_objetos==2:
+   referencia=ojo;detalle_objetos=presion
+   return
   var completo=calidad==2 or calidad_objetos==2
   referencia=ojo;calidad_objetos=calidad;detalle_objetos=presion
   var pleno=23.-presion*4. if calidad==0 else 60.

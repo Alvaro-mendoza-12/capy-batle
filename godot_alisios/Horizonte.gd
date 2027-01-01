@@ -27,6 +27,7 @@ var precision=.65
 var correr=false
 var mira=false
 var fps=-1
+var p95_ms=-1
 var zum=.0
 var retro=0.
 var puntos=[]
@@ -204,21 +205,38 @@ func cargar(ruta=cfg):
  if f.load(ruta)!=OK:
   if ruta==cfg and movil:calidad=0;limite=30
   return
- for k in ["puntos","escala","opacidad","cam","sonido","precision","calidad","limite","medidor","botin_auto","piel"]:set(k,f.get_value("hud",k,get(k)))
- if puntos.size() not in [14,16]:resetear();return
+ # Aislar los ajustes defectuosos. Un campo inválido no debe borrar los perfiles.
+ for k in ["sonido","medidor","botin_auto"]:
+  var valor=f.get_value("hud",k,get(k))
+  if valor is bool:set(k,valor)
+ for k in ["calidad","limite","piel"]:
+  var opciones=[30,45,60] if k=="limite" else [0,1,2]
+  var valor=f.get_value("hud",k,get(k))
+  if valor is int and valor in opciones:set(k,valor)
+ var limites={"escala":[.7,1.2],"opacidad":[.42,1.],"cam":[.3,2.5],"precision":[.2,1.4]}
+ for k in limites:
+  var valor=f.get_value("hud",k,get(k))
+  if (valor is float or valor is int) and is_finite(valor):
+   set(k,clampf(valor,limites[k][0],limites[k][1]))
  var anteriores_cfg=f.get_value("hud","perfiles",[])
  if anteriores_cfg is Array and anteriores_cfg.size()==3:
-  perfiles=anteriores_cfg;perfil=clampi(int(f.get_value("hud","perfil",0)),0,2)
+  perfiles=anteriores_cfg
+  var activo=f.get_value("hud","perfil",0)
+  perfil=clampi(activo,0,2) if activo is int else 0
   for i in 3:
    var a=perfiles[i]
    extender(a,i)
    if not distribucion_valida(a):perfiles[i]=fabrica(i)
-  aplicar_diseno(perfiles[perfil])
  else:
-  for i in puntos.size():
-   if i!=8:tamanos[i]=clampf(escala,.60,1.80);tintas[i]=clampf(opacidad,.1,1.)
-  if puntos.size()==14:puntos.append_array(centros.slice(14))
-  perfiles[0]=tomar_diseno()
+  var legado=f.get_value("hud","puntos",[])
+  if not legado is Array or legado.size() not in [14,16]:return
+  var propuesta=fabrica(0)
+  for i in legado.size():
+   propuesta[0][i]=legado[i]
+   if i!=8:propuesta[1][i]=escala;propuesta[2][i]=opacidad
+  if not distribucion_valida(propuesta):return
+  perfiles[0]=propuesta;perfil=0
+ aplicar_diseno(perfiles[perfil])
 func instantanea():
  perfiles[perfil]=tomar_diseno()
  return {perfil=perfil,perfiles=perfiles.duplicate(true),elegido=elegido}
@@ -541,7 +559,11 @@ func ajustes():
   btn(263,407,302,49,"Medidor    "+("Activo" if medidor else "Oculto"),"medidor",agua)
   txt(612,437,"Escala del mundo   "+["Adaptativa" if movil else "70 %","85 %","100 %"][calidad],19,agua,0.)
   txt(266,484,["Menos hierba y destellos rivales. Tu habilidad conserva su detalle.","Más vegetación y efectos en los combates cercanos.","Praderas densas y mayor distancia de detalle."][calidad],17,agua,0.)
-  txt(266,510,"El límite es un objetivo. El rendimiento depende del dispositivo.",17,blanco,0.)
+  var resumen="El límite es un objetivo. El rendimiento depende del dispositivo."
+  if medidor:
+   resumen="Midiendo los tiempos de cuadro durante la partida…"
+   if p95_ms>=0:resumen="Última muestra   ·   %d FPS   ·   95 %% de cuadros en %d ms o menos"%[maxi(0,fps),p95_ms]
+  txt(266,510,resumen,17,blanco,0.)
  else:
   txt(264,260,"ACABADO DEL ARMA",18,agua,0.)
   for j in 3:

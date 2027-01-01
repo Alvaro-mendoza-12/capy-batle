@@ -146,6 +146,10 @@ func vuelo():
   return
  if l.mapa_abierto:carta();return
  var margen=Pantalla.margen(self)
+ if hud.medidor:
+  caja(194-margen,84,191,30,"071a2bde",7)
+  var tiempos="   ·   P95 %d ms"%hud.p95_ms if hud.p95_ms>=0 else ""
+  txt(289-margen,105,"%d FPS"%Engine.get_frames_per_second()+tiempos,15,Brisa,.5)
  var espera=l.estado==l.ESPERA
  var globo=not espera and v.fase==v.GLOBO
  var controles=[0,6,8,10,13,14,15] if espera else ([8] if globo else [0,8])
@@ -171,7 +175,15 @@ func vuelo():
   txt(208-margen,43,l.Tripulacion.NOMBRES[l.tripulante],20,Nube,0,true)
   txt(208-margen,65,["Individual","Dúos","Escuadra"][l.modo]+"  ·  "+str(l.s.c.liga.total)+" con bots",14,Brisa)
   btn(1020+margen,92,227,62,"Embarcar ahora","embarcar",Sol,19)
-  btn(1020+margen,166,227,55,"Explorar Ámbar","ambar","",18)
+  # Los perfiles existentes pueden tener un control en la segunda fila.
+  # La franja superior, libre en el editor, permite mover sólo este acceso.
+  var zona=Rect2(1020+margen,166,227,55)
+  for i in controles:
+   var pos=hud.puesto(i)
+   var alcance=hud.radio_de(i)*(1.38 if i==0 else 1.)+6.
+   if pos.distance_squared_to(pos.clamp(zona.position,zona.end))<alcance*alcance:
+    zona.position=Vector2(778+margen,95);break
+  btn(zona.position.x,zona.position.y,227,55,"Explorar Ámbar","ambar","",18)
   return
  caja(460,19,360,70,"071a2bdf")
  txt(640,48,["GLOBO AEROSTÁTICO","CAÍDA LIBRE","PARACAÍDAS","TIERRA"][v.fase],20,Sol,.5,true)

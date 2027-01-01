@@ -70,8 +70,15 @@ func fin_pulso(dedo,cancelado=false):
   else:activar("especial")
  rotular()
 func _notification(what):
- if what==NOTIFICATION_APPLICATION_FOCUS_OUT and dedo_poder!=-999:
-  fin_pulso(dedo_poder,true);manos.clear();stick=Vector2.ZERO
+ if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+  rendimiento.interrumpir()
+  manos.clear();stick=Vector2.ZERO
+  sprint=false;ads=false;orden="";buffer=0.
+  arrastre.limpiar();fiesta.activa=false
+  if is_instance_valid(ui):
+   ui.dedo=-99;ui.accion_ed="";ui.gesto_actual.clear()
+  if dedo_poder!=-999:fin_pulso(dedo_poder,true)
+  if inicial and is_physics_processing():rotular()
 var sonidos={}
 var orden=""
 var buffer=0.
@@ -170,7 +177,7 @@ func imagen():
   DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
   Engine.max_fps=ui.limite
  var vp=get_viewport()
- rendimiento.reset()
+ rendimiento.reset();ui.p95_ms=-1
  if ui.movil:
   Engine.physics_ticks_per_second=30
   Engine.max_physics_steps_per_frame=4
@@ -179,13 +186,16 @@ func imagen():
  pradera.configurar(ui.calidad)
  nivel.sol.shadow_enabled=ui.calidad>0
  nivel.sol.directional_shadow_max_distance=[48.,84.,140.][ui.calidad]
- ojo.far=[295. if ui.movil else 780.,1090.,1350.][ui.calidad]
+ restaurar_distancia()
  for grupo in nivel.find_children("*","MultiMeshInstance3D",true,false):
   grupo.visibility_range_end=[144. if ui.movil else 280.,430.,610.][ui.calidad]
   grupo.visibility_range_end_margin=[16.,24.,32.][ui.calidad]
   if grupo.has_meta("bosque"):
    var original=grupo.get_meta("bosque")
    grupo.multimesh.mesh=original.get_meta("media",original) if ui.calidad==0 else original
+func restaurar_distancia():
+ ojo.far=[295. if ui.movil else 780.,1090.,1350.][ui.calidad]
+ rendimiento.interrumpir();ui.p95_ms=-1
 func acabado(b):
  if not b.has("sk"):return
  var pieza=b.pieza
@@ -294,9 +304,10 @@ func pintar(mesh:ArrayMesh,f):
  mesh.surface_set_material(0,mira_limpia if mesh==trazos.mesh and not toma_nova and not ui.inicio else mat)
 func iluminar():
  var n=0
+ var max_luces=1 if ui.movil and ui.calidad==0 and rendimiento.nivel==2 else ui.calidad+2
  for k in range(c.pulsos.size()-1,-1,-1):
   var e=c.pulsos[k];var edad=(c.tick-e[0]+fx.subpaso)/24.
-  if edad>2.27 or n>ui.calidad+1:break
+  if edad>2.27 or n>=max_luces:break
   var tipo=e[2]
   if tipo not in ["tiro","magia","carga","bloqueo"]:continue
   var disparo=tipo in ["tiro","bloqueo"]
@@ -550,7 +561,9 @@ func copia(i):
  pl.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  var cuerpo=raiz.get_node(ref.n.get_path_to(ref.cuerpo)) if ref.cuerpo else null
  return {cuerpo=cuerpo,completo=ref.completo,n=raiz,sk=sk,br=br,pl=pl,pieza=pieza,apoyo=apoyo,luces=[],pulso=0.,postura=ref.postura.duplicate(false),clip=-1,id=i,prev=Vector3.ZERO,equipo=-1,original=ref.original,vinculo=ref.vinculo}
+var ronda_id=0
 func iniciar(k,portada=false,ensayo=false,urbano=false,fija=-1,n=7,m=1):
+ ronda_id=maxi(ronda_id+1,Time.get_ticks_usec())
  guardiana.reiniciar()
  fiesta.activa=false
  while actores.size()>n:actores.pop_back().n.queue_free()
@@ -620,7 +633,7 @@ func opcion(q):
  else:
   match q:
    "practica":iniciar(jugador,false,true)
-   "medidor":ui.medidor=not ui.medidor
+   "medidor":ui.medidor=not ui.medidor;ui.p95_ms=-1
    "botin_auto":ui.botin_auto=not ui.botin_auto
    "venda":ui.bolsa=false;activar("venda")
    "campo":activar("campo")
@@ -672,6 +685,7 @@ func opcion(q):
    "siguiente":vuelta()
  if not pruebas_ui and (q in ["cerrar","listo","inicio","audio","reset"] or ui.ajuste):ui.guardar()
  if modal():
+  rendimiento.interrumpir()
   fin_pulso(dedo_poder,true);manos.clear();stick=Vector2.ZERO
  rotular()
 func modal():return ui.armeria or ui.ajuste or ui.inicio or ui.bolsa or ui.mapa or ui.editar
@@ -810,6 +824,11 @@ func _input(e):
  if e is InputEventScreenTouch:
   if e.canceled and e.index==dedo_poder:fin_pulso(e.index,true);manos.erase(e.index);return
   if e.canceled and ui.bolsa:arrastre.limpiar();rotular();return
+  if e.canceled:
+   if manos.get(e.index,-2)==0:stick=Vector2.ZERO
+   manos.erase(e.index)
+   if ui.editar and ui.dedo==e.index:ui.terminar_edicion(e.index)
+   return
   tocar(e.index,e.position,e.pressed)
  if e is InputEventScreenDrag:arrastrar(e.index,e.position,e.relative)
  if e is InputEventMouseButton and e.device!=-1:
@@ -1114,10 +1133,17 @@ func mostrar(dt):
   # distantes, sin saltar un cambio de arma, animación o perspectiva.
   if ahorrar and not reaparece and distancia2>umbral_pose*umbral_pose and h.vivo and not h.caido and h.acto=="" and b.clip==h.clip and b.equipo==h.arma and h.clip in [0,1,2,8,9,16,25,61,62]:
    var salto=(3 if distancia2>75.*75. else 2)+rendimiento.nivel
-   if ojo.is_position_behind(pos):salto=6
+   # La cámara conserva cada posición. Sólo se omite el esqueleto de marcha
+   # que está por completo detrás del observador y no proyecta sombras.
+   if ojo.is_position_behind(pos) and (pos-ojo.global_position).dot(ojo.global_basis.z)>4.:
+    b.fuera_de_vista=true
+    if b.br.active:b.br.active=false
+    continue
+   if b.get("fuera_de_vista",false):salto=1
    if (turno_pose+h.id)%salto!=0:
     if b.br.active:b.br.active=false
     continue
+  b.fuera_de_vista=false
   poses_actualizadas+=1
   if not b.br.active:b.br.active=true
   b.br.alimentar(Vector3(vel.x,(pos.y-pos_anterior[h.id].y)/DT,vel.y).limit_length(11.).rotated(Vector3.UP,-b.n.rotation.y),1.25,dt)
@@ -1153,7 +1179,7 @@ func mostrar(dt):
     b.sk.set_bone_pose_scale(b.sk.find_bone(hueso),Vector3.ONE*.0003)
  var a=c.jugadores[piloto];var body=actores[piloto].n
  sombras.colocar(c,contactos)
- pradera.actualizar(c,a)
+ pradera.actualizar(c,a,false,rendimiento.nivel if ahorrar else 0)
  if c.fin>=0. or ui.inicio:
   ang=body.rotation.y+PI+.38*sin(c.reloj*1.5);alto=.13
  elif es:ang=lerp_angle(ang,body.rotation.y,1.-exp(-dt*4.3))
@@ -1245,6 +1271,7 @@ func mostrar(dt):
    fx.ancla_en_vivo.append(sk.to_global(m0*Vector3(.0295*g,-.002,.063)))
  fx.vista=ojo.global_basis.z
  fx.nivel=ui.calidad
+ fx.presion=rendimiento.nivel if ahorrar else 0
  fx.subpaso=clampf(acum/DT,0.,.999)
  if Fin.celebrando(self):
   fx.v.clear();fx.c.clear();var q=Fin.ESCENARIO;fx.victoria(Vector3(q.x,c.suelo(q),q.y),c.liga.tam,Fin.tiempo(self))
@@ -1252,7 +1279,7 @@ func mostrar(dt):
  guardiana.dibujar(self,dt)
  pintar(trazos.mesh,fx);iluminar();destello_nova(a)
  reloj_hud+=dt
- if not ahorrar or turno_pose==1 or reloj_hud>=.06 or a.acto!="" or en_mira>=0:
+ if not ahorrar or turno_pose==1 or reloj_hud>=.06 or a.acto!="" or en_mira>=0 or ui.espectador!=es or ui.piloto!=piloto or not a.vivo or a.caido:
   rotular();reloj_hud=0.
 func _physics_process(dt):
  if not inicial or modal():return

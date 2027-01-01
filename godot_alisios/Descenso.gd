@@ -61,6 +61,7 @@ func avanzar(c,dt,d):
  reloj+=dt
  if fase==GLOBO:
   tiempo=minf(tiempo+dt,DURACION)
+  if DURACION-tiempo<.000001:tiempo=DURACION
   p=origen+trayectoria*(2520.*tiempo/DURACION)
   if tiempo>=DURACION:saltar()
  elif fase<SUELO:

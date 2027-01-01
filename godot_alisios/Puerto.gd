@@ -39,8 +39,8 @@ var marca_vuelo=Vector2.INF
 var aviso_marca=0.
 var destino=""
 var sesion=""
-var evento_guardado=false
-var anterior_fin=-1.
+var ronda_guardada=-1
+var marca_reloj=0
 var cartel=""
 var hasta=0.
 var entorno
@@ -87,8 +87,11 @@ func _ready():
   else:iniciar()
  else:regresar()
  if OS.has_feature("android") and Engine.has_singleton("AndroidRuntime"):
-  RenderingServer.frame_post_draw.connect(revelar_partida,CONNECT_ONE_SHOT)
+  # Mantener la ilustración mientras se presenta el primer cuadro completo.
+  await RenderingServer.frame_post_draw
+  if is_inside_tree():RenderingServer.frame_post_draw.connect(revelar_partida,CONNECT_ONE_SHOT)
 func revelar_partida():
+ marca_reloj=Time.get_ticks_usec()
  var actividad=Engine.get_singleton("AndroidRuntime").getActivity()
  if actividad!=null:actividad.capyReady()
 func sincronizar():
@@ -177,7 +180,7 @@ func iniciar():
  guardar();manos();mapa_abierto=false;marca_vuelo=Vector2.INF;aviso_marca=0.
  s.jugador=tripulante
  s.iniciar(tripulante,false,false,false,-1,[50,60,60][modo],[1,2,4][modo])
- evento_guardado=false;anterior_fin=-1.
+ marca_reloj=0
  desconectar();base.hide();luz.hide();peana.hide()
  var b=s.actores[tripulante];b.n.show();b.pieza.hide();b.pl.stop();animacion=""
  if desde_cubierta:
@@ -208,14 +211,16 @@ func explorar_ambar():
  a.hp=100.;a.esc=0.;a.enCasa=false;a.flight=false
  s.pos_anterior[tripulante]=Vector3(a.p.x,s.c.altura(a),a.p.y)
  s.inicializar_cam();s.alto=.096;s.ojo.fov=53.
- s.imagen();entorno.fog_density=niebla
+ s.restaurar_distancia();entorno.fog_density=niebla
  entrar_ronda();s.mostrar(.016)
  s.c.cartel(a,"Bosque de Ámbar   ·   Práctica libre",2.6)
 func embarcar():
  dejar_puerto()
+ marca_reloj=Time.get_ticks_usec()
+ s.rendimiento.interrumpir();s.ui.p95_ms=-1
  estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
  s.ojo.far=4700.;entorno.fog_density=.00047
- actualizar_vuelo(.001)
+ actualizar_vuelo(0.)
 func desafio():
  if not armas:tripulante=candidato
  guardar();s.jugador=tripulante
@@ -226,13 +231,18 @@ func desafio():
  s.pos_anterior[tripulante]=Vector3(a.p.x,s.c.altura(a),a.p.y)
  s.c.elegir_practica(a,0);s.equipar(tripulante,a.arma)
  s.c.ave.probar(s.c,a);s.inicializar_cam();s.alto=-.18
- evento_guardado=false
  entrar_ronda();s.mostrar(.016)
 func actualizar_vuelo(dt):
  var v=viaje
  var pad=mando+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  pad+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
- v.avanzar(s.c,dt,pad)
+ # Un cuadro lento no debe saltarse las comprobaciones de aterrizaje.
+ if v.fase==v.GLOBO:v.avanzar(s.c,dt,pad)
+ else:
+  var pasos=clampi(ceili(dt/.04),1,10)
+  for i in pasos:
+   v.avanzar(s.c,minf(dt/float(pasos),.04),pad)
+   if v.fase==v.SUELO:break
  if v.fase==v.SUELO:
   aterrizar();return
  var a=Vector3(v.p.x,v.z,v.p.y)
@@ -278,7 +288,7 @@ func aterrizar():
   s.pos_anterior[j]=Vector3(q.x,c.suelo(q),q.y)
  s.actores[tripulante].n.rotation=Vector3(0,ang,0)
  s.inicializar_cam();s.ang=ang;s.alto=.14;s.acum=0.
- s.ojo.fov=53.;s.imagen();entorno.fog_density=niebla
+ s.ojo.fov=53.;s.restaurar_distancia();entorno.fog_density=niebla
  entrar_ronda()
  s.mostrar(.016)
 func entrar_ronda():
@@ -287,33 +297,57 @@ func entrar_ronda():
  s.pared.show();s.trazos.show();s.pradera.visible=true
  s.ui.show();s.set_process_input(true);s.set_physics_process(true)
 func resultado():
- if evento_guardado or destino=="" or sesion=="" or s.c.manual<0 or s.c.practica or s.c.fin<0.:return
- var c=s.c;var h=c.jugadores[c.manual]
+ if destino=="" or sesion=="" or ronda_guardada==s.ronda_id:return
+ var c=s.c
+ if c.manual<0 or c.practica:return
+ var h=c.jugadores[c.manual]
+ var victoria=h.id in c.liga.ganadores
+ var cierre=c.fin
  var puesto=1
- if h.id not in c.liga.ganadores:
-  puesto=2
-  for b in c.jugadores:
-   if not b.vivo and b.muerte>h.muerte and b.id not in c.liga.ganadores:puesto+=1
- var data={"id":sesion,"total":c.liga.total,"puesto":puesto,"segundos":int(c.fin),"bajas":h.bajas,"ronda":Time.get_ticks_usec()}
+ if not victoria:
+  # Un derribo es reversible. El resultado queda firme al perder el último aliado.
+  if h.vivo:return
+  cierre=h.muerte
+  for id in c.liga.miembros[h.grupo]:
+   var aliado=c.jugadores[id]
+   if aliado.vivo:return
+   cierre=maxf(cierre,aliado.muerte)
+  # La escala que consume Unity usa participantes, también en dúos y escuadras.
+  for rival in c.jugadores:
+   if rival.grupo!=h.grupo and (rival.vivo or rival.muerte>cierre):puesto+=1
+  puesto=clampi(puesto,2,c.liga.total)
+ if cierre<0.:return
+ var data={"id":sesion,"total":c.liga.total,"puesto":puesto,"segundos":int(cierre),"bajas":h.bajas,"ronda":s.ronda_id}
  var f=FileAccess.open(destino,FileAccess.READ_WRITE if FileAccess.file_exists(destino) else FileAccess.WRITE)
- if f!=null:
-  f.seek_end();f.store_line(JSON.stringify(data));f.close();evento_guardado=true
+ if f==null:return
+ f.seek_end()
+ var escrito=f.store_line(JSON.stringify(data))
+ f.flush()
+ if escrito and f.get_error()==OK:ronda_guardada=s.ronda_id
+ f.close()
+func tiempo_activo(delta):
+ # El motor puede recortar delta cuando se acumulan pasos de física en Android.
+ # Las simulaciones sin bucle automático inyectan los intervalos de sus pruebas.
+ if not is_processing():return maxf(0.,delta)
+ var ahora=Time.get_ticks_usec()
+ var lapso=(ahora-marca_reloj)*.000001 if marca_reloj>0 else 0.
+ marca_reloj=ahora
+ return maxf(0.,lapso)
 func _process(delta):
- var dt=minf(.08,delta)
- tiempo+=dt
  if estado==RONDA:
-  if s.c.fin>=0.:
-   if anterior_fin!=s.c.fin:anterior_fin=s.c.fin;evento_guardado=false
-   resultado()
-  elif evento_guardado:evento_guardado=false
+  if s.c.manual>=0 and (s.c.fin>=0. or not s.c.jugadores[s.c.manual].vivo):resultado()
   return
+ if pausa:return
+ var transcurrido=tiempo_activo(delta)
+ var dt=minf(.08,transcurrido)
+ tiempo+=dt
  if estado==PUERTO:actualizar_sala(dt)
- elif not pausa:
+ else:
   s.rendimiento.ajustar(get_viewport(),s.ui)
   if estado==ESPERA:
-   isla_espera.mover(self,dt)
+   isla_espera.mover(self,dt,transcurrido)
    if isla_espera.restante<=0.:embarcar()
-  else:actualizar_vuelo(dt)
+  else:actualizar_vuelo(transcurrido)
  ui.queue_redraw()
 func comando(k):
  match k:
@@ -340,7 +374,11 @@ func comando(k):
   "ambar":explorar_ambar()
   "embarcar":
    if estado==ESPERA:embarcar()
-  "pausa":pausa=not pausa;mapa_abierto=false;manos()
+  "pausa":
+   pausa=not pausa;mapa_abierto=false;manos()
+   marca_reloj=0 if pausa else Time.get_ticks_usec()
+   s.rendimiento.interrumpir()
+   ui.queue_redraw()
   "salir":regresar()
   "zoom":
    if estado==VUELO:viaje.zoom=1.72 if viaje.zoom<1.4 else 1.
@@ -390,7 +428,15 @@ func atras():
  else:comando("volver")
 func _notification(n):
  if n==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui):atras()
- if n==NOTIFICATION_APPLICATION_FOCUS_OUT and estado in [ESPERA,VUELO]:pausa=true;manos()
+ if n in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+  manos();marca_reloj=0
+  if is_instance_valid(s):s.rendimiento.interrumpir()
+  if estado in [ESPERA,VUELO]:
+   pausa=true;mapa_abierto=false
+   if estado==ESPERA and is_instance_valid(isla_espera):
+    isla_espera.carrera=false;isla_espera.velocidad=Vector2.ZERO
+   if is_instance_valid(ui):ui.queue_redraw()
+ if n in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:marca_reloj=0
 func _input(e):
  if estado==RONDA:return
  e=ui.make_input_local(e)

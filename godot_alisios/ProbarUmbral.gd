@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():call_deferred("prueba")
 func tocar(s,id,p,b,c=false):
- var e=InputEventScreenTouch.new();e.index=id;e.position=p;e.pressed=b;e.canceled=c;s._input(e)
+ var e=InputEventScreenTouch.new();e.index=id;e.position=s.ui.get_global_transform()*p;e.pressed=b;e.canceled=c;s._input(e)
 func prueba():
  var s=load("res://Royale.tscn").instantiate()
  root.add_child(s);s.set_physics_process(false);await process_frame

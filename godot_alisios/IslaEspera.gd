@@ -2,6 +2,7 @@ extends Node3D
 # El calentamiento usa la misma plaza, relieve y colisiones de Puerto Brisa.
 # Las posiciones de los participantes de la ronda se mantienen intactas.
 const DURACION=15.
+var turno_extras=0
 var postura=0
 var carrera=false
 var gesto=0.
@@ -72,9 +73,11 @@ func paso(c,p,delta):
    if q.distance_squared_to(SALIDA)>34.*34. or c.bloqueado(q,.39):continue
    if absf(c.suelo(q)-c.suelo(p))<.49:p=q
  return p
-func mover(l,dt):
+func mover(l,dt,lapso=-1.):
  var s=l.s;var c=s.c
- reloj+=dt;restante=maxf(0.,restante-dt)
+ reloj+=dt
+ restante-=dt if lapso<0. else lapso
+ if restante<.000001:restante=0.
  var pad=l.mando+Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  pad+=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
  var f=Vector2(sin(yaw),cos(yaw))
@@ -99,6 +102,7 @@ func mover(l,dt):
  elif gesto>0.:clip="Gesto"
  l.posar(l.tripulante,clip,dt)
  var sombras=[b.n.position]
+ turno_extras+=1
  for i in extras.size():
   var otro=extras[i]
   var andar=curso[i]
@@ -111,10 +115,19 @@ func mover(l,dt):
   else:andar=posicion-p
   otro.n.position=colocar(c,avance[i])
   otro.n.rotation.y=lerp_angle(otro.n.rotation.y,atan2(andar.x,andar.y),1. if dt==0. else 1.-exp(-dt*9.))
+  # Mantener posiciones, sombras y fases. Alternar los figurantes lejanos
+  # en el perfil móvil cuando el control de carga lo necesite.
+  sombras.append(otro.n.position)
+  if s.ui.movil and s.ui.calidad==0 and s.rendimiento.nivel>0 and dt>0.:
+   var d2=posicion.distance_squared_to(avance[i])
+   var frecuencia=3 if s.rendimiento.nivel==2 and d2>49. else 2
+   if d2>16. and (turno_extras+i)%frecuencia!=0:
+    otro.br.active=false
+    continue
+  otro.br.active=true
   otro.pl.seek(fposmod(reloj+.23*i,otro.pl.current_animation_length),true)
   otro.br.alimentar(Vector3.ZERO,.82,dt)
   for h in ["Equipo.I","Equipo.D"]:otro.sk.set_bone_pose_scale(otro.sk.find_bone(h),Vector3.ONE*.0003)
-  sombras.append(otro.n.position)
  l.avion.position=Vector3(391.+.4*reloj,56.+sin(reloj*1.3)*.46,1031.-.35*reloj)
  l.avion.rotation.y=.18*reloj
  mirar_abajo=lerpf(mirar_abajo,[0.,.22,.61][postura],1.-exp(-dt*13.))
@@ -128,7 +141,7 @@ func mover(l,dt):
  s.ojo.position=centro+direccion*brazo
  s.ojo.look_at(centro);s.ojo.fov=54.
  s.nivel.detalle_movil.actualizar(s.ojo.position,s.ui.calidad,s.rendimiento.nivel)
- s.pradera.actualizar(c,{p=posicion,air=0.,enCasa=false,flight=false})
+ s.pradera.actualizar(c,{p=posicion,air=0.,enCasa=false,flight=false},false,s.rendimiento.nivel)
  s.sombras.colocar(c,sombras)
 
 # Los aparejos se sujetan a los faroles existentes y se retiran al embarcar.
