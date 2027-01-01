@@ -3,7 +3,10 @@
     "starting_mana": 30,
     "summon_base_cost": 10,
     "summon_step_cost": 10,
-    "formula_summon_cost": "10 + (10 * summons_in_match)",
+    "summon_extra_step": 5,
+    "summon_extra_after": 3,
+    "max_match_mana": 180,
+    "formula_summon_cost": "min(180, 10 + 10 * summons_in_match + 5 * max(0, summons_in_match - 3))",
     "base_crystal_lives": 10,
     "boss_every_n_waves": 10,
     "boss_lives_damage": 3,
@@ -12,7 +15,7 @@
   "summon_level_odds": [
     {
       "summon_level": 1,
-      "upgrade_cost_mana": 40,
+      "upgrade_cost_mana": 45,
       "rank_weights": {
         "1": 1.0,
         "2": 0.0,
@@ -21,7 +24,7 @@
     },
     {
       "summon_level": 2,
-      "upgrade_cost_mana": 80,
+      "upgrade_cost_mana": 90,
       "rank_weights": {
         "1": 0.75,
         "2": 0.25,
@@ -30,7 +33,7 @@
     },
     {
       "summon_level": 3,
-      "upgrade_cost_mana": 140,
+      "upgrade_cost_mana": 150,
       "rank_weights": {
         "1": 0.5,
         "2": 0.4,
@@ -39,7 +42,7 @@
     },
     {
       "summon_level": 4,
-      "upgrade_cost_mana": 220,
+      "upgrade_cost_mana": 0,
       "rank_weights": {
         "1": 0.3,
         "2": 0.45,

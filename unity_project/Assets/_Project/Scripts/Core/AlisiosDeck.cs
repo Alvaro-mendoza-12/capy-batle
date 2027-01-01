@@ -110,8 +110,8 @@ namespace CapyMergeDefense.Core
                 _lens.transform.localRotation=Quaternion.Euler(0,180,0);
                 int size=Application.isMobilePlatform ? 576 : 800;
                 _target=new RenderTexture(size,size,24,RenderTextureFormat.ARGB32);
-                _target.Create();_lens.targetTexture=_target;
-                var display=GetComponent<RawImage>();display.texture=_target;
+                RestorePortrait();
+                var display=GetComponent<RawImage>();
                 display.uvRect=new Rect(0,0,1,1);display.raycastTarget=true;
             }
             if(_body!=null) { _body.gameObject.SetActive(false);Destroy(_body.gameObject);Destroy(_mesh); }
@@ -211,13 +211,43 @@ namespace CapyMergeDefense.Core
         private static Pose Mix(Pose a,Pose b,float t) => new Pose {
             P=Vector3.LerpUnclamped(a.P,b.P,t), Q=Quaternion.LerpUnclamped(a.Q,b.Q,t),
             S=Vector3.LerpUnclamped(a.S,b.S,t) };
+        // Android can discard the render texture without disabling the component.
+        // Clear a fresh target to transparent before the UI can sample it.
+        private void RestorePortrait()
+        {
+            if (!isActiveAndEnabled || _lens==null || _target==null) return;
+            var image=GetComponent<RawImage>();
+            if (!_target.IsCreated())
+            {
+                image.enabled=false;
+                image.texture=null;
+                _lens.enabled=false;
+                if (!_target.Create()) return;
+                var previous=RenderTexture.active;
+                try
+                {
+                    RenderTexture.active=_target;
+                    GL.Clear(true,true,Color.clear);
+                }
+                finally { RenderTexture.active=previous; }
+            }
+            _lens.targetTexture=_target;
+            _lens.enabled=true;
+            image.texture=_target;
+            image.enabled=true;
+        }
         private void OnEnable()
         {
-            if (_target!=null && !_target.IsCreated()) _target.Create();
-            if (_lens!=null) _lens.targetTexture=_target;
+            RestorePortrait();
             if (_studio!=null) _studio.SetActive(true);
-            if (_target!=null) GetComponent<RawImage>().texture=_target;
-            GetComponent<RawImage>().enabled=true;
+        }
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused) RestorePortrait();
+        }
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused) RestorePortrait();
         }
         private void OnDisable()
         {

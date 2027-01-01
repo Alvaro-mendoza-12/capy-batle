@@ -49,7 +49,7 @@ public final class CapyAlisiosActivity extends GodotActivity {
     private static volatile Search current; // Per-process. Unity alone owns this reference.
     private static final long SEARCH_WINDOW_MS = 3000L;
     private FrameLayout overlay;
-    private boolean leaving, revealed;
+    private boolean leaving, revealed, checking, pendingReveal, readyToCheck;
 
     private static int dp(Activity a, int value) {
         return Math.round(a.getResources().getDisplayMetrics().density * value);
@@ -448,7 +448,10 @@ public final class CapyAlisiosActivity extends GodotActivity {
     }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) immersive();
+        if (focus) {
+            immersive();
+            if (readyToCheck && overlay!=null && !revealed) UI.post(()->checkPresentation(20));
+        }
     }
 
     @Override public void onCreate(Bundle state) {
@@ -473,12 +476,19 @@ public final class CapyAlisiosActivity extends GodotActivity {
     }
 
     @Keep public void capyReady() {
+        // A draw callback can precede presentation on a separate SurfaceView.
+        runOnUiThread(()->{readyToCheck=true;checkPresentation(20);});
+    }
+    private void revealIsland() {
         runOnUiThread(()->{
-            if (overlay==null || leaving || revealed) return;
+            if (overlay==null || leaving || revealed || pendingReveal || isDestroyed()) return;
+            pendingReveal=true;
             // Wait for presentation, not just initialization of the renderer.
             final FrameLayout deck=overlay;
             deck.postOnAnimation(()->deck.postOnAnimation(()->{
-                if (leaving || revealed || deck!=overlay) return;
+                pendingReveal=false;
+                if (leaving || revealed || deck!=overlay || isDestroyed()) return;
+                if (!hasWindowFocus()) return;
                 revealed=true;immersive();
                 deck.setClickable(false);
                 overlay.animate().alpha(0f).setDuration(220).withEndAction(()->{
@@ -491,10 +501,20 @@ public final class CapyAlisiosActivity extends GodotActivity {
         super.onGodotMainLoopStarted();
         // Backup for runtimes where AndroidRuntime cannot report frame_post_draw.
         // An elapsed timeout alone is never permission to reveal a blank surface.
-        UI.postDelayed(()->checkPresentation(12),4000L);
+        UI.postDelayed(()->{readyToCheck=true;checkPresentation(20);},4000L);
     }
+    private final Runnable retryPresentation=()->checkPresentation(1);
     private void checkPresentation(int attempts) {
-        if (attempts<=0 || leaving || revealed || overlay==null || isDestroyed()) return;
+        if (checking || pendingReveal || leaving || revealed ||
+                overlay==null || isDestroyed() || !hasWindowFocus()) return;
+        // A very slow renderer can present after the initial burst of checks.
+        // Keep the cancel button live and retry at a low frequency until then.
+        if (attempts<=0) {
+            UI.removeCallbacks(retryPresentation);
+            UI.postDelayed(retryPresentation,1000L);
+            return;
+        }
+        UI.removeCallbacks(retryPresentation);
         SurfaceView game=surface(getWindow().getDecorView());
         Runnable again=()->checkPresentation(attempts-1);
         if (game==null || !game.getHolder().getSurface().isValid()) {
@@ -502,7 +522,9 @@ public final class CapyAlisiosActivity extends GodotActivity {
         }
         Bitmap sample=Bitmap.createBitmap(12,8,Bitmap.Config.ARGB_8888);
         try {
+            checking=true;
             PixelCopy.request(game,sample,status->{
+                checking=false;
                 int different=0;
                 if (status==PixelCopy.SUCCESS) {
                     int first=sample.getPixel(0,0);
@@ -514,10 +536,13 @@ public final class CapyAlisiosActivity extends GodotActivity {
                     }
                 }
                 sample.recycle();
-                if (different>20) capyReady();
-                else UI.postDelayed(again,500L);
+                if (different>20 && game.isShown() && game.getHolder().getSurface().isValid())
+                    revealIsland();
+                else UI.postDelayed(again,150L);
             },UI);
-        } catch (IllegalArgumentException ex) {sample.recycle();UI.postDelayed(again,500L);}
+        } catch (IllegalArgumentException ex) {
+            checking=false;sample.recycle();UI.postDelayed(again,500L);
+        }
     }
 
     private void leave() {

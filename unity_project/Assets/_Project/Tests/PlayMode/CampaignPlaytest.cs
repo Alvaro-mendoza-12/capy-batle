@@ -2159,6 +2159,27 @@ namespace CapyMergeDefense.Tests.PlayMode
         }
 
         [Test]
+        public void FullManaAlwaysPaysForTheNextSummonEvenAfterThirteenUnits()
+        {
+            _economy.ResetMatchEconomy();
+            for (int bought = 0; bought < 40; ++bought)
+            {
+                float cost = _economy.GetNextSummonManaCost();
+                float expected = Mathf.Min(180, 10 + 10 * bought + 5 * Mathf.Max(0, bought - 3));
+                Assert.AreEqual(expected, cost);
+                _economy.currentMana = cost - 1;
+                Assert.IsFalse(_economy.TrySpendManaForSummon());
+                Assert.AreEqual(bought, _economy.summonsInMatch);
+                _economy.AddMana(180);
+                Assert.IsTrue(_economy.TrySpendManaForSummon());
+                Assert.AreEqual(180f - cost, _economy.currentMana);
+                Assert.AreEqual(bought + 1, _economy.summonsInMatch);
+            }
+            _economy.ResetMatchEconomy();
+            Assert.AreEqual(10f, _economy.GetNextSummonManaCost());
+        }
+
+        [Test]
         public void Cycle13_ZeroAutoDeployedUnits_PortalWalkInProtection_ManaCap_AndEarlyWaveCall()
         {
             StartCampaign();
