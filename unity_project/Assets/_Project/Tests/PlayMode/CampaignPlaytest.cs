@@ -2425,6 +2425,53 @@ namespace CapyMergeDefense.Tests.PlayMode
             }
         }
 
+        // Fixture emitted by tools/alisios/lab55/resultados.gd from the Android pack.
+        [Test]
+        public void AlisiosImportsActualIslandRowsOnceAndLimitsDailyAwards()
+        {
+            const string session = "qa-lab55";
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, _storageKey + ".jsonl");
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance;
+            var type = typeof(PortraitMatch);
+            var import = type.GetMethod("ImportIslandResults", flags);
+            Assert.NotNull(import);
+            type.GetField("_alisiosId", flags).SetValue(_game, session);
+            type.GetField("_alisiosLog", flags).SetValue(_game, path);
+            var rows = new List<string>
+            {
+                "{\"bajas\":0,\"id\":\"qa-lab55\",\"puesto\":50,\"ronda\":4300000000,\"segundos\":24,\"total\":50}",
+                "{\"bajas\":6,\"id\":\"qa-lab55\",\"puesto\":1,\"ronda\":4300000001,\"segundos\":25,\"total\":50}",
+                "{\"bajas\":0,\"id\":\"qa-lab55\",\"puesto\":59,\"ronda\":4300000002,\"segundos\":26,\"total\":60}",
+                "{\"bajas\":0,\"id\":\"qa-lab55\",\"puesto\":59,\"ronda\":4300000003,\"segundos\":27,\"total\":60}",
+                "{\"bajas\":0,\"id\":\"qa-lab55\",\"puesto\":59,\"ronda\":4300000004,\"segundos\":28,\"total\":60}",
+                "{\"bajas\":0,\"id\":\"qa-lab55\",\"puesto\":59,\"ronda\":4300000005,\"segundos\":29,\"total\":60}"
+            };
+            rows.Insert(1, rows[1].Replace(session, "previous-session"));
+            rows.Insert(3, rows[2]);
+            rows.Add(new string('x', 513));
+            var before = _save.LoadLocal();
+            try
+            {
+                System.IO.File.WriteAllLines(path, rows);
+                import.Invoke(_game, null);
+                Assert.IsFalse(System.IO.File.Exists(path));
+                import.Invoke(_game, null);
+                var after = _save.LoadLocal();
+                Assert.AreEqual(before.journey.cupGames + 6, after.journey.cupGames);
+                Assert.AreEqual(before.journey.cupWins + 1, after.journey.cupWins);
+                Assert.AreEqual(1, after.journey.cupRecord);
+                // The 24-second loss earns nothing. The win and three losses count.
+                Assert.AreEqual(4, after.journey.cupRewards);
+                Assert.AreEqual(before.gold + 150, after.gold);
+                Assert.AreEqual(before.journey.experience + 35, after.journey.experience);
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
+
         [Test]
         public void OnlyCurrentAndConsistentAlisiosResultsAreAccepted()
         {
