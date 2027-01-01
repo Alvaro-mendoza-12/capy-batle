@@ -270,7 +270,10 @@ func crear_br(m,piloto=0):
    if e[1]!=piloto:nivel=0 if minf(yo.distance_squared_to(o2),yo.distance_squared_to(b2))>1600 or v.size()>92000 else mini(nivel,1)
    var dist2=minf(yo.distance_squared_to(o2),yo.distance_squared_to(b2))
    if e[1]!=piloto and (v.size()>68000 or nivel0==0 or (nivel0==1 and (dist2>225. or v.size()>40000)) or dist2>2450.):impacto_breve(m,id,o,b,u,e[8])
-   else:liberar_amplio(id,o,b,u,e[8],m)
+   else:
+    if id==4 and nivel==0:loto_ligero(m,o,b,u,e[8])
+    else:liberar_amplio(id,o,b,u,e[8],m)
+    if id==4 and dist2<625.:brote(m,b,u,e[8])
    nivel=nivel0
   elif tipo=="fractura":romper(o,u,Color(BORDE[id]))
   elif tipo=="respuesta":contra(o,p(a.dir),u,Color(BORDE[id]))
@@ -280,3 +283,88 @@ func crear_br(m,piloto=0):
     var pt=o+radial(TAU*j/9.+t)*.74+UP*(.07+u*1.92)
     joya(pt,.043*alfa,.151*alfa,Color("91ffdc",alfa))
  residuo(m,piloto)
+
+# Reutiliza la malla de efectos del combate. El instante del impacto es el
+# de Pulso.guardar, tanto con toque corto como con poder cargado.
+func brote(m,b,u,pasos):
+ var impacto=GOLPE[4] if pasos>=18 else 0.
+ var t=(u-impacto)*2.25
+ if t<0. or t>1.38 or u>=1.:return
+ var radio=minf(4.4,Pulso.radio(pasos))
+ var luz=1.-smoothstep(.38,.97,t)
+ var fase=1.-pow(1.-clampf(t*2.,0.,1.),3.)
+ var e=ejes(Vector3.FORWARD)
+ if luz>.001:
+  for i in (6 if nivel==0 else 9):
+   var a=i*2.39996
+   var anterior=b
+   for j in range(1,6):
+    var z=j*.2
+    var q=b+radial(a+.27*sin(i+4.2*z))*radio*z*fase
+    q.y=m.suelo(Vector2(q.x,q.z))+.043
+    var w=(1.-.78*z)*(.022+.061*luz)
+    linea(anterior,q,w*2.,Color("6efc76",.32*luz))
+    linea(anterior,q,w,Color("fffba2",luz))
+    anterior=q
+ for i in (19 if nivel==0 else 34):
+  var azar=numero(i+17)
+  var f=(t-.115*numero(i+30))/(.79+.47*azar)
+  if f<=0. or f>=1.:continue
+  var d=radial(i*2.39996)
+  var lado=d.cross(UP)
+  var alto=1.2+2.28*azar
+  var q=b+d*radio*(.095+f*(.48+.33*numero(i+47)))+lado*.21*sin(7.*f+i)
+  var forma=4.*f*(1.-f)
+  q.y=m.suelo(Vector2(q.x,q.z))+.115+alto*forma
+  var k=smoothstep(0.,.09,f)*(1.-smoothstep(.59,1.,f))*(1.-smoothstep(.91,1.,u))
+  var tin=Color("dafa59" if i%3 else "66ed99",k)
+  if i%3==1:
+   fulgor(q,e[0],e[1],.087+.132*absf(sin(f*8.+i)),Color("ffdc60"),k)
+  else:
+   var tallo=(e[0]*cos(5.*f+i)+e[1]*sin(5.*f+i))*.149*k
+   var hoja=tallo.cross(vista.normalized())*.42
+   var centro=q+vista*.028
+   tri(q-tallo,q+hoja,centro,tin)
+   tri(centro,q+hoja,q+tallo,tin)
+   tri(q-tallo,q-hoja,q+tallo,Color("fffca6",k))
+   if i%2==0:
+    var cola=q-d*.24-UP*(.51*(1.-2.*f))
+    linea(q,cola,.016*k,Color("fffca6",.81*k))
+
+# En móvil básico, la flor se abre sobre el lugar real de impacto. El límite
+# del poder conserva el radio físico, incluso al cargar al máximo.
+func loto_ligero(m,o,b,u,pasos):
+ var golpe=GOLPE[4] if pasos>=18 else 0.
+ var t=(u-golpe)/(1.-golpe)
+ var r=Pulso.radio(pasos)
+ var k=1.-smoothstep(.57,1.,t)
+ alcance(m,b,4,r,u,Color("98ed76"),k)
+ var e=ejes(Vector3.FORWARD)
+ if t<0.:
+  var f=u/golpe
+  var q=o.lerp(b,f)+UP*(1.24*(1.-f)+2.6*sin(f*PI))
+  fulgor(q,e[0],e[1],.62,Color("ffea57"),1.)
+  for i in 5:
+   var v=maxf(0.,f-.031*(i+1))
+   var p0=o.lerp(b,v)+UP*(1.24*(1.-v)+2.6*sin(v*PI))
+   linea(p0,q,.038,Color("9aff99",.8-i*.12));q=p0
+  return
+ var dif=minf(1.5,r*.49)
+ var abre=smoothstep(0.,.32,t)
+ var centro=b+UP*.12
+ for j in 12:
+  var dir=radial(j*2.39996+.58*t)
+  var cost=dir.cross(UP)
+  var a=(.46 if j%2 else .83)
+  var punta=centro+(dir*dif*(.34+abre*1.09)+UP*(2.43-1.18*abre))*a*k
+  var medio=centro.lerp(punta,.57)-UP*.17*abre
+  var d=cost*dif*.24*k
+  var base=Color("2fd996",.83*k);var borde=Color("bbf943",.47*k)
+  var flor=Color("fffaab",k)
+  grad(centro,medio-d,medio,base,borde,flor)
+  grad(medio-d,punta,medio,borde,flor,flor)
+  grad(centro,medio,medio+d,base,flor,borde)
+  grad(medio,punta,medio+d,flor,flor,borde)
+  linea(medio+d,punta,.014*k,flor)
+  if j%3==0:fulgor(punta,e[0],e[1],.12+.17*abre,Color("f7f678"),k)
+ fulgor(centro+UP*.72,e[0],e[1],1.16*(1.-abre)+.26,Color("ffe773"),k)

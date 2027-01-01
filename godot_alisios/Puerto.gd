@@ -187,7 +187,7 @@ func iniciar():
   isla_espera.preparar(self)
   isla_espera.mover(self,0.)
  else:embarcar()
-func embarcar():
+func dejar_puerto():
  manos();pausa=false
  if isla_espera!=null:
   for extra in isla_espera.extras:
@@ -196,7 +196,24 @@ func embarcar():
   s.pradera.hide();luz.hide();s.sombras.hide()
   avion.rotation=Vector3.ZERO
   isla_espera.hide();isla_espera.queue_free();isla_espera=null
- mapa_abierto=false;estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
+ mapa_abierto=false
+func explorar_ambar():
+ if estado!=ESPERA or pausa:return
+ dejar_puerto()
+ s.iniciar(tripulante,false,true,false,0)
+ var a=s.c.jugadores[tripulante]
+ a.p=s.nivel.ambar.ENTRADA
+ a.dir=Vector2(-1.,.16).normalized()
+ a.home=a.p;a.ini=a.p;a.out=a.p;a.via=a.p;a.dest=a.p
+ a.hp=100.;a.esc=0.;a.enCasa=false;a.flight=false
+ s.pos_anterior[tripulante]=Vector3(a.p.x,s.c.altura(a),a.p.y)
+ s.inicializar_cam();s.alto=.096;s.ojo.fov=53.
+ s.imagen();entorno.fog_density=niebla
+ entrar_ronda();s.mostrar(.016)
+ s.c.cartel(a,"Bosque de Ámbar   ·   Práctica libre",2.6)
+func embarcar():
+ dejar_puerto()
+ estado=VUELO;viaje=Descenso.new();viaje.empezar(s.c,tripulante)
  s.ojo.far=4700.;entorno.fog_density=.00047
  actualizar_vuelo(.001)
 func desafio():
@@ -320,6 +337,7 @@ func comando(k):
    if estado in [ESPERA,VUELO] and not pausa:
     mapa_abierto=not mapa_abierto;manos()
   "borrar_marca":marca_vuelo=Vector2.INF
+  "ambar":explorar_ambar()
   "embarcar":
    if estado==ESPERA:embarcar()
   "pausa":pausa=not pausa;mapa_abierto=false;manos()

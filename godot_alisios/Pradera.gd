@@ -4,10 +4,12 @@ const ANCHO=8
 const INTERVALO=[2,3,4]
 const MUESTRAS=[44,119,178]
 const RADIOS=[11.,19.,27.]
+var ambar
 var mascara:PackedByteArray
 var casas={}
 var plazas={}
 var mallas=[]
+var compactas=[]
 var plantas=ShaderMaterial.new()
 var parcelas={}
 var en_cola=[]
@@ -18,17 +20,21 @@ var color=[]
 var materiales=[]
 func superficie(a,b,c,x,y,z):
  vert.append_array([a,b,c]);color.append_array([x,y,z])
-func modelo(tipo):
+func modelo(tipo,ligero=false):
  vert=[];color=[]
  var rng=RandomNumberGenerator.new();rng.seed=31+tipo
  var raiz=Color("356042");var medio=Color("76ad44");var punta=Color("cde968")
- for k in (10 if tipo==0 else 7):
+ for k in ((13 if tipo==0 else 5) if ligero else (10 if tipo==0 else 7)):
   var ang=k*2.399+.31*tipo;var e=Vector3(cos(ang),0,sin(ang));var l=e.cross(Vector3.UP)
   var o=e*rng.randf_range(.014,.169)-Vector3.UP*.022
   var h=rng.randf_range(.16,.38)
   var t=o+e*.045+Vector3.UP*h*.54;var fin=o+e*.157+Vector3.UP*h
   var w=l*rng.randf_range(.018,.041)
   var m=medio.lerp(punta,rng.randf()*.37)
+  if ligero:
+   o+=e*.08
+   superficie(o-w,o+w,fin+e*.175,raiz,medio,punta)
+   continue
   superficie(o-w,o+w,t+w*.75,raiz,raiz,m)
   superficie(o-w,t+w*.75,t-w*.75,raiz,m,m)
   superficie(t-w*.75,t+w*.75,fin,m,m,punta)
@@ -40,22 +46,24 @@ func modelo(tipo):
    var o=e*.128;var t=o+Vector3.UP*(.29+.074*i)+e*.059
    var hoja=e.cross(Vector3.UP)*.009
    superficie(o-hoja,o+hoja,t,raiz,raiz,medio)
-   for j in 6:
-    var r=Vector3(cos(j*TAU/6.),.22,sin(j*TAU/6.))
-    var l=r.cross(Vector3.UP)*.024
-    var b=t+r*.047;var centro=Color("ffae2c")
+   for j in (5 if ligero else 6):
+    var r=Vector3(cos(j*TAU/(5. if ligero else 6.)),.22,sin(j*TAU/(5. if ligero else 6.)))
+    var l=r.cross(Vector3.UP)*(.036 if ligero else .024)
+    var b=t+r*(.076 if ligero else .047);var centro=Color("ffae2c")
     superficie(t,b+l,b-l,centro,petalo,petalo)
-    superficie(b-l,b+l,t+r*.065+Vector3.UP*.012,petalo,petalo,petalo)
+    if not ligero:superficie(b-l,b+l,t+r*.065+Vector3.UP*.012,petalo,petalo,petalo)
  var ar=[];ar.resize(Mesh.ARRAY_MAX)
  ar[Mesh.ARRAY_VERTEX]=PackedVector3Array(vert);ar[Mesh.ARRAY_COLOR]=PackedColorArray(color)
  var malla=ArrayMesh.new();malla.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ar)
  malla.surface_set_material(0,plantas)
  return malla
 func preparar(c,nivel):
+ ambar=nivel.ambar
  mascara=FileAccess.get_file_as_bytes("res://Biomas.bin")
  assert(mascara.size()==641601)
  plantas.shader=load("res://Pradera.gdshader")
- for j in 4:mallas.append(modelo(j))
+ for j in 4:
+  mallas.append(modelo(j));compactas.append(modelo(j,true))
  for pueblo in c.mapa.towns:
   var centro=Vector2(pueblo.x,-pueblo.y)
   var celda=Vector2i((centro/ANCHO).floor())
@@ -73,7 +81,9 @@ func preparar(c,nivel):
   var mat=ShaderMaterial.new()
   mat.shader=load("res://Relieve.gdshader") if tipo==0 else load("res://Agua.gdshader")
   mat.set_shader_parameter("veta",nivel.veta)
-  if tipo==0:mat.set_shader_parameter("exposicion",nivel.exposicion)
+  if tipo==0:
+   mat.set_shader_parameter("exposicion",nivel.exposicion)
+   mat.set_shader_parameter("atlas",ambar.atlas)
   for zona in (nivel.relieve if tipo==0 else nivel.lagos):zona.material_override=mat
   materiales.append(mat)
 func configurar(n):
@@ -98,11 +108,20 @@ func construir(c,id):
  var padre=Node3D.new();add_child(padre);parcelas[id]=padre
  var rng=RandomNumberGenerator.new();rng.seed=1749281+(id.x+255)*509+(id.y+255)
  var lotes=[[],[],[],[]];var inicio=Vector2(id)*ANCHO
- for i in MUESTRAS[calidad]:
+ var region=(inicio+Vector2.ONE*4.).distance_squared_to(ambar.CENTRO)<60.*60.
+ var muestras=[220,260,314][calidad] if region else MUESTRAS[calidad]
+ for i in muestras:
   var p=inicio+Vector2(rng.randf(),rng.randf())*ANCHO
   var giro=rng.randf()*TAU;var clase=rng.randf();var al=rng.randf()
   var bi=bioma(p)
-  if bi<1 or bi>3:continue
+  var brisa=region and ambar.peso(p)>clase
+  var luz=1.
+  if brisa:
+   var j=ambar.muestra(p)
+   if ambar.datos[j]>113+int(22.*al):continue
+   luz=ambar.datos[j+1]/255.
+   bi=1
+  elif bi<1 or bi>3 or i>=MUESTRAS[calidad]:continue
   var densidad=sin(p.x*.53+p.y*.35)+cos(p.y*.93-p.x*.21)*.65
   if densidad<-.7 and clase<.72:continue
   if not valido(c,p,id):continue
@@ -110,23 +129,31 @@ func construir(c,id):
   if clase<.128 and densidad>.32:flor=1+posmod(floori(p.y*.12+p.x*.22),3)
   var tin=[Color.WHITE,Color("d2ffad"),Color("76d7b4"),Color("ffda82")][bi].lerp(Color.WHITE,al*.48)
   var esc=.51+.36*al+.26*densidad
+  if brisa:
+   flor=0
+   if al<.146 and densidad>.17:flor=1+posmod(floori(p.y*.4+p.x*.3),3)
+   tin=Color("7ca8ad").lerp(Color("fffcdd"),luz) if flor==0 else Color.WHITE
+   esc=.95+.26*al+.19*densidad
   var sitio=Vector3(p.x,c.suelo(p)-.009,p.y)
   lotes[flor].append([Transform3D(Basis(Vector3.UP,giro).scaled(Vector3.ONE*esc),sitio),tin])
  for j in 4:
   if lotes[j].is_empty():continue
   var multi=MultiMesh.new()
   multi.transform_format=MultiMesh.TRANSFORM_3D;multi.use_colors=true
-  multi.mesh=mallas[j];multi.instance_count=lotes[j].size()
+  multi.mesh=compactas[j] if region and calidad==0 else mallas[j];multi.instance_count=lotes[j].size()
   for i in lotes[j].size():
    multi.set_instance_transform(i,lotes[j][i][0]);multi.set_instance_color(i,lotes[j][i][1])
   var nodo=MultiMeshInstance3D.new();nodo.multimesh=multi
   nodo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   if DisplayServer.get_name()=="headless":nodo.set_meta("fuente",lotes[j]);nodo.set_meta("tipo",j)
+  nodo.visibility_range_end=(16. if region and calidad==0 else RADIOS[calidad])+6.5
   nodo.extra_cull_margin=.52;padre.add_child(nodo)
 func actualizar(c,a,completar=false):
  var pos=a.p
  var casilla=Vector2i((pos/ANCHO).floor())
  if casilla!=sector:
+  var margen=ambar.peso(pos) if calidad==0 else 0.
+  plantas.set_shader_parameter("limite",RADIOS[calidad]+margen*5.)
   sector=casilla;en_cola.clear()
   var r=INTERVALO[calidad]
   for k in parcelas.keys():

@@ -171,6 +171,7 @@ func vuelo():
   txt(208-margen,43,l.Tripulacion.NOMBRES[l.tripulante],20,Nube,0,true)
   txt(208-margen,65,["Individual","Dúos","Escuadra"][l.modo]+"  ·  "+str(l.s.c.liga.total)+" con bots",14,Brisa)
   btn(1020+margen,92,227,62,"Embarcar ahora","embarcar",Sol,19)
+  btn(1020+margen,166,227,55,"Explorar Ámbar","ambar","",18)
   return
  caja(460,19,360,70,"071a2bdf")
  txt(640,48,["GLOBO AEROSTÁTICO","CAÍDA LIBRE","PARACAÍDAS","TIERRA"][v.fase],20,Sol,.5,true)

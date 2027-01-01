@@ -38,6 +38,9 @@ void fragment(){
   float verde=smoothstep(.0,.075,c.g-c.r);
   c=mix(c,c*vec3(.86,1.08,.97)+vec3(.036,.058,.026),verde);
   c*=.74+.38*smoothstep(1.,10.,h);
+  float aire=1.-smoothstep(38.,65.,distance(CAMERA_POSITION_WORLD.xz,vec2(786.,-504.)));
+  float lejos=smoothstep(18.,94.,distance(CAMERA_POSITION_WORLD,sitio));
+  c=mix(c,mix(vec3(.28,.47,.28),vec3(.59,.78,.86),lejos),aire*(.45+.43*lejos));
  }else{
   // Una sola lectura reúne juntas de piedra, veta de madera y tejas.
   // Proyectar en el plano dominante para no estirar las fachadas verticales.

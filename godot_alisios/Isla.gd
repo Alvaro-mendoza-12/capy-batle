@@ -40,6 +40,7 @@ func vec(p: Array) -> Vector3:
 # Partida.gd usa sus propios rayos, mapa de alturas y colisiones.
 # En exploración independiente se mantiene la física de CharacterBody3D.
 var partida=false
+var ambar=preload("res://Ambar.gd").new()
 var detalle_movil=preload("res://RelieveMovil.gd").new()
 var movil=OS.has_feature("android") or "--movil" in OS.get_cmdline_user_args()
 var relieve=[]
@@ -84,6 +85,7 @@ func _ready():
  add_child(terreno)
  var fuentes := {}
  if partida:
+  ambar.iniciar()
   var datos_acabados=FileAccess.get_file_as_bytes("res://Acabados.bin")
   var acabado=Image.create_from_data(256,256,false,Image.FORMAT_RGB8,datos_acabados)
   acabado.generate_mipmaps()
@@ -142,8 +144,11 @@ func _ready():
    var lugar := vec(pt)
    var sc := float(pt[3])
    var zona := Vector2i(floor(lugar.x/140),floor(lugar.z/140))
-   var indice := str(zona)+str(tipo)
-   if not sectores.has(indice):sectores[indice]=[tipo,[],zona]
+   var distancia=Vector2(lugar.x,lugar.z).distance_squared_to(ambar.CENTRO)
+   var especial=partida and int(tipo.substr(5)) not in [6,7] and distancia<(94.*94. if arbol else 54.*54.)
+   var orilla=especial and distancia>32.*32.
+   var indice := str(zona)+str(tipo)+("b" if orilla else ("a" if especial else ""))
+   if not sectores.has(indice):sectores[indice]=[tipo,[],zona,especial,orilla]
    var orient := Basis(Vector3.UP,sc*2)*Basis(Vector3.RIGHT,-PI/2)
    sectores[indice][1].append(Transform3D(orient.scaled(Vector3.ONE*sc),lugar))
    if partida:continue
@@ -160,7 +165,13 @@ func _ready():
   lotes.instance_count=grupo[1].size()
   for i in grupo[1].size():lotes.set_instance_transform(i,grupo[1][i])
   parte.multimesh=lotes
+  if partida and DisplayServer.get_name()=="headless":parte.set_meta("anclajes",grupo[1])
   if partida:parte.material_override=roca if int(grupo[0].substr(5))>=8 else follaje
+  if grupo[3]:
+   var especie=int(grupo[0].substr(5))
+   if especie<8:lotes.mesh=ambar.modelo(especie,grupo[4])
+   parte.material_override=ambar.hojas if especie<8 else ambar.laja
+   parte.extra_cull_margin=.18
   if partida and movil:parte.set_meta("bosque",lotes.mesh)
   parte.visibility_range_end=610
   parte.visibility_range_end_margin=32
