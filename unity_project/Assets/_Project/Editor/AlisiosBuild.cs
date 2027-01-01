@@ -50,7 +50,7 @@ namespace CapyMergeDefense.EditorTools
                 string[] scenes=context.BuildPlayerOptions.scenes;
                 BuildPlaytest.ValidateFullGame(scenes!=null && scenes.Length>0 ? scenes[0] : null);
                 // Respect higher version codes supplied by release automation.
-                const int androidVersionCode = 51;
+                const int androidVersionCode = 52;
                 if (PlayerSettings.Android.bundleVersionCode < androidVersionCode)
                 {
                     PlayerSettings.Android.bundleVersionCode = androidVersionCode;
@@ -67,9 +67,10 @@ namespace CapyMergeDefense.EditorTools
             context.AddAdditionalPathToStreamingAssets(zip,"Alisios.zip");
             if(target==BuildTarget.Android)
             {
-                var still=Path.Combine(folder,"Cubierta.png");
-                File.Copy(Path.Combine(Application.dataPath,"_Project","Resources","Flight","PortWide.png"),still,true);
-                context.AddAdditionalPathToStreamingAssets(still,"Cubierta.png");
+                var art=Path.Combine(Application.dataPath,"_Project","Resources","Flight");
+                context.AddAdditionalPathToStreamingAssets(Path.Combine(art,"Cover.png"),"Embarque.png");
+                context.AddAdditionalPathToStreamingAssets(Path.Combine(art,"BarlowCondensed-ExtraBoldItalic.ttf"),"Embarque.ttf");
+                context.AddAdditionalPathToStreamingAssets(Path.Combine(art,"OFL.txt"),"Barlow-OFL.txt");
             }
             foreach(string file in new[]{"Godot.txt","Godot-terceros.txt"})
                 context.AddAdditionalPathToStreamingAssets(Path.Combine(root,"docs","licencias",file),file);

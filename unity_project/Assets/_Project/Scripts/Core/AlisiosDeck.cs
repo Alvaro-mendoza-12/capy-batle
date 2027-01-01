@@ -216,9 +216,15 @@ namespace CapyMergeDefense.Core
             if (_target!=null && !_target.IsCreated()) _target.Create();
             if (_lens!=null) _lens.targetTexture=_target;
             if (_studio!=null) _studio.SetActive(true);
+            if (_target!=null) GetComponent<RawImage>().texture=_target;
+            GetComponent<RawImage>().enabled=true;
         }
         private void OnDisable()
         {
+            // A RawImage can outlive its render texture when leaving the gallery.
+            // Never submit the released target as an opaque black quad.
+            var image=GetComponent<RawImage>();
+            if (image!=null && image.texture==_target) { image.enabled=false; image.texture=null; }
             if (_studio!=null) _studio.SetActive(false);
             if (_lens!=null) _lens.targetTexture=null;
             if (_target!=null && _target.IsCreated()) _target.Release();
