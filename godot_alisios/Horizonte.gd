@@ -28,6 +28,7 @@ var correr=false
 var mira=false
 var fps=-1
 var p95_ms=-1
+var informe=[]
 var zum=.0
 var retro=0.
 var puntos=[]
@@ -534,6 +535,21 @@ func atlas(x,y,w,grande=false):
   if grande:txt(px,py+25,partidas.NOMBRES[h.id%7],14,blanco)
 func ajustes():
  rect(0,0,1280,720,"050f24c9");placa(219,63,842,592,"091a30fa",18)
+ if not informe.is_empty():
+  txt(263,123,"RENDIMIENTO",30,blanco,0.)
+  btn(839,87,178,47,"Volver","regresar_fps",oro)
+  txt(265,163,"Esta ronda   ·   Solo en este dispositivo   ·   Sin menús ni pausas",17,agua,0.)
+  var x=[275,476,590,697,826,956]
+  var titulos=["Etapa","Seg.","FPS","P95 ms","Pico ms",">100 ms"]
+  for j in titulos.size():txt(x[j],218,titulos[j],18,agua,0. if j==0 else .5)
+  for i in informe.size():
+   var y=233+i*52
+   placa(260,y,754,47,"103551" if i%2==0 else "0c2840",8)
+   for j in x.size():txt(x[j],y+30,informe[i][j],19,oro if j==2 else blanco,0. if j==0 else .5)
+  txt(265,531,"P95 indica cuánto tardó en completarse el 95 % de los cuadros.",17,blanco,0.)
+  txt(265,561,"La última columna cuenta los cuadros que tardaron más de 100 ms.",17,blanco,0.)
+  txt(265,608,"Para medir desde el puerto, deja el medidor activo e inicia otra partida.",17,agua,0.)
+  return
  txt(263,122,"AJUSTES",33,blanco,0.);btn(878,87,139,47,"Guardar","cerrar",oro)
  for i in 3:btn(259+i*255,158,246,51,["Controles","Imagen y FPS","Arsenal"][i],"tab"+str(i),oro if tab==i else agua)
  if tab==0:
@@ -557,7 +573,8 @@ func ajustes():
     var txt0=[["Ligero","Equilibrado","Alto"],["30","45","60"]][i][j]
     btn(505+j*168,y-20,160,50,txt0,("cal" if i==0 else "fps")+str(j),oro if j==[calidad,[30,45,60].find(limite)][i] else blanco)
   btn(263,407,302,49,"Medidor    "+("Activo" if medidor else "Oculto"),"medidor",agua)
-  txt(612,437,"Escala del mundo   "+["Adaptativa" if movil else "70 %","85 %","100 %"][calidad],19,agua,0.)
+  if medidor:btn(610,407,391,49,"Rendimiento por etapa","informe",oro)
+  else:txt(612,437,"Escala del mundo   "+["Adaptativa" if movil else "70 %","85 %","100 %"][calidad],19,agua,0.)
   txt(266,484,["Menos hierba y destellos rivales. Tu habilidad conserva su detalle.","Más vegetación y efectos en los combates cercanos.","Praderas densas y mayor distancia de detalle."][calidad],17,agua,0.)
   var resumen="El límite es un objetivo. El rendimiento depende del dispositivo."
   if medidor:

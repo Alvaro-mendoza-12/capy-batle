@@ -343,7 +343,9 @@ func _process(delta):
  tiempo+=dt
  if estado==PUERTO:actualizar_sala(dt)
  else:
-  s.rendimiento.ajustar(get_viewport(),s.ui)
+  var r=s.rendimiento
+  var etapa=r.PUERTO if estado==ESPERA else (r.GLOBO if viaje.fase==viaje.GLOBO else r.CAIDA)
+  if not mapa_abierto:r.ajustar(get_viewport(),s.ui,etapa)
   if estado==ESPERA:
    isla_espera.mover(self,dt,transcurrido)
    if isla_espera.restante<=0.:embarcar()
@@ -369,7 +371,7 @@ func comando(k):
    if estado==ESPERA:isla_espera.accion(k)
   "mapa":
    if estado in [ESPERA,VUELO] and not pausa:
-    mapa_abierto=not mapa_abierto;manos()
+    mapa_abierto=not mapa_abierto;manos();s.rendimiento.interrumpir()
   "borrar_marca":marca_vuelo=Vector2.INF
   "ambar":explorar_ambar()
   "embarcar":
@@ -379,6 +381,11 @@ func comando(k):
    marca_reloj=0 if pausa else Time.get_ticks_usec()
    s.rendimiento.interrumpir()
    ui.queue_redraw()
+  "medir_fps":
+   if pausa and estado in [ESPERA,VUELO]:
+    s.alternar_medidor()
+    s.ui.guardar()
+    ui.queue_redraw()
   "salir":regresar()
   "zoom":
    if estado==VUELO:viaje.zoom=1.72 if viaje.zoom<1.4 else 1.

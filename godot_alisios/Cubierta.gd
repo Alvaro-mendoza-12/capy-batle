@@ -139,10 +139,11 @@ func vuelo():
  var l=puerto;var v=l.viaje;var hud=l.s.ui
  if l.pausa:
   draw_rect(Rect2(-position/scale,get_viewport_rect().size/scale),Color("041124ad"))
-  caja(414,203,452,307,Tinta,24,"fff3be5d")
+  caja(414,203,452,377,Tinta,24,"fff3be5d")
   txt(640,277,"En pausa",32,Nube,.5,true)
   btn(460,313,360,66,"Continuar","pausa",Sol)
   btn(460,393,360,66,"Volver a cubierta" if l.desde_cubierta else "Volver al puerto","salir")
+  btn(460,473,360,66,"Medidor de FPS   ·   "+("Activo" if hud.medidor else "Oculto"),"medir_fps")
   return
  if l.mapa_abierto:carta();return
  var margen=Pantalla.margen(self)

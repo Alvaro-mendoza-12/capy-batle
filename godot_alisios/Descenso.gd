@@ -46,16 +46,24 @@ func libre(c,q):
  for b in c.jugadores:
   if q.distance_squared_to(b.p)<6.:return false
  return true
-func seguro(c,q):
+# Barrido de pies y torso entre cuadros. El solape cubre también los muros finos.
+func despejado(c,desde,hasta,pies):
+ var pasos=maxi(1,ceili(desde.distance_to(hasta)/.5))
+ for i in range(1,pasos+1):
+  var q=desde.lerp(hasta,float(i)/pasos)
+  if c.bloqueado(q,.60,false,"",pies,true) or c.bloqueado(q,.60,false,"",pies+1.10,true):return false
+  if c.suelo(q)>pies+.20:return false
+ return true
+func seguro(c,q,pies=INF):
  if libre(c,q):return q
  for i in range(1,900):
   var v=q+Vector2.from_angle(2.39996323*i)*(.48*i)
-  if libre(c,v):return v
+  if libre(c,v) and (pies==INF or despejado(c,q,v,pies)):return v
  for sitio in c.lugares:
   var b=Vector2(sitio[0],sitio[1])
   for j in 96:
    var t=b+Vector2.from_angle(2.4*j)*j
-   if libre(c,t):return t
+   if libre(c,t) and (pies==INF or despejado(c,q,t,pies)):return t
  return respaldo
 func avanzar(c,dt,d):
  reloj+=dt
@@ -71,20 +79,32 @@ func avanzar(c,dt,d):
   var mando=(lado*d.x-f*d.y).limit_length()
   var target=mando*(84. if fase==LIBRE else 46.)
   velocidad=velocidad.lerp(target,1.-exp(-dt*3.2))
+  var anterior=p
   if not fijada:p=(p+velocidad*dt).limit_length(1570.)
   if fase==LIBRE and z-c.suelo(p)<ALTURA_VELA:saltar()
   volumen=move_toward(volumen,1. if fase==VELA else 0.,dt*1.52)
   var rapidez=lerpf(minf(79.,21.+aire*27.),14.,smoothstep(0.,1.,volumen))
-  if z-c.suelo(p)<47. and not fijada:
-   if not libre(c,p):
-    meta=seguro(c,p);fijada=true
+  var siguiente=z-rapidez*dt
+  # El faro supera los 47 m. Frenar antes de cruzar su huella y conservar
+  # el control de la vela si hay terreno libre en la posición anterior.
+  if not fijada and z-c.suelo(p)<100.:
+   if not despejado(c,anterior,p,maxf(c.suelo(p)+.08,siguiente)):
+    p=anterior
+    velocidad=Vector2.ZERO
+    if not libre(c,p):
+     meta=seguro(c,p,z);fijada=true
+   elif z-c.suelo(p)<47. and not libre(c,p):
+    meta=seguro(c,p,z);fijada=true
   if fijada:
-   p=p.move_toward(meta,dt*46.)
-   if p!=meta:z=maxf(z,maxf(c.suelo(p),c.suelo(meta))+16.)
-  z-=rapidez*dt
+   var objetivo=p.move_toward(meta,dt*46.)
+   # Deslizarse sobre el obstáculo sin hundirse ni elevarse de golpe.
+   if p!=meta and (z-c.suelo(objetivo)<16. or not despejado(c,p,objetivo,siguiente)):
+    siguiente=z
+   p=objetivo
+  z=siguiente
   if z<=c.suelo(p)+.2:
-   if not libre(c,p) and not fijada:
-    fijada=true;meta=seguro(c,p);z=c.suelo(p)+9.
+   if not fijada and not libre(c,p):
+    fijada=true;meta=seguro(c,p,z);z=maxf(z,c.suelo(p)+.25)
    elif not fijada or p==meta:
     fase=SUELO;z=c.suelo(p)+.08
  altura=maxf(0.,z-c.suelo(p))

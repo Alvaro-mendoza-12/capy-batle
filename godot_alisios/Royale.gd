@@ -563,6 +563,7 @@ func copia(i):
  return {cuerpo=cuerpo,completo=ref.completo,n=raiz,sk=sk,br=br,pl=pl,pieza=pieza,apoyo=apoyo,luces=[],pulso=0.,postura=ref.postura.duplicate(false),clip=-1,id=i,prev=Vector3.ZERO,equipo=-1,original=ref.original,vinculo=ref.vinculo}
 var ronda_id=0
 func iniciar(k,portada=false,ensayo=false,urbano=false,fija=-1,n=7,m=1):
+ rendimiento.nueva_ronda();ui.informe.clear();ui.p95_ms=-1
  ronda_id=maxi(ronda_id+1,Time.get_ticks_usec())
  guardiana.reiniciar()
  fiesta.activa=false
@@ -601,6 +602,9 @@ func vuelta():
   if c.jugadores[(piloto+i)%c.jugadores.size()].vivo:
    piloto=(piloto+i)%c.jugadores.size();inicializar_cam();return
 signal regreso_puerto
+func alternar_medidor():
+ ui.medidor=not ui.medidor;ui.p95_ms=-1
+ rendimiento.nueva_ronda();ui.informe.clear()
 func opcion(q):
  if q=="inicio" and regreso_puerto.has_connections():
   if not pruebas_ui:ui.guardar()
@@ -633,7 +637,10 @@ func opcion(q):
  else:
   match q:
    "practica":iniciar(jugador,false,true)
-   "medidor":ui.medidor=not ui.medidor;ui.p95_ms=-1
+   "medidor":alternar_medidor()
+   "informe":
+    if ui.ajuste and ui.medidor:ui.informe=rendimiento.resumen()
+   "regresar_fps":ui.informe.clear()
    "botin_auto":ui.botin_auto=not ui.botin_auto
    "venda":ui.bolsa=false;activar("venda")
    "campo":activar("campo")
@@ -667,14 +674,14 @@ func opcion(q):
     if c.fin>=0.:iniciar(c.manual,false,false,c.cerco,c.semilla,c.liga.total,c.liga.tam)
    "fijar":anclado=not anclado
    "ajuste":ui.ajuste=true
-   "cerrar":ui.ajuste=false
+   "cerrar":ui.informe.clear();ui.ajuste=false
    "mover","importar":
     volver=ui.inicio;ui.inicio=false;ui.ajuste=false;ui.entrar_editor()
     if q=="importar" and not ui.importar_hud():ui.aviso_ed="Archivo no válido"
    "listo","cancelar":ui.salir_editor(q=="listo");ui.ajuste=true;ui.inicio=volver
    "audio":ui.sonido=not ui.sonido
    "reset":
-    ui.resetear();imagen()
+    rendimiento.nueva_ronda();ui.informe.clear();ui.resetear();imagen()
     for b in actores:acabado(b)
    "inicio":iniciar(-1,true)
    "mapa":ui.mapa=not ui.mapa
@@ -683,7 +690,7 @@ func opcion(q):
    "borrar":c.jugadores[piloto].marca=c.NADA
    "volar":activar("volar")
    "siguiente":vuelta()
- if not pruebas_ui and (q in ["cerrar","listo","inicio","audio","reset"] or ui.ajuste):ui.guardar()
+ if not pruebas_ui and q not in ["informe","regresar_fps","nada"] and (q in ["cerrar","listo","inicio","audio","reset"] or ui.ajuste):ui.guardar()
  if modal():
   rendimiento.interrumpir()
   fin_pulso(dedo_poder,true);manos.clear();stick=Vector2.ZERO
@@ -708,6 +715,7 @@ func tecla(key):
   elif ui.editar:opcion("cancelar")
   elif ui.mapa:opcion("mapa")
   elif ui.bolsa:opcion("bolsa")
+  elif not ui.informe.is_empty():opcion("regresar_fps")
   else:opcion("cerrar" if ui.ajuste else "ajuste")
   return
  if ui.inicio and not ui.ajuste:
@@ -1295,7 +1303,7 @@ func _physics_process(dt):
 func _process(dt):
  if not inicial or not is_physics_processing() or modal():return
  if c.fin>=0. and Fin.tiempo(self)>7.:return
- rendimiento.ajustar(get_viewport(),ui)
+ rendimiento.ajustar(get_viewport(),ui,rendimiento.ESPECTADOR if es else rendimiento.JUEGO)
  mostrar(minf(dt,.1))
 
 func marcas_botin(a,mini=Vector2(98.5,99.5)):
